@@ -1,0 +1,62 @@
+# SITREP settings. Copy to data/settings.toml to change them on one machine;
+# anything left out of the copy keeps the value here.
+
+[alert]
+# Where a sentinel's alert goes. Any of:
+#   "buzzer"   a buzzer on the Pi's GPIO (see [alert.buzzer])
+#   "push"     a push notification through ntfy, sent when a network is there
+#              and retried until it is (see [alert.push])
+#   "speaker"  a tone through the speaker (USB or HDMI audio on a Pi)
+#   "page"     a tone on the phone page, while it is open
+channels = ["buzzer", "push"]
+
+[alert.buzzer]
+# BCM pin number of an ACTIVE buzzer (one that sounds on DC; a passive one
+# needs a tone and will only click). GPIO18 is physical pin 12; ground on 14.
+pin = 18
+beeps = 3
+on_seconds = 0.6
+off_seconds = 0.3
+# Repeat the pattern this many times, a few seconds apart.
+rounds = 2
+
+[alert.push]
+# ntfy: install the ntfy app on the phone and subscribe to the same topic.
+# The topic is the only secret: anyone who knows it can read the alerts,
+# so make it long and unguessable. Empty = push is off.
+server = "https://ntfy.sh"
+topic = ""
+priority = "urgent"
+# Undelivered alerts are retried each sentinel pass for this long.
+retry_hours = 24
+# Optional link the notification opens, e.g. http://10.42.0.1:8080/flash
+click = ""
+
+[alert.speaker]
+# Tone in Hz and the pattern; played with aplay on Linux, winsound on Windows.
+hz = 880
+beeps = 3
+
+[report]
+# "What God is doing" looks back this many days, however short the period
+# since the last SITREP: ministry news comes a few times a week, and good
+# news should not drop out of sight between reports. 0 = the period only.
+doing_lookback_days = 7
+
+[sentinel]
+# How often the measured sentinels (USGS, tsunami centres, GDACS) are polled.
+every_minutes = 5
+# Events older than this when first seen never alert (a Pi switched on after
+# a day in a drawer should not sound for yesterday's earthquake).
+fresh_hours = 3
+# A news sentinel does not fire again within this many hours.
+cooldown_hours = 24
+# Independent outlets that must report a news sentinel before it fires.
+min_sources = 2
+
+[geology]
+# The local catalogue of earthquakes this large and larger, from USGS, is
+# what the frequency and intensity figures are worked out from.
+catalog_min_mag = 6.0
+baseline_start_year = 2000
+sync_every_hours = 6

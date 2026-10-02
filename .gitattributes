@@ -1,0 +1,6 @@
+# Store text with LF in the repo; the Pi (Linux) needs LF for systemd
+# units and the #! line. Windows checkouts convert as usual.
+* text=auto eol=lf
+*.docx binary
+*.zip binary
+*.png binary

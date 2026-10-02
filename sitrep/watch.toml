@@ -1,0 +1,196 @@
+# The watch points: what the SITREP watches, the Scripture it is watched
+# under, and how a believer is to stand. DRAFT, awaiting the author's review.
+#
+# Every word a reader sees about how to respond comes from this file, written
+# ahead of time. The program never composes theology on the fly; at most it
+# summarizes the news and files it under one of these keys.
+#
+#   group      "doing"  = what God is doing (shown first)
+#              "watch"  = the birth pains we are told to watch
+#   anchor     the verse shown in the Brief
+#   passages   further passages shown in the Full report
+#   respond    how to stand, in plain words; respond_ref is its verse
+#   prayer     a standing prayer point for this watch
+#   keywords   used only when Claude is unavailable, to file headlines.
+#              Lower case; a trailing * matches any ending (missile*).
+#   only_kinds keywords count only on sources of these kinds (sources.toml)
+
+[sorting]
+# Used when sorting by keyword. A headline or web address with any of these
+# is not news for the watch, whatever else it says: reviews, sport, puzzles,
+# looking-back pieces. A watch point may add its own `exclude` list, which
+# rules an item out of that watch point only.
+exclude = ["review", "reviews", "book review", "film", "movie", "trailer", "album", "podcast", "anniversary", "years ago", "obituary", "quiz", "crossword", "recipe", "in pictures", "photos of the week", "horoscope", "football", "soccer", "cricket", "tennis", "rugby", "olympic*", "world cup", "box office", "celebrity", "fashion week"]
+
+[close]
+title = "Look up"
+refs = ["LUK 21:28", "LUK 21:36"]
+word = "None of this is outside His hand. Watch, pray, and lift up your head."
+
+[[watch]]
+key = "spirit"
+group = "doing"
+title = "The Spirit poured out"
+anchor = "ACT 2:17"
+passages = ["JOE 2:28-29", "ACT 8:39-40", "ACT 21:8-9", "2CO 12:2-4", "HEB 13:8"]
+respond_ref = "MAR 11:24"
+respond = "Ask believing. The One who poured out His Spirit in the last days has not changed, and He still answers. Where you are still waiting, His grace is sufficient for you; waiting is not being forgotten."
+prayer = "That we would ask in faith, and that He would confirm His word with signs following."
+only_kinds = ["ministry"]
+keywords = ["revival", "baptized", "baptisms", "baptism", "miracle*", "miraculous", "healed", "healing*", "dreams", "visions", "came to faith", "came to christ", "accepted christ", "conversions", "outpouring", "salvations"]
+
+[[watch]]
+key = "gospel"
+group = "doing"
+title = "The gospel to every nation"
+anchor = "MAT 24:14"
+passages = ["REV 7:9"]
+respond_ref = "MAT 9:38"
+respond = "Pray for labourers, and give to the work. Every people reached is a promise kept."
+prayer = "For labourers in the harvest, and for the last unreached peoples to hear."
+keywords = ["bible translation", "translated", "unreached", "missionar*", "evangelis*", "church planting", "jesus film", "gospel"]
+
+[[watch]]
+key = "deception"
+group = "watch"
+title = "Deception and false signs"
+anchor = "MAT 24:24"
+passages = ["MAT 24:4-5", "2TH 2:9-10"]
+respond_ref = "1JO 4:1"
+respond = "Test what you hear against the Word before you believe it or share it. A sign is not proof; the truth is."
+prayer = "For discernment, and for the love of the truth."
+exclude = ["cult classic", "cult film", "cult following"]
+keywords = ["false prophet*", "cult", "cults", "deepfake*", "disinformation", "misinformation", "antichrist", "occult", "ai-generated", "conspiracy"]
+
+[[watch]]
+key = "wars"
+group = "watch"
+title = "Wars and rumours of wars"
+anchor = "MAT 24:6"
+passages = ["JOH 14:27"]
+respond_ref = "1TI 2:1-2"
+respond = "See that you are not troubled; the end is not yet. Pray for those in authority and for those under fire, and keep the peace He gives."
+prayer = "For those in authority, for those under fire, and for peace."
+keywords = ["war", "wars", "airstrike*", "air strike*", "missile*", "invasion", "troops", "ceasefire", "drone strike*", "shelling", "offensive", "nuclear", "militia*", "insurgen*", "fighting", "bombard*", "military strike*", "deadly strikes", "strikes on", "drone attack*", "clashes"]
+exclude = ["culture war*", "war on drugs", "price war*", "trade war*", "war of words", "war room", "nuclear power", "nuclear energy", "nuclear plant"]
+
+[[watch]]
+key = "babylon"
+group = "watch"
+title = "Babylon's merchandise: trade and money"
+anchor = "REV 18:11"
+passages = ["REV 18:17", "JAM 5:1-3"]
+respond_ref = "MAT 6:19-21"
+respond = "Lay up treasure in heaven, where nothing can be taken. Keep your own house in order, owe no man anything but love, and do not let prices or markets set your peace."
+prayer = "For families squeezed by prices, and for wisdom and generosity with what we hold."
+exclude = ["world bank report"]
+keywords = ["oil price*", "crude", "brent", "inflation", "recession", "tariff*", "sanction*", "shipping", "hormuz", "brics", "the dollar", "gold price*", "central bank*", "interest rate*", "debt crisis", "default*", "bank run", "bank collapse", "stock market*", "sell-off", "markets tumble"]
+[[watch]]
+key = "famine"
+group = "watch"
+title = "Famine, food and water"
+anchor = "ACT 11:28-30"
+passages = ["GEN 41:35-36", "PHI 4:19"]
+respond_ref = "ACT 11:29"
+respond = "God forewarns so that His people can provide. Give through those already on the ground, each according to ability, and do not fear for your own table."
+prayer = "For the hungry, and for those carrying relief to them."
+keywords = ["famine", "hunger", "food insecurity", "starvation", "malnutrition", "crop failure*", "food price*", "drought", "harvest*", "wheat", "grain*", "fertili*", "water shortage*", "water crisis", "aquifer*"]
+
+[[watch]]
+key = "pestilence"
+group = "watch"
+title = "Pestilence"
+anchor = "LUK 21:11"
+passages = ["PSA 91:5-6"]
+respond_ref = "JAM 5:14-15"
+respond = "Do not be afraid of the pestilence that walks in darkness. Pray for the sick, care for them, and take sensible care of your own."
+prayer = "For the sick, for those who tend them, and for healing."
+keywords = ["outbreak*", "epidemic", "pandemic", "cholera", "ebola", "measles", "mpox", "bird flu", "h5n1", "virus", "plague", "dengue", "marburg"]
+
+[[watch]]
+key = "earthquakes"
+group = "watch"
+title = "Earthquakes in divers places"
+anchor = "MAT 24:7"
+passages = ["ISA 24:19-20", "HAG 2:6"]
+respond_ref = "PSA 46:1-2"
+respond = "God is our refuge and strength, a very present help. Pray for those struck, give where help is going, and do not fear."
+prayer = "For those struck by earthquake and eruption, and for those digging them out."
+keywords = ["earthquake*", "quake*", "tsunami*", "volcan*", "eruption*", "landslide*", "aftershock*"]
+
+[[watch]]
+key = "weather"
+group = "watch"
+title = "The sea and the waves roaring"
+anchor = "LUK 21:25-26"
+passages = []
+respond_ref = "MAR 4:39-40"
+respond = "He rebukes the wind and says to the sea, Peace, be still. Prepare sensibly, help the stricken, and do not fear the storm."
+prayer = "For those in the path of storm, flood and fire, and for those who rescue them."
+keywords = ["cyclone*", "hurricane*", "typhoon*", "tornado*", "flood*", "flash flood*", "wildfire*", "storm surge", "heatwave*", "heat wave*", "blizzard*", "monsoon"]
+
+[[watch]]
+key = "heavens"
+group = "watch"
+title = "Signs in the sun, moon and stars"
+anchor = "JOE 2:30-31"
+passages = ["MAT 24:29"]
+respond_ref = "PSA 147:4-5"
+respond = "He counts the stars and calls them all by name. Watch the heavens with wonder, not dread; their Maker is our Father."
+prayer = "For wonder at His works, and for those whose safety rests on the grids and satellites a solar storm can reach."
+keywords = ["solar storm*", "geomagnetic", "solar flare*", "coronal mass ejection*", "aurora*", "eclipse*", "asteroid*", "comet*", "meteor*", "blood moon", "sunspot*"]
+
+[[watch]]
+key = "persecution"
+group = "watch"
+title = "Persecution of believers"
+anchor = "MAT 24:9"
+passages = ["JOH 15:20", "1PE 4:12-13", "REV 12:11"]
+respond_ref = "HEB 13:3"
+respond = "Remember them as though bound with them. Pray for them by name, and stand with those who serve them."
+prayer = "For believers suffering for His name: that they overcome by the blood of the Lamb and the word of their testimony."
+keywords = ["persecut*", "church attack*", "church burn*", "churches burn*", "pastor*", "blasphemy", "christians killed", "christians kidnapped", "converts", "religious freedom", "religious liberty", "martyr*"]
+
+[[watch]]
+key = "lawlessness"
+group = "watch"
+title = "Lawlessness, and love growing cold"
+anchor = "MAT 24:12-13"
+passages = ["2TH 2:7", "2TI 3:1-5"]
+respond_ref = "ROM 12:21"
+respond = "Do not let your own love grow cold. Overcome evil with good, starting close to home, and endure."
+prayer = "That our love would not grow cold, and for the victims of violence."
+keywords = ["lawless*", "mass shooting*", "riot*", "cartel*", "trafficking", "gang*", "unrest", "lynch*", "massacre*"]
+
+[[watch]]
+key = "falling"
+group = "watch"
+title = "The falling away"
+anchor = "2TH 2:3"
+passages = ["1TI 4:1", "2TI 4:3-4"]
+respond_ref = "JUD 1:20-21"
+respond = "Build yourself up in the faith, pray in the Spirit, and keep yourself in the love of God. Hold to sound doctrine, and restore the straying gently."
+prayer = "For the straying to return, and for shepherds who feed the flock."
+keywords = ["apostasy", "deconstruct*", "heresy", "schism", "church attendance", "church closure*", "leaving the church", "denomination*"]
+
+[[watch]]
+key = "israel"
+group = "watch"
+title = "Jerusalem and Israel"
+anchor = "LUK 21:24"
+passages = ["ZEC 12:3", "ROM 11:25-26"]
+respond_ref = "PSA 122:6"
+respond = "Pray for the peace of Jerusalem, and for Jew and Arab alike to know the Prince of Peace."
+prayer = "For the peace of Jerusalem, and for Israel's salvation."
+keywords = ["israel*", "jerusalem", "gaza", "west bank", "temple mount", "hezbollah", "hamas", "idf", "netanyahu", "knesset"]
+
+[[watch]]
+key = "control"
+group = "watch"
+title = "Control of buying and selling"
+anchor = "REV 13:16-17"
+passages = []
+respond_ref = "MAT 6:31-33"
+respond = "Seek first His kingdom; your Father knows what you need. Watch these systems with open eyes, but do not let the watching make you anxious."
+prayer = "For wisdom to see clearly, and freedom to worship and to work."
+keywords = ["digital id", "digital identity", "cbdc", "central bank digital currenc*", "digital currenc*", "biometric*", "facial recognition", "social credit", "cashless", "debank*", "surveillance"]

@@ -1,0 +1,193 @@
+# =============================================================================
+# CANONICAL SITREP SCHEMA — Human-readable reference
+# =============================================================================
+# This file documents the full SITREP schema as a commented YAML record.
+# It is the authoritative reference for what fields exist, what they mean,
+# and which are required. The JSON Schema (sitrep_schema.json) is generated
+# from this and used for validation.
+#
+# Convention:
+#   [REQUIRED]  — must be present in every SITREP
+#   [CORE]      — universal optional field
+#   [EXT:xxx]   — optional, domain extension xxx
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# 1. IDENTIFICATION
+# -----------------------------------------------------------------------------
+identification:
+  incident_name: ""             # [REQUIRED] Human-readable incident/op name
+  incident_id: ""               # [REQUIRED] Stable identifier (e.g. INC-2026-0142)
+  report_number: 1              # [REQUIRED] Sequential per incident, starts at 1
+  report_type: "initial"        # [REQUIRED] one of: initial | update | final | flash
+  supersedes_report: null       # [CORE] report_number this corrects, or null
+
+# -----------------------------------------------------------------------------
+# 2. TIMING
+# -----------------------------------------------------------------------------
+timing:
+  reporting_period_start: ""    # [REQUIRED] ISO 8601 with timezone, e.g. 2026-05-05T08:00:00-05:00
+  reporting_period_end: ""      # [REQUIRED] ISO 8601 with timezone
+  report_issued_at: ""          # [REQUIRED] ISO 8601 with timezone
+  next_report_due: ""           # [REQUIRED] ISO 8601 with timezone — set "TBD" only for FINAL reports
+
+# -----------------------------------------------------------------------------
+# 3. ACCOUNTABILITY
+# -----------------------------------------------------------------------------
+accountability:
+  reporting_unit: ""            # [REQUIRED] Org/team filing the report
+  author_name: ""               # [REQUIRED] Person preparing the report
+  author_role: ""               # [REQUIRED] Role/title
+  author_contact: ""            # [CORE] Email, phone, or chat handle
+  approver_name: ""             # [CORE] Required where doctrine demands (NIMS, humanitarian)
+  approver_role: ""             # [CORE]
+  approval_status: "draft"      # [REQUIRED] one of: draft | pending_approval | approved | distributed
+
+# -----------------------------------------------------------------------------
+# 4. HANDLING
+# -----------------------------------------------------------------------------
+handling:
+  classification: "UNCLASSIFIED"  # [REQUIRED] Free-form marking, e.g. UNCLASSIFIED, CUI, CONFIDENTIAL, INTERNAL
+  caveats: []                     # [CORE] List of handling caveats, e.g. ["FOUO", "REL TO USA, GBR"]
+  distribution: []                # [REQUIRED] List of recipients (orgs, individuals, or distribution lists)
+
+# -----------------------------------------------------------------------------
+# 5. SEVERITY / PRIORITY
+# -----------------------------------------------------------------------------
+# Carry whichever taxonomy fits the domain. Multiple may coexist for hybrid ops.
+severity:
+  scheme: "it_sev"              # [REQUIRED] one of: military_precedence | nims_type | it_sev | custom
+  level: ""                     # [REQUIRED] e.g. "FLASH", "Type 2", "Sev1"
+  rationale: ""                 # [CORE] One-line justification for the level
+
+# -----------------------------------------------------------------------------
+# 6. CURRENT STATUS — the snapshot in time
+# -----------------------------------------------------------------------------
+current_status:
+  one_line_summary: ""          # [REQUIRED] Single sentence, scannable
+  situation_overview: ""        # [REQUIRED] 1–3 paragraph narrative
+  status_label: ""              # [REQUIRED] e.g. "Investigating", "Mitigated", "Stable, monitoring"
+  location:                     # [CORE] Where the situation is unfolding
+    description: ""             #   Free-form
+    coordinates: ""             #   Optional MGRS, lat/long, address
+  impact_summary: ""            # [CORE] Who/what is affected, magnitude
+
+# -----------------------------------------------------------------------------
+# 7. CHANGES SINCE LAST REPORT — the delta
+# -----------------------------------------------------------------------------
+changes_since_last:
+  significant_events: []        # [REQUIRED for update/final] List of {timestamp, description}
+  status_changes: []            # [CORE] List of status transitions
+  newly_resolved: []            # [CORE] Items closed since last report
+  newly_identified: []          # [CORE] Risks/issues surfaced since last report
+
+# -----------------------------------------------------------------------------
+# 8. ACTIONS
+# -----------------------------------------------------------------------------
+actions:
+  in_progress: []               # [REQUIRED] List of {owner, action, eta}
+  completed_this_period: []     # [CORE] List of completed actions
+  planned_next_period: []       # [REQUIRED] List of {owner, action, eta}
+  ruled_out: []                 # [CORE] Hypotheses or causes investigated and dismissed
+
+# -----------------------------------------------------------------------------
+# 9. RESOURCES
+# -----------------------------------------------------------------------------
+resources:
+  personnel_committed: ""       # [CORE] Free-form or structured count
+  equipment_committed: ""       # [CORE]
+  external_support: []          # [CORE] List of {agency, support_provided}
+  shortfalls: []                # [CORE] List of {resource, quantity_needed, by_when}
+
+# -----------------------------------------------------------------------------
+# 10. RISKS, ISSUES, REQUESTS
+# -----------------------------------------------------------------------------
+forward_look:
+  risks: []                     # [CORE] List of {risk, likelihood, impact, mitigation}
+  open_issues: []               # [CORE] Blockers requiring decisions
+  requests_for_support: []      # [CORE] Concrete asks of the recipient
+  decisions_needed: []          # [CORE] Decisions the receiver must make
+
+# -----------------------------------------------------------------------------
+# 11. ASSESSMENT (commander's / lead's view)
+# -----------------------------------------------------------------------------
+assessment:
+  outlook: ""                   # [CORE] e.g. "deteriorating", "stable", "improving"
+  confidence: "medium"          # [CORE] low | medium | high
+  commander_assessment: ""      # [CORE] Free-form judgment paragraph
+
+# -----------------------------------------------------------------------------
+# 12. ATTACHMENTS / REFERENCES
+# -----------------------------------------------------------------------------
+references:
+  attachments: []               # [CORE] List of {title, location, description}
+  related_reports: []           # [CORE] List of related report IDs
+  external_links: []            # [CORE] List of {label, url}
+
+# =============================================================================
+# DOMAIN EXTENSIONS — include only the block(s) relevant to the SITREP
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# EXT: military — Aligned to FM 101-5-2 / CJCSM 3150.05F structure
+# -----------------------------------------------------------------------------
+ext_military:
+  own_situation: ""             # Disposition and status of forces
+  enemy_situation: ""           # SALUTE-format observations belong here
+  operations: ""                # Current and projected ops
+  intelligence: ""
+  logistics: ""
+  personnel: ""
+  communications: ""
+  civil_military: ""
+
+# -----------------------------------------------------------------------------
+# EXT: ics209 — Aligned to FEMA NIMS ICS-209 Incident Status Summary
+# -----------------------------------------------------------------------------
+ext_ics209:
+  incident_kind: ""             # e.g. wildfire, tornado, hazmat, civil unrest
+  incident_complexity_type: ""  # NIMS Type 1–5
+  incident_commander_names: []  # First initial + last name; multiple if Unified Command
+  jurisdictions: []
+  incident_size: ""             # Acres, km², persons affected, etc.
+  percent_contained: null       # 0–100 if applicable
+  total_personnel_assigned: null
+  resource_commitment_summary: []  # List of {resource_type, count, source}
+  cooperating_agencies: []
+  weather_concerns: ""
+  projected_demobilization: ""
+
+# -----------------------------------------------------------------------------
+# EXT: humanitarian — Aligned to UN OCHA / CARE format
+# -----------------------------------------------------------------------------
+ext_humanitarian:
+  affected_population:
+    estimated_total: null
+    displaced: null
+    in_need: null
+    breakdown_notes: ""         # gender/age disaggregation per CARE guidance
+  national_response: ""
+  international_response: ""
+  cluster_status: []            # List of {cluster, lead, status} — health, WASH, shelter, etc.
+  funding_status: ""
+  access_constraints: ""
+
+# -----------------------------------------------------------------------------
+# EXT: it_incident — Aligned to NIST SP 800-61r3 / SRE practice
+# -----------------------------------------------------------------------------
+ext_it_incident:
+  customer_impact:
+    users_affected: ""          # Count or "All" or "Subset: …"
+    services_degraded: []
+    services_down: []
+    geographic_scope: ""
+  detection_source: ""          # e.g. monitoring alert, customer report, internal discovery
+  suspected_root_cause: ""
+  containment_status: ""        # e.g. "Contained", "Spreading"
+  data_compromise_assessment: ""  # If security incident
+  external_communications:      # Customer-facing messaging status
+    status_page_updated: false
+    customer_notification_sent: false
+    regulatory_notification_required: false
+    regulatory_notification_status: ""
+  on_call_rotation: ""

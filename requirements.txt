@@ -1,0 +1,6 @@
+# Optional: Claude sorting and summaries. Without it SITREP runs on the
+# standard library alone and issues keyword digests.
+anthropic>=1.11
+# On a Raspberry Pi, for the alert buzzer:
+#   gpiozero
+#   lgpio

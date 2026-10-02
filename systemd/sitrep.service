@@ -1,0 +1,29 @@
+[Unit]
+Description=SITREP news watch and phone page
+After=network-online.target
+Wants=network-online.target
+# The Pi may boot with no network at all (in a pack, on its own hotspot);
+# SITREP starts anyway, serves the last SITREP, and collects when it can.
+
+[Service]
+Type=simple
+User=__USER__
+WorkingDirectory=__DIR__
+ExecStart=__DIR__/.venv/bin/python __DIR__/sitrep.py --serve
+Restart=on-failure
+RestartSec=10
+Environment=PYTHONUNBUFFERED=1
+# Put ANTHROPIC_API_KEY=... in this file (chmod 600) to let Claude summarize.
+EnvironmentFile=-__DIR__/data/sitrep.env
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=__DIR__/data
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

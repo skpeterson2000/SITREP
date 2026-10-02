@@ -1,0 +1,72 @@
+# Where the KJV and the WEB part ways, and the position SITREP takes.
+# DRAFT, awaiting the author's review: a position shows "draft" on every
+# report until its status is changed to "approved" (and "by" filled in).
+#
+# Any passage not listed here is shown in the KJV alone: the two agree in
+# substance, so a second translation adds length and not light.
+#
+#   kind   archaism     the same meaning in older English; a gloss, no position
+#          translation  the translators chose differently from the same text
+#          text         the Greek or Hebrew texts behind them differ
+#   status draft | approved | research  (research = not ready to take a side)
+
+[[passage]]
+ref = "2TH 2:3"
+kind = "translation"
+greek = "ἡ ἀποστασία"
+differs = "KJV: \"a falling away\". WEB: \"the rebellion\"."
+position = "\"Falling away.\" The only other use of the word in the New Testament (Acts 21:21) is of forsaking Moses, a turning from the faith, and verses 10-12 describe the same thing: those who \"received not the love of the truth.\" \"Rebellion\" is not wrong, but it can be heard as political revolt and lets go of the religious sense. Some read the word as \"departure\", the catching away of the church; we do not, because the word everywhere else means turning away from something held."
+status = "draft"
+by = ""
+
+[[passage]]
+ref = "REV 13:16-17"
+kind = "text"
+greek = "τὸ χάραγμα, ἢ τὸ ὄνομα (KJV's text) / τὸ χάραγμα τὸ ὄνομα (WEB's)"
+differs = "KJV: \"the mark, or the name of the beast, or the number of his name\" (three things). WEB: \"that mark, which is the name of the beast or the number of his name\" (one mark, which is the name or number)."
+position = "Either reading ties buying and selling to bearing the beast's name, and the warning is the same. We read the KJV's list, but neither reading lets us name any present technology as the mark; we watch for the kind of control the verse describes, and we do not set a date by it. (Manuscript basis to be confirmed against an apparatus before approval.)"
+status = "draft"
+by = ""
+
+[[passage]]
+ref = "MAR 11:24"
+kind = "translation"
+greek = "λαμβάνετε / ἐλάβετε"
+differs = "KJV: \"believe that ye receive\" (present). WEB: \"believe that you have received\" (past)."
+position = "Not yet taken. The tense is the whole difference and the manuscripts differ here; this needs the Greek checked before a position is stated. Both readings agree on the point that matters for the watch: ask believing."
+status = "research"
+by = ""
+
+[[passage]]
+ref = "HAG 2:7"
+kind = "translation"
+greek = "חֶמְדַּת כָּל־הַגּוֹיִם (Hebrew)"
+differs = "KJV: \"the desire of all nations shall come\". WEB: \"the treasure of all nations will come\"."
+position = "Not yet taken. The KJV reads a person, long understood of Christ; the WEB reads the wealth of the nations brought to the house, which the next verse (\"the silver is mine, and the gold is mine\") supports. The Hebrew noun is singular and the verb plural, and both readings have long histories. Not used in the watch list until a position is approved."
+status = "research"
+by = ""
+
+[[passage]]
+ref = "2TH 2:7"
+kind = "archaism"
+gloss = "\"letteth\" is old English for \"holds back, restrains\". \"Iniquity\" here is ἀνομία, lawlessness."
+
+[[passage]]
+ref = "ACT 11:28-30"
+kind = "archaism"
+gloss = "\"dearth\" means famine."
+
+[[passage]]
+ref = "MAT 24:12-13"
+kind = "archaism"
+gloss = "\"wax cold\" means grow cold."
+
+[[passage]]
+ref = "2TI 3:1-5"
+kind = "archaism"
+gloss = "\"trucebreakers\": unforgiving, unwilling to make peace. \"incontinent\": without self-control. \"heady\": reckless."
+
+[[passage]]
+ref = "MAT 24:7"
+kind = "archaism"
+gloss = "\"divers places\" means various places."
