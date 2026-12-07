@@ -1,4 +1,9 @@
 .venv/
 __pycache__/
-data/
-sitrep_repo.zip
+*.pyc
+sitrep.toml
+state/
+# The Settings dialog's backup and its half-written file: both hold the
+# station position, like sitrep.toml.
+sitrep.toml.bak
+sitrep.toml.*.new

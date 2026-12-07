@@ -1,0 +1,100 @@
+# SITREP
+
+SITREP by KC9SP is a rolling picture of what is happening in the world,
+the region and around your station: earthquakes, weather warnings, space
+weather, wildfires and storms, disasters, and the news and logistics feeds
+you choose. A Raspberry Pi or any Linux box runs it, and any browser on
+the same network is its screen: a wall display, a laptop, a phone.
+
+Every event is ranked **Local**, **Regional** or **Global** by its distance
+from your station, worked out on the unit. Your position is never sent
+anywhere.
+
+## What it does now (milestone 1: public hazard feeds)
+
+- A map with a marker for each event, colored and sized by severity
+  (info, minor, moderate, severe, extreme), with Local and Regional rings
+  around the station. Arrivals pulse for ten minutes.
+- A list beside the map, filtered by tier, local first, then by severity.
+- A crawl along the bottom of the newest events at minor and above.
+- UTC and local clocks, the current planetary K index, and each source's
+  health ("live", "stale", "down"). A source that fails keeps its last
+  good picture up, marked stale, so a dead feed never looks like a quiet day.
+- Sources, all free and needing no key:
+  - USGS earthquakes, raised to USGS's PAGER level when that is higher
+  - NWS warnings, watches and advisories, placed by polygon or by county
+  - NOAA SWPC: Kp, and alerts on the G, S and R scales
+  - USGS volcanoes: every US volcano above normal, by alert level and
+    aviation color code
+  - the Smithsonian/USGS Weekly Volcanic Activity Report, for the world;
+    each report is shown for eight days, and none of it when the report
+    has fallen behind
+  - NASA EONET: wildfires, storms, volcanoes, ice
+  - GDACS global disaster alerts
+  - any RSS or Atom feed you list (news, logistics, agency notices)
+  - GhostNet traffic heard by your own JS8Call, through
+    [GHOST](https://github.com/skpeterson2000/GHOST), when you switch it on:
+    @GSTFLASH is shown as extreme, and a message is placed at the sender's grid
+
+- **Incidents entered by hand**, witnessed or received: a type, what
+  happened, where (click the map, a grid square, or lat, lon), when, and
+  how it is known. Kept on the unit, edited with a history, closed when
+  done, and passed on to the net only through the Report dialog.
+- **P25 activity from OP25** (boatbod's, or KC9SP's fork), when you switch
+  it on: busy talkgroups, P25 emergency button presses, and a plain notice
+  when everything heard is encrypted. Metadata only: OP25 reports who keyed
+  up, not what was said or where. Talkgroups are named as OP25 names them,
+  from OP25's own tags files, with details and the encrypted flag from
+  TowerWitch's RadioReference import, and placed by the county TowerWitch
+  names; both are read again when they change.
+- **A display that follows what the unit can hear.** With no radio source
+  working it says WEB ONLY; a Radio tab appears when GhostNet or P25 is
+  set up; now and then one suggestion for hearing more, drawn only from
+  what is missing, each with its reason and dismissed with a press.
+- **Settings from the page.** On this machine's display (or the ones in
+  `settings.allow_from`), a Settings dialog sets the station position,
+  the display, the public feeds, GhostNet, P25 and your own feeds, and a
+  suggestion can open it at the right place. It edits only those lines of
+  sitrep.toml, keeps its comments and a .bak, and SITREP restarts to take
+  the change up. Transmitting stays a hand edit.
+- **Receive-only by default.** A receive-only unit never transmits: no
+  Report button, no emergency switch, and RX ONLY on the bar. With an SDR
+  dongle feeding JS8Call, it is a GhostNet listening post for anyone who
+  may lawfully listen, with no transmitter at all.
+- Reporting an event on GhostNet through GHOST, when you turn off
+  receive-only and switch reporting on: a
+  Report button on each event, on this machine's display only, showing the
+  exact line before you press Send. Limits keep the net clear (each event
+  once, a severity floor, a few an hour); the emergency switch lifts them
+  for a set time and puts a banner on every display. Every report is sent
+  by hand, and every one is logged.
+
+## Running it
+
+Python 3.11 or later, standard library only.
+
+    ./sitrep.py --demo            # saved feeds from 2026-11-08, plus made-up GhostNet and P25
+    ./sitrep.py --demo=web        # the same, web feeds only: what a unit with no radio sees
+    cp sitrep.example.toml sitrep.toml   # set your station's lat/lon (or use Settings)
+    ./sitrep.py                   # live feeds
+    ./sitrep.py --receive-only    # never transmit, whatever sitrep.toml says
+
+Then open `http://<this machine>:8095/`. Add `?tier=local` to a display's
+address to start it on one tier, and `?theme=light` for a light page.
+
+## Tests
+
+    for t in tests/test_*.py; do python3 "$t" >/dev/null || echo "FAIL $t"; done
+
+The tests read the saved payloads in `sitrep/data/demo/` and never touch
+the network.
+
+## Not done yet
+
+- NWS marine-zone alerts (small craft, gale) are listed but not on the map.
+- Movements: aircraft from DarkStar, ships (AIS), ham spots.
+- Local inputs: DarkStar, scanner logs.
+- An armed relay of @GSTFLASH traffic under emergency operation. It is
+  stubbed: it watches GhostNet and lists what it would have relayed, and it
+  cannot send. DESIGN.md lists the questions to settle first.
+- Offline map tiles.

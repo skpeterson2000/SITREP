@@ -1,3 +1,3 @@
-"""SITREP: a watchman's situation report for the remnant."""
+"""SITREP: a rolling picture of global, regional and local events."""
 
 __version__ = "0.1.0"

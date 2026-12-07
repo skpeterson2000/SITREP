@@ -1,0 +1,844 @@
+// SITREP display: polls /api/events and draws the map, the tiered list
+// and the bottom crawl. All text from the feeds goes in through
+// textContent, never innerHTML: a feed's words are data.
+"use strict";
+
+const POLL_MS = 5000;
+const SEV = ["info", "minor", "moderate", "severe", "extreme"];
+let settings = null;
+let picture = null;
+let tier = "all";
+let selected = null;
+let lastOk = 0;
+const markers = new Map();      // key -> Leaflet circle marker
+let rings = [];
+let stationMarker = null;
+let crawlKey = "";
+let reportStatus = { can_send: false };
+let reporting = null;           // the event the dialog is open for
+
+const map = L.map("map", { worldCopyJump: true, zoomControl: true }).setView([20, 0], 2);
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== null) e.textContent = text;
+  return e;
+}
+
+function distance(km) {
+  if (km === null || km === undefined) return "";
+  if (settings.units === "km") return Math.round(km).toLocaleString() + " km";
+  return Math.round(km / 1.609344).toLocaleString() + " mi";
+}
+
+function ago(t) {
+  const s = Math.max(0, picture.time - t);
+  if (s < 90) return "just now";
+  if (s < 5400) return Math.round(s / 60) + " min ago";
+  if (s < 129600) return Math.round(s / 3600) + " h ago";
+  return Math.round(s / 86400) + " d ago";
+}
+
+function sevColor(n) {
+  return getComputedStyle(document.documentElement).getPropertyValue("--sev" + n).trim();
+}
+
+function badge(ev) {
+  return el("span", "badge sev" + ev.severity, SEV[ev.severity]);
+}
+
+function isRadio(ev) {
+  return picture && picture.awareness.radio.includes(ev.source);
+}
+
+function shown(ev) {
+  if (tier === "radio") return isRadio(ev);
+  return tier === "all" || ev.tier === tier;
+}
+
+// --- the top bar ---
+
+function clocks() {
+  const now = picture ? new Date(picture.time * 1000) : new Date();
+  document.getElementById("utc").textContent =
+    now.toISOString().slice(11, 16) + "Z";
+  document.getElementById("localtime").textContent =
+    now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + " local";
+}
+
+function morph() {
+  // The page follows what this unit can hear: a Radio tab only when there
+  // is a radio source, WEB ONLY when none is working, a note when P25
+  // hears only encrypted traffic.
+  const a = picture.awareness;
+  document.getElementById("webonly").hidden = a.mode !== "web-only";
+  const radioTab = document.querySelector('#tiers button[data-tier="radio"]');
+  radioTab.hidden = a.radio.length === 0;
+  if (radioTab.hidden && tier === "radio") tier = "all";
+  const notes = picture.sources.filter((s) => a.radio.includes(s.name) && (s.note || s.state !== "live"))
+    .map((s) => s.label + ": " + (s.note || (s.error || s.state)));
+  const rn = document.getElementById("radio-note");
+  rn.hidden = tier !== "radio" || !notes.length;
+  rn.textContent = notes.join("  ");
+  hintTick();
+}
+
+function bar() {
+  const box = document.getElementById("sources");
+  box.replaceChildren();
+  for (const s of picture.sources) {
+    const chip = el("span", "src " + s.state, s.label);
+    chip.title = s.state + (s.error ? ": " + s.error : "") + (s.note ? ". " + s.note : "") +
+      " (" + s.events + " events)";
+    box.append(chip);
+  }
+  const kp = picture.events.find((e) => e.source === "swpc_kp");
+  const k = document.getElementById("kp");
+  if (kp) {
+    k.hidden = false;
+    k.textContent = kp.title.split(":")[0];
+    k.title = kp.title;
+    k.style.color = kp.severity ? sevColor(kp.severity) : "";
+  } else {
+    k.hidden = true;
+  }
+}
+
+// --- the map ---
+
+function drawStation() {
+  for (const r of rings) r.remove();
+  rings = [];
+  if (stationMarker) stationMarker.remove();
+  stationMarker = null;
+  const st = picture.station;
+  if (!st) return;
+  stationMarker = L.circleMarker([st.lat, st.lon], {
+    radius: 5, color: "#fff", weight: 2, fillColor: "#000", fillOpacity: 1,
+  }).addTo(map).bindTooltip(settings.station_name || "Station");
+  for (const [km, label] of [[settings.local_km, "Local"], [settings.regional_km, "Regional"]]) {
+    rings.push(L.circle([st.lat, st.lon], {
+      radius: km * 1000, color: "#64748b", weight: 1, dashArray: "4 6",
+      fill: false, interactive: false,
+    }).addTo(map).bindTooltip(label + " " + distance(km), { sticky: true }));
+  }
+}
+
+function popup(ev) {
+  const box = el("div");
+  box.append(el("div", "ptitle", ev.title));
+  const meta = el("div", "pmeta");
+  meta.append(badge(ev), " " + ev.source + " · " + ago(ev.time));
+  if (ev.distance_km !== null) meta.append(" · " + distance(ev.distance_km) + " " + ev.compass);
+  box.append(meta);
+  if (ev.place) box.append(el("div", "", ev.place.length > 200 ? ev.place.slice(0, 199) + "…" : ev.place));
+  if (ev.summary) box.append(el("div", "", ev.summary));
+  if (ev.url && /^https?:\/\//.test(ev.url)) {
+    const a = el("a", "", "Source");
+    a.href = ev.url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    box.append(a);
+  }
+  if (ev.source === "manual" && incidentInfo.can_enter) {
+    const e = el("button", "rep", "Edit incident…");
+    e.type = "button";
+    e.addEventListener("click", () => openIncident(ev.key.split(":")[1]));
+    box.append(document.createElement("br"), e);
+  }
+  if (reportStatus.can_send) {
+    const b = el("button", "rep", reportStatus.sent_keys.includes(ev.key) ? "Reported · again…" : "Report on GhostNet…");
+    b.type = "button";
+    b.addEventListener("click", () => openReport(ev));
+    box.append(document.createElement("br"), b);
+  }
+  return box;
+}
+
+function drawMarkers() {
+  const keep = new Set();
+  // Low severity first, so the worst sits on top.
+  const evs = picture.events.filter((e) => e.lat !== null && shown(e))
+    .sort((a, b) => a.severity - b.severity);
+  for (const ev of evs) {
+    keep.add(ev.key);
+    let m = markers.get(ev.key);
+    const style = {
+      radius: 4 + ev.severity * 2.5, color: sevColor(ev.severity), weight: 2,
+      fillColor: sevColor(ev.severity), fillOpacity: 0.45,
+      className: ev.new ? "pulse" : "",
+    };
+    if (!m) {
+      m = L.circleMarker([ev.lat, ev.lon], style).addTo(map);
+      m.on("click", () => select(ev.key, false));
+      markers.set(ev.key, m);
+    } else {
+      m.setLatLng([ev.lat, ev.lon]);
+      m.setStyle(style);
+      const path = m.getElement && m.getElement();
+      if (path) path.classList.toggle("pulse", ev.new);
+    }
+    m.bringToFront();
+    m.bindPopup(() => popup(ev), { maxWidth: 320 });
+  }
+  for (const [key, m] of markers) {
+    if (!keep.has(key)) {
+      m.remove();
+      markers.delete(key);
+    }
+  }
+}
+
+// --- the list ---
+
+function drawList() {
+  const counts = { all: 0, local: 0, regional: 0, global: 0, radio: 0 };
+  for (const ev of picture.events) {
+    counts.all += 1;
+    counts[ev.tier] += 1;
+    if (isRadio(ev)) counts.radio += 1;
+  }
+  for (const b of document.querySelectorAll("#tiers button")) {
+    b.querySelector("b").textContent = counts[b.dataset.tier];
+    b.classList.toggle("on", b.dataset.tier === tier);
+  }
+  const list = document.getElementById("list");
+  const items = [];
+  // Within the list: local first, then by severity, then newest.
+  const order = { local: 0, regional: 1, global: 2 };
+  const evs = picture.events.filter(shown).sort((a, b) =>
+    order[a.tier] - order[b.tier] || b.severity - a.severity || b.time - a.time);
+  for (const ev of evs) {
+    const li = el("li");
+    li.dataset.key = ev.key;
+    if (ev.key === selected) li.classList.add("sel");
+    li.append(el("span", "stripe sev" + ev.severity));
+    li.append(el("div", "title", ev.title));
+    const meta = el("div", "meta");
+    meta.append(badge(ev));
+    if (ev.new) meta.append(el("span", "badge new", "new"));
+    meta.append(el("span", "", ev.tier));
+    if (ev.distance_km !== null) meta.append(el("span", "", distance(ev.distance_km) + " " + ev.compass));
+    meta.append(el("span", "", ago(ev.time)));
+    meta.append(el("span", "", ev.source));
+    if (ev.lat === null) meta.append(el("span", "", "not on map"));
+    if (ev.relayed_by && ev.relayed_by.length) {
+      meta.append(el("span", "", "relayed by " + ev.relayed_by.join(", ")));
+    }
+    li.append(meta);
+    if (ev.place) li.append(el("div", "place", ev.place));
+    li.addEventListener("click", () => select(ev.key, true));
+    items.push(li);
+  }
+  list.replaceChildren(...items);
+  document.getElementById("empty").hidden = items.length > 0;
+}
+
+function select(key, fly) {
+  selected = key;
+  for (const li of document.querySelectorAll("#list li")) {
+    li.classList.toggle("sel", li.dataset.key === key);
+    if (li.dataset.key === key && !fly) li.scrollIntoView({ block: "nearest" });
+  }
+  const m = markers.get(key);
+  if (m) {
+    if (fly) map.flyTo(m.getLatLng(), Math.max(map.getZoom(), 6), { duration: 0.8 });
+    m.openPopup();
+  }
+}
+
+// --- the crawl ---
+
+function drawCrawl() {
+  const evs = picture.events
+    .filter((e) => e.severity >= settings.ticker_min_severity && e.source !== "swpc_kp")
+    .sort((a, b) => b.time - a.time).slice(0, 25);
+  const key = evs.map((e) => e.key + e.severity).join("|");
+  if (key === crawlKey) return;     // unchanged: do not restart the scroll
+  crawlKey = key;
+  const crawl = document.getElementById("crawl");
+  const parts = evs.map((ev) => {
+    const s = el("span", "item");
+    s.append(badge(ev));
+    let text = ev.title;
+    if (ev.place && !ev.title.includes(ev.place) && ev.place.length < 60) text += " · " + ev.place;
+    if (ev.distance_km !== null && ev.tier !== "global") text += " · " + distance(ev.distance_km) + " " + ev.compass;
+    s.append(text);
+    return s;
+  });
+  if (!parts.length) parts.push(el("span", "item", "No events at or above " + SEV[settings.ticker_min_severity] + "."));
+  crawl.replaceChildren(...parts);
+  // A steady reading speed, however long the line.
+  const px = crawl.scrollWidth;
+  crawl.style.animationDuration = Math.max(20, px / 80) + "s";
+}
+
+// --- reporting: a person reads the line and presses Send ---
+
+const NOT_JS8 = /[^A-Z0-9 .,/?+\-!():]/g;
+function js8(text) {
+  return text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toUpperCase()
+    .replace(NOT_JS8, " ").replace(/\s+/g, " ").trim();
+}
+
+async function reportApi(path, body) {
+  const r = await fetch(path, {
+    method: body ? "POST" : "GET", cache: "no-store",
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return r.json();
+}
+
+async function refreshReport(key) {
+  try {
+    reportStatus = await reportApi("api/report" + (key ? "?key=" + encodeURIComponent(key) : ""));
+  } catch (e) {
+    reportStatus = { can_send: false };
+  }
+  return reportStatus;
+}
+
+function preview() {
+  const group = document.getElementById("r-group").value;
+  const line = group + " " + js8(document.getElementById("r-text").value);
+  const p = document.getElementById("r-preview");
+  p.textContent = line;
+  const over = line.length > reportStatus.max_chars;
+  const lim = document.getElementById("r-limits");
+  lim.textContent = line.length + " of " + reportStatus.max_chars + " characters, about " +
+    Math.ceil(line.length / 13) + " JS8 frames. " +
+    (reportStatus.emergency
+      ? "Emergency operation: no hourly limit."
+      : reportStatus.sent_this_hour + " of " + reportStatus.max_per_hour + " reports this hour.");
+  const flash = group === "@GSTFLASH";
+  document.querySelector("#report .flash").hidden = !flash;
+  p.style.borderLeftColor = flash ? sevColor(4) : "";
+  document.getElementById("r-send").disabled =
+    over || !js8(document.getElementById("r-text").value) ||
+    (flash && !document.getElementById("r-flash").checked);
+}
+
+function fillRecent() {
+  const hhmm = (t) => new Date(t * 1000).toISOString().slice(11, 16) + "Z  ";
+  const ol = document.getElementById("r-recent");
+  ol.replaceChildren(...(reportStatus.recent || []).map((r) => el("li", "", hhmm(r.time) + r.text)));
+  const dry = (reportStatus.relay && reportStatus.relay.would_relay) || [];
+  const d = document.getElementById("r-dry");
+  d.replaceChildren(...(dry.length ? dry.map((r) =>
+    el("li", "", hhmm(r.time) + r.text + "  (heard from " + r.heard_from + ")"))
+    : [el("li", "", "Nothing yet.")]));
+}
+
+async function openReport(ev) {
+  reporting = ev;
+  map.closePopup();
+  await refreshReport(ev.key);
+  if (!reportStatus.can_send) return;
+  const sel = document.getElementById("r-group");
+  sel.replaceChildren(...reportStatus.groups.map((g) => {
+    const o = el("option", "", g);
+    o.value = g;
+    return o;
+  }));
+  document.getElementById("r-text").value = reportStatus.suggest || js8(ev.title);
+  document.getElementById("r-flash").checked = false;
+  document.getElementById("r-emergency").checked = reportStatus.emergency;
+  document.getElementById("r-error").hidden = true;
+  fillRecent();
+  preview();
+  document.getElementById("report").showModal();
+}
+
+function reportError(msg) {
+  const e = document.getElementById("r-error");
+  e.textContent = msg;
+  e.hidden = false;
+}
+
+async function sendReport() {
+  const btn = document.getElementById("r-send");
+  btn.disabled = true;
+  try {
+    const ans = await reportApi("api/report", {
+      key: reporting ? reporting.key : "",
+      group: document.getElementById("r-group").value,
+      text: document.getElementById("r-text").value,
+      flash: document.getElementById("r-flash").checked,
+    });
+    if (ans.error) return reportError(ans.error);
+    document.getElementById("report").close();
+    await refreshReport();
+  } catch (e) {
+    reportError("Could not reach SITREP: " + e.message);
+  } finally {
+    preview();
+  }
+}
+
+async function toggleEmergency(box) {
+  if (box.checked && !confirm(
+    "Emergency operation lifts SITREP's limits (one report per event, the severity floor, " +
+    "and the hourly cap) for a set time, on every display. Reports are still sent by hand. " +
+    "Use it when the immediate safety of life or property is at stake. Turn it on?")) {
+    box.checked = false;
+    return;
+  }
+  const ans = await reportApi("api/emergency", { on: box.checked });
+  if (ans.error) {
+    box.checked = !box.checked;
+    return reportError(ans.error);
+  }
+  reportStatus = Object.assign(reportStatus, ans);
+  preview();
+}
+
+function wireReport() {
+  document.getElementById("r-group").addEventListener("change", preview);
+  document.getElementById("r-text").addEventListener("input", preview);
+  document.getElementById("r-flash").addEventListener("change", preview);
+  document.getElementById("r-send").addEventListener("click", sendReport);
+  document.getElementById("r-cancel").addEventListener("click",
+    () => document.getElementById("report").close());
+  document.getElementById("r-emergency").addEventListener("change",
+    (e) => toggleEmergency(e.target));
+}
+
+// --- suggestions: one at a time, now and then, each dismissable ---
+
+const HINT_EVERY_MS = 20 * 60 * 1000;
+const HINT_SHOW_MS = 2 * 60 * 1000;
+let hintAt = Date.now() + 60 * 1000;     // the first one a minute after the page opens
+let hintShown = null;
+
+function hintGone(id) {
+  try {
+    const until = Number(localStorage.getItem("sitrep-hint-" + id) || 0);
+    return until > Date.now();
+  } catch (e) {
+    return false;
+  }
+}
+
+function hintDismiss(days) {
+  if (!hintShown) return;
+  try {
+    localStorage.setItem("sitrep-hint-" + hintShown.id, String(Date.now() + days * 86400000));
+  } catch (e) { /* private window: it comes back next time */ }
+  document.getElementById("hint").hidden = true;
+  hintShown = null;
+}
+
+function hintTick() {
+  const card = document.getElementById("hint");
+  const now = Date.now();
+  if (hintShown && now > hintShown.until) {
+    card.hidden = true;
+    hintShown = null;
+  }
+  if (hintShown || now < hintAt) return;
+  const list = (picture.awareness.hints || []).filter((h) => !hintGone(h.id));
+  hintAt = now + HINT_EVERY_MS;
+  if (!list.length) return;
+  const h = list[Math.floor(now / HINT_EVERY_MS) % list.length];
+  hintShown = { id: h.id, until: now + HINT_SHOW_MS, field: h.field };
+  document.getElementById("hint-text").textContent = h.text;
+  document.getElementById("hint-why").textContent = h.why;
+  document.getElementById("hint-set").hidden = !(h.field && setup.can_edit);
+  card.hidden = false;
+}
+
+// --- incidents entered by hand ---
+
+let incidentInfo = { can_enter: false, types: [], items: [] };
+let editing = null;             // the incident id being edited, or null for a new one
+let pickMarker = null;
+
+async function refreshIncidents() {
+  try {
+    incidentInfo = await (await fetch("api/incidents", { cache: "no-store" })).json();
+  } catch (e) {
+    incidentInfo = { can_enter: false, types: [], items: [] };
+  }
+  document.getElementById("add-incident").hidden = !incidentInfo.can_enter;
+}
+
+function localInput(t) {
+  const d = new Date(t * 1000);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+function setPick(lat, lon) {
+  if (pickMarker) pickMarker.remove();
+  pickMarker = L.circleMarker([lat, lon], { radius: 9, color: "#fff", weight: 3, fillOpacity: 0 })
+    .addTo(map);
+}
+
+async function openIncident(id) {
+  await refreshIncidents();
+  if (!incidentInfo.can_enter) return;
+  if (document.getElementById("setup").open) closeSetup();
+  map.closePopup();
+  editing = id || null;
+  const it = incidentInfo.items.find((i) => i.id === id) || {};
+  const sel = document.getElementById("i-type");
+  sel.replaceChildren(...incidentInfo.types.map((t) => { const o = el("option", "", t); o.value = t; return o; }));
+  sel.value = it.type || incidentInfo.types[0];
+  document.getElementById("i-head").textContent = id ? "Edit incident" : "New incident";
+  document.getElementById("i-what").value = it.what || "";
+  const how = it.how || "witnessed";
+  for (const r of document.querySelectorAll('input[name="i-how"]')) r.checked = r.value === how;
+  document.getElementById("i-from").value = it.from || "";
+  document.getElementById("i-from").disabled = how !== "received";
+  document.getElementById("i-where").value = it.lat != null ? it.lat + ", " + it.lon : "";
+  document.getElementById("i-place").value = it.place || "";
+  document.getElementById("i-sev").value = String(it.severity != null ? it.severity : 2);
+  document.getElementById("i-seen").value = localInput(it.seen || picture.time);
+  document.getElementById("i-close").hidden = !id;
+  document.getElementById("i-error").hidden = true;
+  if (it.lat != null) setPick(it.lat, it.lon);
+  document.body.classList.add("picking");
+  document.getElementById("incident").show();     // not modal: the map stays clickable
+}
+
+function closeIncident() {
+  document.getElementById("incident").close();
+  document.body.classList.remove("picking");
+  if (pickMarker) pickMarker.remove();
+  pickMarker = null;
+}
+
+async function incidentPost(body) {
+  const r = await fetch("api/incidents" + (editing ? "/" + editing : ""), {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const ans = await r.json();
+  if (ans.error) {
+    const e = document.getElementById("i-error");
+    e.textContent = ans.error;
+    e.hidden = false;
+    return false;
+  }
+  closeIncident();
+  await refreshIncidents();
+  await poll();
+  return true;
+}
+
+function saveIncident() {
+  const how = document.querySelector('input[name="i-how"]:checked').value;
+  const seen = document.getElementById("i-seen").value;
+  incidentPost({
+    type: document.getElementById("i-type").value,
+    what: document.getElementById("i-what").value,
+    how: how,
+    from: document.getElementById("i-from").value,
+    where: document.getElementById("i-where").value,
+    place: document.getElementById("i-place").value,
+    severity: Number(document.getElementById("i-sev").value),
+    seen: seen ? new Date(seen).getTime() / 1000 : null,
+  });
+}
+
+function wireIncidents() {
+  document.getElementById("add-incident").addEventListener("click", () => openIncident(null));
+  document.getElementById("i-save").addEventListener("click", saveIncident);
+  document.getElementById("i-cancel").addEventListener("click", closeIncident);
+  document.getElementById("i-close").addEventListener("click", () => {
+    if (confirm("Close this incident? It leaves the map, and stays in the unit's record.")) {
+      incidentPost({ status: "closed" });
+    }
+  });
+  for (const r of document.querySelectorAll('input[name="i-how"]')) {
+    r.addEventListener("change", () => {
+      document.getElementById("i-from").disabled = r.value !== "received" || !r.checked;
+    });
+  }
+  map.on("click", (e) => {
+    // The incident form or the settings dialog, whichever is open, takes
+    // the place clicked.
+    const inc = document.getElementById("incident").open;
+    if (!inc && !document.getElementById("setup").open) return;
+    const lat = e.latlng.lat.toFixed(5);
+    const lon = L.Util.wrapNum(e.latlng.lng, [-180, 180], true).toFixed(5);
+    document.getElementById(inc ? "i-where" : "s-where").value = lat + ", " + lon;
+    setPick(lat, lon);
+  });
+  document.getElementById("hint-later").addEventListener("click", () => hintDismiss(1));
+  document.getElementById("hint-done").addEventListener("click", () => hintDismiss(3650));
+  document.getElementById("hint-set").addEventListener("click", () => {
+    // Put away until the next one; once it is set, it is not suggested again.
+    const field = hintShown && hintShown.field;
+    document.getElementById("hint").hidden = true;
+    hintShown = null;
+    openSetup(field);
+  });
+}
+
+// --- settings: the dialog that writes sitrep.toml ---
+// Only displays in settings.allow_from see it. It sends only what was
+// changed; the server writes those lines of sitrep.toml and starts again.
+
+let setup = { can_edit: false };
+let setupFeeds = [];
+
+async function refreshSetup() {
+  try {
+    setup = await (await fetch("api/config", { cache: "no-store" })).json();
+  } catch (e) {
+    setup = { can_edit: false };
+  }
+  document.getElementById("open-setup").hidden = !setup.can_edit;
+}
+
+const SETUP_INPUTS = {
+  "station.where": ["s-where", "text"],
+  "station.name": ["s-name", "text"],
+  "display.units": ["s-units", "text"],
+  "display.ticker_min_severity": ["s-ticker", "int"],
+  "display.local_km": ["s-local", "int"],
+  "display.regional_km": ["s-regional", "int"],
+  "display.hints": ["s-hints", "bool"],
+  "sources.ghost.enabled": ["s-ghost-on", "bool"],
+  "sources.ghost.url": ["s-ghost-url", "text"],
+  "sources.op25.enabled": ["s-op25-on", "bool"],
+  "sources.op25.url": ["s-op25-url", "text"],
+};
+
+function setupInputs() {
+  const out = Object.assign({}, SETUP_INPUTS);
+  for (const p of setup.public || []) out["sources." + p.key + ".enabled"] = ["s-pub-" + p.key, "bool"];
+  return out;
+}
+
+function readInput(id, kind) {
+  const e = document.getElementById(id);
+  if (kind === "bool") return e.checked;
+  if (kind === "int") return e.value === "" ? null : Number(e.value);
+  return e.value.trim();
+}
+
+function writeInput(id, kind, v) {
+  const e = document.getElementById(id);
+  if (kind === "bool") e.checked = Boolean(v);
+  else e.value = v === null || v === undefined ? "" : String(v);
+}
+
+function setupMessage(id, text) {
+  for (const k of ["s-error", "s-status"]) document.getElementById(k).hidden = true;
+  if (!text) return;
+  const e = document.getElementById(id);
+  e.textContent = text;
+  e.hidden = false;
+}
+
+function drawSetupFeeds() {
+  const ol = document.getElementById("s-feed-list");
+  ol.replaceChildren(...setupFeeds.map((f) => {
+    const li = el("li", f.gone ? "gone" : f.isNew ? "added" : "");
+    const on = el("input");
+    on.type = "checkbox";
+    on.checked = f.enabled;
+    on.disabled = Boolean(f.gone || f.isNew);
+    on.title = "On: fetched. Off: kept in the file, not fetched.";
+    on.addEventListener("change", () => { f.enabled = on.checked; });
+    const what = el("div", "what");
+    what.append(el("div", "", (f.label || f.name) + " · " + f.tier), el("div", "url", f.url));
+    const b = el("button", "", f.gone ? "Keep" : "Remove");
+    b.type = "button";
+    b.addEventListener("click", () => {
+      if (f.isNew) setupFeeds.splice(setupFeeds.indexOf(f), 1);
+      else f.gone = !f.gone;
+      drawSetupFeeds();
+    });
+    li.append(on, what, b);
+    return li;
+  }));
+  if (!setupFeeds.length) ol.append(el("li", "hint", "None yet."));
+}
+
+function addSetupFeed() {
+  const label = document.getElementById("s-feed-label").value.trim();
+  const url = document.getElementById("s-feed-url").value.trim();
+  if (!label || !url) {
+    setupMessage("s-error", "A feed needs a label and an address.");
+    return;
+  }
+  setupFeeds.push({ label: label, url: url, tier: document.getElementById("s-feed-tier").value,
+                    enabled: true, isNew: true });
+  document.getElementById("s-feed-label").value = "";
+  document.getElementById("s-feed-url").value = "";
+  setupMessage();
+  drawSetupFeeds();
+}
+
+async function openSetup(field) {
+  await refreshSetup();
+  if (!setup.can_edit) return;
+  if (document.getElementById("incident").open) closeIncident();
+  map.closePopup();
+  document.getElementById("s-file").textContent = setup.file;
+  const box = document.getElementById("s-public-list");
+  box.className = "pub";
+  box.replaceChildren(...setup.public.map((p) => {
+    const l = el("label", "check");
+    const c = el("input");
+    c.type = "checkbox";
+    c.id = "s-pub-" + p.key;
+    l.append(c, " " + p.label);
+    return l;
+  }));
+  for (const [f, [id, kind]] of Object.entries(setupInputs())) writeInput(id, kind, setup.values[f]);
+  setupFeeds = setup.feeds.map((f, i) => Object.assign({}, f, { index: i, was: f.enabled }));
+  drawSetupFeeds();
+  document.getElementById("s-feed-label").value = "";
+  document.getElementById("s-feed-url").value = "";
+  setupMessage();
+  const save = document.getElementById("s-save");
+  save.disabled = false;
+  save.textContent = setup.restart ? "Save and restart" : "Save";
+  if (picture && picture.station) setPick(picture.station.lat, picture.station.lon);
+  document.body.classList.add("picking");
+  document.getElementById("setup").show();     // not modal: the map stays clickable
+  const part = field && document.getElementById("s-" + field);
+  if (part) {
+    part.scrollIntoView({ block: "start" });
+    const first = part.querySelector("input");
+    if (first) first.focus();
+  }
+}
+
+function closeSetup() {
+  document.getElementById("setup").close();
+  document.body.classList.remove("picking");
+  if (pickMarker) pickMarker.remove();
+  pickMarker = null;
+}
+
+async function saveSetup() {
+  const set = {};
+  for (const [f, [id, kind]] of Object.entries(setupInputs())) {
+    const v = readInput(id, kind);
+    const was = setup.values[f];
+    if (kind === "text" ? v !== String(was === null || was === undefined ? "" : was) : v !== was) {
+      set[f] = v;
+    }
+  }
+  const feeds = [];
+  for (const f of setupFeeds) {
+    if (f.isNew) feeds.push({ op: "add", label: f.label, url: f.url, tier: f.tier });
+    else if (f.gone) feeds.push({ op: "remove", index: f.index, name: f.name });
+    else if (f.enabled !== f.was) feeds.push({ op: "enabled", index: f.index, name: f.name, value: f.enabled });
+  }
+  if (!Object.keys(set).length && !feeds.length) {
+    closeSetup();
+    return;
+  }
+  const save = document.getElementById("s-save");
+  save.disabled = true;
+  let ans;
+  try {
+    const r = await fetch("api/config", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ set: set, feeds: feeds }),
+    });
+    ans = await r.json();
+  } catch (e) {
+    ans = { error: "No answer from SITREP; nothing is known to be saved." };
+  }
+  if (ans.error) {
+    setupMessage("s-error", ans.error);
+    save.disabled = false;
+    return;
+  }
+  if (!ans.changed.length) {
+    closeSetup();
+    return;
+  }
+  if (!ans.restarting) {
+    setupMessage("s-status", "Saved. It takes effect when SITREP next starts.");
+    return;
+  }
+  setupMessage("s-status", "Saved. SITREP is starting again with the new settings; this page will reload.");
+  // poll() reloads the page once it hears from the new server.
+}
+
+function wireSetup() {
+  document.getElementById("open-setup").addEventListener("click", () => openSetup(null));
+  document.getElementById("s-cancel").addEventListener("click", closeSetup);
+  document.getElementById("s-save").addEventListener("click", saveSetup);
+  document.getElementById("s-feed-add").addEventListener("click", addSetupFeed);
+}
+
+// --- polling ---
+
+async function poll() {
+  try {
+    const r = await fetch("api/events", { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    picture = await r.json();
+    if (settings && picture.started !== settings.started) {
+      location.reload();        // SITREP started again, perhaps with new settings
+      return;
+    }
+    lastOk = Date.now();
+    document.getElementById("stale").hidden = true;
+    document.getElementById("emergency").hidden = !picture.emergency;
+    const first = !stationMarker && picture.station;
+    if (first || (!picture.station && stationMarker)) {
+      drawStation();
+      if (first) map.setView([picture.station.lat, picture.station.lon], 4);
+    }
+    bar();
+    morph();
+    clocks();
+    drawMarkers();
+    drawList();
+    drawCrawl();
+  } catch (e) {
+    const s = document.getElementById("stale");
+    const mins = lastOk ? Math.round((Date.now() - lastOk) / 60000) : null;
+    s.textContent = "Lost the SITREP server" +
+      (mins !== null ? ": this picture is " + (mins < 1 ? "under a minute" : mins + " min") + " old." : ".");
+    s.hidden = false;
+  }
+}
+
+async function start() {
+  const r = await fetch("api/settings", { cache: "no-store" });
+  settings = await r.json();
+  L.tileLayer(settings.tile_url, {
+    attribution: settings.tile_attribution, maxZoom: settings.tile_max_zoom,
+  }).addTo(map);
+  if (settings.demo) document.getElementById("brand").textContent = "SITREP · DEMO";
+  document.getElementById("station").textContent = settings.station_name;
+  document.getElementById("rxonly").hidden = !settings.receive_only;
+  const params = new URLSearchParams(location.search);
+  if (["local", "regional", "global"].includes(params.get("tier"))) tier = params.get("tier");
+  if (params.get("theme") === "light") document.documentElement.dataset.theme = "light";
+  for (const b of document.querySelectorAll("#tiers button")) {
+    b.addEventListener("click", () => {
+      tier = b.dataset.tier;
+      drawMarkers();
+      drawList();
+    });
+  }
+  wireReport();
+  wireIncidents();
+  wireSetup();
+  await refreshReport();
+  await refreshIncidents();
+  await refreshSetup();
+  await poll();
+  setInterval(poll, POLL_MS);
+  setInterval(() => { if (!document.getElementById("report").open) refreshReport(); }, 30000);
+  setInterval(clocks, 15000);
+}
+
+start().catch((e) => {
+  const s = document.getElementById("stale");
+  s.textContent = "Cannot reach the SITREP server.";
+  s.hidden = false;
+  setTimeout(() => location.reload(), 15000);
+});

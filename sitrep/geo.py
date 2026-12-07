@@ -1,0 +1,152 @@
+"""Distance and bearing on the earth, and the county table that places NWS
+alerts that arrive without a polygon."""
+
+import csv
+import math
+from pathlib import Path
+
+EARTH_RADIUS_KM = 6371.0088
+KM_PER_MI = 1.609344
+COUNTIES = Path(__file__).resolve().parent / "data" / "counties.csv"
+
+
+def distance_km(lat1, lon1, lat2, lon2):
+    """Great-circle distance between two points, in kilometers."""
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = p2 - p1
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * EARTH_RADIUS_KM * math.asin(min(1.0, math.sqrt(a)))
+
+
+def bearing_deg(lat1, lon1, lat2, lon2):
+    """Initial bearing from the first point to the second, 0-360 degrees true."""
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dl = math.radians(lon2 - lon1)
+    y = math.sin(dl) * math.cos(p2)
+    x = math.cos(p1) * math.sin(p2) - math.sin(p1) * math.cos(p2) * math.cos(dl)
+    return (math.degrees(math.atan2(y, x)) + 360.0) % 360.0
+
+
+COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
+           "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
+
+
+def compass(bearing):
+    return COMPASS[int((bearing + 11.25) // 22.5) % 16]
+
+
+def valid_position(lat, lon):
+    """True for a usable latitude and longitude. 0,0 is what a feed sends
+    when it has no position, so it is refused."""
+    if lat is None or lon is None:
+        return False
+    try:
+        lat, lon = float(lat), float(lon)
+    except (TypeError, ValueError):
+        return False
+    if math.isnan(lat) or math.isnan(lon):
+        return False
+    if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
+        return False
+    return not (lat == 0.0 and lon == 0.0)
+
+
+def ring_centroid(ring):
+    """The mean of a polygon ring's vertices, as (lat, lon). Good enough to
+    put a marker inside a warning box; not a true area centroid."""
+    pts = [p for p in ring if len(p) >= 2]
+    if pts and pts[0] == pts[-1] and len(pts) > 1:
+        pts = pts[:-1]
+    if not pts:
+        return None
+    lon = sum(p[0] for p in pts) / len(pts)
+    lat = sum(p[1] for p in pts) / len(pts)
+    return (lat, lon)
+
+
+def geometry_points(geom):
+    """The points a GeoJSON geometry gives SITREP: a Point as itself, a
+    Polygon or MultiPolygon as the centroid of each outer ring."""
+    if not geom:
+        return []
+    kind = geom.get("type")
+    coords = geom.get("coordinates")
+    try:
+        if kind == "Point":
+            return [(float(coords[1]), float(coords[0]))]
+        if kind == "Polygon":
+            c = ring_centroid(coords[0])
+            return [c] if c else []
+        if kind == "MultiPolygon":
+            return [c for c in (ring_centroid(p[0]) for p in coords) if c]
+        if kind == "GeometryCollection":
+            out = []
+            for g in geom.get("geometries") or []:
+                out.extend(geometry_points(g))
+            return out
+    except (TypeError, IndexError, ValueError):
+        return []
+    return []
+
+
+_counties = None
+
+
+def counties():
+    """County internal points keyed by five-digit FIPS code, loaded once."""
+    global _counties
+    if _counties is None:
+        table = {}
+        with COUNTIES.open(encoding="utf-8", newline="") as f:
+            for r in csv.DictReader(f):
+                table[r["fips"]] = (float(r["lat"]), float(r["lon"]), r["name"], r["state"])
+        _counties = table
+    return _counties
+
+
+def same_points(same_codes):
+    """Points for a list of SAME codes (six digits: a subdivision digit,
+    then the county's FIPS). Codes the table does not hold, such as marine
+    zones, are skipped."""
+    table = counties()
+    out = []
+    for code in same_codes or []:
+        code = str(code)
+        if len(code) == 6:
+            hit = table.get(code[1:])
+            if hit:
+                out.append((hit[0], hit[1]))
+    return out
+
+
+def maidenhead(grid):
+    """The center of a Maidenhead locator (2, 4, 6 or 8 characters) as
+    (lat, lon), or None when it is not one."""
+    g = (grid or "").strip()
+    if len(g) not in (2, 4, 6, 8):
+        return None
+    g = g[:2].upper() + g[2:4] + g[4:6].lower() + g[6:8]
+    try:
+        if not ("A" <= g[0] <= "R" and "A" <= g[1] <= "R"):
+            return None
+        lon, lat = (ord(g[0]) - 65) * 20.0 - 180.0, (ord(g[1]) - 65) * 10.0 - 90.0
+        w, h = 20.0, 10.0
+        if len(g) >= 4:
+            if not (g[2].isdigit() and g[3].isdigit()):
+                return None
+            w, h = 2.0, 1.0
+            lon, lat = lon + int(g[2]) * w, lat + int(g[3]) * h
+        if len(g) >= 6:
+            if not ("a" <= g[4] <= "x" and "a" <= g[5] <= "x"):
+                return None
+            w, h = w / 24, h / 24
+            lon, lat = lon + (ord(g[4]) - 97) * w, lat + (ord(g[5]) - 97) * h
+        if len(g) == 8:
+            if not (g[6].isdigit() and g[7].isdigit()):
+                return None
+            w, h = w / 10, h / 10
+            lon, lat = lon + int(g[6]) * w, lat + int(g[7]) * h
+    except (IndexError, ValueError):
+        return None
+    return (lat + h / 2, lon + w / 2)

@@ -1,0 +1,149 @@
+"""Each parser reads what its service really sends.
+
+The payloads are the trimmed copies under sitrep/data/demo/, saved from
+the live services on 2026-11-08, so a change in a parser is checked
+against real data and the test never touches the network. Hand-made
+records then prove the edges: a record a parser cannot use is skipped,
+never raised, because one bad record must not empty a whole feed.
+"""
+
+import json
+
+from _check import check, finish
+
+from sitrep import demo, geo, timeparse
+from sitrep.sources import eonet, nws, rss, swpc, usgs
+
+NOW = demo.SAVED_AT
+
+
+def load(name):
+    return (demo.DIR / name).read_bytes()
+
+
+# --- USGS ---
+q = usgs.parse(load("usgs.json"), NOW)
+check("USGS: every saved quake read", len(q), 25)
+check("USGS: every quake placed", all(len(e.points) == 1 for e in q), True)
+first = q[0]
+check("USGS: first title", first.title, "M 2.6 - 35 km N of Sutton-Alpine, Alaska")
+check("USGS: point is lat, lon", first.points[0], (62.088, -148.881))
+check("USGS: time in seconds", int(first.time), 1794107416)
+check("USGS: magnitude bands", [usgs.by_magnitude(m) for m in (None, 3.9, 4.0, 5.5, 6.1, 7.0)],
+      [0, 0, 1, 2, 3, 4])
+pager = json.dumps({"features": [{"id": "x", "properties": {"mag": 5.1, "time": 0, "alert": "red",
+                                                           "title": "t"},
+                                  "geometry": {"coordinates": [10, 20, 5]}},
+                                 {"id": "bad", "properties": {}, "geometry": None}]})
+got = usgs.parse(pager)
+check("USGS: PAGER red raises an M5.1 to extreme", [e.severity for e in got], [4])
+check("USGS: a broken record is skipped, not raised", len(got), 1)
+
+# --- NWS ---
+w = nws.parse(load("nws.json"), NOW)
+check("NWS: every saved alert read", len(w), 37)
+placed = [e for e in w if e.points]
+check("NWS: polygon and county alerts placed, marine zones not", len(placed), 33)
+keokuk = next(e for e in w if e.place == "Keokuk, IA")
+check("NWS: Flood Warning is severe", (keokuk.title, keokuk.severity), ("Flood Warning", 3))
+check("NWS: expiry read from ends", keokuk.expires, timeparse.iso("2026-11-08T23:25:00-06:00"))
+frost = next(e for e in w if e.title == "Frost Advisory")
+check("NWS: county alert placed at each county", len(frost.points) > 5, True)
+check("NWS: severity floor drops minor", any(e.severity < 2 for e in nws.parse(load("nws.json"), NOW,
+                                                                               min_severity=2)), False)
+marine = [e for e in nws.parse(load("nws.json"), NOW, unplaced_tier="regional") if not e.points]
+check("NWS: unplaced alerts take the given tier", {e.tier_hint for e in marine}, {"regional"})
+check("NWS: url names no area by default", nws.url(""),
+      "https://api.weather.gov/alerts/active?status=actual")
+check("NWS: url area is upper-cased and trimmed", nws.url(" mn, wi "),
+      "https://api.weather.gov/alerts/active?status=actual&area=MN%2CWI")
+cancel = json.dumps({"features": [{"properties": {"id": "c", "messageType": "Cancel",
+                                                  "sent": "2026-11-08T00:00:00Z"}}]})
+check("NWS: a cancellation is not shown", nws.parse(cancel), [])
+
+# --- SWPC ---
+kp = swpc.parse_kp(load("kp.json"), NOW)
+check("SWPC: one Kp event", len(kp), 1)
+check("SWPC: latest Kp 5 is G1", (kp[0].title, kp[0].severity), ("Kp 5: G1 geomagnetic storm", 1))
+old_shape = json.dumps([["time_tag", "Kp", "a_running", "station_count"],
+                        ["2026-11-08 00:00:00.000", "7.33", "80", "8"]])
+check("SWPC: the older header-row shape reads too", swpc.parse_kp(old_shape)[0].severity, 3)
+check("SWPC: G scale", [swpc.g_scale(k) for k in (None, 4.67, 5, 6.3, 9)], [0, 0, 1, 2, 5])
+alerts = swpc.parse_alerts(load("swpc_alerts.json"), NOW)
+check("SWPC: alerts from the last day only", len(alerts), 7)
+check("SWPC: G1 alert title", alerts[0].title, "G1 Alert: Geomagnetic K-index of 5")
+check("SWPC: not placed on the map", any(e.points for e in alerts + kp), False)
+
+# --- EONET ---
+eo = eonet.parse(load("eonet.json"), NOW)
+check("EONET: every saved event read", len(eo), 12)
+berg = next(e for e in eo if e.id == "EONET_2736")
+check("EONET: placed at the latest observation, dated by it",
+      berg.time > timeparse.iso("2026-01-01T00:00:00Z"), True)
+
+# --- GDACS and plain feeds ---
+g = rss.parse_gdacs(load("gdacs.xml"), NOW)
+check("GDACS: green wildfires held back by default", len(g), 15)
+check("GDACS: all of them with wildfires let in",
+      len(rss.parse_gdacs(load("gdacs.xml"), NOW, wildfire_min_level=1)), 18)
+check("GDACS: placed from geo:Point", g[0].points, [(7.3411, -36.9727)])
+check("GDACS: alert level is severity", {e.severity for e in g} <= {1, 3, 4}, True)
+
+ATOM = b"""<?xml version="1.0"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:georss="http://www.georss.org/georss">
+ <entry><title>Port of Duluth closes for ice</title>
+  <link rel="alternate" href="https://example.org/a"/><id>tag:a</id>
+  <updated>2026-11-07T12:00:00Z</updated><summary>&lt;p&gt;Shipping &amp;amp; rail&lt;/p&gt;</summary>
+  <georss:point>46.78 -92.10</georss:point></entry>
+ <entry><title></title><id>tag:empty</id></entry>
+</feed>"""
+a = rss.parse_feed(ATOM, NOW, name="logi", kind="logistics", tier="regional")
+check("Atom: untitled entry skipped", len(a), 1)
+check("Atom: georss point placed", a[0].points, [(46.78, -92.10)])
+check("Atom: link, kind and HTML stripped", (a[0].url, a[0].kind, a[0].summary),
+      ("https://example.org/a", "logistics", "Shipping & rail"))
+RSS = b"""<rss><channel><item><title>Wire story</title><link>https://example.org/b</link>
+ <pubDate>Sat, 07 Nov 2026 23:36:33 GMT</pubDate></item></channel></rss>"""
+r = rss.parse_feed(RSS, NOW, name="wire")
+check("RSS: no position, so the feed's tier", (r[0].points, r[0].tier_hint), ([], "global"))
+check("RSS: pubDate read", r[0].time, timeparse.rfc822("Sat, 07 Nov 2026 23:36:33 GMT"))
+
+# --- volcanoes ---
+from sitrep.events import Store  # noqa: E402
+from sitrep.sources import volcano  # noqa: E402
+
+v = volcano.parse_hans(load("volcano.json"), NOW)
+check("USGS volcanoes: both elevated volcanoes read", [e.title for e in v],
+      ["Great Sitkin Volcano: Watch / Orange", "Kilauea Volcano: Advisory / Yellow"])
+check("USGS volcanoes: WATCH/ORANGE moderate, ADVISORY/YELLOW minor", [e.severity for e in v], [2, 1])
+check("USGS volcanoes: placed", v[0].points, [(52.0765, -176.1109)])
+check("USGS volcanoes: the color raises the level",
+      [volcano.parse_hans(json.dumps([{"vnum": "1", "alert_level": a, "color_code": c,
+                                       "sent_date_cap": "2026-11-07T09:50:05-09:00",
+                                       "latitude": 1, "longitude": 1}]))[0].severity
+       for a, c in (("ADVISORY", "RED"), ("WARNING", "ORANGE"))], [3, 4])
+check("USGS volcanoes: a raised level is a new event",
+      v[0].id != v[0].id.replace("WATCH", "WARNING"), True)
+check("USGS volcanoes: NORMAL/GREEN is not shown",
+      volcano.parse_hans(json.dumps([{"vnum": "1", "alert_level": "NORMAL", "color_code": "GREEN",
+                                      "sent_date_cap": "2026-11-07T09:50:05-09:00",
+                                      "latitude": 1, "longitude": 1}])), [])
+g = volcano.parse_gvp(load("gvp.xml"), NOW)
+check("GVP: every saved report read, placed", (len(g), all(e.points for e in g)), (8, True))
+check("GVP: new eruptive activity is moderate", (g[0].title, g[0].severity),
+      ("Krakatau (Indonesia): New Eruptive Activity", 2))
+fresh = Store()
+fresh.replace("gvp", g, NOW)
+check("GVP: a report 23 days old is not shown as current", fresh.snapshot(NOW), [])
+check("GVP: and the source's count says none", fresh.count("gvp", NOW), 0)
+check("GVP: within eight days of its report it is",
+      len(fresh.snapshot(g[0].time + 7 * 86400)), 8)
+
+# --- geography ---
+check("county table loaded", len(geo.counties()), 3222)
+check("SAME code to county point", geo.same_points(["019111"]), [geo.counties()["19111"][:2]])
+check("a marine SAME code is skipped", geo.same_points(["073530"]), [])
+check("0,0 refused", geo.valid_position(0, 0), False)
+check("compass", [geo.compass(b) for b in (0, 44, 180, 350)], ["N", "NE", "S", "N"])
+
+finish()

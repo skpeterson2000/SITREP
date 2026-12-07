@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>SITREP</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="bar">
+  <span id="brand">SITREP</span>
+  <span id="station"></span>
+  <span id="clocks"><span id="utc"></span><span id="localtime"></span></span>
+  <span id="kp" hidden></span>
+  <span id="rxonly" hidden title="This unit never transmits">RX ONLY</span>
+  <span id="webonly" hidden title="No radio source is working: public web feeds only">WEB ONLY</span>
+  <button type="button" id="add-incident" hidden>+ Incident</button>
+  <button type="button" id="open-setup" hidden>Settings</button>
+  <span id="sources"></span>
+</header>
+<div id="stale" hidden></div>
+<div id="emergency" hidden>EMERGENCY OPERATION: SITREP's reporting limits are lifted. Every report is still sent by hand.</div>
+<main>
+  <div id="map"></div>
+  <aside id="panel">
+    <nav id="tiers" role="tablist">
+      <button type="button" data-tier="all" class="on">All <b></b></button>
+      <button type="button" data-tier="local">Local <b></b></button>
+      <button type="button" data-tier="regional">Regional <b></b></button>
+      <button type="button" data-tier="global">Global <b></b></button>
+      <button type="button" data-tier="radio" hidden>Radio <b></b></button>
+    </nav>
+    <p id="radio-note" hidden></p>
+    <ol id="list"></ol>
+    <p id="empty" hidden>Nothing in this tier right now.</p>
+  </aside>
+</main>
+<aside id="hint" hidden>
+  <p id="hint-text"></p>
+  <p id="hint-why" class="why"></p>
+  <div class="row"><button type="button" id="hint-set" class="go" hidden>Set it here</button>
+    <button type="button" id="hint-later">Not now</button>
+    <button type="button" id="hint-done">Don't show this again</button></div>
+</aside>
+<dialog id="incident" class="side">
+  <form id="incident-form" method="dialog">
+    <h2 id="i-head">New incident</h2>
+    <label>Type <select id="i-type"></select></label>
+    <label>What happened <textarea id="i-what" rows="2"></textarea></label>
+    <div class="row how">
+      <label><input type="radio" name="i-how" value="witnessed" checked> Witnessed</label>
+      <label><input type="radio" name="i-how" value="received"> Received from</label>
+      <input id="i-from" placeholder="who, or by what means" disabled>
+    </div>
+    <label>Where <span class="hint">click the map, or type a grid square or lat, lon</span>
+      <input id="i-where" placeholder="EN31ap, or 41.6, -93.5"></label>
+    <label>Place name <input id="i-place" placeholder="optional: street, crossing, landmark"></label>
+    <div class="row">
+      <label>Severity <select id="i-sev">
+        <option value="0">info</option><option value="1">minor</option>
+        <option value="2" selected>moderate</option><option value="3">severe</option>
+        <option value="4">extreme</option></select></label>
+      <label>Seen at <input id="i-seen" type="datetime-local"></label>
+    </div>
+    <p id="i-error" class="error" hidden></p>
+    <div class="row">
+      <button type="button" id="i-close" class="quiet" hidden>Close incident</button>
+      <span class="grow"></span>
+      <button type="button" id="i-cancel">Cancel</button>
+      <button type="button" id="i-save" class="send">Save</button>
+    </div>
+    <p class="hint">Saving keeps it on this unit only. To pass it on, use Report on its marker.</p>
+  </form>
+</dialog>
+<dialog id="setup" class="side">
+  <form id="setup-form" method="dialog">
+    <h2>Settings</h2>
+    <p class="hint">Saved to <span id="s-file"></span>, which keeps its comments; the old one
+      stays beside it as .bak. Transmitting, and which displays may change things, are set in
+      that file by hand.</p>
+    <fieldset id="s-station"><legend>Station</legend>
+      <label>Position <span class="hint">click the map, or type a grid square or lat, lon</span>
+        <input id="s-where" placeholder="EN31ap, or 41.6, -93.5"></label>
+      <label>Name <input id="s-name" maxlength="40" placeholder="optional: a callsign or place"></label>
+    </fieldset>
+    <fieldset id="s-display"><legend>Display</legend>
+      <div class="row">
+        <label>Distances in <select id="s-units">
+          <option value="mi">miles</option><option value="km">kilometers</option></select></label>
+        <label>Ticker from <select id="s-ticker">
+          <option value="0">info</option><option value="1">minor</option>
+          <option value="2">moderate</option><option value="3">severe</option>
+          <option value="4">extreme</option></select></label>
+      </div>
+      <div class="row">
+        <label>Local within (km) <input id="s-local" type="number" min="1" max="20000"></label>
+        <label>Regional within (km) <input id="s-regional" type="number" min="1" max="20000"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="s-hints"> Now and then, one suggestion for hearing more</label>
+    </fieldset>
+    <fieldset id="s-public"><legend>Public feeds</legend><div id="s-public-list"></div></fieldset>
+    <fieldset id="s-ghost"><legend>GhostNet</legend>
+      <label class="check"><input type="checkbox" id="s-ghost-on"> Hear GhostNet through GHOST and JS8Call</label>
+      <label>GHOST's address <input id="s-ghost-url" placeholder="http://127.0.0.1:5200"></label>
+    </fieldset>
+    <fieldset id="s-op25"><legend>P25</legend>
+      <label class="check"><input type="checkbox" id="s-op25-on"> Show P25 activity from OP25</label>
+      <label>OP25's web terminal <input id="s-op25-url" placeholder="http://127.0.0.1:8080"></label>
+    </fieldset>
+    <fieldset id="s-feeds"><legend>Your feeds</legend>
+      <ol id="s-feed-list"></ol>
+      <label>Label <input id="s-feed-label" maxlength="40" placeholder="e.g. County EM"></label>
+      <label>RSS or Atom address <input id="s-feed-url" placeholder="https://"></label>
+      <div class="row">
+        <label>Tier <select id="s-feed-tier"><option value="local">Local</option>
+          <option value="regional">Regional</option><option value="global">Global</option></select></label>
+        <span class="grow"></span>
+        <button type="button" id="s-feed-add">Add feed</button>
+      </div>
+      <p class="hint">Each feed is fetched from this station every 15 minutes. Nothing about the
+        station goes with it.</p>
+    </fieldset>
+    <p id="s-error" class="error" hidden></p>
+    <p id="s-status" class="hint" hidden></p>
+    <div class="row">
+      <span class="grow"></span>
+      <button type="button" id="s-cancel">Cancel</button>
+      <button type="button" id="s-save" class="send">Save and restart</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="report">
+  <form method="dialog" id="report-form">
+    <h2>Report on GhostNet</h2>
+    <p class="hint">Read it as it will go out. Nothing is sent until you press Send.
+      JS8Call adds your callsign.</p>
+    <label>Group <select id="r-group"></select></label>
+    <label class="flash" hidden><input type="checkbox" id="r-flash">
+      This is FLASH traffic: every station hearing it relays it at once</label>
+    <label>Message <textarea id="r-text" rows="3" spellcheck="false"></textarea></label>
+    <p id="r-preview" class="preview"></p>
+    <p id="r-limits" class="hint"></p>
+    <p id="r-error" class="error" hidden></p>
+    <div class="row">
+      <label class="emerg"><input type="checkbox" id="r-emergency"> Emergency operation</label>
+      <span class="grow"></span>
+      <button type="button" id="r-cancel">Cancel</button>
+      <button type="button" id="r-send" class="send">Send</button>
+    </div>
+    <label class="relay" title="Not built. It watches GhostNet and lists below what it would have relayed; it cannot send.">
+      <input type="checkbox" id="r-relay" disabled> Arm FLASH relay <span class="hint">(not built: watching only)</span></label>
+    <details><summary>Sent recently</summary><ol id="r-recent"></ol></details>
+    <details><summary>FLASH relay dry run: what it would have sent</summary><ol id="r-dry"></ol></details>
+  </form>
+</dialog>
+<footer id="ticker" aria-label="Newest events"><div id="crawl"></div></footer>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,214 +1,309 @@
-"""The phone page: the latest SITREP over HTTP, plus a collector thread.
+"""The web side: the page, its files, and the picture as JSON.
 
-Standard library only (http.server), so a Pi Zero carries no web framework.
-On the Pi's own hotspot a phone opens http://<pi>:8080/ and reads the last
-SITREP whether or not the Pi has had internet since; the page always says
-how old it is.
-
-  GET  /            the Brief
-  GET  /full        the Full report
-  GET  /flash       the latest FLASH SITREP
-  GET  /report/N    any SITREP by number
-  GET  /sitrep.json the record
-  GET  /api/alert   {"latest": newest FLASH number}, for the page's alert tone
-  GET  /api/health  "ok"
-  POST /refresh     collect and issue a new SITREP in the background
-
-A third thread runs the measured sentinels every few minutes and sends any
-push notifications that were waiting for a network.
+Standard library only. The page polls /api/events every few seconds;
+polling recovers by itself when a display's Wi-Fi drops and returns.
 """
 
 import json
-import socket
+import logging
+import mimetypes
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
-from . import alert, config, pipeline, render, sentinels, store
-from .logs import log
+from . import __version__, awareness, incidents, report, settings
 
-_notice = {"text": None}
+log = logging.getLogger("sitrep.server")
+
+STATIC = Path(__file__).resolve().parent / "static"
+
+# How long closing waits for requests already being answered. Longer than
+# a report's post to GHOST (10 s in report.py), so a report that went out
+# is always written to the report log before SITREP exits or restarts.
+DRAIN_SECONDS = 15.0
 
 
-def _set_notice(text):
-    _notice["text"] = text
+class SitrepServer(ThreadingHTTPServer):
+    # Handler threads are daemons, so Python does not wait for them at
+    # exit; server_close() below waits instead, for a time.
+    daemon_threads = True
+    drain_seconds = DRAIN_SECONDS
+
+    def __init__(self, address, store, sources, cfg, clock=None, demo=False, reporter=None,
+                 relay=None, incidents=None, editor=None, restart=False):
+        super().__init__(address, Handler)
+        self._busy = threading.Condition()
+        self._in_flight = 0
+        # The Settings dialog: an Editor for sitrep.toml, or None (the demo).
+        # restart says whether sitrep.py will start SITREP again after a
+        # save; restart_requested tells it to.
+        self.editor = editor
+        self.edit_from = set(cfg.get("settings", {}).get("allow_from", ["127.0.0.1", "::1"]))
+        self.restart = restart
+        self.restart_requested = False
+        self.incidents = incidents
+        self.enter_from = set(cfg.get("incidents", {}).get("allow_from", ["127.0.0.1", "::1"]))
+        self.reporter = reporter
+        self.relay = relay
+        self.store = store
+        self.sources = sources
+        self.cfg = cfg
+        self.clock = clock or time.time
+        self.demo = demo
+        # When this server started, on the real clock: a page that sees it
+        # change knows SITREP started again and reloads for its settings.
+        self.started = time.time()
+
+    def picture(self):
+        now = self.clock()
+        st = self.store.station
+        statuses = [s.status(now) for s in self.sources]
+        return {
+            "time": now,
+            "station": None if st is None else {"lat": st[0], "lon": st[1]},
+            "events": self.store.snapshot(now),
+            "sources": statuses,
+            # Every display shows the emergency banner, not only the sender's.
+            "emergency": bool(self.reporter and self.reporter.emergency(now)),
+            "awareness": awareness.picture(self.cfg, statuses, st),
+            "started": self.started,
+        }
+
+    def process_request(self, request, client_address):
+        # Counted here, on the serving thread, before its thread starts, so
+        # once serve_forever() has returned no request can be missed.
+        with self._busy:
+            self._in_flight += 1
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._done()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._done()
+
+    def _done(self):
+        with self._busy:
+            self._in_flight -= 1
+            self._busy.notify_all()
+
+    def server_close(self):
+        """Stop listening, then wait for the requests already being
+        answered (an incident being saved, a report going to GHOST and into
+        its log) before SITREP exits or starts again. A client that stalls
+        is not waited on past drain_seconds; the log says so."""
+        super().server_close()
+        deadline = time.monotonic() + self.drain_seconds
+        with self._busy:
+            while self._in_flight:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    log.warning("closing with %d request(s) still running after %g s",
+                                self._in_flight, self.drain_seconds)
+                    return
+                self._busy.wait(left)
+
+    def request_restart(self):
+        """Stop serving so sitrep.py can start SITREP again. Called on its
+        own thread, a moment after the save was answered."""
+        self.restart_requested = True
+        self.shutdown()
+
+    def event(self, key):
+        for ev in self.store.snapshot(self.clock()):
+            if ev["key"] == key:
+                return ev
+        return None
+
+    def settings(self):
+        m, d = self.cfg["map"], self.cfg["display"]
+        return {
+            "version": __version__,
+            "started": self.started,
+            "demo": self.demo,
+            "station_name": self.cfg["station"].get("name") or "",
+            "receive_only": bool(self.reporter is None or self.reporter.receive_only),
+            "units": d["units"],
+            "local_km": d["local_km"],
+            "regional_km": d["regional_km"],
+            "ticker_min_severity": d["ticker_min_severity"],
+            "tile_url": m["tile_url"],
+            "tile_attribution": m["tile_attribution"],
+            "tile_max_zoom": m["tile_max_zoom"],
+        }
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "SITREP"
+    server_version = "SITREP/" + __version__
 
     def log_message(self, fmt, *args):
-        log.debug("http %s " + fmt, self.address_string(), *args)
-
-    def _send(self, code, body, ctype="text/html; charset=utf-8"):
-        data = body.encode("utf-8")
-        self.send_response(code)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(data)
+        log.debug("%s %s", self.address_string(), fmt % args)
 
     def do_GET(self):
+        path = self.path.split("?", 1)[0]
+        if path == "/api/events":
+            return self._json(self.server.picture())
+        if path == "/api/settings":
+            return self._json(self.server.settings())
+        if path == "/api/report":
+            out = self._reporter_status()
+            key = parse_qs(urlsplit(self.path).query).get("key", [""])[0]
+            ev = self.server.event(key) if key and out.get("can_send") else None
+            if ev is not None:
+                out["suggest"] = report.compose(ev, self.server.cfg["display"]["units"])
+            if self.server.relay is not None:
+                out["relay"] = self.server.relay.status()
+            return self._json(out)
+        if path == "/api/incidents":
+            inc = self.server.incidents
+            return self._json({"types": incidents.TYPES, "can_enter": self._can_enter(),
+                               "items": inc.listing() if inc is not None else []})
+        if path == "/api/config":
+            return self._config_get()
+        if path == "/":
+            path = "/index.html"
+        return self._static(path)
+
+    def _reporter_status(self):
+        r = self.server.reporter
+        if r is None:
+            return {"enabled": False, "can_send": False}
+        return r.status(self.client_address[0])
+
+    def _body(self):
+        """The JSON body of a POST from SITREP's own page, or None after
+        answering the refusal. A cross-site page cannot send a JSON body
+        without asking first, and SITREP never answers that asking; the
+        Origin check is the backstop. This keeps another site open in the
+        operator's browser from transmitting or entering incidents."""
+        origin = self.headers.get("Origin")
+        if origin is not None and origin != "http://" + (self.headers.get("Host") or ""):
+            self._json({"error": "refused: request from another site"}, 403)
+            return None
+        if "application/json" not in (self.headers.get("Content-Type") or ""):
+            self._json({"error": "send JSON"}, 415)
+            return None
         try:
-            path = self.path.split("?")[0]
-            if path == "/api/health":
-                return self._send(200, "ok", "text/plain")
-            if path == "/api/alert":
-                latest = store.last_report(flash=True)
-                return self._send(200, json.dumps({"latest": latest and latest["identification"]["report_number"]}),
-                                  "application/json")
-            if path.startswith("/report/"):
-                try:
-                    record = store.report(int(path.rsplit("/", 1)[1]))
-                except ValueError:
-                    record = None
-                if record is None:
-                    return self._send(404, "no such SITREP", "text/plain")
-            elif path == "/flash":
-                record = store.last_report(flash=True)
-                if record is None:
-                    return self._send(404, "no FLASH SITREP has been issued", "text/plain")
-            else:
-                record = store.last_report()
-            if path == "/sitrep.json":
-                return self._send(200 if record else 404, json.dumps(record), "application/json")
-            if path not in ("/", "/full", "/flash") and not path.startswith("/report/"):
-                return self._send(404, "not here", "text/plain")
-            notice = "A new SITREP is being prepared; reload in a minute." if pipeline.busy() else _notice["text"]
-            if record is None:
-                return self._send(200, _empty_page(notice))
-            page_alert = "page" in config.settings()["alert"]["channels"]
-            self._send(200, render.html_page(record, full=(path == "/full"), notice=notice,
-                                             collection=_collection(), flashes=store.recent_flashes(24),
-                                             page_alert=page_alert))
-        except Exception:  # noqa: BLE001 - one bad request must not take the server down
-            log.exception("error serving %s", self.path)
-            self._send(500, "SITREP could not render this page; the log has the details.", "text/plain")
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(min(n, 16384)) or b"{}")
+            if not isinstance(body, dict):
+                raise ValueError
+        except ValueError:
+            self._json({"error": "bad JSON"}, 400)
+            return None
+        return body
 
     def do_POST(self):
-        if self.path.split("?")[0] != "/refresh":
-            return self._send(404, "not here", "text/plain")
-        if not pipeline.busy():
-            threading.Thread(target=_refresh, daemon=True, name="refresh").start()
-        self.send_response(303)
-        self.send_header("Location", "/")
+        path = self.path.split("?", 1)[0]
+        if path == "/api/config":
+            return self._config_post()
+        if path == "/api/incidents" or path.startswith("/api/incidents/"):
+            return self._incident_post(path)
+        if path not in ("/api/report", "/api/emergency"):
+            return self.send_error(404)
+        r = self.server.reporter
+        if r is None or r.receive_only:
+            return self._json({"error": report.RX_ONLY}, 403)
+        if not r.enabled:
+            return self._json({"error": "reporting is off (report.enabled)"}, 403)
+        body = self._body()
+        if body is None:
+            return None
+        client = self.client_address[0]
+        try:
+            if path == "/api/emergency":
+                r.set_emergency(bool(body.get("on")), client)
+                return self._json(r.status(client))
+            event = None
+            if body.get("key"):
+                event = self.server.event(str(body["key"]))
+                if event is None:
+                    raise report.Refused("that event is no longer in the picture")
+            ans = r.send(client, body.get("group"), body.get("text"), event=event,
+                         flash_confirmed=body.get("flash") is True)
+            return self._json(ans)
+        except report.Refused as e:
+            return self._json({"error": str(e)}, 403 if "may not" in str(e) else 409)
+
+    def _can_enter(self):
+        inc = self.server.incidents
+        return inc is not None and self.client_address[0] in self.server.enter_from
+
+    def _incident_post(self, path):
+        if not self._can_enter():
+            return self._json({"error": "this display may not enter incidents;"
+                                        " incidents.allow_from names the ones that may"}, 403)
+        body = self._body()
+        if body is None:
+            return None
+        inc, client = self.server.incidents, self.client_address[0]
+        try:
+            if path == "/api/incidents":
+                return self._json(inc.add(body, client))
+            return self._json(inc.update(path.rsplit("/", 1)[1], body, client))
+        except incidents.Invalid as e:
+            return self._json({"error": str(e)}, 400)
+
+    def _can_edit(self):
+        return (self.server.editor is not None
+                and self.client_address[0] in self.server.edit_from)
+
+    def _config_get(self):
+        if self.server.editor is None:
+            return self._json({"can_edit": False, "why": "the demo does not change sitrep.toml"})
+        if not self._can_edit():
+            return self._json({"can_edit": False, "why": "settings.allow_from names the"
+                                                         " displays that may change settings"})
+        try:
+            view = self.server.editor.view()
+        except (ValueError, OSError) as e:
+            return self._json({"can_edit": False, "why": "cannot read the settings: %s" % e})
+        return self._json(dict(view, can_edit=True, restart=self.server.restart))
+
+    def _config_post(self):
+        if not self._can_edit():
+            return self._json({"error": "this display may not change settings;"
+                                        " settings.allow_from names the ones that may"}, 403)
+        body = self._body()
+        if body is None:
+            return None
+        try:
+            changed = self.server.editor.save(body, self.client_address[0])
+        except settings.Invalid as e:
+            return self._json({"error": str(e)}, 400)
+        except OSError as e:
+            log.error("cannot write the settings: %s", e)
+            return self._json({"error": "cannot write the settings: %s" % e}, 500)
+        restarting = bool(changed) and self.server.restart
+        if restarting:
+            # After this answer has gone, so the page hears that it saved.
+            threading.Timer(0.5, self.server.request_restart).start()
+        return self._json({"changed": changed, "restarting": restarting})
+
+    def _json(self, obj, code=200):
+        body = json.dumps(obj, separators=(",", ":")).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
+        self.wfile.write(body)
 
-
-def _collection():
-    lc = store.last_collection()
-    return {"last_ok": lc and lc["last_ok"], "failures": lc["failures"] if lc else []}
-
-
-def _refresh():
-    log.info("refresh requested from the page")
-    t0 = time.monotonic()
-    try:
-        pipeline.collect()
-        record, reason = pipeline.issue()
-        _set_notice(None if record else "No new SITREP: %s." % reason)
-        if record:
-            log.info("refresh done in %.0f s: SITREP %d", time.monotonic() - t0,
-                     record["identification"]["report_number"])
-    except Exception:  # noqa: BLE001 - a refresh failing leaves the last SITREP standing
-        log.exception("refresh failed after %.0f s", time.monotonic() - t0)
-        _set_notice("The refresh failed; the SITREP below is the last good one.")
-
-
-def _collector(every_min, issue_hours):
-    """Collect every `every_min` minutes; issue a SITREP every `issue_hours`.
-    Logs a failure once, not once per pass, until a pass succeeds again."""
-    failing = 0
-    last_issue = time.monotonic()
-    passes = 0
-    while True:
-        passes += 1
-        t0 = time.monotonic()
-        try:
-            pipeline.collect()
-            if issue_hours and time.monotonic() - last_issue >= issue_hours * 3600:
-                log.info("%.0f hours since the last scheduled SITREP; issuing", issue_hours)
-                pipeline.issue()
-                last_issue = time.monotonic()
-            if failing:
-                log.info("collector recovered after %d failed pass%s", failing, "" if failing == 1 else "es")
-            failing = 0
-        except Exception:  # noqa: BLE001 - the collector must outlive a bad pass
-            failing += 1
-            if failing == 1:
-                log.exception("collection pass %d failed; will keep trying every %d min", passes, every_min)
-            else:
-                log.debug("collection pass %d failed again (%d in a row)", passes, failing)
-        log.debug("collector pass %d took %.1f s; next in %d min", passes, time.monotonic() - t0, every_min)
-        time.sleep(every_min * 60)
-
-
-def _sentinel_loop():
-    """Poll the measured sentinels and flush waiting pushes, every few minutes.
-    A failing pass is logged once, then quietly retried until it recovers."""
-    failing = 0
-    while True:
-        minutes = 5.0
-        try:
-            minutes = float(config.settings()["sentinel"]["every_minutes"])
-            fired = sentinels.check()
-            sent = alert.flush()
-            if sent:
-                log.info("%d waiting push notification%s delivered", sent, "" if sent == 1 else "s")
-            if fired:
-                log.warning("%d sentinel event%s fired", len(fired), "" if len(fired) == 1 else "s")
-            if failing:
-                log.info("sentinel loop recovered after %d failed pass%s", failing, "" if failing == 1 else "es")
-            failing = 0
-        except Exception:  # noqa: BLE001 - the sentinel watch must outlive any one bad pass
-            failing += 1
-            if failing == 1:
-                log.exception("sentinel pass failed; retrying every %.0f min", minutes)
-            else:
-                log.debug("sentinel pass failed again (%d in a row)", failing)
-        time.sleep(max(1.0, minutes) * 60)
-
-
-def _empty_page(notice):
-    return ('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            '<title>SITREP</title><body style="font:17px system-ui;max-width:640px;margin:auto;padding:16px">'
-            '<h1>SITREP</h1><p>No SITREP has been issued yet.</p>%s'
-            '<form method="post" action="/refresh"><button>Prepare the first SITREP</button></form>'
-            % ("<p><i>%s</i></p>" % notice if notice else ""))
-
-
-def _addresses(host):
-    """Where a phone can reach this server, for the startup log line."""
-    if host not in ("0.0.0.0", ""):
-        return [host]
-    found = ["127.0.0.1"]
-    try:
-        # A UDP "connect" sends nothing; it only asks the OS which address
-        # would be used, which is the LAN or hotspot address a phone needs.
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.connect(("10.255.255.255", 1))
-            found.append(s.getsockname()[0])
-    except OSError as exc:
-        log.debug("could not work out the LAN address: %s", exc)
-    return found
-
-
-def serve(host, port, every_min=60, issue_hours=12):
-    """Run until interrupted. Returns a reason if the server could not start."""
-    try:
-        httpd = ThreadingHTTPServer((host, port), Handler)
-    except OSError as exc:
-        log.error("cannot serve on %s:%d: %s", host, port, exc)
-        return "port %d: %s" % (port, exc)
-    threading.Thread(target=_collector, args=(every_min, issue_hours), daemon=True, name="collector").start()
-    threading.Thread(target=_sentinel_loop, daemon=True, name="sentinels").start()
-    log.info("SITREP serving on port %d (collect every %d min, issue every %s h); open %s", port, every_min,
-             issue_hours or "-", ", ".join("http://%s:%d/" % (a, port) for a in _addresses(host)))
-    try:
-        httpd.serve_forever()
-    except KeyboardInterrupt:
-        log.info("stopping")
-    finally:
-        httpd.server_close()
-    return None
+    def _static(self, path):
+        target = (STATIC / path.lstrip("/")).resolve()
+        if not target.is_relative_to(STATIC) or not target.is_file():
+            self.send_error(404)
+            return
+        body = target.read_bytes()
+        ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)

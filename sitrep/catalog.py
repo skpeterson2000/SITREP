@@ -1,0 +1,80 @@
+"""Turning the settings into running sources: one place that knows every
+URL SITREP fetches, so DESIGN.md's list of what leaves a unit can be
+checked against it."""
+
+import functools
+import re
+
+from .sources import Source, eonet, ghost, nws, rss, swpc, usgs, volcano
+
+NWS_LEVEL = {"unknown": 0, "minor": 1, "moderate": 2, "severe": 3, "extreme": 4}
+GDACS_LEVEL = {"green": 1, "orange": 3, "red": 4}
+NAME = re.compile(r"^[a-z0-9_-]{1,32}$")
+BUILTIN = {"usgs", "nws", "swpc", "swpc_kp", "eonet", "gdacs", "ghost", "usgs_volcano", "gvp"}
+
+
+def build(cfg, store, getter=None, clock=None, watchers=None):
+    watchers = watchers or {}
+    s = cfg["sources"]
+    out = []
+
+    def add(name, label, url, parse, interval, headers=None):
+        out.append(Source(name, label, url, parse, interval, store,
+                          headers=headers, getter=getter, clock=clock,
+                          on_events=watchers.get(name)))
+
+    if s["usgs"]["enabled"]:
+        feed = s["usgs"]["feed"]
+        if feed not in {"%s_%s" % (m, p) for m in ("significant", "4.5", "2.5", "1.0", "all")
+                        for p in ("hour", "day", "week", "month")}:
+            raise ValueError("sources.usgs.feed %r is not a USGS summary feed" % feed)
+        add("usgs", "Quakes", usgs.FEED % feed, usgs.parse, s["usgs"]["interval"])
+    if s["nws"]["enabled"]:
+        n = s["nws"]
+        floor = NWS_LEVEL.get(str(n["min_severity"]).lower(), 1)
+        area = str(n.get("area") or "")
+        add("nws", "NWS", nws.url(area),
+            functools.partial(nws.parse, min_severity=floor,
+                              unplaced_tier="regional" if area.strip() else "global"),
+            n["interval"], headers=nws.HEADERS)
+    if s["swpc"]["enabled"]:
+        add("swpc_kp", "Kp", swpc.KP_URL, swpc.parse_kp, s["swpc"]["interval"])
+        add("swpc", "Space wx", swpc.ALERTS_URL, swpc.parse_alerts, s["swpc"]["interval"])
+    if s["eonet"]["enabled"]:
+        add("eonet", "EONET", eonet.URL % int(s["eonet"]["days"]), eonet.parse,
+            s["eonet"]["interval"])
+    if s["gdacs"]["enabled"]:
+        g = s["gdacs"]
+        add("gdacs", "GDACS", rss.GDACS_URL,
+            functools.partial(rss.parse_gdacs,
+                              min_level=GDACS_LEVEL.get(str(g["min_alert"]).lower(), 1),
+                              wildfire_min_level=GDACS_LEVEL.get(
+                                  str(g["wildfire_min_alert"]).lower(), 3)),
+            g["interval"])
+    if s["volcano"]["enabled"]:
+        add("usgs_volcano", "Volcanoes", volcano.HANS_URL, volcano.parse_hans,
+            s["volcano"]["interval"])
+    if s["gvp"]["enabled"]:
+        add("gvp", "GVP weekly", volcano.GVP_URL, volcano.parse_gvp, s["gvp"]["interval"])
+    if s["ghost"]["enabled"]:
+        base = str(s["ghost"]["url"])
+        if not base.startswith(("http://", "https://")):
+            raise ValueError("sources.ghost.url must start with http:// or https://")
+        add("ghost", "GhostNet", ghost.url(base), ghost.parse, s["ghost"]["interval"])
+    for f in cfg["feeds"]:
+        if not f["enabled"]:
+            continue
+        name = f["name"]
+        if not NAME.match(name) or name in BUILTIN:
+            raise ValueError("feed name %r: use lower-case letters, digits, - or _,"
+                             " and not a built-in source's name" % name)
+        if not str(f["url"]).startswith(("https://", "http://")):
+            raise ValueError("feed %r: url must start with https:// or http://" % name)
+        add(name, f["label"] or name, f["url"],
+            functools.partial(rss.parse_feed, name=name, kind=f["kind"], tier=f["tier"],
+                              severity=int(f["severity"])),
+            f["interval"])
+    names = [x.name for x in out]
+    if len(names) != len(set(names)):
+        raise ValueError("two sources share a name: %s" % names)
+    return out

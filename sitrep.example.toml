@@ -1,0 +1,151 @@
+# Copy to sitrep.toml and set your own values. Anything left out takes its
+# default (see sitrep/config.py). sitrep.toml is not tracked by git,
+# because it holds where your station is.
+
+[station]
+# Where "local" is, in decimal degrees. Never sent anywhere: distances
+# are worked out on this machine after the feeds arrive.
+# lat = 41.5868
+# lon = -93.6250
+# name = "KC9SP"
+
+# A receive-only unit never transmits: no Report button, no emergency
+# switch, and the bar says RX ONLY. On by default. Set it false only on a
+# station with a transmitter and a licensed operator (or an emergency).
+receive_only = true
+
+[display]
+units = "mi"              # "mi" or "km"
+local_km = 150            # within this is Local
+regional_km = 1000        # within this is Regional; beyond is Global
+max_age_hours = 24        # events with no end time drop off after this
+new_minutes = 10          # how long an arrival pulses and says "new"
+ticker_min_severity = 1   # 0 info, 1 minor, 2 moderate, 3 severe, 4 extreme
+hints = true              # now and then, one suggestion for hearing more; dismissable
+
+[sources.usgs]
+enabled = true
+feed = "2.5_day"          # significant / 4.5 / 2.5 / 1.0 / all, _hour/_day/_week/_month
+interval = 120
+
+[sources.nws]
+enabled = true
+area = ""                 # "" asks for the whole US and filters here; "MN,WI" asks for those states
+min_severity = "Minor"    # Minor, Moderate, Severe or Extreme
+interval = 180
+
+[sources.swpc]
+enabled = true
+interval = 300
+
+[sources.eonet]
+enabled = true
+days = 10
+interval = 1800
+
+[sources.gdacs]
+enabled = true
+min_alert = "green"            # green, orange or red
+wildfire_min_alert = "orange"  # GDACS lists hundreds of green wildfires
+interval = 900
+
+[sources.volcano]
+enabled = true            # USGS: every US volcano above normal
+interval = 900
+
+[sources.gvp]
+enabled = true            # Smithsonian/USGS weekly report, the world
+interval = 21600
+
+[sources.ghost]
+# GhostNet traffic heard by this station's own JS8Call, through GHOST
+# (github.com/skpeterson2000/GHOST). Needs GHOST and JS8Call running, with
+# JS8Call's TCP API on. GHOST listens on 127.0.0.1 only, so run it on the
+# same machine, or start it with --host 0.0.0.0 and point this at it.
+enabled = false
+url = "http://127.0.0.1:5200"
+interval = 60
+
+[sources.op25]
+# P25 activity from OP25's web terminal: busy talkgroups, emergency button
+# presses, and whether what it hears is encrypted. Metadata only, never
+# what was said. OP25's config must have terminal_type "http:<host>:8080";
+# 127.0.0.1 there means SITREP must run on the OP25 Pi, 0.0.0.0 lets this
+# unit reach it over the network.
+enabled = false
+url = "http://127.0.0.1:8080"
+interval = 3              # seconds between polls; a call is joined from these
+window_minutes = 30
+
+# Talkgroup names and details come from OP25 and TowerWitch when they are
+# there, so SITREP names a talkgroup as OP25's logs do: OP25's tags files
+# (found through the configs in its apps folder), then TowerWitch's
+# RadioReference import for description, agency and the encrypted flag.
+# A county named in TowerWitch's agency places the talkgroup on the map.
+# Either file is read again when it changes. "" leaves one out.
+[talkgroup_sources]
+op25_apps = "~/op25/op25/gr-op25_repeater/apps"
+towerwitch = "~/TowerWitch/data/talkgroups.json"
+system = ""               # one TowerWitch system id, e.g. "3508"; "" is all
+
+# Your own word on a talkgroup, over OP25 and TowerWitch: a label, and
+# where it serves. Without a place from here or TowerWitch, a talkgroup is
+# listed as Local with no marker.
+# [[talkgroups]]
+# tgid = 1001
+# label = "County Fire Dispatch"
+# area = "Crow Wing County"
+# lat = 46.36
+# lon = -94.20
+
+[incidents]
+# The displays that may enter incidents by hand. Entering sends nothing.
+allow_from = ["127.0.0.1", "::1"]
+
+[settings]
+# The displays whose Settings dialog may change this file: the station,
+# the display, the public feeds, GhostNet and P25, and [[feeds]]. It
+# changes only those lines, keeps every comment, leaves the old file as
+# sitrep.toml.bak, and SITREP starts again to take the change up. It never
+# reaches receive_only, [report], any allow_from or [server].
+allow_from = ["127.0.0.1", "::1"]
+
+# Any RSS or Atom feed: news, logistics, an agency's notices. Items with a
+# position go on the map; the rest take this tier. Every url here is a
+# fetch from your station; DESIGN.md says what goes out with one.
+#
+# [[feeds]]
+# name = "wire"                 # lower-case letters, digits, - or _
+# label = "Wire"
+# url = "https://example.org/world.rss"
+# kind = "news"                 # news, logistics, or your own word
+# tier = "global"
+# interval = 900
+#
+# [[feeds]]
+# name = "freight"
+# label = "Freight"
+# url = "https://example.org/supply-chain.rss"
+# kind = "logistics"
+# tier = "global"
+
+[report]
+# Reporting an event on GhostNet through GHOST (sources.ghost.url). Every
+# report is a person pressing Send; nothing is sent on its own. Needs
+# station.receive_only = false as well.
+enabled = false
+groups = ["@GHOSTNET"]          # add your region, e.g. "@GNUSAIA"; @GSTFLASH is always offered
+min_severity = 2                # 2 moderate and above
+max_per_hour = 4
+max_chars = 80                  # JS8 sends about 13 characters a frame
+allow_from = ["127.0.0.1", "::1"]   # displays that may transmit; add a LAN address with care
+emergency_minutes = 60          # the emergency switch turns itself off after this
+
+[map]
+# Online tiles for now; offline tiles are on the list.
+tile_url = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+
+[server]
+host = "0.0.0.0"
+port = 8095
+state_dir = ""                  # "" is state/ beside sitrep.py: the report log

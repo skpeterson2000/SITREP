@@ -1,0 +1,373 @@
+# SITREP design notes
+
+The reasoning behind the decisions. When this and the code disagree, the
+code is right and this file has a bug.
+
+## Shape
+
+A server using only the Python standard library, a TOML settings file,
+and a browser as the screen: the same shape as DarkStar and ELMER, so one
+Pi can run any of them and one set of habits covers all three. The page
+polls `/api/events` every five seconds, because polling recovers by itself
+when a display's Wi-Fi drops and returns.
+
+Each source is a URL, a parser and an interval, run on its own thread. A
+parser is a pure function from bytes to Events, so the tests feed it saved
+payloads. Each fetch returns that source's whole current set, so the store
+replaces a source's events wholesale on a good fetch and keeps the last
+good set on a bad one.
+
+## Tiers
+
+Local, Regional and Global are distances from the station (150 km and
+1,000 km by default), never a guess from the text. An event with several
+points is ranked by the one nearest the station: a warning covering twenty
+counties is Local if one of them is. An event with no position takes its
+source's tier: Global for space weather and wire news, whatever the
+operator set for a feed.
+
+## Severity
+
+One scale for every source, 0 to 4: info, minor, moderate, severe,
+extreme. Each source's own scale maps onto it:
+
+| Source | Mapping |
+|---|---|
+| USGS | M4 minor, M5 moderate, M6 severe, M7 extreme; PAGER yellow, orange or red raises it |
+| NWS | its own Minor, Moderate, Severe, Extreme |
+| SWPC | NOAA scale level 1 to 4; level 5 is shown as extreme |
+| GDACS | green minor, orange severe, red extreme |
+| EONET | storms, volcanoes, floods moderate; others minor |
+| USGS volcanoes | the higher of: ADVISORY or YELLOW minor, WATCH or ORANGE moderate, RED severe, WARNING extreme |
+| GVP weekly | new eruptive activity moderate, continuing activity minor |
+| RSS | the feed's configured severity, info by default |
+
+Color is never alone: every badge says the word too.
+
+## NWS placement
+
+Most NWS alerts (323 of 339 on 2026-11-07) arrive with no polygon, only
+SAME county codes. `sitrep/data/counties.csv` puts each county at its
+Census internal point; `tools/build_counties.py` builds it from the
+public-domain 2024 Gazetteer. It ships with the program and is never
+fetched. Marine zones are not in it, so marine alerts are listed but not
+placed; shipping the NWS marine-zone centroids is the next fix.
+
+## Volcanoes
+
+EONET and GDACS list volcanoes only when an eruption is big enough for
+them, and on 2026-11-08 neither held one while USGS had Great Sitkin at
+WATCH/ORANGE. So volcanoes have their own sources. USGS's list of
+elevated US volcanoes is the live one; an event's id carries its alert
+level and color, so a volcano raised a level is new again. The
+Smithsonian/USGS weekly report covers the world but is a weekly summary:
+each item is shown for eight days after its report, and when the report
+falls behind (its newest was 24 days old on 2026-11-08), SITREP shows none
+of it rather than old eruptions as current, and logs why. A source's chip
+counts only the events on screen, so it never claims what the page does
+not show.
+
+## Incidents entered by hand
+
+Some incidents are witnessed, or come by phone or at the door, and no feed
+will ever carry them. The + Incident form takes a type from a fixed list,
+what happened, where, when it was seen (now by default), a severity, and
+how it is known: witnessed, or received from someone, who must be named.
+Where is a click on the map (the form is not modal, so the map stays
+live), a grid square, or lat, lon; it may be left blank. An incident is
+ranked by distance like any event, or Local when unplaced.
+
+It stays on the map until closed, or until two weeks pass untouched.
+`state/incidents.json` keeps every incident, open or closed, and every
+change with what it was before. The file is written whole and swapped in,
+and one that cannot be read is moved aside with the time in its name and
+never overwritten. Only displays in `incidents.allow_from` may enter, and
+the same own-page checks as reporting apply. Entering sends nothing:
+passing an incident on is the Report dialog, which suggests the line and
+ends it WITNESSED or PER whoever it came from.
+
+## P25
+
+OP25's web terminal answers its own page's `update` request with a
+`channel_update`: per receiver, the talkgroup, its tag, the system, the
+transmitting radio's id, and the encrypted and emergency flags
+(`tk_p25.py`, `get_status`, the same in boatbod's OP25 and KC9SP's fork).
+SITREP asks for that every three seconds and joins what it sees into
+calls: a talkgroup silent eight seconds has ended its call. It never asks
+for the call log, which OP25 empties for whoever reads it, so OP25's own
+page would lose it.
+
+Talkgroup names come from the same places OP25 and TowerWitch keep them
+(`sitrep/talkgroups.py`), so a call reads the same in OP25's log,
+TowerWitch and SITREP. OP25's tags files, found through the
+`tgid_tags_file` in each config in OP25's apps folder and in `trunk.tsv`,
+give the names: OP25's live tag first, as its logs show it. TowerWitch's
+`data/talkgroups.json` (its RadioReference import, `talkgroup_store.py`)
+gives description, agency, category and RadioReference's encrypted flag;
+a talkgroup RadioReference lists twice keeps the first, with the second
+noted. Neither says where a talkgroup serves, so a county named in
+TowerWitch's agency or description ("Crow Wing County") places it at that
+county's internal point in the station's own state, marked "inferred from
+TowerWitch". `[[talkgroups]]` in sitrep.toml is the operator's word over
+both. Each file is read again when it changes (checked once a minute), a
+missing one is noted once in the log, and one that cannot be read keeps
+the last directory. On 2026-11-08 the KC9SP OP25 fork's `armer-tags.tsv`
+gave 5,156 talkgroups.
+
+What it shows: one line per busy talkgroup ("Fire Dispatch: 6 calls in 30
+min"), placed where the directory places it; a
+severe event for each P25 emergency flag, naming the units on the call;
+and the share of calls that were encrypted. When five or more calls in
+the window were all encrypted, the P25 chip turns to "encrypted", the
+Radio tab says so in words, and a suggestion names it.
+
+What it cannot show: what was said, where, or what kind of incident.
+That is in the audio. Reading it would mean transcribing speech, which is
+heavy for a Pi and a dependency SITREP does not have; it would need its
+own plan before any code.
+
+Passing P25 traffic on is the operator's own words. The Report dialog
+suggests nothing for a P25 event. 47 CFR 97.113(e) bars an amateur
+station from retransmitting signals from non-amateur stations, and
+47 USC 605 limits divulging radio communications not meant for the
+public. A report in the operator's own words about what they know is
+neither, but what is said is the operator's call.
+
+## What the display shows depends on what the unit hears
+
+`sitrep/awareness.py` reads the sources' states each poll. With no radio
+source working (GhostNet or P25), the unit is web-only: the bar says WEB
+ONLY. A Radio tab appears when a radio source is configured, with a line
+saying when one is down or hears only encrypted traffic. Now and then,
+one suggestion: a minute after the page opens and then every twenty
+minutes, shown for two minutes, one at a time, each with why it would
+help. "Not now" puts it away for a day and "Don't show this again" for
+good, per browser; `display.hints = false` turns them all off. On a
+display that may change settings, a suggestion the Settings dialog can act
+on (station, feeds, GhostNet, P25) also offers "Set it here", which opens
+the dialog at that part.
+Suggestions come only from what is missing (no station position, no local
+feed, no GhostNet, no P25, a source down, P25 all encrypted), so a unit
+with everything set up shows none. They are offers, not tasks.
+
+## Settings from the page
+
+Most of what a suggestion asks for (a station position, a local feed,
+GhostNet or P25 switched on) used to mean opening sitrep.toml in an
+editor, which is out of reach on a kiosk Pi. The Settings dialog
+(`sitrep/settings.py`, on the bar of a display in `settings.allow_from`,
+this machine by default) changes the station (a map click, grid square or
+lat, lon), the display, which public feeds are on, the GhostNet and P25
+links, and the operator's own `[[feeds]]`.
+
+It never reaches `station.receive_only`, `[report]`, any `allow_from` or
+`[server]`. Receive-only is a hard switch above everything that could
+transmit, and a page that could turn it off, or widen who may use the
+page, would undo it; those are hand edits in the file, as before. A field
+the server does not list is refused, whatever a request names.
+
+sitrep.toml stays the one place settings live, written for a person to
+read. Nothing in the standard library writes TOML, and writing the file
+whole would drop its comments, so a save edits the text: a key's own line
+is rewritten and keeps its trailing comment; a key the file lacks goes in
+under its table (beneath the commented-out example, when there is one); a
+feed is a `[[feeds]]` block added or removed whole (`sitrep/tomledit.py`).
+A save is all or nothing. The new text must read back with tomllib, give
+back every changed value as asked, and load and build its sources, before
+anything is written; a file in a shape a line edit cannot safely change
+(an inline table, a key set twice) is refused untouched, naming what to
+edit by hand. The old file is kept as `sitrep.toml.bak` and the new one
+swapped in whole. The first save on a unit with no sitrep.toml starts
+from sitrep.example.toml, so the new file carries every explanation.
+
+Feed changes name the feed they mean, so a feed list that changed on
+disk while the dialog was open is refused rather than guessed at. Adding a
+feed is a new fetch from the station, as in *What leaves a unit*; the
+dialog says so beside the button.
+
+Then SITREP starts itself again (`os.execv`: the same program, arguments
+and process id, so a service manager sees nothing stop) and reads the file
+as at any start. First it stops taking requests and waits for the ones
+already being answered, up to 15 seconds: longer than a report's post to
+GHOST, so a report that went out is always in the report log, and an
+incident being saved is saved. A client that stalls is not waited on past
+that, and the log says so. Stopping with Ctrl-C waits the same way. One way in for every setting is simpler than working out
+which can change live. Every display notices that the server started
+again and reloads, so a wall display takes up new units and distances
+too. The demo writes nothing and shows no Settings button.
+
+## "New"
+
+A source's first fetch is the picture as SITREP found it, so none of it is
+marked new. Only later arrivals are, for ten minutes.
+
+## What leaves a unit
+
+Every fetch is an HTTPS GET with the User-Agent `SITREP/<version>
+(situation display)` and nothing about the station: no position, no
+callsign. `sitrep/catalog.py` builds every URL, and this list must change
+in the same commit as it does.
+
+- `earthquake.usgs.gov`: the chosen summary feed
+- `api.weather.gov/alerts/active`: the whole country, or the states named
+  in `sources.nws.area` if the operator set them
+- `services.swpc.noaa.gov`: the K index and the alerts list
+- `eonet.gsfc.nasa.gov`: open events for the last N days
+- `www.gdacs.org/xml/rss.xml`
+- `volcanoes.usgs.gov/hans-public/api/volcano/getCapElevated`
+- `volcano.si.edu/news/WeeklyVolcanoRSS.xml`
+- each `[[feeds]]` URL the operator lists, in sitrep.toml or the Settings
+  dialog
+- GHOST's `/api/js8/heard`, when `sources.ghost` is on: a neighbor on this
+  network (127.0.0.1 by default), never the internet
+- OP25's web terminal, when `sources.op25` is on: a POST of OP25's own
+  `update` command every few seconds, to a neighbor on this network
+- map tiles from the configured tile server, which sees the map area being
+  viewed
+
+A fetch that fails ends in the last good picture, a "stale" or "down" chip
+on the bar, and a line in the log.
+
+## Planned: transmitting reports (auto-report)
+
+Not built. Written down first because it changes SITREP from a listener
+into a station that transmits.
+
+GhostNet is S2 Underground's HF communications plan, built mostly on
+JS8Call. GHOST (KC9SP's GhostNet program) already holds the JS8Call
+client: it reads the station, tunes, lists what was heard on the plan's
+groups, and sends through `POST /api/js8/send`. SITREP asks GHOST and never
+talks to JS8Call itself, so there is one client to keep right.
+
+Receiving is built (`sitrep/sources/ghost.py`): what GHOST has heard on
+@GHOSTNET, @GSTFLASH and the @GN regional groups becomes events, FLASH
+traffic extreme, check-ins info, each placed at the sender's grid square
+when JS8Call has heard one. The same words heard from several stations
+within six hours (the relay's window too) are one event: the first
+station heard is the origin, it keeps its time, place and id, and the
+others are listed as relaying it, so a FLASH relayed across a region is
+one line in the list, not one per relay. The group is part of the words:
+the same text to @GSTFLASH and to @GHOSTNET is two messages. A relay that
+changes the words (a prefix, a correction) is not folded yet; that waits
+on how relays are marked (relay question 1 below). Next, a GhostNet
+message that matches an event from a public feed should be shown as
+confirming it.
+
+### Receive-only
+
+A unit that only listens is the common case: an SDR dongle and JS8Call
+decoding GhostNet in the background, run by anyone who may lawfully
+listen, or a station whose one HF radio is busy elsewhere. Receive-only
+(`station.receive_only`, and `--receive-only` on the command line) is a
+hard switch above everything that could transmit: the page shows no
+Report button and no emergency switch and puts RX ONLY on the bar; the
+server refuses every send and emergency request, saying why, whatever
+`report.enabled` says; the relay cannot be armed. It is the default, so a
+new install listens until someone decides otherwise. The demo turns it
+off so the Report dialog can be tried against a stand-in GHOST, unless
+`--receive-only` is given.
+
+GHOST has its own send button, outside SITREP; a receive-only switch for
+GHOST belongs in GHOST.
+
+### Sending
+
+Sending is built (`sitrep/report.py`), and every report is a person
+pressing Send:
+
+- Off until `station.receive_only` is false and `report.enabled` is
+  true. Only displays listed in `report.allow_from`
+  (this machine by default) see the Report button or may transmit: a wall
+  display or a visitor's phone cannot key the station. A POST must be
+  JSON from SITREP's own page, so another site open in the operator's
+  browser cannot either.
+- The dialog shows the exact line that goes out, the group in front,
+  upper case, cut to what JS8 carries, with its length in JS8 frames.
+  SITREP suggests the text from the event (what, where, which source) and
+  never adds the station's position.
+- Groups come from `report.groups` (@GHOSTNET, and the station's @GN
+  region). @GSTFLASH is always offered, never a standing group, and needs
+  its own confirmation each time.
+- Outside an emergency: each event once, only at or above
+  `report.min_severity`, at most `report.max_per_hour`, at most
+  `report.max_chars`.
+- Every send, refusal and emergency switch goes to the log and to
+  `state/reports.jsonl` with its full text.
+
+### Emergency operation
+
+47 CFR 97.403: no provision of Part 97 prevents an amateur station from
+using any means of radio communication at its disposal for essential
+communication about the immediate safety of human life or protection of
+property when normal communication systems are not available; 97.405 says
+the same for a station in distress. The FCC has generally treated a
+genuine emergency call for help as allowed from anyone, licensed or not.
+SITREP checks no license and never will; JS8Call sends whatever callsign
+it is set to.
+
+The switch is SITREP's own form of that: it lifts SITREP's limits (once
+per event, the severity floor, the hourly cap) for
+`report.emergency_minutes`, then turns itself off. Every display shows a
+banner while it is on. It does not, today, make anything automatic. Only
+a person can establish what 97.403 requires (life or property at
+immediate risk, normal communications down), so any automation has to be
+something a person arms, not something SITREP decides.
+
+### Armed FLASH relay: stubbed, watching only
+
+The plan says any station hearing @GSTFLASH relays it at once by any
+means. The proposal: while emergency operation is on and the operator has
+also armed the relay, SITREP re-sends FLASH traffic heard through GHOST.
+
+Today `sitrep/relay.py` is a stub in the place the relay will go. The
+GhostNet source hands it every fetch; it applies the rules below and keeps
+a dry run of what it would have sent, shown in the report dialog and
+logged as "WOULD RELAY". `arm()` refuses, and the module imports nothing
+that can send (a test checks both). The page shows the Arm checkbox,
+disabled. The point of the dry run is to answer the questions below from
+what this station really hears before anything transmits on its own.
+
+Rules the stub applies now:
+
+- Only @GSTFLASH lines from the GhostNet source.
+- Never this station's own callsign, and never a line this station sent.
+- The same words (compared upper case, spaces squeezed, sender removed)
+  are relayed once in six hours, whoever sent them: a second hearing is
+  a repeat, or another station's relay.
+
+Questions to settle before it is built:
+
+1. **Loops.** Every station running this relays every other's relay. The
+   once-per-six-hours rule stops this station repeating itself, but not
+   a ring of stations that each hear the line first from a different
+   neighbor. Mark a relay in the text (JS8Call's own `CALL>` relay form,
+   or a hop count), and refuse beyond a set number of hops?
+2. **Is a line complete?** Band activity can show a message still
+   arriving. The stub assumes JS8Call ends a complete message with ♢; to
+   confirm against JS8Call, and to decide whether to wait for it.
+3. **Authenticity.** Anyone can type @GSTFLASH. An automatic relay
+   amplifies a false or hostile message as readily as a true one. Require
+   the sender to be on a list the operator trusts? Relay only from
+   stations heard before the emergency began? Or accept the risk, as the
+   plan does for a person relaying by ear?
+4. **Changed text.** Relay the words exactly, or prefix the origin
+   ("VE3XYZ> BRIDGE OUT")? Exact keeps the meaning; a prefix costs a
+   frame and tells listeners where it began.
+5. **Rate.** Even under emergency, a cap on relays per hour, so a flood of
+   FLASH (or one stuck transmitter) cannot hold the frequency.
+6. **Arming.** A second deliberate step after the emergency switch, on
+   this machine only, with its own timer no longer than the emergency's,
+   and a banner on every display naming it.
+7. **Control operator and identification.** JS8Call identifies with its
+   configured callsign on every transmission. Under 97.403 that may be
+   any operator at hand; the relay should log who armed it.
+8. **Feed events.** Whether automatic reporting of public-feed events
+   (a Local extreme NWS warning, say) belongs under emergency operation
+   at all, or stays a person's press.
+
+## Not decided
+
+- Movements (aircraft from DarkStar, AIS ships, ham spots): DarkStar's
+  `/api/traffic` is the obvious first, since it is on the same network.
+- Offline map tiles, shared with DarkStar.
+- The relay's open questions above.

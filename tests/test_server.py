@@ -1,0 +1,92 @@
+"""End to end on the demo payloads: settings into sources into the store
+and out of the web server, with no network.
+
+Proves that the saved feeds reach /api/events with tiers set from the
+station, that every source reports its state, that the page and its files
+are served, that a path outside the static folder is refused, and that a
+config naming a bad feed is refused at start rather than failing later.
+"""
+
+import json
+import socket
+import threading
+import urllib.error
+import urllib.request
+
+from _check import check, finish
+
+from sitrep import catalog, config, demo, server
+from sitrep.events import Store
+
+
+def free_port():
+    s = socket.create_server(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+def get(base, path):
+    try:
+        with urllib.request.urlopen(base + path, timeout=5) as r:
+            return r.status, r.headers.get("Content-Type"), r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, None, b""
+
+
+cfg = config.load(None)
+clock = demo.Clock()
+store = Store(station=demo.STATION)
+sources = catalog.build(cfg, store, getter=demo.getter, clock=clock)
+check("every built-in source", [s.name for s in sources],
+      ["usgs", "nws", "swpc_kp", "swpc", "eonet", "gdacs", "usgs_volcano", "gvp"])
+check("no source fetches anything but https",
+      all(s.url.startswith("https://") for s in sources), True)
+for s in sources:
+    s.poll()
+
+port = free_port()
+httpd = server.SitrepServer(("127.0.0.1", port), store, sources, cfg, clock=clock, demo=True)
+threading.Thread(target=httpd.serve_forever, daemon=True).start()
+base = "http://127.0.0.1:%d" % port
+
+code, ctype, body = get(base, "/api/events")
+pic = json.loads(body)
+check("events served as JSON", (code, ctype), (200, "application/json"))
+check("every source live", {s["name"]: s["state"] for s in pic["sources"]},
+      {n: "live" for n in ("usgs", "nws", "swpc_kp", "swpc", "eonet", "gdacs", "usgs_volcano", "gvp")})
+tiers = {e["tier"] for e in pic["events"]}
+check("all three tiers present", tiers, {"local", "regional", "global"})
+local = [e["title"] for e in pic["events"] if e["tier"] == "local"]
+check("the Iowa flood warnings are local to Des Moines", local, ["Flood Warning", "Flood Warning"])
+check("station sent to the page", pic["station"], {"lat": demo.STATION[0], "lon": demo.STATION[1]})
+
+code, _, body = get(base, "/api/settings")
+st = json.loads(body)
+check("settings", (code, st["demo"], st["units"]), (200, True, "mi"))
+for path in ("/", "/app.js", "/style.css", "/vendor/leaflet/leaflet.js"):
+    check("serves " + path, get(base, path)[0], 200)
+check("refuses a path outside static", get(base, "/../sitrep.py")[0], 404)
+check("refuses a missing file", get(base, "/nope.js")[0], 404)
+httpd.shutdown()
+
+# --- settings that cannot work are refused at start ---
+bad = [
+    {"feeds": [{"name": "Bad Name", "url": "https://x/"}]},
+    {"feeds": [{"name": "nws", "url": "https://x/"}]},
+    {"feeds": [{"name": "f", "url": "file:///etc/passwd"}]},
+    {"sources": dict(config.DEFAULTS["sources"], usgs={"enabled": True, "feed": "huge",
+                                                       "interval": 60})},
+]
+for b in bad:
+    c = config.load(None)
+    c["feeds"] = [dict(config.FEED_DEFAULTS, **f) for f in b.get("feeds", [])]
+    if "sources" in b:
+        c["sources"] = b["sources"]
+    try:
+        catalog.build(c, Store())
+        check("refused: %s" % b, "built", "refused")
+    except ValueError:
+        check("refused: %s" % str(b)[:60], True, True)
+
+finish()

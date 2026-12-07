@@ -1,0 +1,102 @@
+"""The sources, and the thread that runs each one.
+
+A source is a URL, a parser and an interval. The parser is a pure function
+from the fetched bytes to a list of Events, so the tests can feed it saved
+payloads and never touch the network. A parser must not raise on one bad
+record: it skips that record and keeps the rest.
+"""
+
+import logging
+import threading
+import time
+
+from .. import fetch
+
+log = logging.getLogger("sitrep.sources")
+
+
+class Source:
+    def __init__(self, name, label, url, parse, interval, store,
+                 headers=None, getter=None, clock=None, on_events=None):
+        self.name = name
+        self.label = label
+        self.url = url
+        self.parse = parse
+        self.interval = max(60.0, float(interval))
+        self.store = store
+        self.headers = headers or {}
+        self.getter = getter or fetch.get
+        self.clock = clock or time.time
+        self.on_events = on_events      # called with each good set, e.g. the relay's watch
+        self.last_ok = None
+        self.last_try = None
+        self.last_error = None
+        self.failures = 0
+        self._stop = threading.Event()
+        self._thread = None
+
+    def poll(self, now=None):
+        """One fetch and parse. On failure the store keeps the last good set."""
+        now = self.clock() if now is None else now
+        self.last_try = now
+        try:
+            body = self.getter(self.url, headers=self.headers)
+            events = self.parse(body, now)
+        except fetch.FetchError as e:
+            return self._failed(str(e))
+        except Exception as e:      # a parser bug must not kill the thread
+            log.exception("%s: parse failed", self.name)
+            return self._failed("could not read the feed: %s" % e)
+        self.store.replace(self.name, events, now)
+        if self.on_events is not None:
+            try:
+                self.on_events(events, now)
+            except Exception:
+                log.exception("%s: a watcher failed", self.name)
+        if self.failures:
+            log.info("%s: back after %d failed fetch(es)", self.name, self.failures)
+        self.last_ok = now
+        self.last_error = None
+        self.failures = 0
+        log.debug("%s: %d events", self.name, len(events))
+        return True
+
+    def _failed(self, why):
+        self.failures += 1
+        self.last_error = why
+        log.warning("%s: %s (keeping the last good picture)", self.name, why)
+        return False
+
+    def wait_seconds(self):
+        """The next wait: the interval, stretched after failures so a dead
+        service is not hammered, up to four times the interval."""
+        return self.interval * min(4, 2 ** min(self.failures, 2))
+
+    def _run(self):
+        while not self._stop.is_set():
+            self.poll()
+            self._stop.wait(self.wait_seconds())
+
+    def start(self):
+        self._thread = threading.Thread(target=self._run, name="src-" + self.name, daemon=True)
+        self._thread.start()
+
+    def stop(self):
+        self._stop.set()
+
+    def status(self, now=None):
+        now = self.clock() if now is None else now
+        if self.last_ok is None:
+            state = "waiting" if self.last_error is None else "down"
+        elif self.last_error or now - self.last_ok > 3 * self.interval:
+            state = "stale"
+        else:
+            state = "live"
+        return {
+            "name": self.name,
+            "label": self.label,
+            "state": state,
+            "events": self.store.count(self.name, now),
+            "last_ok": self.last_ok,
+            "error": self.last_error,
+        }
