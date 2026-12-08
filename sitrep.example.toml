@@ -60,6 +60,24 @@ interval = 900
 enabled = true            # Smithsonian/USGS weekly report, the world
 interval = 21600
 
+[sources.s2_wire]
+# The Wire, S2 Underground's news brief, from its podcast feed: each one of
+# the last few days in the list with its BLUF. ROUTINE is info, PRIORITY and
+# URGENT are severe, FLASH is extreme. Off by default: one group's reading
+# of the news, not an agency's. CC BY-NC-SA 4.0.
+enabled = false
+days = 4
+interval = 900            # asks "changed?"; the 8.5 MB feed comes only when it has
+
+[sources.s2_cip]
+# The dated incidents (attacks, strikes, industrial accidents) of the last
+# `days` days from S2 Underground's GhostMaps Common Intelligence Picture,
+# with S2's own map symbols. Its undated places are left out. Off by
+# default, like the Wire. CC BY-NC-SA 4.0.
+enabled = false
+days = 14
+interval = 10800          # S2 rebuilds it once a day
+
 [sources.ghost]
 # GhostNet traffic heard by this station's own JS8Call, through GHOST
 # (github.com/skpeterson2000/GHOST). Needs GHOST and JS8Call running, with

@@ -479,6 +479,32 @@ function drawMarkers() {
   for (const ev of evs) {
     keep.add(ev.key);
     let m = markers.get(ev.key);
+    const icon = /^\/api\/icons\/[0-9a-f]{16}\.png$/.test(ev.icon || "") ? ev.icon : "";
+    if (m && m.sitrepIcon !== icon) {     // a dot became a symbol, or the other way
+      m.remove();
+      markers.delete(ev.key);
+      m = null;
+    }
+    if (icon) {
+      // The source's own symbol (S2's ArcGIS icons), haloed in the severity's color.
+      const look = () => L.icon({
+        iconUrl: icon, iconSize: [32, 32], iconAnchor: [16, 16], popupAnchor: [0, -12],
+        className: "evicon evsev" + ev.severity + (ev.new ? " pulse" : ""),
+      });
+      if (!m) {
+        m = L.marker([ev.lat, ev.lon], { icon: look(), title: ev.title, keyboard: false }).addTo(map);
+        m.sitrepIcon = icon;
+        m.on("click", () => select(ev.key, false));
+        markers.set(ev.key, m);
+      } else {
+        m.setLatLng([ev.lat, ev.lon]);
+        if (m.sitrepLook !== ev.severity + ":" + ev.new) m.setIcon(look());
+      }
+      m.sitrepLook = ev.severity + ":" + ev.new;
+      m.setZIndexOffset(ev.severity * 100);
+      m.bindPopup(() => popup(ev), { maxWidth: 320 });
+      continue;
+    }
     const style = {
       radius: 4 + ev.severity * 2.5, color: sevColor(ev.severity), weight: 2,
       fillColor: sevColor(ev.severity), fillOpacity: 0.45,
@@ -486,6 +512,7 @@ function drawMarkers() {
     };
     if (!m) {
       m = L.circleMarker([ev.lat, ev.lon], style).addTo(map);
+      m.sitrepIcon = "";
       m.on("click", () => select(ev.key, false));
       markers.set(ev.key, m);
     } else {

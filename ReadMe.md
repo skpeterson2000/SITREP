@@ -44,6 +44,12 @@ anywhere.
     has fallen behind
   - NASA EONET: wildfires, storms, volcanoes, ice
   - GDACS global disaster alerts
+  - S2 Underground, when you switch them on in Settings: The Wire, its news
+    brief, in the list with its BLUF and its precedence (ROUTINE info,
+    PRIORITY and URGENT severe, FLASH extreme); and the dated incidents of
+    the last two weeks from its GhostMaps Common Intelligence Picture, on
+    the map with S2's own symbols. Its undated places are left out.
+    CC BY-NC-SA 4.0
   - any RSS or Atom feed you list (news, logistics, agency notices)
   - GhostNet traffic heard by your own JS8Call, through
     [GHOST](https://github.com/skpeterson2000/GHOST), when you switch it on:

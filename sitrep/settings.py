@@ -40,6 +40,8 @@ PUBLIC = {
     "gdacs": "Disasters (GDACS)",
     "volcano": "US volcanoes (USGS)",
     "gvp": "World volcanoes, weekly (Smithsonian)",
+    "s2_wire": "The Wire, S2's news brief (S2 Underground)",
+    "s2_cip": "Incidents from S2's GhostMaps (S2 Underground)",
 }
 TIERS = ("local", "regional", "national", "global")
 

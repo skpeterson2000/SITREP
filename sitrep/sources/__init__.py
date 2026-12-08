@@ -17,7 +17,7 @@ log = logging.getLogger("sitrep.sources")
 
 class Source:
     def __init__(self, name, label, url, parse, interval, store,
-                 headers=None, getter=None, clock=None, on_events=None):
+                 headers=None, getter=None, clock=None, on_events=None, conditional=False):
         self.name = name
         self.label = label
         self.url = url
@@ -28,6 +28,9 @@ class Source:
         self.getter = getter or fetch.get
         self.clock = clock or time.time
         self.on_events = on_events      # called with each good set, e.g. the relay's watch
+        # A conditional source asks "changed since?" and, when the answer
+        # is no, keeps what it has without fetching or reading it again.
+        self.validators = {} if conditional else None
         self.last_ok = None
         self.last_try = None
         self.last_error = None
@@ -40,12 +43,19 @@ class Source:
         now = self.clock() if now is None else now
         self.last_try = now
         try:
-            body = self.getter(self.url, headers=self.headers)
+            if self.validators is None:
+                body = self.getter(self.url, headers=self.headers)
+            else:
+                body = self.getter(self.url, headers=self.headers, validators=self.validators)
             events = self.parse(body, now)
+        except fetch.NotModified:
+            return self._unchanged(now)
         except fetch.FetchError as e:
             return self._failed(str(e))
         except Exception as e:      # a parser bug must not kill the thread
             log.exception("%s: parse failed", self.name)
+            if self.validators is not None:
+                self.validators.clear()     # so the next poll reads it whole again
             return self._failed("could not read the feed: %s" % e)
         self.store.replace(self.name, events, now)
         if self.on_events is not None:
@@ -59,6 +69,17 @@ class Source:
         self.last_error = None
         self.failures = 0
         log.debug("%s: %d events", self.name, len(events))
+        return True
+
+    def _unchanged(self, now):
+        """Nothing new at the source: the last good set stands, and the
+        source is as current as it would be after a fetch."""
+        if self.failures:
+            log.info("%s: back after %d failed fetch(es)", self.name, self.failures)
+        self.last_ok = now
+        self.last_error = None
+        self.failures = 0
+        log.debug("%s: unchanged", self.name)
         return True
 
     def _failed(self, why):

@@ -229,6 +229,14 @@ main { flex: 1; display: flex; min-height: 0; }
 /* An arrival pulses on the map for as long as it is marked new. */
 .pulse { animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { stroke-width: 9; stroke-opacity: 0.35; } }
+/* A source's own map symbol, haloed in its severity's color. Leaflet
+   places it with a transform, so a new one pulses by fading instead. */
+.evicon { filter: drop-shadow(0 0 2px var(--evsev, #fff)); }
+.evicon.evsev0 { --evsev: var(--sev0); } .evicon.evsev1 { --evsev: var(--sev1); }
+.evicon.evsev2 { --evsev: var(--sev2); } .evicon.evsev3 { --evsev: var(--sev3); }
+.evicon.evsev4 { --evsev: var(--sev4); }
+.evicon.pulse { animation: iconpulse 1.6s ease-in-out infinite; }
+@keyframes iconpulse { 50% { opacity: 0.45; } }
 
 .leaflet-popup-content { font-size: 14px; }
 .leaflet-popup-content .ptitle { font-weight: 700; margin-bottom: 4px; }

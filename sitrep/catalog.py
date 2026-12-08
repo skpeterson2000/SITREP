@@ -5,12 +5,13 @@ checked against it."""
 import functools
 import re
 
-from .sources import Source, eonet, ghost, nws, raven, rss, swpc, usgs, volcano
+from .sources import Source, eonet, ghost, nws, raven, rss, s2, swpc, usgs, volcano
 
 NWS_LEVEL = {"unknown": 0, "minor": 1, "moderate": 2, "severe": 3, "extreme": 4}
 GDACS_LEVEL = {"green": 1, "orange": 3, "red": 4}
 NAME = re.compile(r"^[a-z0-9_-]{1,32}$")
-BUILTIN = {"usgs", "nws", "swpc", "swpc_kp", "eonet", "gdacs", "ghost", "raven", "usgs_volcano", "gvp"}
+BUILTIN = {"usgs", "nws", "swpc", "swpc_kp", "eonet", "gdacs", "ghost", "raven", "usgs_volcano", "gvp",
+           "s2_wire", "s2_cip"}
 
 
 def build(cfg, store, getter=None, clock=None, watchers=None):
@@ -18,10 +19,10 @@ def build(cfg, store, getter=None, clock=None, watchers=None):
     s = cfg["sources"]
     out = []
 
-    def add(name, label, url, parse, interval, headers=None):
+    def add(name, label, url, parse, interval, headers=None, conditional=False):
         out.append(Source(name, label, url, parse, interval, store,
                           headers=headers, getter=getter, clock=clock,
-                          on_events=watchers.get(name)))
+                          on_events=watchers.get(name), conditional=conditional))
 
     if s["usgs"]["enabled"]:
         feed = s["usgs"]["feed"]
@@ -56,6 +57,18 @@ def build(cfg, store, getter=None, clock=None, watchers=None):
             s["volcano"]["interval"])
     if s["gvp"]["enabled"]:
         add("gvp", "GVP weekly", volcano.GVP_URL, volcano.parse_gvp, s["gvp"]["interval"])
+    # S2's feed is 8.5 MB and its KMZ is rebuilt once a day: both are
+    # fetched only when they have changed.
+    if s["s2_wire"]["enabled"]:
+        w = s["s2_wire"]
+        add("s2_wire", "S2 Wire", s2.WIRE_URL,
+            functools.partial(s2.parse_wire, days=float(w["days"])), w["interval"],
+            conditional=True)
+    if s["s2_cip"]["enabled"]:
+        c = s["s2_cip"]
+        add("s2_cip", "S2 incidents", s2.CIP_URL,
+            functools.partial(s2.parse_cip, days=float(c["days"])), c["interval"],
+            conditional=True)
     if s["ghost"]["enabled"]:
         base = str(s["ghost"]["url"])
         if not base.startswith(("http://", "https://")):

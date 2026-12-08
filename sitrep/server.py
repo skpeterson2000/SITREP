@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, awareness, incidents, radar, report, settings
+from . import __version__, awareness, icons, incidents, radar, report, settings
 
 log = logging.getLogger("sitrep.server")
 
@@ -176,6 +176,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._config_get()
         if path == "/api/radar" or path.startswith("/api/radar/"):
             return self._radar(path)
+        if path.startswith("/api/icons/"):
+            return self._icon(path)
         if path == "/":
             path = "/index.html"
         return self._static(path)
@@ -206,6 +208,22 @@ class Handler(BaseHTTPRequestHandler):
         # The page names the picture's time in the address, so an address
         # is one picture and a browser may keep it.
         self.send_header("Cache-Control", "max-age=600")
+        self.send_header("Content-Length", str(len(png)))
+        self.end_headers()
+        self.wfile.write(png)
+
+    def _icon(self, path):
+        """A map symbol a source brought (sitrep/icons.py): only a PNG that
+        passed its checks is ever here, and it goes out as nothing else."""
+        m = re.fullmatch(r"/api/icons/([0-9a-f]{16})\.png", path)
+        png = icons.STORE.get(m.group(1)) if m else None
+        if png is None:
+            return self.send_error(404)
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        # The address is a hash of the picture, so it never changes.
+        self.send_header("Cache-Control", "max-age=86400, immutable")
         self.send_header("Content-Length", str(len(png)))
         self.end_headers()
         self.wfile.write(png)

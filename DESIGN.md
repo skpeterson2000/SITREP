@@ -87,6 +87,8 @@ extreme. Each source's own scale maps onto it:
 | EONET | storms, volcanoes, floods moderate; others minor |
 | USGS volcanoes | the higher of: ADVISORY or YELLOW minor, WATCH or ORANGE moderate, RED severe, WARNING extreme |
 | GVP weekly | new eruptive activity moderate, continuing activity minor |
+| S2 Wire | ROUTINE info, PRIORITY and URGENT severe, FLASH extreme |
+| S2 incidents | moderate; severe when the marker counts anyone killed |
 | RSS | the feed's configured severity, info by default |
 
 Color is never alone: every badge says the word too.
@@ -286,6 +288,45 @@ which can change live. Every display notices that the server started
 again and reloads, so a wall display takes up new units and distances
 too. The demo writes nothing and shows no Settings button.
 
+## S2 Underground
+
+S2 Underground runs GhostNet and publishes two things SITREP reads, both
+off until the operator switches them on, since they are one group's
+reading of events and not an agency's. Both are CC BY-NC-SA 4.0, and each
+event says whose it is.
+
+**The Wire** is S2's news brief, a few times a week, in the text of its
+podcast feed. It opens with a precedence, //ROUTINE// or //PRIORITY// (the
+levels above are URGENT and FLASH), then //BLUF: ...//. Of about 880
+Wires in the feed on 2026-12-08, 738 said ROUTINE and none URGENT or
+FLASH. 38 were PRIORITY: 29 said so in both the title and the text, 7 in
+the text only, and 2 in the title only. A title never says ROUTINE. So the
+precedence is read from the text, and from the title when the text has
+none, which finds all 38. Each Wire of the last four days is listed (four keeps
+Friday's up until Monday's), Global, with its BLUF and a link to the
+episode. It has no place, so it is never on the map. The feed holds every
+episode since 2019, 8.5 MB (1.5 compressed), so it is fetched only when
+its ETag has changed, and read only as far as its newest twenty items.
+
+**GhostMaps** is S2's set of KMZ files for ATAK. SITREP reads the Common
+Intelligence Picture's 30-day pull, which S2 rebuilds every morning. It
+holds two kinds of marker. About 20 of its 132 on 2026-12-08 were dated
+incidents: attacks, strikes, industrial accidents. The rest were places
+S2 keeps whatever their age (protest sites, observation posts, addresses
+labeled as "safehouses" of named political groups), some with a street
+address. SITREP is a display of what is happening, so it takes the
+incidents only: a marker with a readable date in the last `days` (14),
+whose type is not a place by S2's own list or by its name, and that is
+not in a place layer. S2 gives a date without a time or zone, so an
+incident is placed at noon UTC that day.
+
+Each incident keeps S2's own map symbol, a PNG in the KMZ. `sitrep/icons.py`
+holds only a small, well-formed PNG, keyed by a hash of its bytes, and the
+server hands it out at `/api/icons/<key>.png` as an image and nothing else.
+The marker's text comes from the ArcGIS attribute table in its description,
+as plain text; the description itself is HTML with a script in it, and it
+is never shown. The KMZ is fetched only when it has changed.
+
 ## "New"
 
 A source's first fetch is the picture as SITREP found it, so none of it is
@@ -295,7 +336,8 @@ marked new. Only later arrivals are, for ten minutes.
 
 Every fetch is an HTTPS GET with the User-Agent `SITREP/<version>
 (situation display)` and nothing about the station: no position, no
-callsign. `sitrep/catalog.py` builds every URL, and this list must change
+callsign. A fetch that asks "changed since?" also sends the ETag or date
+the server gave last time, and nothing else. `sitrep/catalog.py` builds every URL, and this list must change
 in the same commit as it does.
 
 - `earthquake.usgs.gov`: the chosen summary feed
@@ -306,6 +348,11 @@ in the same commit as it does.
 - `www.gdacs.org/xml/rss.xml`
 - `volcanoes.usgs.gov/hans-public/api/volcano/getCapElevated`
 - `volcano.si.edu/news/WeeklyVolcanoRSS.xml`
+- `feeds.buzzsprout.com/868255.rss`, which sends it on to
+  `rss.buzzsprout.com`, when `sources.s2_wire` is on: S2's The Wire,
+  asked only whether it has changed until it has
+- `raw.githubusercontent.com`, S2's GhostMaps Common Intelligence Picture
+  (the 30-day KMZ), when `sources.s2_cip` is on, the same way
 - each `[[feeds]]` URL the operator lists, in sitrep.toml or the Settings
   dialog
 - GHOST's `/api/js8/heard`, when `sources.ghost` is on: a neighbor on this

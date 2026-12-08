@@ -38,6 +38,11 @@ DEFAULTS = {
                   "interval": 900},
         "volcano": {"enabled": True, "interval": 900},       # USGS, elevated US volcanoes
         "gvp": {"enabled": True, "interval": 21600},         # Smithsonian weekly, world
+        # S2 Underground: The Wire, its news brief with a precedence, and the
+        # dated incidents from its GhostMaps Common Intelligence Picture. Off
+        # until switched on: one group's reading of events, not an agency's.
+        "s2_wire": {"enabled": False, "days": 4, "interval": 900},
+        "s2_cip": {"enabled": False, "days": 14, "interval": 10800},
         # OP25's web terminal (terminal_type "http:<host>:<port>"), for P25
         # activity. Off until set: it needs OP25 running, usually on its own Pi.
         "op25": {"enabled": False, "url": "http://127.0.0.1:8080", "interval": 3,
