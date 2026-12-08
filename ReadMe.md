@@ -15,7 +15,9 @@ anywhere.
 - A map with a marker for each event, colored and sized by severity
   (info, minor, moderate, severe, extreme), with Local, Regional and
   National rings around the station. Arrivals pulse for ten minutes.
-- A list beside the map, filtered by tier, local first, then by severity.
+- A list beside the map, filtered by tier, newest first: a P25 talkgroup's
+  entry goes back to the top with each call, and an alert that comes in
+  between takes its place in line.
   Choosing a tier frames the map on it: Local, Regional and National fit
   their ring, Global shows the world, and All returns to the opening view.
 - The map's ground is dark by default: the look of ELMER's station clock,

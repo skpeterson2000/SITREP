@@ -650,10 +650,10 @@ function drawList() {
   }
   const list = document.getElementById("list");
   const items = [];
-  // Within the list: local first, then by severity, then newest.
-  const order = { local: 0, regional: 1, national: 2, global: 3 };
+  // Newest first, as a log reads: a P25 talkgroup's entry goes back to the
+  // top with each call, and an alert in between takes its place in line.
   const evs = picture.events.filter(shown).sort((a, b) =>
-    order[a.tier] - order[b.tier] || b.severity - a.severity || b.time - a.time);
+    b.time - a.time || b.severity - a.severity);
   for (const ev of evs) {
     const li = el("li");
     li.dataset.key = ev.key;

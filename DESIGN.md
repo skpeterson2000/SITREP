@@ -38,6 +38,17 @@ their ring around the station, Global shows the world, All goes back to
 the opening view (the station at zoom 4), and Radio leaves the map alone,
 since what a radio hears can be next door or a continent away.
 
+## The list's order
+
+Newest first, by each event's own time: when it was issued, or for a P25
+talkgroup when its last call ended, so its entry goes back to the top with
+each call and an alert that comes in between takes its place in line
+(Scott's choice, 2026-12-08). It was local first, then by severity; that
+kept a talkgroup's entry wherever its tier put it, and a call could be
+heard with its entry out of sight. Severity still shows in every entry's
+stripe and badge, on the map, and in the crawl, which takes minor and
+above.
+
 ## The map's ground and the radar
 
 The dark map is ELMER's station clock's (its regional map), drawn in the
