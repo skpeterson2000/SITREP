@@ -7,7 +7,9 @@ into calls; that a talkgroup is placed only where the operator has said it
 serves; that the emergency flag makes a severe event; that the monitor
 says when some, or all, of what it hears is encrypted; that it asks only
 for "update", never the call log OP25 empties for its reader; and that a
-down OP25 keeps the last picture. Then the awareness picture: web-only
+down OP25 keeps the last picture; that OP25's own receiver is read from
+the same answer, so a deaf receiver (control channel count stuck while
+OP25 still answers) is told from a quiet hour. Then the awareness picture: web-only
 when no radio source works, a Radio tab when one is configured, and
 suggestions drawn only from what is missing.
 """
@@ -114,6 +116,69 @@ check("calls age out after the window", store.count("op25", now["t"]), 0)
 
 # --- awareness: the display follows what the unit hears ---
 cfg = config.load(None)
+
+
+# --- OP25's own receiver: decoding, or deaf while still answering ---
+def trunk(n, **kw):
+    t = {"system": "MN ARMER", "rfid": 5, "stid": 18, "nac": 0x406, "rxchan": 858262500,
+         "top_line": "P25  System BEE07.40F  Site 5.18  NAC 406  CC 858.262500  tsbks %d" % n}
+    t.update(kw)
+    cc = {"name": "Voice_ch2", "freq": 858262500, "tgid": None, "tag": "Control Channel",
+          "error": -1840, "encrypted": 0, "emergency": 0}
+    upd = {"json_type": "channel_update", "channels": ["1"], "1": cc}
+    return [{"json_type": "trunk_update", "0": t, "nac": 0}, upd]
+
+
+info = op25.receiver(trunk(50297))
+check("receiver read from the answer",
+      (info["tsbks"], info["site"], info["nac"], info["cc_mhz"], info["receivers"][0]["error_hz"]),
+      (50297, "5.18", "406", 858.2625, -1840))
+check("an answer without a top line says nothing about the receiver",
+      op25.receiver([{"json_type": "trunk_update", "1": {}}]), {})
+
+clock = {"t": T}
+rxs = []
+m2 = op25.Monitor("http://op25.test:8080", Store(station=(46.6, -94.3)), interval=3,
+                  clock=lambda: clock["t"], getter=lambda url: rxs.pop(0))
+m2.directory.refresh = lambda: None
+for i, n in enumerate([1000, 1135, 1270]):
+    rxs.append(trunk(n))
+    m2.poll(T + 3 * i)
+clock["t"] = T + 6
+r = m2.receiver_status()
+check("a rising count: decoding, at the rate measured here",
+      (m2.status()["state"], r["control"], r["rate"], r["site"], r["tuning_hz"], r["tuning_warn"]),
+      ("live", "decoding", 45.0, "5.18", -1840, False))
+check("a quiet hour is not trouble: no calls, still decoding",
+      (r["last_call"], m2.status()["note"]), (None, None))
+for i in range(8):                                   # the count stops for 24 s
+    rxs.append(trunk(1270))
+    m2.poll(T + 9 + 3 * i)
+clock["t"] = T + 30
+st = m2.status()
+check("the count stuck past %d s while OP25 answers: no control channel" % op25.NO_CONTROL_S,
+      (st["state"], st["receiver"]["control"], st["receiver"]["silent_s"], st["receiver"]["rate"]),
+      ("no-control", "lost", 24, None))
+check("and the note says what to check", ("drifted off frequency" in st["note"], "858.2625" in st["note"],
+                                           "-1.8 kHz" in st["note"]), (True, True, True))
+a = awareness.picture({"feeds": [{"name": "x"}], "display": {"hints": True},
+                       "sources": {"ghost": {"enabled": True}, "raven": {"enabled": True},
+                                   "op25": {"enabled": True}}},
+                      [st], (46.6, -94.3))
+check("a deaf receiver is not a working radio, and is named",
+      (a["radio_working"], [h["id"] for h in a["hints"] if h["id"].startswith("op25")]),
+      ([], ["op25-nocontrol"]))
+rxs.append(trunk(12))                                # OP25 started again: counts from zero
+m2.poll(T + 33)
+clock["t"] = T + 33
+check("OP25 restarted: a fresh count is taken as decoding", m2.receiver_status()["control"], "decoding")
+rxs.append(trunk(4000, rxchan=852975000))
+rxs[-1][1]["1"]["error"] = -4167
+rxs[-1][1]["1"]["freq"] = 852975000
+m2.poll(T + 36)
+clock["t"] = T + 36
+r = m2.receiver_status()
+check("a receiver far off frequency is flagged", (r["cc_mhz"], r["tuning_warn"]), (852.975, True))
 
 
 def status(name, state, label=None, **kw):

@@ -122,7 +122,11 @@ body {
 .src::before { content: "●"; margin-right: 4px; }
 .src.live::before { color: var(--ok); }
 .src.stale::before, .src.waiting::before { color: var(--warn); }
-.src.down::before { color: var(--bad); }
+.src.down::before, .src.no-control::before { color: var(--bad); }
+.src.no-control { border-color: var(--bad); }
+.src.radio { cursor: pointer; }
+#radio-note .bad { color: var(--bad); font-weight: 600; }
+#radio-note div + div { margin-top: 4px; }
 
 #stale {
   background: var(--bad); color: #fff; padding: 6px 14px; font-weight: 600;
@@ -182,7 +186,7 @@ main { flex: 1; display: flex; min-height: 0; }
   font: inherit; font-size: 14px; cursor: pointer; border-bottom: 3px solid transparent;
 }
 #tiers button.on { color: var(--fg); border-bottom-color: var(--sev1); font-weight: 600; }
-#tiers b { font-weight: 400; opacity: 0.8; }
+#tiers b { display: block; font-weight: 400; opacity: 0.8; }
 
 #list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
 #list li {

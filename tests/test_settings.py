@@ -105,6 +105,7 @@ for label, body in [
     ("a bad URL", {"set": {"display.units": "mi", "sources.op25.url": "ftp://x"}}),
     ("a non-number", {"set": {"display.units": "mi", "display.local_km": "far"}}),
     ("Regional inside Local", {"set": {"display.units": "mi", "display.local_km": 2000}}),
+    ("National inside Regional", {"set": {"display.units": "mi", "display.regional_km": 3000}}),
     ("a place off the earth", {"set": {"display.units": "mi", "station.where": "95, 10"}}),
     ("text for a switch", {"set": {"display.units": "mi", "display.hints": "yes"}}),
 ]:

@@ -17,7 +17,10 @@ receive_only = true
 [display]
 units = "mi"              # "mi" or "km"
 local_km = 150            # within this is Local
-regional_km = 1000        # within this is Regional; beyond is Global
+regional_km = 1000        # within this is Regional
+national_km = 2500        # within this is National; beyond is Global. 2500 takes in
+                          # the lower 48 from the middle of the US, or most of Europe
+                          # from its middle; a station in Russia or China wants more.
 max_age_hours = 24        # events with no end time drop off after this
 new_minutes = 10          # how long an arrival pulses and says "new"
 ticker_min_severity = 1   # 0 info, 1 minor, 2 moderate, 3 severe, 4 extreme

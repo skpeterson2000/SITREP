@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from . import geo
 
 SEVERITY = ["info", "minor", "moderate", "severe", "extreme"]
-TIERS = ("local", "regional", "global")
+TIERS = ("local", "regional", "national", "global")
 
 
 @dataclass
@@ -43,11 +43,12 @@ def clamp_severity(n):
 
 
 class Store:
-    def __init__(self, station=None, local_km=150.0, regional_km=1000.0,
+    def __init__(self, station=None, local_km=150.0, regional_km=1000.0, national_km=2500.0,
                  max_age_hours=24.0, new_seconds=600.0):
         self.station = station          # (lat, lon) or None
         self.local_km = float(local_km)
         self.regional_km = float(regional_km)
+        self.national_km = float(national_km)
         self.max_age = float(max_age_hours) * 3600.0
         self.new_seconds = float(new_seconds)
         self._lock = threading.Lock()
@@ -97,6 +98,8 @@ class Store:
             tier = "local"
         elif d <= self.regional_km:
             tier = "regional"
+        elif d <= self.national_km:
+            tier = "national"
         else:
             tier = "global"
         return best, d, b, tier

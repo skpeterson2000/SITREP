@@ -29,6 +29,7 @@
       <button type="button" data-tier="all" class="on">All <b></b></button>
       <button type="button" data-tier="local">Local <b></b></button>
       <button type="button" data-tier="regional">Regional <b></b></button>
+      <button type="button" data-tier="national">National <b></b></button>
       <button type="button" data-tier="global">Global <b></b></button>
       <button type="button" data-tier="radio" hidden>Radio <b></b></button>
     </nav>
@@ -97,6 +98,7 @@
       <div class="row">
         <label>Local within (km) <input id="s-local" type="number" min="1" max="20000"></label>
         <label>Regional within (km) <input id="s-regional" type="number" min="1" max="20000"></label>
+        <label>National within (km) <input id="s-national" type="number" min="1" max="20000"></label>
       </div>
       <label class="check"><input type="checkbox" id="s-hints"> Now and then, one suggestion for hearing more</label>
     </fieldset>
@@ -119,7 +121,8 @@
       <label>RSS or Atom address <input id="s-feed-url" placeholder="https://"></label>
       <div class="row">
         <label>Tier <select id="s-feed-tier"><option value="local">Local</option>
-          <option value="regional">Regional</option><option value="global">Global</option></select></label>
+          <option value="regional">Regional</option><option value="national">National</option>
+          <option value="global">Global</option></select></label>
         <span class="grow"></span>
         <button type="button" id="s-feed-add">Add feed</button>
       </div>

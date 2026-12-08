@@ -56,7 +56,7 @@ check("events served as JSON", (code, ctype), (200, "application/json"))
 check("every source live", {s["name"]: s["state"] for s in pic["sources"]},
       {n: "live" for n in ("usgs", "nws", "swpc_kp", "swpc", "eonet", "gdacs", "usgs_volcano", "gvp")})
 tiers = {e["tier"] for e in pic["events"]}
-check("all three tiers present", tiers, {"local", "regional", "global"})
+check("all four tiers present", tiers, {"local", "regional", "national", "global"})
 local = [e["title"] for e in pic["events"] if e["tier"] == "local"]
 check("the Iowa flood warnings are local to Des Moines", local, ["Flood Warning", "Flood Warning"])
 check("station sent to the page", pic["station"], {"lat": demo.STATION[0], "lon": demo.STATION[1]})
@@ -64,6 +64,7 @@ check("station sent to the page", pic["station"], {"lat": demo.STATION[0], "lon"
 code, _, body = get(base, "/api/settings")
 st = json.loads(body)
 check("settings", (code, st["demo"], st["units"]), (200, True, "mi"))
+check("the page gets every ring", (st["local_km"], st["regional_km"], st["national_km"]), (150, 1000, 2500))
 for path in ("/", "/app.js", "/style.css", "/vendor/leaflet/leaflet.js"):
     check("serves " + path, get(base, path)[0], 200)
 check("refuses a path outside static", get(base, "/../sitrep.py")[0], 404)

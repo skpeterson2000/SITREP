@@ -19,12 +19,24 @@ good set on a bad one.
 
 ## Tiers
 
-Local, Regional and Global are distances from the station (150 km and
-1,000 km by default), never a guess from the text. An event with several
+Local, Regional, National and Global are distances from the station
+(150 km, 1,000 km and 2,500 km by default), never a guess from the text. An event with several
 points is ranked by the one nearest the station: a warning covering twenty
 counties is Local if one of them is. An event with no position takes its
 source's tier: Global for space weather and wire news, whatever the
 operator set for a feed.
+
+National is a distance too, not a border. A border would need a map of
+every country on the unit and would still be the wrong size: the lower 48
+are 4,500 km across and Belgium is 300, and a station in Europe wants the
+continent more than its own country. 2,500 km takes in the lower 48 from
+the middle of the US and most of Europe from its middle; a station in
+Russia, China, Canada or Australia sets it wider.
+
+Choosing a tier frames the map on it: Local, Regional and National fit
+their ring around the station, Global shows the world, All goes back to
+the opening view (the station at zoom 4), and Radio leaves the map alone,
+since what a radio hears can be next door or a continent away.
 
 ## Severity
 
@@ -120,6 +132,24 @@ severe event for each P25 emergency flag, naming the units on the call;
 and the share of calls that were encrypted. When five or more calls in
 the window were all encrypted, the P25 chip turns to "encrypted", the
 Radio tab says so in words, and a suggestion names it.
+
+OP25's receiver. A quiet night and a deaf receiver look the same from
+the calls alone: no calls. The same answer also carries a
+`trunk_update`, whose top line counts the control channel messages
+decoded ("tsbks") beside the site, NAC and control frequency, and each
+receiver's tuning error in the `channel_update`. SITREP times that count
+on its own clock, so the two machines need not agree. While it rises,
+the Radio tab says "decoding" and the rate, with the site, control
+frequency, tuning error and when a call was last heard. When OP25 still
+answers but the count has not risen for 20 seconds, OP25 is following
+no calls at all: the P25 chip turns red ("no-control"), the warning
+shows on every tab, not just Radio, and a suggestion names what to
+check, tuning first. That was the failure on the KC9SP unit on
+2026-12-07: an RTL dongle at 0 ppm drifted about 4 kHz on a cold night
+and lost the 858 MHz control channel while OP25 looked fine. A tuning
+error of 3 kHz or more is marked "far off". A count that falls means
+OP25 started again, and counts as decoding. An OP25 whose answer has
+no count is never called deaf, only "running".
 
 What it cannot show: what was said, where, or what kind of incident.
 That is in the audio. Reading it would mean transcribing speech, which is

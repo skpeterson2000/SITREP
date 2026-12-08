@@ -56,6 +56,7 @@ def main(argv=None):
 
     d = cfg["display"]
     store = Store(station=station, local_km=d["local_km"], regional_km=d["regional_km"],
+                  national_km=d["national_km"],
                   max_age_hours=d["max_age_hours"], new_seconds=60 * d["new_minutes"])
     state = Path(cfg["server"]["state_dir"] or HERE / "state")
     try:

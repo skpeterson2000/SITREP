@@ -41,7 +41,7 @@ PUBLIC = {
     "volcano": "US volcanoes (USGS)",
     "gvp": "World volcanoes, weekly (Smithsonian)",
 }
-TIERS = ("local", "regional", "global")
+TIERS = ("local", "regional", "national", "global")
 
 
 class Invalid(ValueError):
@@ -98,6 +98,7 @@ FIELDS = {
     "display.units": _choice("mi", "km"),
     "display.local_km": _whole(1, 20000),
     "display.regional_km": _whole(1, 20000),
+    "display.national_km": _whole(1, 20000),
     "display.ticker_min_severity": _whole(0, 4),
     "display.hints": _boolean,
     "sources.ghost.enabled": _boolean,
@@ -221,6 +222,8 @@ class Editor:
         d = cfg["display"]
         if d["regional_km"] <= d["local_km"]:
             raise Invalid("Regional must reach farther than Local")
+        if d["national_km"] <= d["regional_km"]:
+            raise Invalid("National must reach farther than Regional")
 
         changed = sorted(want) + (["feeds"] if ops else [])
         if after == before:

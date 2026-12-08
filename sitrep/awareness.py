@@ -42,7 +42,7 @@ def hints(cfg, statuses, station):
 
     if station is None:
         say("station", "Set this station's position in sitrep.toml ([station] lat and lon).",
-            "Until it is set, nothing can be Local or Regional, and everything shows as Global.",
+            "Until it is set, nothing can be Local, Regional or National, and everything shows as Global.",
             "station")
     if not cfg["feeds"]:
         say("feeds", "Add your county's emergency management or local news feed as a"
@@ -79,6 +79,11 @@ def hints(cfg, statuses, station):
         say("op25-down", "P25 is not coming through: %s." % (p.get("error") or "no answer"),
             "Check that OP25 is running with terminal_type http and that this unit can reach it.",
             "op25")
+    elif p["state"] == "no-control":
+        say("op25-nocontrol", p.get("note") or "OP25 is not decoding the control channel.",
+            "Check the tuning error in OP25's own page first: an RTL dongle drifts, more when"
+            " cold, and a few kHz off is enough to lose the control channel. Then the antenna,"
+            " and whether the site is on the air.", "op25")
     elif p["state"] == "encrypted":
         say("op25-encrypted", p.get("note") or "Everything OP25 hears is encrypted.",
             "Unencrypted talkgroups (often fire, EMS, public works) are worth adding to OP25's"

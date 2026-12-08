@@ -18,10 +18,20 @@ SITREP does not transcribe it.
 
 OP25 decodes on its own Pi. This only asks it over the network, a few
 seconds apart, which costs that Pi almost nothing.
+
+The same answer carries OP25's view of its own receiver: the trunk_update
+with the control channel's message count ("tsbks" in its top line), the
+site, NAC and control frequency, and each receiver's frequency and tuning
+error in the channel_update. So a quiet hour can be told from a deaf
+receiver: when OP25 still answers but its count of control channel
+messages stops rising, it is not decoding the control channel, and
+without that it follows no calls at all. The rate is measured here, on
+SITREP's clock, so the two machines' clocks need not agree.
 """
 
 import json
 import logging
+import re
 import threading
 import time
 import urllib.error
@@ -36,6 +46,8 @@ log = logging.getLogger("sitrep.op25")
 UPDATE = [{"command": "update", "arg1": 0, "arg2": 0}]
 CALL_GAP_S = 8          # a talkgroup silent this long has ended its call
 ALL_ENCRYPTED_MIN = 5   # calls needed before "everything is encrypted" is said
+NO_CONTROL_S = 20       # no new control channel message this long: not decoding
+TUNE_WARN_HZ = 3000     # a receiver this far off is near the edge of locking
 
 
 def post_update(url, timeout=3.0):
@@ -70,6 +82,46 @@ def channels(messages):
     return out
 
 
+def receiver(messages):
+    """OP25's view of its own receiver in one answer: from the trunk_update,
+    the control channel message count, system, site, NAC and control
+    frequency; from the channel_update, each receiver's frequency, what it
+    is on, and its tuning error. Only what the answer holds is returned, so
+    an OP25 that reports less is never taken for a broken one."""
+    out = {}
+    for m in messages if isinstance(messages, list) else []:
+        if not isinstance(m, dict):
+            continue
+        if m.get("json_type") == "trunk_update":
+            for v in m.values():
+                if not isinstance(v, dict) or not v.get("top_line"):
+                    continue
+                count = re.search(r"tsbks (\d+)", str(v["top_line"]))
+                if count:
+                    out["tsbks"] = int(count.group(1))
+                out["system"] = str(v.get("system") or "")
+                if v.get("rfid") is not None and v.get("stid") is not None:
+                    out["site"] = "%s.%s" % (v["rfid"], v["stid"])
+                if isinstance(v.get("nac"), int) and v["nac"]:
+                    out["nac"] = "%X" % v["nac"]
+                if v.get("rxchan"):
+                    out["cc_mhz"] = round(float(v["rxchan"]) / 1e6, 5)
+                break
+        elif m.get("json_type") == "channel_update":
+            rx = []
+            for cid in m.get("channels") or []:
+                c = m.get(str(cid))
+                if not isinstance(c, dict):
+                    continue
+                err = c.get("error")
+                rx.append({"name": str(c.get("name") or cid),
+                           "mhz": round(float(c["freq"]) / 1e6, 5) if c.get("freq") else None,
+                           "on": str(c.get("tag") or "").strip(),
+                           "error_hz": int(err) if isinstance(err, (int, float)) else None})
+            out["receivers"] = rx
+    return out
+
+
 class Monitor:
     """Polls OP25 every few seconds, joins what it sees into calls, and
     hands the store a summary: one event per busy talkgroup, and one per
@@ -93,6 +145,8 @@ class Monitor:
         self.last_ok = None
         self.last_error = None
         self.failures = 0
+        self.rx = {}                # OP25's receiver, as receiver() reads it, plus the rate
+        self.last_call = None       # when a call was last heard, past the window too
         self._stop = threading.Event()
         self._lock = threading.Lock()
 
@@ -101,7 +155,8 @@ class Monitor:
     def poll(self, now=None):
         now = self.clock() if now is None else now
         try:
-            busy = channels(self.getter(self.url))
+            answer = self.getter(self.url)
+            busy = channels(answer)
         except (urllib.error.URLError, OSError, ValueError) as e:
             self.failures += 1
             if self.failures == 1 or self.failures % 100 == 0:
@@ -111,7 +166,10 @@ class Monitor:
         if self.failures:
             log.info("OP25 back after %d failed polls", self.failures)
         self.failures, self.last_error, self.last_ok = 0, None, now
+        self._track(receiver(answer), now)
         with self._lock:
+            if busy:
+                self.last_call = now
             for ch in busy:
                 call = self.open.get(ch["tgid"])
                 if call is None or now - call["end"] > CALL_GAP_S:
@@ -141,6 +199,56 @@ class Monitor:
                 log.exception("talkgroup directory refresh failed")
         self.store.replace("op25", self.events(now), now)
         return True
+
+    def _track(self, info, now):
+        """Keep OP25's receiver picture and time its control channel."""
+        with self._lock:
+            rx = self.rx
+            for k in ("system", "site", "nac", "cc_mhz", "receivers"):
+                if k in info:
+                    rx[k] = info[k]
+            n = info.get("tsbks")
+            if n is None:
+                return
+            prev, prev_t = rx.get("tsbks"), rx.get("tsbks_at")
+            if prev is None or n < prev:
+                # first look, or OP25 started again and counts from zero
+                rx["moving_at"], rx["rate"] = now, None
+            elif n > prev:
+                rx["moving_at"] = now
+                rx["rate"] = (n - prev) / (now - prev_t) if now > prev_t else None
+            rx["tsbks"], rx["tsbks_at"] = n, now
+
+    def receiver_status(self, now=None):
+        """What the page shows of OP25's receiver, or None before OP25 has
+        said anything about it. control is "decoding", "lost" (OP25 answers
+        but no control channel message for NO_CONTROL_S), or "unknown"
+        (this OP25 does not report a message count)."""
+        now = self.clock() if now is None else now
+        with self._lock:
+            rx = dict(self.rx)
+            last_call = self.last_call
+        if not rx:
+            return None
+        if rx.get("moving_at") is None:
+            control = "unknown"
+        elif now - rx["moving_at"] > NO_CONTROL_S:
+            control = "lost"
+        else:
+            control = "decoding"
+        cc = None
+        for r in rx.get("receivers") or []:
+            if r["on"].lower() == "control channel" or (rx.get("cc_mhz") and r["mhz"] == rx["cc_mhz"]):
+                cc = r
+                break
+        err = cc["error_hz"] if cc else None
+        return {"control": control,
+                "rate": round(rx["rate"], 1) if rx.get("rate") is not None and control == "decoding" else None,
+                "silent_s": int(now - rx["moving_at"]) if control == "lost" else None,
+                "system": rx.get("system", ""), "site": rx.get("site", ""), "nac": rx.get("nac", ""),
+                "cc_mhz": rx.get("cc_mhz"), "tuning_hz": err,
+                "tuning_warn": err is not None and abs(err) >= TUNE_WARN_HZ,
+                "receivers": rx.get("receivers") or [], "last_call": last_call}
 
     # --- what it says ---
 
@@ -225,8 +333,19 @@ class Monitor:
             state = "encrypted"
         else:
             state = "live"
+        rx = self.receiver_status(now)
         note = None
-        if state == "encrypted":
+        if state in ("live", "encrypted") and rx and rx["control"] == "lost":
+            state = "no-control"
+            mins = rx["silent_s"] // 60
+            note = ("OP25 answers, but has decoded no control channel message for %s%s, so it "
+                    "follows no calls. Usually the receiver has drifted off frequency%s, the "
+                    "antenna or its cable, or the site is off the air." % (
+                        "%d min" % mins if mins else "%d s" % rx["silent_s"],
+                        " (control channel %.4f MHz)" % rx["cc_mhz"] if rx.get("cc_mhz") else "",
+                        " (tuning error %.1f kHz)" % (rx["tuning_hz"] / 1000.0)
+                        if rx.get("tuning_hz") is not None else ""))
+        elif state == "encrypted":
             note = ("All %d calls heard in the last %d min were encrypted. OP25 cannot decode "
                     "them, so P25 adds nothing here but activity." % (h["calls"], h["minutes"]))
         elif h["calls"] and h["encrypted"]:
@@ -234,7 +353,7 @@ class Monitor:
                 h["encrypted"], h["calls"], h["minutes"])
         return {"name": self.name, "label": self.label, "state": state,
                 "events": self.store.count(self.name, now), "last_ok": self.last_ok,
-                "error": self.last_error, "note": note, "heard": h}
+                "error": self.last_error, "note": note, "heard": h, "receiver": rx}
 
     def _run(self):
         while not self._stop.is_set():

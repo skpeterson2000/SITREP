@@ -6,16 +6,18 @@ weather, wildfires and storms, disasters, and the news and logistics feeds
 you choose. A Raspberry Pi or any Linux box runs it, and any browser on
 the same network is its screen: a wall display, a laptop, a phone.
 
-Every event is ranked **Local**, **Regional** or **Global** by its distance
-from your station, worked out on the unit. Your position is never sent
+Every event is ranked **Local**, **Regional**, **National** or **Global** by
+its distance from your station, worked out on the unit. Your position is never sent
 anywhere.
 
 ## What it does now (milestone 1: public hazard feeds)
 
 - A map with a marker for each event, colored and sized by severity
-  (info, minor, moderate, severe, extreme), with Local and Regional rings
-  around the station. Arrivals pulse for ten minutes.
+  (info, minor, moderate, severe, extreme), with Local, Regional and
+  National rings around the station. Arrivals pulse for ten minutes.
 - A list beside the map, filtered by tier, local first, then by severity.
+  Choosing a tier frames the map on it: Local, Regional and National fit
+  their ring, Global shows the world, and All returns to the opening view.
 - A crawl along the bottom of the newest events at minor and above.
 - UTC and local clocks, the current planetary K index, and each source's
   health ("live", "stale", "down"). A source that fails keeps its last
@@ -46,7 +48,12 @@ anywhere.
 - **P25 activity from OP25** (boatbod's, or KC9SP's fork), when you switch
   it on: busy talkgroups, P25 emergency button presses, and a plain notice
   when everything heard is encrypted. Metadata only: OP25 reports who keyed
-  up, not what was said or where. Talkgroups are named as OP25 names them,
+  up, not what was said or where. The Radio tab also shows OP25's own
+  receiver: whether it is decoding the control channel and how fast, the
+  site, the control frequency, the tuning error and when a call was last
+  heard, so a quiet night can be told from a deaf receiver. When OP25
+  answers but stops decoding, the P25 chip turns red and a warning naming
+  what to check shows on every tab. Talkgroups are named as OP25 names them,
   from OP25's own tags files, with details and the encrypted flag from
   TowerWitch's RadioReference import, and placed by the county TowerWitch
   names; both are read again when they change.

@@ -26,10 +26,13 @@ def ev(eid, points, t=NOW - 60, **kw):
     return Event(id=eid, source="t", kind="test", title=eid, time=t, points=points, **kw)
 
 
-s = Store(station=DSM, local_km=150, regional_km=1000, max_age_hours=24, new_seconds=600)
+s = Store(station=DSM, local_km=150, regional_km=1000, national_km=2500,
+          max_age_hours=24, new_seconds=600)
 s.replace("t", [
     ev("ames", [(42.03, -93.62)]),                       # 49 km
     ev("chicago", [(41.88, -87.63)]),                    # about 500 km
+    ev("denver", [(39.74, -104.99)]),                    # about 980 km
+    ev("boston", [(42.36, -71.06)]),                     # about 1,870 km
     ev("tokyo", [(35.68, 139.69)]),
     ev("spread", [(35.68, 139.69), (41.6, -93.5)]),      # one point near
     ev("unplaced", [], tier_hint="regional"),
@@ -40,7 +43,8 @@ s.replace("t", [
 ], NOW)
 snap = {e["key"]: e for e in s.snapshot(NOW)}
 check("tiers by distance",
-      [snap["t:" + k]["tier"] for k in ("ames", "chicago", "tokyo")], ["local", "regional", "global"])
+      [snap["t:" + k]["tier"] for k in ("ames", "chicago", "denver", "boston", "tokyo")],
+      ["local", "regional", "regional", "national", "global"])
 check("the nearest point decides", snap["t:spread"]["tier"], "local")
 check("and is where the marker goes", (snap["t:spread"]["lat"], snap["t:spread"]["lon"]), (41.6, -93.5))
 check("no points: the source's tier, no marker",

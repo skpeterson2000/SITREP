@@ -132,6 +132,7 @@ class SitrepServer(ThreadingHTTPServer):
             "units": d["units"],
             "local_km": d["local_km"],
             "regional_km": d["regional_km"],
+            "national_km": d["national_km"],
             "ticker_min_severity": d["ticker_min_severity"],
             "tile_url": m["tile_url"],
             "tile_attribution": m["tile_attribution"],

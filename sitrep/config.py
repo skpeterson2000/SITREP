@@ -22,7 +22,8 @@ DEFAULTS = {
     "display": {
         "units": "mi",          # "mi" or "km" for distances
         "local_km": 150,        # within this is Local
-        "regional_km": 1000,    # within this is Regional; beyond, Global
+        "regional_km": 1000,    # within this is Regional
+        "national_km": 2500,    # within this is National; beyond, Global
         "max_age_hours": 24,    # events with no end time drop off after this
         "new_minutes": 10,      # how long an arrival is marked new
         "ticker_min_severity": 1,   # the bottom crawl skips "info" items
@@ -120,8 +121,8 @@ def parse(data, path=None):
         if not f.get("url"):
             raise ValueError("feed %d in %s has no url" % (i + 1, path))
         f.setdefault("name", "feed%d" % (i + 1))
-        if f["tier"] not in ("local", "regional", "global"):
-            raise ValueError("feed %r: tier must be local, regional or global" % f["name"])
+        if f["tier"] not in ("local", "regional", "national", "global"):
+            raise ValueError("feed %r: tier must be local, regional, national or global" % f["name"])
         feeds.append(f)
     cfg["feeds"] = feeds
     if cfg["display"]["units"] not in ("mi", "km"):

@@ -113,9 +113,13 @@ def p25_update(now, started=SAVED_AT):
     if 120 <= s < 150:
         chans["2"] = {"tgid": 1005, "tag": "Demo Fire Ops 2", "system": "Demo P25",
                       "srcaddr": 7004521, "srctag": "E-12", "encrypted": 0, "emergency": 1}
+    chans["9"] = {"name": "control", "freq": 851012500, "tgid": None, "tag": "Control Channel",
+                  "system": "Demo P25", "srcaddr": 0, "encrypted": 0, "emergency": 0, "error": -640}
     upd = {"json_type": "channel_update", "channels": list(chans)}
     upd.update(chans)
-    return [{"json_type": "trunk_update"}, upd]
+    trunk = {"system": "Demo P25", "rfid": 1, "stid": 7, "nac": 0x293, "rxchan": 851012500,
+             "top_line": "P25  System 0ABC  Site 1.7  NAC 293  CC 851.012500  tsbks %d" % (s * 40)}
+    return [{"json_type": "trunk_update", "0": trunk}, upd]
 
 
 def demo_incidents():

@@ -76,12 +76,39 @@ function morph() {
   const radioTab = document.querySelector('#tiers button[data-tier="radio"]');
   radioTab.hidden = a.radio.length === 0;
   if (radioTab.hidden && tier === "radio") tier = "all";
-  const notes = picture.sources.filter((s) => a.radio.includes(s.name) && (s.note || s.state !== "live"))
-    .map((s) => s.label + ": " + (s.note || (s.error || s.state)));
+  // Each radio source's receiver line shows on the Radio tab; trouble shows
+  // on every tab, so a deaf receiver is never mistaken for a quiet night.
+  const lines = [];
+  for (const s of picture.sources) {
+    if (!a.radio.includes(s.name)) continue;
+    const bad = !["live", "encrypted", "waiting"].includes(s.state);
+    if (s.receiver) lines.push({ text: s.label + " receiver: " + receiverLine(s.receiver), bad: bad, always: bad });
+    if (s.note || s.state !== "live") {
+      lines.push({ text: s.label + ": " + (s.note || (s.error || s.state)), bad: bad, always: bad });
+    }
+  }
   const rn = document.getElementById("radio-note");
-  rn.hidden = tier !== "radio" || !notes.length;
-  rn.textContent = notes.join("  ");
+  const showing = lines.filter((l) => l.always || tier === "radio");
+  rn.hidden = !showing.length;
+  rn.replaceChildren(...showing.map((l) => el("div", l.bad ? "bad" : "", l.text)));
   hintTick();
+}
+
+// OP25's own view of its receiver, in one line an operator can act on.
+function receiverLine(r) {
+  const parts = [];
+  if (r.control === "decoding") parts.push("decoding" + (r.rate !== null ? " " + Math.round(r.rate) + " msg/s" : ""));
+  else if (r.control === "lost") parts.push("NOT decoding the control channel for " +
+    (r.silent_s >= 120 ? Math.round(r.silent_s / 60) + " min" : r.silent_s + " s"));
+  else parts.push("running (OP25 does not report its control channel count)");
+  if (r.site) parts.push("Site " + r.site);
+  if (r.nac) parts.push("NAC " + r.nac);
+  if (r.cc_mhz) parts.push("control " + r.cc_mhz.toFixed(4) + " MHz");
+  if (r.tuning_hz !== null && r.tuning_hz !== undefined) {
+    parts.push("tuning " + (r.tuning_hz / 1000).toFixed(1) + " kHz" + (r.tuning_warn ? " (far off)" : ""));
+  }
+  parts.push(r.last_call ? "last call " + ago(r.last_call) : "no call heard yet");
+  return parts.join(" · ");
 }
 
 function bar() {
@@ -90,7 +117,15 @@ function bar() {
   for (const s of picture.sources) {
     const chip = el("span", "src " + s.state, s.label);
     chip.title = s.state + (s.error ? ": " + s.error : "") + (s.note ? ". " + s.note : "") +
-      " (" + s.events + " events)";
+      " (" + s.events + " events)" + (s.receiver ? "\n" + receiverLine(s.receiver) : "");
+    if (picture.awareness.radio.includes(s.name)) {
+      // a radio source's chip opens the Radio tab, where its receiver is shown
+      chip.classList.add("radio");
+      chip.addEventListener("click", () => {
+        tier = "radio";
+        drawMarkers(); drawList(); morph();
+      });
+    }
     box.append(chip);
   }
   const kp = picture.events.find((e) => e.source === "swpc_kp");
@@ -107,6 +142,31 @@ function bar() {
 
 // --- the map ---
 
+// Each tab frames its own scale: Local, Regional and National fit their
+// ring around the station, Global shows the whole world, and All goes back
+// to the opening view. Radio leaves the map where it is (or opens on the
+// opening view, when a page starts on it). With no station
+// position there is nothing to center on, so the map stays on the world.
+function zoomTo(t, animate) {
+  const st = picture && picture.station;
+  const km = { local: settings.local_km, regional: settings.regional_km,
+               national: settings.national_km }[t];
+  const opts = animate ? { duration: 0.8 } : { animate: false };
+  if (!st) {
+    if (t !== "radio") map.setView([20, 0], 2, { animate: false });
+    return;
+  }
+  if (km) {
+    const bounds = L.latLng(st.lat, st.lon).toBounds(km * 2000);
+    if (animate) map.flyToBounds(bounds, Object.assign({ padding: [24, 24] }, opts));
+    else map.fitBounds(bounds, { padding: [24, 24], animate: false });
+  } else if (t === "global") {
+    animate ? map.flyTo([20, st.lon], 2, opts) : map.setView([20, st.lon], 2, opts);
+  } else if (t === "all" || (t === "radio" && !animate)) {
+    animate ? map.flyTo([st.lat, st.lon], 4, opts) : map.setView([st.lat, st.lon], 4, opts);
+  }
+}
+
 function drawStation() {
   for (const r of rings) r.remove();
   rings = [];
@@ -117,7 +177,8 @@ function drawStation() {
   stationMarker = L.circleMarker([st.lat, st.lon], {
     radius: 5, color: "#fff", weight: 2, fillColor: "#000", fillOpacity: 1,
   }).addTo(map).bindTooltip(settings.station_name || "Station");
-  for (const [km, label] of [[settings.local_km, "Local"], [settings.regional_km, "Regional"]]) {
+  for (const [km, label] of [[settings.local_km, "Local"], [settings.regional_km, "Regional"],
+                            [settings.national_km, "National"]]) {
     rings.push(L.circle([st.lat, st.lon], {
       radius: km * 1000, color: "#64748b", weight: 1, dashArray: "4 6",
       fill: false, interactive: false,
@@ -193,7 +254,7 @@ function drawMarkers() {
 // --- the list ---
 
 function drawList() {
-  const counts = { all: 0, local: 0, regional: 0, global: 0, radio: 0 };
+  const counts = { all: 0, local: 0, regional: 0, national: 0, global: 0, radio: 0 };
   for (const ev of picture.events) {
     counts.all += 1;
     counts[ev.tier] += 1;
@@ -206,7 +267,7 @@ function drawList() {
   const list = document.getElementById("list");
   const items = [];
   // Within the list: local first, then by severity, then newest.
-  const order = { local: 0, regional: 1, global: 2 };
+  const order = { local: 0, regional: 1, national: 2, global: 3 };
   const evs = picture.events.filter(shown).sort((a, b) =>
     order[a.tier] - order[b.tier] || b.severity - a.severity || b.time - a.time);
   for (const ev of evs) {
@@ -599,6 +660,7 @@ const SETUP_INPUTS = {
   "display.ticker_min_severity": ["s-ticker", "int"],
   "display.local_km": ["s-local", "int"],
   "display.regional_km": ["s-regional", "int"],
+  "display.national_km": ["s-national", "int"],
   "display.hints": ["s-hints", "bool"],
   "sources.ghost.enabled": ["s-ghost-on", "bool"],
   "sources.ghost.url": ["s-ghost-url", "text"],
@@ -790,7 +852,7 @@ async function poll() {
     const first = !stationMarker && picture.station;
     if (first || (!picture.station && stationMarker)) {
       drawStation();
-      if (first) map.setView([picture.station.lat, picture.station.lon], 4);
+      if (first) zoomTo(tier, false);
     }
     bar();
     morph();
@@ -817,13 +879,14 @@ async function start() {
   document.getElementById("station").textContent = settings.station_name;
   document.getElementById("rxonly").hidden = !settings.receive_only;
   const params = new URLSearchParams(location.search);
-  if (["local", "regional", "global"].includes(params.get("tier"))) tier = params.get("tier");
+  if (["local", "regional", "national", "global", "radio"].includes(params.get("tier"))) tier = params.get("tier");
   if (params.get("theme") === "light") document.documentElement.dataset.theme = "light";
   for (const b of document.querySelectorAll("#tiers button")) {
     b.addEventListener("click", () => {
       tier = b.dataset.tier;
       drawMarkers();
       drawList();
+      zoomTo(tier, true);
     });
   }
   wireReport();
