@@ -299,6 +299,7 @@ class Monitor:
                 place=place.get("area", ""),
                 expires=last["end"] + self.window,
                 tier_hint="local",
+                color=self.directory.color(label),
             ))
             for c in cs:
                 if not c["emergency"]:
@@ -317,6 +318,7 @@ class Monitor:
                     place=place.get("area", ""),
                     expires=c["end"] + self.window,
                     tier_hint="local",
+                    color=self.directory.color(label),
                 ))
         return out
 

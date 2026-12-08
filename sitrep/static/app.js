@@ -452,7 +452,9 @@ function drawList() {
     li.dataset.key = ev.key;
     if (ev.key === selected) li.classList.add("sel");
     li.append(el("span", "stripe sev" + ev.severity));
-    li.append(el("div", "title", ev.title));
+    const title = el("div", "title", ev.title);
+    if (ev.color) title.style.color = ev.color;     // OP25's Smart Color for the talkgroup
+    li.append(title);
     const meta = el("div", "meta");
     meta.append(badge(ev));
     if (ev.new) meta.append(el("span", "badge new", "new"));

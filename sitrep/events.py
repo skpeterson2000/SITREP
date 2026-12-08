@@ -32,6 +32,7 @@ class Event:
     expires: float | None = None   # epoch seconds, or None to use the age limit
     tier_hint: str | None = None   # the tier for an event with no points
     relayed_by: list = field(default_factory=list)   # GhostNet: stations heard relaying it
+    color: str = ""         # a talkgroup's color from OP25's Smart Colors, "" for none
 
 
 def clamp_severity(n):
@@ -137,6 +138,7 @@ class Store:
                 "lon": None if pos is None else round(pos[1], 4),
                 "areas": len(ev.points),
                 "relayed_by": list(ev.relayed_by),
+                "color": ev.color,
                 "distance_km": None if d is None else round(d, 1),
                 "bearing": None if b is None else round(b),
                 "compass": None if b is None else geo.compass(b),

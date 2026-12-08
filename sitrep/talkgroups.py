@@ -19,6 +19,13 @@ Fire"), SITREP puts the talkgroup at that county's internal point in the
 station's own state, and says the place is inferred. A [[talkgroups]]
 entry with lat and lon overrides it.
 
+OP25's Smart Colors come along too: the smart_colors list in the
+terminal section of an OP25 config, which colors a talkgroup on OP25's own
+page by the first group with a keyword in its name, case ignored. SITREP
+colors its P25 entries by the same list and the same rule, so a talkgroup
+is the same color on both. The apps folder can hold several configs; the
+one most recently changed that has a list is used, and the log names it.
+
 Each file is read again when it changes, so a fresh import in TowerWitch
 or a new tags file in OP25 reaches SITREP without a restart. A file that
 is missing is skipped with one line in the log; one that cannot be read
@@ -30,6 +37,7 @@ import json
 import logging
 import re
 import threading
+import time
 from pathlib import Path
 
 from . import geo
@@ -139,6 +147,38 @@ def station_state(station):
     return best[3]
 
 
+COLOR = re.compile(r"^#[0-9A-Fa-f]{3,8}$|^[a-zA-Z]{3,20}$")
+
+
+def read_smart_colors(path):
+    """An OP25 config's terminal.smart_colors as [(keywords, color)], or
+    None if it has none. A color must be a #hex or a CSS color name, so
+    nothing else reaches the page's style."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    groups = (data.get("terminal") or {}).get("smart_colors") if isinstance(data, dict) else None
+    if not isinstance(groups, list) or not groups:
+        return None
+    out = []
+    for g in groups:
+        if not isinstance(g, dict):
+            continue
+        keys = [str(k).lower() for k in g.get("keywords") or [] if str(k).strip()]
+        color = str(g.get("color") or "").strip()
+        if keys and COLOR.match(color):
+            out.append((keys, color))
+    return out
+
+
+def smart_color(groups, text):
+    """OP25's rule: the first group with a keyword in the text, case
+    ignored; "" when none has."""
+    t = (text or "").lower()
+    for keys, color in groups or []:
+        if any(k in t for k in keys):
+            return color
+    return ""
+
+
 class Directory:
     def __init__(self, op25_apps="", towerwitch="", system="", manual=None, station=None):
         self.op25_apps = op25_apps
@@ -151,6 +191,10 @@ class Directory:
         self.entries = {}
         self.sources = {}
         self._warned = set()
+        self.colors = []            # OP25's Smart Colors, [(keywords, color)]
+        self.colors_from = None
+        self._colors_key = None
+        self._colors_checked = 0.0
         self.refresh()
 
     def _files(self):
@@ -217,6 +261,41 @@ class Directory:
         log.info("talkgroups: %d known (%s)", len(entries),
                  ", ".join("%s %d" % (v["kind"], v["count"]) for v in sources.values()) or "none from files")
         return True
+
+    def _refresh_colors(self):
+        """Look for OP25's Smart Colors again, at most every ten seconds,
+        reading a config only when one has changed."""
+        now = time.monotonic()
+        if now - self._colors_checked < 10:
+            return
+        self._colors_checked = now
+        apps = Path(self.op25_apps).expanduser() if self.op25_apps else None
+        if apps is None or not apps.is_dir():
+            return
+        try:
+            configs = sorted(((p.stat().st_mtime, p) for p in apps.glob("*.json")), reverse=True)
+        except OSError:
+            return
+        key = [(str(p), m) for m, p in configs]
+        if key == self._colors_key:
+            return
+        self._colors_key = key
+        for _, p in configs:
+            try:
+                groups = read_smart_colors(p)
+            except (OSError, ValueError):
+                continue
+            if groups is not None:
+                if (groups, p) != (self.colors, self.colors_from):
+                    log.info("talkgroups: %d Smart Colors groups from %s", len(groups), p)
+                self.colors, self.colors_from = groups, p
+                return
+        self.colors, self.colors_from = [], None
+
+    def color(self, text):
+        """A talkgroup's Smart Color from OP25's config, or ""."""
+        self._refresh_colors()
+        return smart_color(self.colors, text)
 
     def get(self, tgid):
         with self._lock:

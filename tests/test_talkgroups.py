@@ -15,6 +15,7 @@ the last directory, and that the P25 monitor shows all of it.
 
 import json
 import logging
+import os
 import tempfile
 import time
 from pathlib import Path
@@ -108,5 +109,32 @@ check("named as OP25 names it", fire["title"], "CW FIRE DISP: 1 call in 30 min")
 check("with TowerWitch's details", "Talkgroup 4401 on ARMER (Fire Dispatch; Crow Wing County)." in fire["summary"], True)
 check("placed in Crow Wing County, local to Brainerd", (fire["lat"], fire["tier"]), (round(cw[0], 4), "local"))
 check("the inferred place shown", fire["place"], "Crow Wing County, MN (inferred from TowerWitch)")
+
+# --- OP25's Smart Colors ---
+
+check("no Smart Colors in a config without them", talkgroups.read_smart_colors(apps / "armer.json"), None)
+check("so the P25 entry has no color", fire["color"], "")
+groups = [{"keywords": ["fire", "fd"], "color": "#ff4800"},
+          {"keywords": ["CW CO"], "color": "#8a7b1c"},
+          {"keywords": ["bad"], "color": "red;background:url(x)"},
+          {"keywords": [], "color": "#123456"}]
+(apps / "cfg.json").write_text(json.dumps({"terminal": {"smart_colors": [{"keywords": ["fire"], "color": "#000"}]}}))
+os.utime(apps / "cfg.json", (1, 1))     # the older config
+(apps / "armer.json").write_text(json.dumps({"channels": [{"name": "voice"}], "trunking": {
+    "chans": [{"sysname": "ARMER", "tgid_tags_file": "armer-tags.tsv", "rid_tags_file": ""}]},
+    "terminal": {"smart_colors": groups}}))
+got = talkgroups.read_smart_colors(apps / "armer.json")
+check("Smart Colors read; a color that is not a color and a group with no keywords dropped",
+      got, [(["fire", "fd"], "#ff4800"), (["cw co"], "#8a7b1c")])
+check("OP25's rule: the first group with a keyword in the name, case ignored",
+      (talkgroups.smart_color(got, "CW CO FIRE"), talkgroups.smart_color(got, "cw co law"),
+       talkgroups.smart_color(got, "Law Main 1")), ("#ff4800", "#8a7b1c", ""))
+d._colors_checked = 0
+check("the config most recently changed is the one used",
+      (d.color("CW CO FIRE"), d.colors_from.name), ("#ff4800", "armer.json"))
+d._colors_checked = 0
+mon.poll()
+ev = {e["key"]: e for e in store.snapshot(T)}
+check("the P25 entry carries its talkgroup's color", ev["op25:tg-4401"]["color"], "#ff4800")
 
 finish()

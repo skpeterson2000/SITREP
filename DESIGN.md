@@ -186,6 +186,17 @@ error of 3 kHz or more is marked "far off". A count that falls means
 OP25 started again, and counts as decoding. An OP25 whose answer has
 no count is never called deaf, only "running".
 
+OP25's Smart Colors color a talkgroup on OP25's own page: a list of
+keyword groups in the terminal section of its config, the first group with
+a keyword in the talkgroup's name giving the color, case ignored. SITREP
+reads the same list from OP25's apps folder (`talkgroup_sources.op25_apps`)
+and colors a P25 entry's title in the list by the same rule, so an operator
+who has learned OP25's colors reads SITREP's the same way. The folder can
+hold several configs; the one most recently changed that has a list is
+used, and the log names it. Only the list is colored, not the map, where
+color is severity, and not the white popup, where light colors would not
+read. A color must be a #hex or a color name to reach the page.
+
 What it cannot show: what was said, where, or what kind of incident.
 That is in the audio. Reading it would mean transcribing speech, which is
 heavy for a Pi and a dependency SITREP does not have; it would need its

@@ -67,7 +67,10 @@ anywhere.
   what to check shows on every tab. Talkgroups are named as OP25 names them,
   from OP25's own tags files, with details and the encrypted flag from
   TowerWitch's RadioReference import, and placed by the county TowerWitch
-  names; both are read again when they change.
+  names; both are read again when they change. Each talkgroup's name in
+  the list takes its color from OP25's Smart Colors (the `smart_colors`
+  list in OP25's config), by OP25's own rule, so it is the same color on
+  both pages.
 - **A display that follows what the unit can hear.** With no radio source
   working it says WEB ONLY; a Radio tab appears when GhostNet, P25 or
   NOAA Weather Radio is set up; now and then one suggestion for hearing more, drawn only from
