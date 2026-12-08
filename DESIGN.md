@@ -38,6 +38,41 @@ their ring around the station, Global shows the world, All goes back to
 the opening view (the station at zoom 4), and Radio leaves the map alone,
 since what a radio hears can be next door or a continent away.
 
+## The map's ground and the radar
+
+The dark map is ELMER's station clock's (its regional map), drawn in the
+browser by `static/darkmap.js` on Leaflet's grid, tile by tile in Web
+Mercator: Natural Earth's shaded relief at half brightness, the sea and
+lakes a dark blue that is not the radar's, rivers, faint US counties, state
+lines and heavier national borders. The files are ELMER's, copied into
+`static/maps/` (5 MB): Natural Earth and the US Census's cartographic
+boundaries, all public domain. It is the default because events and radar
+are what the eye should go to, and because it needs nothing from outside:
+a unit with no internet still has a map. Its weakness is close in: the
+relief is about 10 km a pixel and there are no place names, which is what
+Street, the tile server, is for.
+
+The radar is off until a display turns it on, and each display remembers
+that, so a fetch happens only because somebody asked for it. Two sources,
+one at a time so their colors never mix:
+
+- NOAA nowCOAST, the NWS base reflectivity mosaic, while three quarters of
+  the view or more lies in one of its five regions. The unit asks for the
+  whole region in Web Mercator (the lower 48 at 4000 by 2612), so the
+  request names the region and never the station, exactly as ELMER does;
+  the region's capabilities say when the newest picture was made, and one
+  already held is not asked for again. At most every five minutes.
+- RainViewer elsewhere: the world's national radars composited into
+  tiles, free for personal and educational use with credit, to zoom 7 and
+  no faster than 100 requests a minute from one address. The page asks the
+  unit for tiles and the unit asks RainViewer, keeping 400 and holding
+  itself to 90 a minute. RainViewer sees which tiles are viewed, as a tile
+  server does.
+
+The page says which source it is showing and how old the picture is, and
+the drawing is SITREP's, not an official product. A failure keeps the
+last picture and its time, and leaves a line in the log.
+
 ## Severity
 
 One scale for every source, 0 to 4: info, minor, moderate, severe,
@@ -256,7 +291,13 @@ in the same commit as it does.
 - OP25's web terminal, when `sources.op25` is on: a POST of OP25's own
   `update` command every few seconds, to a neighbor on this network
 - map tiles from the configured tile server, which sees the map area being
-  viewed
+  viewed, only while a display has Street chosen (the dark map is drawn
+  from files on the unit)
+- weather radar, only while a display has it switched on (`sitrep/radar.py`
+  builds these URLs): `nowcoast.noaa.gov`, a region's capabilities and its
+  whole picture, never the station's position; and
+  `api.rainviewer.com/public/weather-maps.json` with the tiles from
+  `tilecache.rainviewer.com`, which see the area being viewed
 
 A fetch that fails ends in the last good picture, a "stale" or "down" chip
 on the bar, and a line in the log.
@@ -402,7 +443,8 @@ Questions to settle before it is built:
 
 - Movements (aircraft from DarkStar, AIS ships, ham spots): DarkStar's
   `/api/traffic` is the obvious first, since it is on the same network.
-- Offline map tiles, shared with DarkStar.
+- Offline street tiles, shared with DarkStar. The dark map is offline
+  already.
 - The relay's open questions above.
 
 ## NOAA Weather Radio through RAVEN

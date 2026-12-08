@@ -65,7 +65,8 @@ code, _, body = get(base, "/api/settings")
 st = json.loads(body)
 check("settings", (code, st["demo"], st["units"]), (200, True, "mi"))
 check("the page gets every ring", (st["local_km"], st["regional_km"], st["national_km"]), (150, 1000, 2500))
-for path in ("/", "/app.js", "/style.css", "/vendor/leaflet/leaflet.js"):
+for path in ("/", "/app.js", "/darkmap.js", "/style.css", "/vendor/leaflet/leaflet.js",
+             "/maps/land.json", "/maps/relief.jpg"):
     check("serves " + path, get(base, path)[0], 200)
 check("refuses a path outside static", get(base, "/../sitrep.py")[0], 404)
 check("refuses a missing file", get(base, "/nope.js")[0], 404)

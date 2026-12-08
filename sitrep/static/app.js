@@ -180,10 +180,187 @@ function drawStation() {
   for (const [km, label] of [[settings.local_km, "Local"], [settings.regional_km, "Regional"],
                             [settings.national_km, "National"]]) {
     rings.push(L.circle([st.lat, st.lon], {
-      radius: km * 1000, color: "#64748b", weight: 1, dashArray: "4 6",
+      radius: km * 1000, color: basemap === "dark" ? "#9fb3c8" : "#64748b", weight: 1,
+      opacity: basemap === "dark" ? 0.6 : 1, dashArray: "4 6",
       fill: false, interactive: false,
     }).addTo(map).bindTooltip(label + " " + distance(km), { sticky: true }));
   }
+}
+
+// --- the map's ground and the radar ---
+
+// Dark is the station clock's map, drawn here from files shipped with
+// SITREP (darkmap.js); Street is the configured tile server's. The radar
+// is off until a display turns it on, and each display remembers both.
+// ?map=dark|street and ?radar=on|off set them from the address.
+let basemap = "dark";
+let groundLayer = null;
+const radar = { on: false, info: null, layer: null, key: "", timer: null };
+const RADAR_REFRESH_MS = 5 * 60 * 1000;
+const NOAA_SHARE = 0.75;        // of the view, for NOAA's picture to be the one shown
+
+function setupMap() {
+  const params = new URLSearchParams(location.search);
+  const pick = (param, stored, values, dflt) => {
+    const p = params.get(param), s = localStorage.getItem(stored);
+    return values.includes(p) ? p : values.includes(s) ? s : dflt;
+  };
+  basemap = pick("map", "sitrep-map", ["dark", "street"], "dark");
+  radar.on = pick("radar", "sitrep-radar", ["on", "off"], "off") === "on";
+  map.createPane("radar").style.zIndex = 350;   // over the ground, under the events
+  map.getPane("radar").style.pointerEvents = "none";
+
+  const Ctl = L.Control.extend({
+    options: { position: "topright" },
+    onAdd() {
+      const box = L.DomUtil.create("div", "leaflet-bar mapctl");
+      box.innerHTML =
+        '<div class="row"><span>Map</span>' +
+        '<label><input type="radio" name="mapctl-map" value="dark"> Dark</label>' +
+        '<label><input type="radio" name="mapctl-map" value="street"> Street</label></div>' +
+        '<div class="row"><span>Radar</span>' +
+        '<label><input type="radio" name="mapctl-radar" value="off"> Off</label>' +
+        '<label><input type="radio" name="mapctl-radar" value="on"> On</label></div>' +
+        '<div id="radar-say"></div>';
+      L.DomEvent.disableClickPropagation(box);
+      L.DomEvent.disableScrollPropagation(box);
+      return box;
+    },
+  });
+  new Ctl().addTo(map);
+  for (const r of document.querySelectorAll('input[name="mapctl-map"]')) {
+    r.checked = r.value === basemap;
+    r.addEventListener("change", () => {
+      basemap = r.value;
+      localStorage.setItem("sitrep-map", basemap);
+      setGround();
+    });
+  }
+  for (const r of document.querySelectorAll('input[name="mapctl-radar"]')) {
+    r.checked = (r.value === "on") === radar.on;
+    r.addEventListener("change", () => {
+      radar.on = r.value === "on";
+      localStorage.setItem("sitrep-radar", r.value);
+      radarRefresh();
+    });
+  }
+  setGround();
+  map.on("moveend", radarPlace);
+  radarRefresh();
+}
+
+function setGround() {
+  if (groundLayer) groundLayer.remove();
+  groundLayer = basemap === "dark"
+    ? new DarkMap({ maxZoom: settings.tile_max_zoom })
+    : L.tileLayer(settings.tile_url, { attribution: settings.tile_attribution,
+                                        maxZoom: settings.tile_max_zoom });
+  groundLayer.addTo(map);
+  document.getElementById("map").classList.toggle("dark", basemap === "dark");
+  if (picture && picture.station) drawStation();
+}
+
+// Asks this unit for the radar's state now and every five minutes while
+// the radar is on; nothing is asked while it is off.
+async function radarRefresh() {
+  clearTimeout(radar.timer);
+  if (!radar.on) {
+    radarShow(null, "");
+    radarSay("");
+    return;
+  }
+  try {
+    const r = await fetch("api/radar", { cache: "no-store" });
+    radar.info = await r.json();
+  } catch (e) {
+    radarSay("Radar: SITREP did not answer");
+  }
+  radarPlace();
+  radar.timer = setTimeout(radarRefresh, RADAR_REFRESH_MS);
+}
+
+// NOAA's picture while three quarters of the view or more lies in one of
+// its regions (the whole region, from the unit); RainViewer's tiles
+// otherwise. One at a time, so two sources' colors never mix.
+function radarPlace() {
+  const info = radar.info;
+  if (!radar.on || !info) return;
+  if (!info.available) {
+    radarShow(null, "");
+    radarSay("Radar: " + (info.why || "not available"));
+    return;
+  }
+  const v = map.getBounds();
+  let w = v.getWest(), e = v.getEast();
+  const s = v.getSouth(), n = v.getNorth();
+  let region = null;
+  if (e - w < 360) {
+    const shift = Math.round((w + e) / 2 / 360) * 360;    // a copy of the world to one side
+    w -= shift; e -= shift;
+    const area = (e - w) * (n - s);
+    for (const r of info.noaa) {
+      const [rw, re, rs, rn] = r.box;
+      const ow = Math.max(0, Math.min(e, re) - Math.max(w, rw));
+      const oh = Math.max(0, Math.min(n, rn) - Math.max(s, rs));
+      if (area > 0 && ow * oh / area >= NOAA_SHARE) { region = r; break; }
+    }
+  }
+  const bucket = Math.floor(Date.now() / RADAR_REFRESH_MS);
+  if (region) {
+    const [rw, re, rs, rn] = region.box;
+    radarShow("noaa:" + region.key + ":" + bucket, () => {
+      const img = L.imageOverlay("api/radar/noaa/" + region.key + ".png?t=" + bucket,
+                                 [[rs, rw], [rn, re]],
+                                 { pane: "radar", opacity: 0.75, interactive: false,
+                                   attribution: "Radar: NWS, from NOAA nowCOAST" });
+      img.on("load", async () => {
+        try {
+          radar.info = await (await fetch("api/radar", { cache: "no-store" })).json();
+        } catch (e) { /* the next refresh says */ }
+        radarSayFor(region.key);
+      });
+      img.on("error", () => radarSay("Radar: no picture of " + region.name + " yet"));
+      return img;
+    });
+    radarSayFor(region.key);
+  } else if (info.world.time) {
+    radarShow("world:" + info.world.time, () => L.tileLayer(
+      "api/radar/world/{z}/{x}/{y}.png?t=" + info.world.time,
+      { pane: "radar", opacity: 0.7, maxNativeZoom: info.world.max_zoom,
+        maxZoom: settings.tile_max_zoom,
+        attribution: 'Radar: <a href="https://www.rainviewer.com/">RainViewer</a>' }));
+    radarSay("Radar: RainViewer, " + minutesOld(info.world.time));
+  } else {
+    radarShow(null, "");
+    radarSay("Radar: cannot reach RainViewer" + (info.world.error ? " (" + info.world.error + ")" : ""));
+  }
+}
+
+function radarShow(key, make) {
+  if (key === radar.key) return;
+  if (radar.layer) radar.layer.remove();
+  radar.layer = key ? make().addTo(map) : null;
+  radar.key = key || "";
+}
+
+function radarSayFor(key) {
+  const r = radar.info && radar.info.noaa.find((x) => x.key === key);
+  if (!r) return;
+  const t = r.time ? Date.parse(r.time) / 1000 : null;
+  radarSay("Radar: NWS, " + r.name + (t ? ", " + minutesOld(t) : "") +
+           (r.error && t ? " (could not get a newer one)" : ""));
+}
+
+function minutesOld(t) {
+  const m = Math.max(0, Math.round((Date.now() / 1000 - t) / 60));
+  return m < 1 ? "just now" : m + " min old";
+}
+
+function radarSay(text) {
+  const say = document.getElementById("radar-say");
+  if (!say) return;
+  say.textContent = text;
+  say.title = text ? "Drawn by SITREP from the source named, not an official product." : "";
 }
 
 function popup(ev) {
@@ -872,9 +1049,7 @@ async function poll() {
 async function start() {
   const r = await fetch("api/settings", { cache: "no-store" });
   settings = await r.json();
-  L.tileLayer(settings.tile_url, {
-    attribution: settings.tile_attribution, maxZoom: settings.tile_max_zoom,
-  }).addTo(map);
+  setupMap();
   if (settings.demo) document.getElementById("brand").textContent = "SITREP · DEMO";
   document.getElementById("station").textContent = settings.station_name;
   document.getElementById("rxonly").hidden = !settings.receive_only;

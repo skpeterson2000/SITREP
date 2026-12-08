@@ -18,6 +18,17 @@ anywhere.
 - A list beside the map, filtered by tier, local first, then by severity.
   Choosing a tier frames the map on it: Local, Regional and National fit
   their ring, Global shows the world, and All returns to the opening view.
+- The map's ground is dark by default: the look of ELMER's station clock,
+  shaded relief taken down to half, dark-blue water, faint counties and
+  heavier borders, drawn in the browser from public domain map files that
+  ship with SITREP, so it needs no tile server and works with the internet
+  down. Street switches to the configured tile server (OpenStreetMap).
+- Weather radar, off until a display turns it on with the switch on the
+  map: NOAA's National Weather Service mosaic while the view is in the US
+  (the lower 48, Alaska, Hawaii, the Caribbean, Guam), and RainViewer's
+  world composite elsewhere, with the picture's age beside the switch. Each
+  display remembers its choices; `?map=street` and `?radar=on` set them
+  from the address.
 - A crawl along the bottom of the newest events at minor and above.
 - UTC and local clocks, the current planetary K index, and each source's
   health ("live", "stale", "down"). A source that fails keeps its last
@@ -108,4 +119,4 @@ the network.
 - An armed relay of @GSTFLASH traffic under emergency operation. It is
   stubbed: it watches GhostNet and lists what it would have relayed, and it
   cannot send. DESIGN.md lists the questions to settle first.
-- Offline map tiles.
+- Offline street tiles (the dark map works offline already).

@@ -12,8 +12,8 @@ import os
 import sys
 from pathlib import Path
 
-from sitrep import (catalog, config, demo, incidents, op25, relay, report, server, settings,
-                    talkgroups)
+from sitrep import (catalog, config, demo, incidents, op25, radar, relay, report, server,
+                    settings, talkgroups)
 from sitrep.events import Store
 
 HERE = Path(__file__).resolve().parent
@@ -121,7 +121,8 @@ def main(argv=None):
     editor = None if args.demo else settings.Editor(args.config, HERE / "sitrep.example.toml")
     httpd = server.SitrepServer((host, port), store, sources, cfg, clock=clock,
                                 demo=bool(args.demo), reporter=reporter, relay=flash,
-                                incidents=book, editor=editor, restart=editor is not None)
+                                incidents=book, editor=editor, restart=editor is not None,
+                                radar=None if args.demo else radar.Radar())
     log.info("display at http://%s:%d/", "localhost" if host == "0.0.0.0" else host, port)
     try:
         httpd.serve_forever()

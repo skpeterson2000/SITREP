@@ -7,13 +7,14 @@ polling recovers by itself when a display's Wi-Fi drops and returns.
 import json
 import logging
 import mimetypes
+import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, awareness, incidents, report, settings
+from . import __version__, awareness, incidents, radar, report, settings
 
 log = logging.getLogger("sitrep.server")
 
@@ -32,8 +33,11 @@ class SitrepServer(ThreadingHTTPServer):
     drain_seconds = DRAIN_SECONDS
 
     def __init__(self, address, store, sources, cfg, clock=None, demo=False, reporter=None,
-                 relay=None, incidents=None, editor=None, restart=False):
+                 relay=None, incidents=None, editor=None, restart=False, radar=None):
         super().__init__(address, Handler)
+        # The weather radar, a radar.Radar, or None (the demo, which fetches
+        # nothing). It asks outside only when a page asks it.
+        self.radar = radar
         self._busy = threading.Condition()
         self._in_flight = 0
         # The Settings dialog: an Editor for sitrep.toml, or None (the demo).
@@ -167,9 +171,41 @@ class Handler(BaseHTTPRequestHandler):
                                "items": inc.listing() if inc is not None else []})
         if path == "/api/config":
             return self._config_get()
+        if path == "/api/radar" or path.startswith("/api/radar/"):
+            return self._radar(path)
         if path == "/":
             path = "/index.html"
         return self._static(path)
+
+    def _radar(self, path):
+        r = self.server.radar
+        if r is None:
+            if path != "/api/radar":
+                return self.send_error(404)
+            return self._json({"available": False, "why": "the demo fetches no radar"})
+        if path == "/api/radar":
+            return self._json(r.status())
+        m = re.fullmatch(r"/api/radar/noaa/([a-z]+)\.png", path)
+        w = re.fullmatch(r"/api/radar/world/(\d{1,2})/(\d{1,4})/(\d{1,4})\.png", path)
+        try:
+            if m:
+                png = r.noaa_png(m.group(1))
+            elif w:
+                png = r.world_tile(*(int(g) for g in w.groups()))
+            else:
+                return self.send_error(404)
+        except radar.Refused:
+            return self.send_error(404)
+        except radar.Unavailable as e:
+            return self._json({"error": str(e)}, 503)
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        # The page names the picture's time in the address, so an address
+        # is one picture and a browser may keep it.
+        self.send_header("Cache-Control", "max-age=600")
+        self.send_header("Content-Length", str(len(png)))
+        self.end_headers()
+        self.wfile.write(png)
 
     def _reporter_status(self):
         r = self.server.reporter
