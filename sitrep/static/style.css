@@ -241,8 +241,11 @@ main { flex: 1; display: flex; min-height: 0; }
   #sources { margin-left: 0; }
 }
 
-/* The map's own control: the ground, and the radar off or on. */
-.mapctl { background: var(--panel); color: var(--fg); padding: 6px 8px; font-size: 13px; }
+/* The map's own control: the ground, and the radar off or on. Faded until
+   a pointer is over it or a key is in it, so it does not sit on the map. */
+.mapctl { background: var(--panel); color: var(--fg); padding: 6px 8px; font-size: 13px;
+  opacity: .3; transition: opacity .25s; }
+.mapctl:hover, .mapctl:focus-within { opacity: 1; }
 .mapctl .row { display: flex; gap: 8px; align-items: center; }
 .mapctl .row span { width: 44px; color: var(--muted); }
 .mapctl label { cursor: pointer; white-space: nowrap; }
