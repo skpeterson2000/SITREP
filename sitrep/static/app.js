@@ -292,6 +292,10 @@ function setupAudio(on) {
       audioStart();
     }
   }, 5000);
+  document.getElementById("nowplaying").addEventListener("click", (e) => {
+    const key = e.currentTarget.dataset.key;
+    if (key) select(key, true);
+  });
   audioSet(on);
 }
 
@@ -305,9 +309,11 @@ function audioSet(on) {
     audio.el.load();
     audioSay("");
   }
+  nowSet(on);
 }
 
 function audioStart() {
+  nowReset();     // a fresh connection starts at a new point behind the live edge
   const sep = settings.op25_stream.includes("?") ? "&" : "?";
   audio.el.src = settings.op25_stream + sep + "t=" + Date.now();
   audio.el.play()
@@ -319,6 +325,103 @@ function audioStart() {
       for (const r of document.querySelectorAll('input[name="mapctl-audio"]')) r.checked = r.value === "off";
       audioSay("Audio: this browser plays only after a press; press On");
     });
+}
+
+// --- what the audio is playing now ---
+// The stream's title is the talkgroup of the call going out at Icecast's
+// live edge (op25_meta.py sets it as each call starts to play). This
+// display hears the stream some seconds behind that edge, so a title is
+// shown only after that lag: the same way OP25's own listening page does it.
+
+const np = { poll: null, tick: null, last: null, pending: [], shown: null, since: 0, ended: 0 };
+
+function nowSet(on) {
+  clearInterval(np.poll);
+  clearInterval(np.tick);
+  const bar = document.getElementById("nowplaying");
+  bar.hidden = !on;
+  if (!on) { nowReset(); return; }
+  np.poll = setInterval(nowPoll, 1000);
+  np.tick = setInterval(() => {
+    while (np.pending.length && np.pending[0].at <= Date.now()) nowShow(np.pending.shift().raw);
+    nowDraw();
+  }, 250);
+  nowPoll();
+  nowDraw();
+}
+
+function nowReset() {
+  np.last = null;
+  np.pending = [];
+  np.shown = null;
+}
+
+// Icecast's status, from the stream's own server: a neighbor on this network.
+async function nowPoll() {
+  let u;
+  try { u = new URL(settings.op25_stream); } catch (e) { return; }
+  try {
+    const r = await fetch(u.origin + "/status-json.xsl", { cache: "no-store" });
+    const st = (await r.json()).icestats;
+    const src = Array.isArray(st.source) ? st.source : (st.source ? [st.source] : []);
+    const m = src.find((x) => (x.listenurl || "").endsWith(u.pathname));
+    if (m) nowTitle(m.title || "");
+  } catch (e) {
+    // The audio's own line says when the stream is down.
+  }
+}
+
+// How far behind the download edge this display is hearing.
+function listenLag() {
+  const b = audio.el.buffered;
+  if (audio.el.paused || !b.length) return 0;
+  return Math.max(0, b.end(b.length - 1) - audio.el.currentTime);
+}
+
+function nowTitle(raw) {
+  if (raw === np.last) return;
+  np.last = raw;
+  const lag = listenLag();
+  if (lag < 0.3) { np.pending = []; nowShow(raw); return; }
+  np.pending.push({ at: Date.now() + lag * 1000, raw });
+}
+
+// "[38601] Law Main 1  Brainerd  Baxter Police", or "[idle]" between calls.
+function parseStreamTitle(raw) {
+  const s = (raw || "").replace(/\+/g, " ").trim();
+  if (!s || /^\[idle\]$/i.test(s)) return null;
+  const m = s.match(/^\[([^\]]*)\]\s*(.*)$/);
+  if (!m) return { tgid: "", tag: s };
+  const tgid = /^\d+$/.test(m[1]) ? m[1] : "";
+  return { tgid, tag: m[2].replace(/\s{2,}/g, " · ") || (tgid ? "Talkgroup " + tgid : "Unknown talkgroup") };
+}
+
+function nowShow(raw) {
+  if (np.shown && !parseStreamTitle(raw)) np.ended = Date.now();
+  np.shown = parseStreamTitle(raw);
+  np.since = Date.now();
+  nowDraw();
+}
+
+function nowDraw() {
+  const bar = document.getElementById("nowplaying");
+  if (bar.hidden) return;
+  const q = (s) => bar.querySelector(s);
+  const c = np.shown;
+  const ev = c && c.tgid && picture ? picture.events.find((e) => e.key === "op25:tg-" + c.tgid) : null;
+  bar.classList.toggle("on", !!c);
+  bar.style.setProperty("--np", (ev && ev.color) || "");
+  bar.dataset.key = ev ? ev.key : "";
+  if (c) {
+    const s = Math.round((Date.now() - np.since) / 1000);
+    q(".np-state").textContent = "On air";
+    q(".np-tag").textContent = c.tag;
+    q(".np-meta").textContent = (c.tgid ? "TG " + c.tgid + " · " : "") + (s >= 60 ? Math.floor(s / 60) + "m " : "") + (s % 60) + "s";
+  } else {
+    q(".np-state").textContent = "Audio";
+    q(".np-tag").textContent = np.last === null ? "Listening…" : "Quiet";
+    q(".np-meta").textContent = np.ended ? "last call " + new Date(np.ended).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+  }
 }
 
 function audioSay(text) {

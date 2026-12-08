@@ -73,6 +73,12 @@ cfg["sources"]["op25"].update(enabled=False, stream_url="")
 for path in ("/", "/app.js", "/darkmap.js", "/style.css", "/vendor/leaflet/leaflet.js",
              "/maps/land.json", "/maps/relief.jpg"):
     check("serves " + path, get(base, path)[0], 200)
+page = get(base, "/")[2].decode()
+script = get(base, "/app.js")[2].decode()
+check("the P25 audio's now-playing line is on the page, hidden until the switch is on",
+      '<button type="button" id="nowplaying" hidden' in page, True)
+check("and the script finds each part it fills in",
+      all(c in page and c in script for c in ("nowplaying", "np-state", "np-tag", "np-meta")), True)
 check("refuses a path outside static", get(base, "/../sitrep.py")[0], 404)
 check("refuses a missing file", get(base, "/nope.js")[0], 404)
 httpd.shutdown()

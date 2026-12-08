@@ -218,6 +218,19 @@ not play until somebody presses something puts the switch back to Off and
 says so; a kiosk started with `--autoplay-policy=no-user-gesture-required`
 picks the audio up again by itself after a restart.
 
+While the switch is on, the top of the list names the call being heard:
+its talkgroup in OP25's Smart Color, its number and how long it has
+played, or "Quiet" and when the last call ended. Pressing it goes to that
+talkgroup's entry. The name comes from the stream's title on Icecast's
+status page, which op25_meta.py sets as each call starts to play (measured
+2026-12-08: the sound begins 0.2 to 1.5 s after the title). The display
+hears the stream some seconds behind Icecast's live edge, so a title is
+shown only after that lag, the difference between what the browser has
+downloaded and what it is playing: the same way OP25's listening page
+does it. Without it, a whole call could play with no word of where it came
+from, since the talkgroup's entry in the list arrives from OP25 when the
+call is on the air, well before it is heard.
+
 Passing P25 traffic on is the operator's own words. The Report dialog
 suggests nothing for a P25 event. 47 CFR 97.113(e) bars an amateur
 station from retransmitting signals from non-amateur stations, and
@@ -362,8 +375,10 @@ in the same commit as it does.
   came over the air from NOAA Weather Radio
 - OP25's web terminal, when `sources.op25` is on: a POST of OP25's own
   `update` command every few seconds, to a neighbor on this network
-- OP25's audio stream, `sources.op25.stream_url`, fetched by a display's
-  browser while its P25 audio switch is on, never by the unit: a neighbor
+- OP25's audio stream, `sources.op25.stream_url`, and that server's
+  `/status-json.xsl` once a second for the playing call's title, fetched
+  by a display's browser while its P25 audio switch is on, never by the
+  unit: a neighbor
   on this network
 - map tiles from the configured tile server, which sees the map area being
   viewed, only while a display has Street chosen (the dark map is drawn

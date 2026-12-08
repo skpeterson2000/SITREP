@@ -66,7 +66,8 @@ anywhere.
   it on: busy talkgroups, P25 emergency button presses, and a plain notice
   when everything heard is encrypted. With OP25's Icecast stream set
   (`sources.op25.stream_url`), each display also gets a P25 audio switch,
-  off until pressed, playing each call just after it ends. The activity
+  off until pressed, playing each call just after it ends, with the
+  talkgroup being heard named at the top of the list. The activity
   itself is metadata only: OP25 reports who keyed up, not what was said
   or where. The Radio tab also shows OP25's own
   receiver: whether it is decoding the control channel and how fast, the

@@ -188,6 +188,26 @@ main { flex: 1; display: flex; min-height: 0; }
 #tiers button.on { color: var(--fg); border-bottom-color: var(--sev1); font-weight: 600; }
 #tiers b { display: block; font-weight: 400; opacity: 0.8; }
 
+/* What the P25 audio is playing now: above the list while the switch is on,
+   in the talkgroup's Smart Color when OP25 gives it one. */
+#nowplaying {
+  display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 2px 8px;
+  grid-template-areas: "lamp state meta" "tag tag tag";
+  margin: 0; padding: 9px 12px; border: 0; border-bottom: 1px solid var(--line);
+  border-left: 6px solid var(--np, var(--line)); background: var(--sel); color: var(--muted);
+  font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+}
+#nowplaying[hidden] { display: none; }
+#nowplaying .np-lamp { grid-area: lamp; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+#nowplaying .np-state { grid-area: state; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+#nowplaying .np-tag { grid-area: tag; }
+#nowplaying .np-meta { grid-area: meta; justify-self: end; font-size: 13px;
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
+#nowplaying.on { color: var(--fg); }
+#nowplaying.on .np-lamp { background: var(--np, #3ecf6e); box-shadow: 0 0 8px var(--np, #3ecf6e);
+  animation: iconpulse 1.6s ease-in-out infinite; }
+#nowplaying.on .np-tag { color: var(--np, var(--fg)); font-weight: 700; font-size: 16px; }
+
 #list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
 #list li {
   display: grid; grid-template-columns: 6px 1fr; gap: 0 10px;
