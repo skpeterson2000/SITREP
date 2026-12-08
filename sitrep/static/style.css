@@ -229,6 +229,7 @@ main { flex: 1; display: flex; min-height: 0; }
 .sev0 { background: var(--sev0); } .sev1 { background: var(--sev1); }
 .sev2 { background: var(--sev2); } .sev3 { background: var(--sev3); }
 .sev4 { background: var(--sev4); }
+.badge.pin { background: none; border: 1px solid var(--sev3); color: var(--fg); }
 
 #ticker {
   height: 38px; overflow: hidden; white-space: nowrap; position: relative;

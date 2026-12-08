@@ -47,7 +47,10 @@ each call and an alert that comes in between takes its place in line
 kept a talkgroup's entry wherever its tier put it, and a call could be
 heard with its entry out of sight. Severity still shows in every entry's
 stripe and badge, on the map, and in the crawl, which takes minor and
-above.
+above. And a severe or extreme event inside the Local ring is pinned above
+everything else, newest first, marked "pinned", for as long as it is live
+(Scott, 2026-12-08): steady radio traffic must not push a tornado warning
+for the station's own county out of sight.
 
 ## The map's ground and the radar
 
