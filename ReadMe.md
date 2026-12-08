@@ -58,8 +58,11 @@ anywhere.
   done, and passed on to the net only through the Report dialog.
 - **P25 activity from OP25** (boatbod's, or KC9SP's fork), when you switch
   it on: busy talkgroups, P25 emergency button presses, and a plain notice
-  when everything heard is encrypted. Metadata only: OP25 reports who keyed
-  up, not what was said or where. The Radio tab also shows OP25's own
+  when everything heard is encrypted. With OP25's Icecast stream set
+  (`sources.op25.stream_url`), each display also gets a P25 audio switch,
+  off until pressed, playing each call just after it ends. The activity
+  itself is metadata only: OP25 reports who keyed up, not what was said
+  or where. The Radio tab also shows OP25's own
   receiver: whether it is decoding the control channel and how fast, the
   site, the control frequency, the tuning error and when a call was last
   heard, so a quiet night can be told from a deaf receiver. When OP25

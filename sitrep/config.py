@@ -41,7 +41,11 @@ DEFAULTS = {
         # OP25's web terminal (terminal_type "http:<host>:<port>"), for P25
         # activity. Off until set: it needs OP25 running, usually on its own Pi.
         "op25": {"enabled": False, "url": "http://127.0.0.1:8080", "interval": 3,
-                 "window_minutes": 30},
+                 "window_minutes": 30,
+                 # OP25's audio as an Icecast stream, for a display's P25 audio
+                 # switch; "" offers no switch. An address every display can
+                 # reach, not 127.0.0.1, since each display plays it itself.
+                 "stream_url": ""},
         # GHOST, on this network, for GhostNet traffic heard over JS8Call.
         # Off until set: it needs GHOST and JS8Call running.
         "ghost": {"enabled": False, "url": "http://127.0.0.1:5200", "interval": 60},

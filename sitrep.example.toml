@@ -80,14 +80,19 @@ interval = 60
 
 [sources.op25]
 # P25 activity from OP25's web terminal: busy talkgroups, emergency button
-# presses, and whether what it hears is encrypted. Metadata only, never
-# what was said. OP25's config must have terminal_type "http:<host>:8080";
-# 127.0.0.1 there means SITREP must run on the OP25 Pi, 0.0.0.0 lets this
-# unit reach it over the network.
+# presses, and whether what it hears is encrypted. The activity is metadata
+# only, never what was said. OP25's config must have terminal_type
+# "http:<host>:8080"; 127.0.0.1 there means SITREP must run on the OP25 Pi,
+# 0.0.0.0 lets this unit reach it over the network.
 enabled = false
 url = "http://127.0.0.1:8080"
 interval = 3              # seconds between polls; a call is joined from these
 window_minutes = 30
+# OP25's audio as an Icecast stream. When set, each display gets a P25
+# audio switch, off until pressed, and plays the stream itself: each call
+# a few seconds after it ends. Give an address every display can reach.
+# SITREP never records or transcribes it.
+stream_url = ""
 
 # Talkgroup names and details come from OP25 and TowerWitch when they are
 # there, so SITREP names a talkgroup as OP25's logs do: OP25's tags files

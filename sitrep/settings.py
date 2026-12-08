@@ -93,6 +93,12 @@ def _url(v, field):
     return v
 
 
+def _url_or_empty(v, field):
+    if isinstance(v, str) and not v.strip():
+        return ""
+    return _url(v, field)
+
+
 FIELDS = {
     "station.name": _text(40),
     "display.units": _choice("mi", "km"),
@@ -105,6 +111,7 @@ FIELDS = {
     "sources.ghost.url": _url,
     "sources.op25.enabled": _boolean,
     "sources.op25.url": _url,
+    "sources.op25.stream_url": _url_or_empty,
     "sources.raven.enabled": _boolean,
     "sources.raven.url": _url,
 }

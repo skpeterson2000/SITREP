@@ -65,6 +65,11 @@ code, _, body = get(base, "/api/settings")
 st = json.loads(body)
 check("settings", (code, st["demo"], st["units"]), (200, True, "mi"))
 check("the page gets every ring", (st["local_km"], st["regional_km"], st["national_km"]), (150, 1000, 2500))
+check("no P25 audio switch without OP25 and a stream", st["op25_stream"], "")
+cfg["sources"]["op25"].update(enabled=True, stream_url="http://192.168.1.139:8000/op25_stream_0")
+check("the page gets OP25's stream when both are set", httpd.settings()["op25_stream"],
+      "http://192.168.1.139:8000/op25_stream_0")
+cfg["sources"]["op25"].update(enabled=False, stream_url="")
 for path in ("/", "/app.js", "/darkmap.js", "/style.css", "/vendor/leaflet/leaflet.js",
              "/maps/land.json", "/maps/relief.jpg"):
     check("serves " + path, get(base, path)[0], 200)

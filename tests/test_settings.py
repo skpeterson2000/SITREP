@@ -89,6 +89,11 @@ check("display and sources changed",
       (cfg["display"]["units"], cfg["sources"]["gvp"]["enabled"], cfg["sources"]["ghost"]["url"]),
       ("km", False, "http://192.168.1.20:5200"))
 check("an unchanged save writes nothing", ed.save({"set": {"display.units": "km"}}), [])
+ed.save({"set": {"sources.op25.stream_url": "http://192.168.1.139:8000/op25_stream_0"}})
+check("OP25's audio stream set", config.load(path)["sources"]["op25"]["stream_url"],
+      "http://192.168.1.139:8000/op25_stream_0")
+ed.save({"set": {"sources.op25.stream_url": " "}})
+check("and cleared, which offers no switch", config.load(path)["sources"]["op25"]["stream_url"], "")
 
 # --- what the page may never change ---
 before = path.read_text()
@@ -103,6 +108,7 @@ check("and the file is untouched", path.read_text(), before)
 # --- all or nothing ---
 for label, body in [
     ("a bad URL", {"set": {"display.units": "mi", "sources.op25.url": "ftp://x"}}),
+    ("a bad stream address", {"set": {"display.units": "mi", "sources.op25.stream_url": "ftp://x"}}),
     ("a non-number", {"set": {"display.units": "mi", "display.local_km": "far"}}),
     ("Regional inside Local", {"set": {"display.units": "mi", "display.local_km": 2000}}),
     ("National inside Regional", {"set": {"display.units": "mi", "display.regional_km": 3000}}),

@@ -221,7 +221,13 @@ function setupMap() {
         '<div class="row"><span>Radar</span>' +
         '<label><input type="radio" name="mapctl-radar" value="off"> Off</label>' +
         '<label><input type="radio" name="mapctl-radar" value="on"> On</label></div>' +
-        '<div id="radar-say"></div>';
+        '<div id="radar-say"></div>' +
+        (settings.op25_stream
+          ? '<div class="row"><span>Audio</span>' +
+            '<label><input type="radio" name="mapctl-audio" value="off"> Off</label>' +
+            '<label><input type="radio" name="mapctl-audio" value="on"> On</label></div>' +
+            '<div id="audio-say"></div>'
+          : "");
       L.DomEvent.disableClickPropagation(box);
       L.DomEvent.disableScrollPropagation(box);
       return box;
@@ -247,6 +253,77 @@ function setupMap() {
   setGround();
   map.on("moveend", radarPlace);
   radarRefresh();
+  if (settings.op25_stream) setupAudio(pick("audio", "sitrep-audio", ["on", "off"], "off") === "on");
+}
+
+// P25 audio: OP25's Icecast stream, played by this display. Off until a
+// display turns it on, and each display remembers. The stream gives each
+// call whole, a few seconds after it ends, so it runs behind the P25
+// activity; OP25's own page is the real-time ear. A stream that errors or
+// stops moving for 15 seconds is connected again, a fresh connection each
+// time so no stale buffer plays. ?audio=on|off sets it from the address.
+const audio = { el: new Audio(), on: false, retry: null, lastPos: -1, stuckSince: 0 };
+audio.el.preload = "none";
+
+function setupAudio(on) {
+  for (const r of document.querySelectorAll('input[name="mapctl-audio"]')) {
+    r.checked = (r.value === "on") === on;
+    r.addEventListener("change", () => {
+      localStorage.setItem("sitrep-audio", r.value);
+      audioSet(r.value === "on");
+    });
+  }
+  audio.el.addEventListener("error", () => {
+    if (!audio.on) return;
+    audioSay("Audio: lost the stream, connecting again");
+    clearTimeout(audio.retry);
+    audio.retry = setTimeout(audioStart, 3000);
+  });
+  audio.el.addEventListener("ended", () => {
+    if (audio.on) { clearTimeout(audio.retry); audio.retry = setTimeout(audioStart, 1000); }
+  });
+  setInterval(() => {
+    if (!audio.on) { audio.stuckSince = 0; audio.lastPos = -1; return; }
+    if (audio.el.currentTime !== audio.lastPos) { audio.lastPos = audio.el.currentTime; audio.stuckSince = 0; return; }
+    if (!audio.stuckSince) { audio.stuckSince = Date.now(); return; }
+    if (Date.now() - audio.stuckSince > 15000) {
+      audio.stuckSince = 0; audio.lastPos = -1;
+      audioSay("Audio: the stream stalled, connecting again");
+      audioStart();
+    }
+  }, 5000);
+  audioSet(on);
+}
+
+function audioSet(on) {
+  audio.on = on;
+  clearTimeout(audio.retry);
+  if (on) audioStart();
+  else {
+    audio.el.pause();
+    audio.el.removeAttribute("src");
+    audio.el.load();
+    audioSay("");
+  }
+}
+
+function audioStart() {
+  const sep = settings.op25_stream.includes("?") ? "&" : "?";
+  audio.el.src = settings.op25_stream + sep + "t=" + Date.now();
+  audio.el.play()
+    .then(() => audioSay("Audio: P25, each call just after it ends"))
+    .catch(() => {
+      // Blocked until somebody presses something on this page: back to
+      // Off, so pressing On is that press.
+      audioSet(false);
+      for (const r of document.querySelectorAll('input[name="mapctl-audio"]')) r.checked = r.value === "off";
+      audioSay("Audio: this browser plays only after a press; press On");
+    });
+}
+
+function audioSay(text) {
+  const say = document.getElementById("audio-say");
+  if (say) say.textContent = text;
 }
 
 function setGround() {
@@ -845,6 +922,7 @@ const SETUP_INPUTS = {
   "sources.ghost.url": ["s-ghost-url", "text"],
   "sources.op25.enabled": ["s-op25-on", "bool"],
   "sources.op25.url": ["s-op25-url", "text"],
+  "sources.op25.stream_url": ["s-op25-stream", "text"],
   "sources.raven.enabled": ["s-raven-on", "bool"],
   "sources.raven.url": ["s-raven-url", "text"],
 };

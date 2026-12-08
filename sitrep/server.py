@@ -138,6 +138,9 @@ class SitrepServer(ThreadingHTTPServer):
             "regional_km": d["regional_km"],
             "national_km": d["national_km"],
             "ticker_min_severity": d["ticker_min_severity"],
+            # OP25's audio stream, for the P25 audio switch; "" offers none.
+            "op25_stream": (self.cfg["sources"]["op25"].get("stream_url") or ""
+                            if self.cfg["sources"]["op25"]["enabled"] else ""),
             "tile_url": m["tile_url"],
             "tile_attribution": m["tile_attribution"],
             "tile_max_zoom": m["tile_max_zoom"],
