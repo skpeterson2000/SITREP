@@ -66,6 +66,15 @@ enabled = false
 url = "http://127.0.0.1:5200"
 interval = 60
 
+[sources.raven]
+# NOAA Weather Radio alerts heard over the air by this station's own SDR,
+# through RAVEN keeping a standing watch (raven.py --serve --watch noaa).
+# The warnings arrive with no internet. RAVEN listens on all addresses on
+# port 7283, so it can be on this machine or another on the network.
+enabled = false
+url = "http://127.0.0.1:7283"
+interval = 60
+
 [sources.op25]
 # P25 activity from OP25's web terminal: busy talkgroups, emergency button
 # presses, and whether what it hears is encrypted. Metadata only, never

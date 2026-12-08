@@ -60,6 +60,35 @@ def ghost_heard(now, started=SAVED_AT):
     return json.dumps({"calls": calls, "band": band, "ghostnet": rows}).encode()
 
 
+# Made-up NOAA Weather Radio alerts, as RAVEN's /api/alerts would show
+# them: the weekly test from before the demo starts, and a severe
+# thunderstorm warning for Polk and Dallas counties three minutes in. Both
+# invented; the counties are real so they land beside the station.
+NOAA = [
+    (-5, "RWT", "Required Weekly Test", "test", ["019153"], 30),
+    (3, "SVR", "Severe Thunderstorm Warning", "warning", ["019153", "019049"], 45),
+]
+RAVEN_URL = "http://demo-raven"
+
+
+def raven_alerts(now, started=SAVED_AT):
+    """What the demo's RAVEN has heard by now: RAVEN's own reply shape."""
+    alerts = []
+    for minutes, event, name, category, codes, valid in NOAA:
+        t = started + minutes * 60
+        if t > now:
+            continue
+        raw = "ZCZC-WXR-%s-%s+00%02d-DEMO-KDMX/NWS-" % (event, "-".join(codes), valid)
+        alerts.append({
+            "raw": raw, "originator": "WXR", "event": event, "event_name": name, "category": category,
+            "locations": [{"code": c, "part": "", "fips": c[1:], "state_fips": c[1:3],
+                           "county_fips": c[3:], "whole_state": False} for c in codes],
+            "issued": t, "expires": t + valid * 60, "station": "KDMX/NWS", "freq_hz": 162_550_000,
+            "times_heard": 1, "active": t + valid * 60 > now, "at": t})
+    return json.dumps({"ok": True, "alerts": alerts[::-1],
+                       "watch": {"on": True, "state": "listening", "freq_mhz": 162.55}}).encode()
+
+
 # Made-up P25 traffic, as OP25's web terminal would answer: a clear fire
 # dispatch talkgroup busy now and then, an encrypted sheriff talkgroup, and
 # an emergency button press on a fire talkgroup two minutes in. Talkgroup
@@ -99,6 +128,8 @@ def make_getter(clock):
     def get(url, headers=None, **_):
         if url.startswith(GHOST_URL):
             return ghost_heard(clock())
+        if url.startswith(RAVEN_URL):
+            return raven_alerts(clock())
         return getter(url, headers)
     return get
 

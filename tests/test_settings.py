@@ -147,7 +147,7 @@ check("a file that does not parse is refused",
 # --- suggestions name the part of the dialog to open ---
 hints = awareness.hints(config.load(None), [], None)
 check("suggestions name their field", {h["id"]: h["field"] for h in hints},
-      {"station": "station", "feeds": "feeds", "ghost": "ghost", "op25": "op25"})
+      {"station": "station", "feeds": "feeds", "ghost": "ghost", "raven": "raven", "op25": "op25"})
 
 
 # --- the server ---

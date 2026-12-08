@@ -49,6 +49,7 @@ def main(argv=None):
         getter = demo.make_getter(clock)
         if args.demo == "radio":
             cfg["sources"]["ghost"].update(enabled=True, url=demo.GHOST_URL, interval=60)
+            cfg["sources"]["raven"].update(enabled=True, url=demo.RAVEN_URL, interval=60)
         log.info("demo: saved feeds from 2026-11-08, no network")
     if station is None:
         log.warning("no station position in %s: everything shows as Global", args.config)

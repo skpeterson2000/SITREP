@@ -104,6 +104,8 @@ FIELDS = {
     "sources.ghost.url": _url,
     "sources.op25.enabled": _boolean,
     "sources.op25.url": _url,
+    "sources.raven.enabled": _boolean,
+    "sources.raven.url": _url,
 }
 FIELDS.update({"sources.%s.enabled" % k: _boolean for k in PUBLIC})
 # Not a key in the file: a grid square or "lat, lon", written as

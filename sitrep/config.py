@@ -44,6 +44,9 @@ DEFAULTS = {
         # GHOST, on this network, for GhostNet traffic heard over JS8Call.
         # Off until set: it needs GHOST and JS8Call running.
         "ghost": {"enabled": False, "url": "http://127.0.0.1:5200", "interval": 60},
+        # RAVEN, on this network, for NOAA Weather Radio alerts heard over the
+        # air. Off until set: it needs RAVEN running with --watch noaa.
+        "raven": {"enabled": False, "url": "http://127.0.0.1:7283", "interval": 60},
     },
     # Reporting an event on GhostNet through GHOST. Always a person pressing
     # send; see sitrep/report.py. Off until set.

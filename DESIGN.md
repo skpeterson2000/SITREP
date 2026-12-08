@@ -136,18 +136,18 @@ neither, but what is said is the operator's call.
 ## What the display shows depends on what the unit hears
 
 `sitrep/awareness.py` reads the sources' states each poll. With no radio
-source working (GhostNet or P25), the unit is web-only: the bar says WEB
-ONLY. A Radio tab appears when a radio source is configured, with a line
+source working (GhostNet, P25, or NOAA Weather Radio through RAVEN), the
+unit is web-only: the bar says WEB ONLY. A Radio tab appears when a radio source is configured, with a line
 saying when one is down or hears only encrypted traffic. Now and then,
 one suggestion: a minute after the page opens and then every twenty
 minutes, shown for two minutes, one at a time, each with why it would
 help. "Not now" puts it away for a day and "Don't show this again" for
 good, per browser; `display.hints = false` turns them all off. On a
 display that may change settings, a suggestion the Settings dialog can act
-on (station, feeds, GhostNet, P25) also offers "Set it here", which opens
-the dialog at that part.
+on (station, feeds, GhostNet, NOAA Weather Radio, P25) also offers "Set it
+here", which opens the dialog at that part.
 Suggestions come only from what is missing (no station position, no local
-feed, no GhostNet, no P25, a source down, P25 all encrypted), so a unit
+feed, no GhostNet, no NOAA Weather Radio, no P25, a source down, P25 all encrypted), so a unit
 with everything set up shows none. They are offers, not tasks.
 
 ## Settings from the page
@@ -220,6 +220,9 @@ in the same commit as it does.
   dialog
 - GHOST's `/api/js8/heard`, when `sources.ghost` is on: a neighbor on this
   network (127.0.0.1 by default), never the internet
+- RAVEN's `/api/alerts`, when `sources.raven` is on: a neighbor on this
+  network (127.0.0.1 by default), never the internet. The alerts in it
+  came over the air from NOAA Weather Radio
 - OP25's web terminal, when `sources.op25` is on: a POST of OP25's own
   `update` command every few seconds, to a neighbor on this network
 - map tiles from the configured tile server, which sees the map area being
@@ -371,3 +374,31 @@ Questions to settle before it is built:
   `/api/traffic` is the obvious first, since it is on the same network.
 - Offline map tiles, shared with DarkStar.
 - The relay's open questions above.
+
+## NOAA Weather Radio through RAVEN
+
+2026-12-07. The NWS source needs the internet, and the internet is the
+first thing to go in the weather it warns about. NOAA Weather Radio does
+not: before every warning it sends a SAME header (47 CFR 11.31) with the
+event, the counties by FIPS code and how long it is valid. RAVEN, with an
+SDR dongle and `--watch noaa`, reads it and serves `/api/alerts`; SITREP's
+`raven` source asks for the active ones, the way the `ghost` source asks
+GHOST, and never talks to the radio itself.
+
+- Placed by county, from the same Census table as the NWS source. A
+  whole-state code or a marine zone has no point and is shown as
+  regional, because it came from a transmitter this station can hear.
+- Severity by event: tornado, extreme wind, evacuation, shelter in place,
+  the national alert, civil danger, radiological, nuclear plant,
+  hazardous materials and tsunami warnings are extreme; other warnings
+  severe; watches moderate; statements minor; the weekly and monthly
+  tests info, so they are in the list and not on the ticker.
+- An alert expires at the header's own valid time. The end-of-message
+  only ends the spoken part.
+- RAVEN with its watch off, or with no radio, is a source that is down,
+  with RAVEN's reason on the chip and a suggestion that names it. A watch
+  that has stood aside for somebody using the radio is not down.
+- The same warning can arrive from both the NWS feed and the radio. They
+  are left as two events, from two sources: which one arrived, and when,
+  is the point of having both.
+

@@ -604,6 +604,8 @@ const SETUP_INPUTS = {
   "sources.ghost.url": ["s-ghost-url", "text"],
   "sources.op25.enabled": ["s-op25-on", "bool"],
   "sources.op25.url": ["s-op25-url", "text"],
+  "sources.raven.enabled": ["s-raven-on", "bool"],
+  "sources.raven.url": ["s-raven-url", "text"],
 };
 
 function setupInputs() {

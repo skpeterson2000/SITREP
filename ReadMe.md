@@ -35,6 +35,9 @@ anywhere.
   - GhostNet traffic heard by your own JS8Call, through
     [GHOST](https://github.com/skpeterson2000/GHOST), when you switch it on:
     @GSTFLASH is shown as extreme, and a message is placed at the sender's grid
+  - NOAA Weather Radio alerts heard over the air by your own SDR, through
+    RAVEN keeping a watch on the strongest NOAA channel, when you switch it
+    on: warnings with no internet at all, placed by county
 
 - **Incidents entered by hand**, witnessed or received: a type, what
   happened, where (click the map, a grid square, or lat, lon), when, and
@@ -48,12 +51,13 @@ anywhere.
   TowerWitch's RadioReference import, and placed by the county TowerWitch
   names; both are read again when they change.
 - **A display that follows what the unit can hear.** With no radio source
-  working it says WEB ONLY; a Radio tab appears when GhostNet or P25 is
-  set up; now and then one suggestion for hearing more, drawn only from
+  working it says WEB ONLY; a Radio tab appears when GhostNet, P25 or
+  NOAA Weather Radio is set up; now and then one suggestion for hearing more, drawn only from
   what is missing, each with its reason and dismissed with a press.
 - **Settings from the page.** On this machine's display (or the ones in
   `settings.allow_from`), a Settings dialog sets the station position,
-  the display, the public feeds, GhostNet, P25 and your own feeds, and a
+  the display, the public feeds, GhostNet, NOAA Weather Radio, P25 and
+  your own feeds, and a
   suggestion can open it at the right place. It edits only those lines of
   sitrep.toml, keeps its comments and a .bak, and SITREP restarts to take
   the change up. Transmitting stays a hand edit.

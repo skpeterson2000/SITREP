@@ -124,7 +124,7 @@ web = [status("usgs", "live"), status("nws", "live")]
 a = awareness.picture(cfg, web, None)
 check("no radio source: web-only", (a["mode"], a["radio"]), ("web-only", []))
 check("suggestions from what is missing",
-      [h["id"] for h in a["hints"]], ["station", "feeds", "ghost", "op25"])
+      [h["id"] for h in a["hints"]], ["station", "feeds", "ghost", "raven", "op25"])
 check("each says why", all(h["why"] for h in a["hints"]), True)
 a = awareness.picture(cfg, web + [status("ghost", "down", error="JS8Call is not running")], (41.6, -93.6))
 check("GhostNet configured but down: still web-only, Radio tab offered",
@@ -139,7 +139,8 @@ check("all-encrypted P25 is named", [h["id"] for h in a["hints"] if h["id"].star
       ["op25-encrypted"])
 cfg["feeds"] = [{"name": "local"}]
 check("a unit with everything set up shows no suggestions",
-      awareness.picture(cfg, web + [status("ghost", "live"), status("op25", "live")], (41.6, -93.6))["hints"], [])
+      awareness.picture(cfg, web + [status("ghost", "live"), status("raven", "live"),
+                              status("op25", "live")], (41.6, -93.6))["hints"], [])
 cfg["display"]["hints"] = False
 check("and display.hints = false turns them off",
       awareness.picture(cfg, web, None)["hints"], [])

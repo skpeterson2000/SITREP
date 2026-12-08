@@ -5,12 +5,12 @@ checked against it."""
 import functools
 import re
 
-from .sources import Source, eonet, ghost, nws, rss, swpc, usgs, volcano
+from .sources import Source, eonet, ghost, nws, raven, rss, swpc, usgs, volcano
 
 NWS_LEVEL = {"unknown": 0, "minor": 1, "moderate": 2, "severe": 3, "extreme": 4}
 GDACS_LEVEL = {"green": 1, "orange": 3, "red": 4}
 NAME = re.compile(r"^[a-z0-9_-]{1,32}$")
-BUILTIN = {"usgs", "nws", "swpc", "swpc_kp", "eonet", "gdacs", "ghost", "usgs_volcano", "gvp"}
+BUILTIN = {"usgs", "nws", "swpc", "swpc_kp", "eonet", "gdacs", "ghost", "raven", "usgs_volcano", "gvp"}
 
 
 def build(cfg, store, getter=None, clock=None, watchers=None):
@@ -61,6 +61,11 @@ def build(cfg, store, getter=None, clock=None, watchers=None):
         if not base.startswith(("http://", "https://")):
             raise ValueError("sources.ghost.url must start with http:// or https://")
         add("ghost", "GhostNet", ghost.url(base), ghost.parse, s["ghost"]["interval"])
+    if s["raven"]["enabled"]:
+        base = str(s["raven"]["url"])
+        if not base.startswith(("http://", "https://")):
+            raise ValueError("sources.raven.url must start with http:// or https://")
+        add("raven", "NOAA radio", raven.url(base), raven.parse, s["raven"]["interval"])
     for f in cfg["feeds"]:
         if not f["enabled"]:
             continue
