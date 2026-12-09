@@ -47,6 +47,13 @@ Proves, by clicking each tab as a person would (Scott, 2026-12-08):
   picture shows as a canvas in the radar's pane, and the key under the
   switch shows rain and snow. (The demo has no radar, so the page's
   functions are called on made-up pictures.)
+- The display keeps its tab and where its map was left (Scott,
+  2026-12-09: "the screen zoom level and position should be persistent
+  between reboots"). Regional chosen and the map moved, a reload opens on
+  Regional at that center and zoom; ?tier= in the address still opens
+  its tab framed as a tab frames it; a damaged saved view is ignored, and
+  the page opens on All as before. (A frame of the same page stands in for
+  the reload: it shares the stored view.)
 - The page asks nothing of anywhere but the unit.
 
 It fails, rather than skips, when no Chromium or Chrome is on the machine:
@@ -234,6 +241,41 @@ new Promise(async resolve => {
 })
 """ % {"radio": json.dumps(list(RADIO))}
 
+# The saved view, in a context of its own so nothing is stored at the start.
+PERSIST = """
+new Promise(async resolve => {
+  const nap = ms => new Promise(r => setTimeout(r, ms || 250));
+  const ready = w => { try { return w.eval("!!(picture && stationMarker)"); } catch (e) { return false; } };
+  for (let i = 0; i < 60 && !ready(window); i++) await nap();
+  await nap(300);
+  const st = picture.station, v0 = JSON.parse(localStorage.getItem("sitrep-view"));
+  const out = {first: [v0.tier, v0.zoom, Math.abs(v0.lat - st.lat) < 0.01 && Math.abs(v0.lon - st.lon) < 0.01]};
+  document.querySelector('#tiers button[data-tier="regional"]').click();
+  await nap(1500);
+  map.setView([46.4, -94.2], 9, { animate: false });
+  await nap(300);
+  out.saved = JSON.parse(localStorage.getItem("sitrep-view"));
+  const open = async query => {
+    const f = document.createElement("iframe");
+    f.style.width = "1280px"; f.style.height = "800px";
+    f.src = location.pathname + query;
+    document.body.append(f);
+    for (let i = 0; i < 60 && !ready(f.contentWindow); i++) await nap();
+    await nap(500);
+    const w = f.contentWindow, c = w.eval("map.getCenter()");
+    const got = [w.eval("tier"), +c.lat.toFixed(2), +c.lng.toFixed(2), w.eval("map.getZoom()"),
+                 w.document.querySelector("#tiers button.on").dataset.tier];
+    f.remove();
+    return got;
+  };
+  out.reload = await open("");
+  out.address = await open("?tier=local");
+  localStorage.setItem("sitrep-view", "{damaged");
+  out.damaged = await open("");
+  resolve(JSON.stringify(out));
+})
+"""
+
 check("chromium is on this machine", bool(_browser.available()), True)
 if _browser.available():
     port = _browser._free_port()
@@ -356,6 +398,19 @@ if _browser.available():
               got.get("snow_on"), [True, [1, 2], "Snow and ice: US National Ice Center, Nov 7", True, "on"])
         check("  switched off: all of it gone", got.get("snow_off_again"), [[0, 0], "", 0])
         check("nothing asked of anywhere but the unit, by the page", got.get("away"), [])
+
+        kept = json.loads(_browser.evaluate(base, PERSIST) or "{}")
+        check("the view: a first visit opens on All, framed on the station, and saves that",
+              kept.get("first"), ["all", 4, True])
+        check("  a tab chosen and the map moved are saved as they happen",
+              kept.get("saved"), {"tier": "regional", "lat": 46.4, "lon": -94.2, "zoom": 9})
+        check("  a reload opens on that tab, at that center and zoom",
+              kept.get("reload"), ["regional", 46.4, -94.2, 9, "regional"])
+        address = kept.get("address") or []
+        check("  ?tier= in the address opens its tab, framed as a tab frames it",
+              (address[:1], address[4:], address[3:4] != [9]), (["local"], ["local"], True))
+        check("  a damaged saved view is ignored: All, as on a first visit",
+              (kept.get("damaged") or [None])[0::4], ["all", "all"])
     finally:
         server.terminate()
         server.wait(timeout=10)

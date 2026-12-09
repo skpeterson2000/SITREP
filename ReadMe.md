@@ -49,7 +49,8 @@ anywhere.
   world composite elsewhere, with the picture's age beside the switch. Over
   the lower 48 it is painted by what is falling, rain in greens to reds
   and snow in blues, from the NWS's MRMS precipitation type. Each
-  display remembers its choices; `?map=street` and `?radar=on` set them
+  display remembers its choices, and its tab and where its map was left,
+  across a restart or a reboot; `?map=street` and `?radar=on` set them
   from the address.
 - Snow cover and sea ice, off until a display turns them on: the US
   National Ice Center's analysis of the day, a faint white over the snow
@@ -154,7 +155,8 @@ Python 3.11 or later, standard library only.
     ./sitrep.py --receive-only    # never transmit, whatever sitrep.toml says
 
 Then open `http://<this machine>:8095/`. Add `?tier=local` to a display's
-address to start it on one tier, and `?theme=light` for a light page.
+address to start it on one tier (otherwise it opens on the tab and view
+it was left on), and `?theme=light` for a light page.
 
 ## Tests
 

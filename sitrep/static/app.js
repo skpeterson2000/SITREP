@@ -187,7 +187,7 @@ function bar() {
       chip.classList.add("radio");
       chip.addEventListener("click", () => {
         tier = "radio";
-        drawMarkers(); drawList(); morph();
+        drawMarkers(); drawList(); morph(); saveView();
       });
     }
     box.append(chip);
@@ -229,6 +229,29 @@ function zoomTo(t, animate) {
   } else if (t === "all" || (t === "radio" && !animate)) {
     animate ? map.flyTo([st.lat, st.lon], 4, opts) : map.setView([st.lat, st.lon], 4, opts);
   }
+}
+
+// The display keeps its tab and where its map was left - the center and
+// the zoom - across a reload and a reboot: the person in front of it set
+// them, and a restart of SITREP should not undo that. Saved as the map
+// comes to rest and as a tab is chosen. ?tier= in the address still
+// opens that tab, framed as a tab frames it.
+const VIEW_KEY = "sitrep-view";
+const TIERS = ["all", "local", "regional", "national", "global", "radio"];
+let viewRestored = false;
+
+function loadView() {
+  try {
+    const v = JSON.parse(localStorage.getItem(VIEW_KEY) || "null");
+    if (v && TIERS.includes(v.tier) && [v.lat, v.lon, v.zoom].every(Number.isFinite)) return v;
+  } catch (e) { /* a damaged entry is the same as none */ }
+  return null;
+}
+
+function saveView() {
+  const c = map.getCenter().wrap();
+  localStorage.setItem(VIEW_KEY, JSON.stringify({ tier, lat: +c.lat.toFixed(4), lon: +c.lng.toFixed(4),
+                                                  zoom: map.getZoom() }));
 }
 
 function drawStation() {
@@ -1942,7 +1965,7 @@ async function poll() {
     const first = !stationMarker && picture.station;
     if (first || (!picture.station && stationMarker)) {
       drawStation();
-      if (first) zoomTo(tier, false);
+      if (first && !viewRestored) zoomTo(tier, false);
     }
     bar();
     morph();
@@ -1968,7 +1991,15 @@ async function start() {
   document.getElementById("station").textContent = settings.station_name;
   document.getElementById("rxonly").hidden = !settings.receive_only;
   const params = new URLSearchParams(location.search);
-  if (["local", "regional", "national", "global", "radio"].includes(params.get("tier"))) tier = params.get("tier");
+  const saved = loadView();
+  if (TIERS.includes(params.get("tier"))) {
+    tier = params.get("tier");
+  } else if (saved) {
+    tier = saved.tier;
+    map.setView([saved.lat, saved.lon], saved.zoom, { animate: false });
+    viewRestored = true;
+  }
+  map.on("moveend", saveView);
   if (params.get("theme") === "light") document.documentElement.dataset.theme = "light";
   for (const b of document.querySelectorAll("#tiers button")) {
     b.addEventListener("click", () => {
@@ -1976,6 +2007,7 @@ async function start() {
       drawMarkers();
       drawList();
       zoomTo(tier, true);
+      saveView();
     });
   }
   document.getElementById("news-now").addEventListener("click", openNews);

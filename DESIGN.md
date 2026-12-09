@@ -38,6 +38,19 @@ their ring around the station, Global shows the world, All goes back to
 the opening view (the station at zoom 4), and Radio leaves the map alone,
 since what a radio hears can be next door or a continent away.
 
+Each display keeps its tab and where its map was left, the center and the
+zoom, in the browser's own storage, saved as the map comes to rest and as
+a tab is chosen (Scott, 2026-12-09). A reload, a restart of SITREP or a
+reboot of the unit opens where the person in front of it left it; before,
+every restart put a kiosk back on All at the opening view. `?tier=` in the
+address still opens that tab, framed as choosing it frames it, and a saved
+view that does not read is ignored.
+
+The choice of view is also the display's biggest cost on a Pi. On the
+OP25 Pi on 2026-12-09, the All tab (about 600 rows) at the continent view
+held its browser at about 42% of a core, at rest; the Regional tab, zoomed
+in, at 10%.
+
 A tier's tab takes in the nearer tiers, on the map, in the list and in
 its count: Regional is everything within the Regional ring (Scott,
 2026-12-08). Each tab held only its own band, so the Regional map framed
