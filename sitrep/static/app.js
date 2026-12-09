@@ -366,7 +366,40 @@ function audioStart() {
 // display hears the stream some seconds behind that edge, so a title is
 // shown only after that lag: the same way OP25's own listening page does it.
 
-const np = { poll: null, tick: null, last: null, pending: [], shown: null, since: 0, ended: 0 };
+const np = { poll: null, tick: null, last: null, pending: [], shown: null, since: 0, ended: 0, edgeIdle: null };
+
+// The cue: "Public service communications", played on this display before
+// a call that comes after a quiet spell, so the room knows radio traffic
+// is coming (Scott, 2026-12-09). Not before each call of a busy exchange:
+// only when the stream has been idle a minute or more. The page learns of
+// a call at Icecast's live edge, the listening lag (some 16 s) before it
+// is heard, so the cue plays in the silence just before the call, ending
+// GAP_MS ahead of it; with too little lag for that (just after connecting)
+// it is skipped rather than said over the call. Half volume: the clip is
+// recorded louder than the calls (-17 dB mean against about -30), and
+// Scott asked for it a bit lower. Only while the audio switch is on.
+const CUE = { quietMs: 60000, gapMs: 400, volume: 0.5, fallbackS: 2.93, timer: null, el: new Audio("sounds/p25-cue.mp3") };
+CUE.el.preload = "auto";
+CUE.el.volume = CUE.volume;
+
+function cueBefore(at) {
+  const len = isFinite(CUE.el.duration) && CUE.el.duration > 0 ? CUE.el.duration : CUE.fallbackS;
+  const wait = at - len * 1000 - CUE.gapMs - Date.now();
+  if (wait < 0) return;           // the call is too near: no cue said over it
+  clearTimeout(CUE.timer);
+  CUE.timer = setTimeout(() => {
+    if (!audio.on) return;
+    CUE.el.volume = CUE.volume;
+    CUE.el.currentTime = 0;
+    CUE.el.play().catch(() => {});
+  }, wait);
+}
+
+function cueCancel() {
+  clearTimeout(CUE.timer);
+  CUE.timer = null;
+  CUE.el.pause();
+}
 
 function nowSet(on) {
   clearInterval(np.poll);
@@ -387,6 +420,8 @@ function nowReset() {
   np.last = null;
   np.pending = [];
   np.shown = null;
+  np.edgeIdle = null;
+  cueCancel();
 }
 
 // Icecast's status, from the stream's own server: a neighbor on this network.
@@ -413,8 +448,18 @@ function listenLag() {
 
 function nowTitle(raw) {
   if (raw === np.last) return;
+  const first = np.last === null;
   np.last = raw;
   const lag = listenLag();
+  // A call after a minute or more of [idle] at the live edge gets the cue.
+  // The first title seen is where this display came in, not a call starting.
+  const now = Date.now();
+  if (!parseStreamTitle(raw)) {
+    np.edgeIdle = now;
+  } else {
+    if (!first && np.edgeIdle !== null && now - np.edgeIdle >= CUE.quietMs) cueBefore(now + lag * 1000);
+    np.edgeIdle = null;
+  }
   if (lag < 0.3) { np.pending = []; nowShow(raw); return; }
   np.pending.push({ at: Date.now() + lag * 1000, raw });
 }

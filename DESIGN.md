@@ -296,6 +296,19 @@ not play until somebody presses something puts the switch back to Off and
 says so; a kiosk started with `--autoplay-policy=no-user-gesture-required`
 picks the audio up again by itself after a restart.
 
+A call that comes after a quiet spell is cued (Scott, 2026-12-09): the
+display says "Public service communications" (`static/sounds/p25-cue.mp3`,
+2.9 s, Scott's clip) so the room knows radio traffic is coming. Only
+while the switch is on, and only when the stream has been idle a minute
+or more, so a busy exchange is not cued call by call. The page learns of
+a call when Icecast's title changes at the live edge, the listening lag
+(some 16 s) before it is heard, so the cue plays in the silence before
+the call and ends 0.4 s ahead of it; with too little lag to fit it, just
+after connecting, it is skipped rather than said over the call. It plays
+at half volume: the clip is recorded louder than the calls (-17 dB mean
+against about -30), and Scott asked for it a bit lower. It is in the
+display's own speaker only, never in the stream.
+
 While the switch is on, the top of the list names the call being heard:
 its talkgroup in OP25's Smart Color, its number and how long it has
 played, or "Quiet" and when the last call ended. Pressing it goes to that
