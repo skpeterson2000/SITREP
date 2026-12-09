@@ -22,6 +22,19 @@ one address. Tiles are asked for as the map shows them, so RainViewer sees
 the area being viewed, as a tile server does. They are kept here for the
 ten minutes a picture lasts, and asked for no faster than 90 a minute.
 
+For the lower 48 the page also paints the radar by what is falling
+(Scott, 2026-12-09): rain in greens, yellows and reds, snow in blues, as
+most people expect a radar to look. The type is the NWS's Multi-Radar
+Multi-Sensor (MRMS) surface precipitation type, a 1 km picture every two
+minutes from opengeo.ncep.noaa.gov, the server behind radar.weather.gov.
+It is asked for with the lower 48's reflectivity, for the same box at the
+same size, so the two line up pixel for pixel, at the time nearest the
+reflectivity's and no more than TYPE_WITHIN_S from it; otherwise the
+reflectivity is shown as it comes. Its colors were read against airport
+reports (tools/ptype_check.py, DESIGN.md): grey is snow, dark blue rain,
+cyan rain too, and red hail. MRMS says rain, snow or hail; it does not
+say freezing rain or sleet.
+
 What the map draws from either is SITREP's drawing, not an official
 product. A fetch that fails keeps the last picture, with its time, and
 leaves a line in the log; after a failure the same thing is not asked for
@@ -35,6 +48,7 @@ import re
 import threading
 import time
 from collections import OrderedDict, deque
+from datetime import datetime
 
 from . import fetch
 
@@ -45,6 +59,12 @@ NOAA_CAPS = NOAA_BASE + "?service=WMS&version=1.3.0&request=GetCapabilities"
 NOAA_MAP = (NOAA_BASE + "?service=WMS&version=1.3.0&request=GetMap&layers={layer}&styles="
             "&crs=EPSG:3857&bbox={x0:.0f},{y0:.0f},{x1:.0f},{y1:.0f}&width={width}&height={height}"
             "&format=image/png&transparent=true&time={time}")
+TYPE_BASE = "https://opengeo.ncep.noaa.gov/geoserver/conus/{layer}/ows"
+TYPE_CAPS = TYPE_BASE + "?service=WMS&version=1.3.0&request=GetCapabilities"
+TYPE_MAP = (TYPE_BASE + "?service=WMS&version=1.3.0&request=GetMap&layers={layer}&styles="
+            "&crs=EPSG:3857&bbox={x0:.0f},{y0:.0f},{x1:.0f},{y1:.0f}&width={width}&height={height}"
+            "&format=image/png&transparent=true&time={time}")
+TYPE_WITHIN_S = 300     # a type picture this far from the reflectivity's time, or nearer
 WORLD_MAPS = "https://api.rainviewer.com/public/weather-maps.json"
 # {host}{path}/{size}/{z}/{x}/{y}/{color}/{smooth}_{snow}.png; color 2,
 # Universal Blue, is the only scheme RainViewer still serves.
@@ -56,7 +76,7 @@ WORLD_MAX_ZOOM = 7
 # about a pixel every 2 km; the height follows from the projection.
 REGIONS = (
     {"key": "conus", "name": "the lower 48", "layer": "conus_base_reflectivity_mosaic",
-     "box": (-130.0, -60.0, 20.0, 55.0), "width": 4000},
+     "box": (-130.0, -60.0, 20.0, 55.0), "width": 4000, "types": "conus_pcpn_typ"},
     {"key": "alaska", "name": "Alaska", "layer": "alaska_base_reflectivity_mosaic",
      "box": (-176.0, -126.0, 50.0, 72.0), "width": 2600},
     {"key": "hawaii", "name": "Hawaii", "layer": "hawaii_base_reflectivity_mosaic",
@@ -82,16 +102,42 @@ def mercator(lon, lat):
             math.log(math.tan(math.pi / 4 + math.radians(lat) / 2)) * R)
 
 
-def region_request(region, when):
-    """The GetMap URL for a whole region at a time, and its size."""
+def region_request(region, when, types=False):
+    """The GetMap URL for a whole region at a time, and its size: its
+    reflectivity from nowCOAST, or with types, its precipitation type from
+    MRMS, for the same box at the same size."""
     w, e, s, n = region["box"]
     x0, y0 = mercator(w, s)
     x1, y1 = mercator(e, n)
     width = region["width"]
     height = round(width * (y1 - y0) / (x1 - x0))
-    url = NOAA_MAP.format(layer=region["layer"], x0=x0, y0=y0, x1=x1, y1=y1,
-                          width=width, height=height, time=when)
+    url = (TYPE_MAP if types else NOAA_MAP).format(
+        layer=region["types"] if types else region["layer"], x0=x0, y0=y0, x1=x1, y1=y1,
+        width=width, height=height, time=when)
     return url, (width, height)
+
+
+def _when(text):
+    """An ISO 8601 time as seconds, or None."""
+    try:
+        return datetime.fromisoformat(text.strip().replace("Z", "+00:00")).timestamp()
+    except (ValueError, AttributeError):
+        return None
+
+
+def nearest_time(capabilities, when, within=TYPE_WITHIN_S):
+    """Of the times in a layer's capabilities, the one nearest `when`, as
+    the capabilities write it, if it is within `within` seconds; else None."""
+    target = _when(when)
+    if target is None:
+        return None
+    best = None
+    for body in re.findall(r"<Dimension\b[^>]*\bname=\"time\"[^>]*>([^<]*)</Dimension>", capabilities or ""):
+        for t in body.split(","):
+            s = _when(t)
+            if s is not None and abs(s - target) <= within and (best is None or abs(s - target) < best[0]):
+                best = (abs(s - target), t.strip())
+    return best[1] if best else None
 
 
 def latest_time(capabilities):
@@ -136,7 +182,8 @@ class Radar:
         self.getter = getter or fetch.get
         self.clock = clock or time.time
         self._lock = threading.Lock()
-        # region key -> {"time", "png", "checked", "tried", "error"}
+        # region key -> {"time", "png", "checked", "tried", "error"}, and
+        # for the lower 48 "type_time", "type_png", "type_error"
         self._noaa = {}
         self._noaa_locks = {}
         self._world = {"maps": None, "checked": 0.0, "tried": 0.0, "error": None}
@@ -174,7 +221,9 @@ class Radar:
                         if not png.startswith(b"\x89PNG"):
                             raise fetch.FetchError("nowCOAST sent something other than a picture"
                                                    " for %s" % key)
-                        held.update(time=when, png=png)
+                        held.update(time=when, png=png, type_time=None, type_png=None)
+                        if region.get("types"):
+                            self._types(region, held)
                     held.update(checked=now, error=None)
                 except fetch.FetchError as e:
                     held["error"] = str(e)
@@ -183,6 +232,38 @@ class Radar:
             if held["png"] is None:
                 raise Unavailable(held["error"] or "no picture yet")
             return held["png"]
+
+    def _types(self, region, held):
+        """The precipitation type picture to go with the reflectivity just
+        fetched, or none: a failure here costs the colors, not the radar."""
+        try:
+            caps = self.getter(TYPE_CAPS.format(layer=region["types"])).decode("utf-8", "replace")
+            when = nearest_time(caps, held["time"])
+            if when is None:
+                raise fetch.FetchError("no precipitation type within %d minutes of %s"
+                                       % (TYPE_WITHIN_S // 60, held["time"]))
+            png = self.getter(region_request(region, when, types=True)[0])
+            if not png.startswith(b"\x89PNG"):
+                raise fetch.FetchError("MRMS sent something other than a picture")
+            held.update(type_time=when, type_png=png, type_error=None)
+        except fetch.FetchError as e:
+            held["type_error"] = str(e)
+            log.warning("radar: precipitation type for %s: %s; the radar shown as it comes",
+                        region["key"], e)
+
+    def noaa_type_png(self, key):
+        """The precipitation type picture that goes with the region's
+        reflectivity held now, as PNG bytes."""
+        region = BY_KEY.get(key)
+        if region is None or not region.get("types"):
+            raise Refused("no precipitation type for %r" % key)
+        with self._lock:
+            lock = self._noaa_locks.setdefault(key, threading.Lock())
+        with lock:
+            held = self._noaa.get(key) or {}
+            if not held.get("type_png"):
+                raise Unavailable(held.get("type_error") or "no precipitation type yet")
+            return held["type_png"]
 
     # --- RainViewer ---
 
@@ -249,7 +330,8 @@ class Radar:
             for r in REGIONS:
                 held = self._noaa.get(r["key"], {})
                 regions.append({"key": r["key"], "name": r["name"], "box": list(r["box"]),
-                                "time": held.get("time"), "error": held.get("error")})
+                                "time": held.get("time"), "error": held.get("error"),
+                                "type_time": held.get("type_time")})
             return {
                 "available": True,
                 "noaa": regions,

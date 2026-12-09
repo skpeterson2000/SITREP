@@ -7,6 +7,12 @@ a failure keeps the last picture and is not retried for two minutes; that
 RainViewer's newest picture is chosen and its tiles kept, refused past
 zoom 7 or outside the world, and asked for no faster than 90 a minute;
 and that the server serves all of it, and says the demo has no radar.
+
+For the lower 48 it proves too that MRMS's precipitation type is asked
+for with each new picture, at the time nearest the reflectivity's, for the
+same box at the same size; that none is used when MRMS has none within
+five minutes; that a failure there costs the colors and never the radar;
+and that only the lower 48 has one.
 """
 
 import json
@@ -37,6 +43,8 @@ class Net:
         self.asked = []
         self.noaa_time = "2026-12-08T05:00:00.000Z"
         self.down = False
+        self.type_down = False
+        self.type_times = ["2026-12-08T04:58:00.000Z", "2026-12-08T05:00:00.000Z", "2026-12-08T05:02:00.000Z"]
         self.world = {"version": "2.0", "host": "https://tilecache.rainviewer.com",
                       "radar": {"past": [{"time": 1796709600, "path": "/v2/radar/a46acb76c716"},
                                          {"time": 1796710200, "path": "/v2/radar/3a08052b6936"}],
@@ -46,6 +54,14 @@ class Net:
         self.asked.append(url)
         if self.down:
             raise fetch.FetchError("cannot reach %s: down" % url)
+        if url.startswith("https://opengeo.ncep.noaa.gov/"):
+            if self.type_down:
+                raise fetch.FetchError("cannot reach %s: type down" % url)
+            if "GetCapabilities" in url:
+                return ('<WMS_Capabilities><Layer><Dimension name="time" default="%s" units="ISO8601" '
+                        'nearestValue="1">%s</Dimension></Layer></WMS_Capabilities>'
+                        % (self.type_times[-1], ",".join(self.type_times))).encode()
+            return PNG + b"type " + url.rsplit("time=", 1)[1].encode()
         if "GetCapabilities" in url:
             return caps(self.noaa_time)
         if "GetMap" in url:
@@ -82,8 +98,19 @@ check("no time dimension", radar.latest_time("<WMS_Capabilities/>"), None)
 net, clock = Net(), Clock()
 r = radar.Radar(getter=net, clock=clock)
 png = r.noaa_png("conus")
-check("first picture: capabilities, then the map", [("GetCapabilities" in u, "GetMap" in u) for u in net.asked],
-      [(True, False), (False, True)])
+check("first picture: capabilities, then the map, then the same for the type",
+      [(u.split("/")[2], "GetCapabilities" in u, "GetMap" in u) for u in net.asked],
+      [("nowcoast.noaa.gov", True, False), ("nowcoast.noaa.gov", False, True),
+       ("opengeo.ncep.noaa.gov", True, False), ("opengeo.ncep.noaa.gov", False, True)])
+ref_map, type_map = net.asked[1], net.asked[3]
+check("the type asked for the same box at the same size",
+      [u.split("&crs=")[1].split("&time=")[0] for u in (ref_map, type_map)],
+      [ref_map.split("&crs=")[1].split("&time=")[0]] * 2)
+check("  its own layer, at the time nearest the reflectivity's",
+      ("layers=conus_pcpn_typ" in type_map, type_map.endswith("time=2026-12-08T05:00:00.000Z")), (True, True))
+check("  and nothing about the station", "46.6" in type_map or "94.29" in type_map, False)
+check("the type picture served", r.noaa_type_png("conus"), PNG + b"type 2026-12-08T05:00:00.000Z")
+check("  and its time in the status", r.status()["noaa"][0]["type_time"], "2026-12-08T05:00:00.000Z")
 check("the picture is served", png.startswith(b"\x89PNG"), True)
 net.asked.clear()
 clock.t += 200
@@ -96,7 +123,14 @@ net.asked.clear()
 net.noaa_time = "2026-12-08T05:08:00.000Z"
 clock.t += 301
 png = r.noaa_png("conus")
-check("a newer picture is asked for", (len(net.asked), png.endswith(b"05:08:00.000Z")), (2, True))
+check("a newer picture is asked for, with no type near it", (len(net.asked), png.endswith(b"05:08:00.000Z")), (3, True))
+check("  so none is used: the radar shown as it comes", r.status()["noaa"][0]["type_time"], None)
+try:
+    r.noaa_type_png("conus")
+    got = "served"
+except radar.Unavailable as e:
+    got = "unavailable: " + str(e)
+check("  and none served, saying why", got, "unavailable: no precipitation type within 5 minutes of 2026-12-08T05:08:00.000Z")
 st = {x["key"]: x for x in r.status()["noaa"]}
 check("status says the picture's time", st["conus"]["time"], "2026-12-08T05:08:00.000Z")
 check("status lists every region", sorted(st), ["alaska", "caribbean", "conus", "guam", "hawaii"])
@@ -123,6 +157,34 @@ try:
 except radar.Refused:
     got = "refused"
 check("not a region: refused", got, "refused")
+try:
+    r.noaa_type_png("alaska")
+    got = "served"
+except radar.Refused:
+    got = "refused"
+check("only the lower 48 has a type picture", got, "refused")
+
+# The type's own failures.
+check("nearest time: the one within five minutes",
+      radar.nearest_time('<Dimension name="time">2026-12-08T05:00:00Z,2026-12-08T05:02:00Z</Dimension>',
+                         "2026-12-08T05:01:40Z"), "2026-12-08T05:02:00Z")
+check("nearest time: none within five minutes",
+      radar.nearest_time('<Dimension name="time">2026-12-08T05:00:00Z</Dimension>', "2026-12-08T05:06:00Z"), None)
+check("nearest time: a time that is not one", radar.nearest_time("<x/>", "soon"), None)
+net, clock = Net(), Clock()
+net.type_down = True
+r = radar.Radar(getter=net, clock=clock)
+logged = []
+handler = logging.Handler()
+handler.emit = lambda rec: logged.append(rec.getMessage())
+logging.disable(logging.NOTSET)
+logging.getLogger("sitrep.radar").addHandler(handler)
+png = r.noaa_png("conus")
+logging.getLogger("sitrep.radar").removeHandler(handler)
+logging.disable(logging.CRITICAL)
+check("MRMS down: the radar still shown", png, PNG + b"2026-12-08T05:00:00.000Z")
+check("  with no type", r.status()["noaa"][0]["type_time"], None)
+check("  and a line in the log", any("precipitation type" in m and "type down" in m for m in logged), True)
 
 net.down = False
 odd = Net()
@@ -202,6 +264,9 @@ for name, rad in (("demo", None), ("unit", radar.Radar(getter=Net(), clock=Clock
         check("a unit offers the radar", json.loads(body)["available"], True)
         code, ctype, body = get(base, "/api/radar/noaa/conus.png?t=5")
         check("serves a region's picture", (code, ctype, body[:4]), (200, "image/png", b"\x89PNG"))
+        code, ctype, body = get(base, "/api/radar/type/conus.png?t=2026-12-08T05%3A00%3A00.000Z")
+        check("serves the lower 48's type picture", (code, ctype, body), (200, "image/png", PNG + b"type 2026-12-08T05:00:00.000Z"))
+        check("  and no other region's", get(base, "/api/radar/type/alaska.png")[0], 404)
         code, ctype, body = get(base, "/api/radar/world/3/2/2.png?t=1796710200")
         check("serves a world tile", (code, ctype), (200, "image/png"))
         check("refuses a tile past zoom 7", get(base, "/api/radar/world/8/0/0.png")[0], 404)

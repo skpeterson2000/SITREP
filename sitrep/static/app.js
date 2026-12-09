@@ -262,6 +262,7 @@ function setupMap() {
         '<label><input type="radio" name="mapctl-radar" value="off"> Off</label>' +
         '<label><input type="radio" name="mapctl-radar" value="on"> On</label></div>' +
         '<div id="radar-say"></div>' +
+        '<div id="radar-key" hidden></div>' +
         '<div class="row"><span>Snow</span>' +
         '<label><input type="radio" name="mapctl-snow" value="off"> Off</label>' +
         '<label><input type="radio" name="mapctl-snow" value="on"> On</label></div>' +
@@ -647,7 +648,10 @@ function radarPlace() {
     }
   }
   const bucket = Math.floor(Date.now() / RADAR_REFRESH_MS);
-  if (region) {
+  if (region && region.key === "conus") {
+    radarShow("noaa:" + region.key + ":" + bucket, () => typedRadar(region, bucket));
+    radarSayFor(region.key);
+  } else if (region) {
     const [rw, re, rs, rn] = region.box;
     radarShow("noaa:" + region.key + ":" + bucket, () => {
       const img = L.imageOverlay("api/radar/noaa/" + region.key + ".png?t=" + bucket,
@@ -680,8 +684,173 @@ function radarPlace() {
 function radarShow(key, make) {
   if (key === radar.key) return;
   if (radar.layer) radar.layer.remove();
+  radarKey(false);
   radar.layer = key ? make().addTo(map) : null;
   radar.key = key || "";
+}
+
+// --- the radar by what is falling (the lower 48) ---
+
+// nowCOAST's reflectivity scale, color to dBZ, from its legend
+// (GetLegendGraphic for conus_base_reflectivity_mosaic, read 2026-12-09).
+// 1 to 5 dBZ are drawn faint, at 0.4, and are left as they come.
+const NOWCOAST_DBZ = [
+  [0x599494, 6], [0x3BB1B1, 8], [0x1DCECE, 9], [0x00ECEC, 10], [0x00D9EE, 11], [0x00C6F1, 13],
+  [0x00B3F3, 14], [0x01A0F6, 15], [0x0078F6, 16], [0x0050F6, 18], [0x0028F6, 19], [0x0000F6, 20],
+  [0x003FB8, 21], [0x007F7B, 23], [0x00BF3D, 24], [0x00FF00, 25], [0x00F100, 26], [0x00E300, 28],
+  [0x00D500, 29], [0x00C800, 30], [0x00BA00, 31], [0x00AC00, 33], [0x009E00, 34], [0x009000, 35],
+  [0x3FAB00, 36], [0x7FC700, 38], [0xBFE300, 39], [0xFFFF00, 40], [0xF9EF00, 41], [0xF3DF00, 43],
+  [0xEDCF00, 44], [0xE7C000, 45], [0xEDB400, 46], [0xF3A800, 48], [0xF99C00, 49], [0xFF9000, 50],
+  [0xFF6C00, 51], [0xFF4800, 53], [0xFF2400, 54], [0xFF0000, 55], [0xF60000, 56], [0xED0000, 58],
+  [0xE40000, 59], [0xDC0000, 60], [0xD50000, 61], [0xCE0000, 63], [0xC70000, 64], [0xC00000, 65],
+  [0xCF003F, 66], [0xDF007F, 68], [0xEF00BF, 69], [0xFF00FF, 70], [0xE515F1, 71], [0xCC2AE4, 73],
+  [0xB23FD6, 74], [0x9955C9, 75], [0x747BCE, 76], [0x4FA1D4, 78], [0x2AC7DA, 79], [0x05EDE0, 80],
+];
+// MRMS's precipitation type picture, color to type, as read against
+// airport reports (tools/ptype_check.py): grey snow; dark blue and cyan
+// rain; red hail, painted as rain is, by how strong it is.
+const MRMS_TYPE = [[0xC8C8C8, "snow"], [0x0450A4, "rain"], [0x6EFFFF, "rain"], [0xFF3232, "rain"]];
+// What the page paints, from this many dBZ up: rain as most radars show
+// it, snow in blues, and a faint grey where MRMS gave no type. Those are
+// nearly all weak, under 20 dBZ (98% on 2026-12-09), echo MRMS judges
+// does not reach the ground, so they are drawn faint, as nowCOAST draws
+// its weakest.
+const TYPE_PAINT = {
+  rain: [[6, 0x8fd98a], [15, 0x4cc94a], [25, 0x1f9a1f], [35, 0xe8e000], [40, 0xf2b200],
+         [45, 0xff7a00], [50, 0xff2a00], [55, 0xc80000], [60, 0xff00ff]],
+  snow: [[6, 0xd2e9ff], [15, 0x9ccbff], [20, 0x5a9cff], [25, 0x2f6ae8], [30, 0x1b3fb4]],
+  none: [[6, 0x8c8c8c], [20, 0xb4b4b4], [35, 0xdcdcdc]],
+};
+
+function nearestOf(table, rgb) {
+  let best = null, far = Infinity;
+  for (const row of table) {
+    const c = row[0];
+    const d = (((c >> 16) & 255) - (rgb >> 16)) ** 2 + (((c >> 8) & 255) - ((rgb >> 8) & 255)) ** 2 +
+              ((c & 255) - (rgb & 255)) ** 2;
+    if (d < far) { far = d; best = row; }
+  }
+  return [best, far];
+}
+
+// Paints ref (nowCOAST's reflectivity, RGBA) in place by typ (MRMS's type,
+// RGBA, the same size). Pixels with no echo, or a faint one, are left.
+function paintTypes(ref, typ) {
+  const dbzOf = new Map(), typeOf = new Map();
+  const counts = { rain: 0, snow: 0, none: 0 };
+  for (let i = 0; i < ref.length; i += 4) {
+    if (ref[i + 3] < 200) continue;
+    const rgb = (ref[i] << 16) | (ref[i + 1] << 8) | ref[i + 2];
+    let dbz = dbzOf.get(rgb);
+    if (dbz === undefined) { dbz = nearestOf(NOWCOAST_DBZ, rgb)[0][1]; dbzOf.set(rgb, dbz); }
+    let kind = "none";
+    if (typ[i + 3] >= 200) {
+      const t = (typ[i] << 16) | (typ[i + 1] << 8) | typ[i + 2];
+      kind = typeOf.get(t);
+      if (kind === undefined) {
+        const [row, far] = nearestOf(MRMS_TYPE, t);
+        kind = far <= 30 * 30 ? row[1] : "none";
+        typeOf.set(t, kind);
+      }
+    }
+    counts[kind]++;
+    let paint = TYPE_PAINT[kind][0][1];
+    for (const [from, c] of TYPE_PAINT[kind]) if (dbz >= from) paint = c;
+    ref[i] = paint >> 16; ref[i + 1] = (paint >> 8) & 255; ref[i + 2] = paint & 255;
+    ref[i + 3] = kind === "none" ? 110 : 255;
+  }
+  return counts;
+}
+
+// An image overlay that shows a canvas: the painted picture.
+const CanvasOverlay = L.ImageOverlay.extend({
+  _initImage() {
+    const el = this._image = this._url;
+    L.DomUtil.addClass(el, "leaflet-image-layer");
+    if (this._zoomAnimated) L.DomUtil.addClass(el, "leaflet-zoom-animated");
+    if (this.options.className) L.DomUtil.addClass(el, this.options.className);
+    el.onselectstart = L.Util.falseFn;
+    el.onmousemove = L.Util.falseFn;
+  },
+});
+
+function pixelsOf(img) {
+  const c = document.createElement("canvas");
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  return [c, g, g.getImageData(0, 0, c.width, c.height)];
+}
+
+function loadImage(src) {
+  return new Promise((ok, fail) => {
+    const img = new Image();
+    img.onload = () => ok(img);
+    img.onerror = fail;
+    img.src = src;
+  });
+}
+
+// The lower 48: nowCOAST's reflectivity painted by MRMS's type, or as it
+// comes when there is no type to go with it. Nothing shows until one or
+// the other is ready, so the colors never change under the eye.
+function typedRadar(region, bucket) {
+  const [rw, re, rs, rn] = region.box;
+  const bounds = [[rs, rw], [rn, re]];
+  const opts = { pane: "radar", opacity: 0.75, interactive: false,
+                 attribution: "Radar: NWS, from NOAA nowCOAST; precipitation type: NWS MRMS" };
+  const group = L.layerGroup();
+  (async () => {
+    const src = "api/radar/noaa/" + region.key + ".png?t=" + bucket;
+    let ref;
+    try { ref = await loadImage(src); } catch (e) {
+      radarSay("Radar: no picture of " + region.name + " yet");
+      return;
+    }
+    try { radar.info = await (await fetch("api/radar", { cache: "no-store" })).json(); } catch (e) { /* the next refresh says */ }
+    radarSayFor(region.key);
+    const held = radar.info && radar.info.noaa.find((x) => x.key === region.key);
+    let shown = null, typed = false;
+    if (held && held.type_time) {
+      try {
+        const typ = await loadImage("api/radar/type/" + region.key + ".png?t=" + encodeURIComponent(held.type_time));
+        const t0 = performance.now();
+        const [canvas, g, refData] = pixelsOf(ref);
+        const typData = pixelsOf(typ)[2];
+        if (typData.width === refData.width && typData.height === refData.height) {
+          radar.painted = paintTypes(refData.data, typData.data);
+          g.putImageData(refData, 0, 0);
+          radar.paintMs = Math.round(performance.now() - t0);
+          shown = new CanvasOverlay(canvas, bounds, Object.assign({ className: "radar-typed" }, opts));
+          typed = true;
+        }
+      } catch (e) { /* shown as it comes */ }
+    }
+    group.addLayer(shown || L.imageOverlay(src, bounds, opts));
+    if (map.hasLayer(group)) radarKey(typed);
+  })();
+  return group;
+}
+
+// The key under the switch, while the radar is painted by type.
+function radarKey(on) {
+  const key = document.getElementById("radar-key");
+  if (!key) return;
+  key.hidden = !on;
+  if (!on || key.childElementCount) return;
+  const hex = (c) => "#" + c.toString(16).padStart(6, "0");
+  for (const [kind, label] of [["rain", "Rain"], ["snow", "Snow"]]) {
+    const row = el("span", "rk");
+    row.append(el("b", null, label));
+    for (const [, c] of TYPE_PAINT[kind]) {
+      const sw = el("i");
+      sw.style.background = hex(c);
+      row.append(sw);
+    }
+    key.append(row);
+  }
+  key.title = "Rain or snow from the NWS's MRMS precipitation type; light to heavy, left to right. " +
+              "Grey: no type given. MRMS does not show freezing rain or sleet.";
 }
 
 function radarSayFor(key) {

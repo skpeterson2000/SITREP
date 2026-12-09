@@ -46,7 +46,9 @@ anywhere.
 - Weather radar, off until a display turns it on with the switch on the
   map: NOAA's National Weather Service mosaic while the view is in the US
   (the lower 48, Alaska, Hawaii, the Caribbean, Guam), and RainViewer's
-  world composite elsewhere, with the picture's age beside the switch. Each
+  world composite elsewhere, with the picture's age beside the switch. Over
+  the lower 48 it is painted by what is falling, rain in greens to reds
+  and snow in blues, from the NWS's MRMS precipitation type. Each
   display remembers its choices; `?map=street` and `?radar=on` set them
   from the address.
 - Snow cover and sea ice, off until a display turns them on: the US

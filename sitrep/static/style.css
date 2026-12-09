@@ -293,6 +293,11 @@ main { flex: 1; display: flex; min-height: 0; }
 .mapctl label { cursor: pointer; white-space: nowrap; }
 .mapctl input { margin: 0 2px 0 0; vertical-align: -1px; }
 #radar-say { color: var(--muted); font-size: 12px; max-width: 220px; margin-top: 2px; }
+#radar-key { font-size: 11px; color: var(--muted); margin-top: 3px; display: flex; gap: 10px; }
+#radar-key[hidden] { display: none; }
+#radar-key .rk { display: flex; align-items: center; gap: 1px; }
+#radar-key b { font-weight: normal; margin-right: 4px; }
+#radar-key i { display: inline-block; width: 9px; height: 9px; }
 #snow-say { color: var(--muted); font-size: 12px; max-width: 220px; margin-top: 2px; }
 #radar-say:empty, #audio-say:empty, #snow-say:empty { display: none; }
 #audio-say { color: var(--muted); font-size: 12px; max-width: 220px; margin-top: 2px; }

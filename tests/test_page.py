@@ -39,6 +39,14 @@ Proves, by clicking each tab as a person would (Scott, 2026-12-08):
   the Ice Center's day as a faint fill, the snow line and the ice edge, in
   their own pane under the radar, and the panel says whose and which day.
   Switched off, all of it goes.
+- The radar over the lower 48 is painted by what is falling (Scott,
+  2026-12-09): on known pixels, nowCOAST's 30 dBZ green becomes snow's
+  blue under MRMS's snow and rain's green under its rain, a faint grey
+  where MRMS gave no type, and 55 dBZ red under rain stays a heavy rain's
+  red; the faintest echo and empty pixels are left alone. The painted
+  picture shows as a canvas in the radar's pane, and the key under the
+  switch shows rain and snow. (The demo has no radar, so the page's
+  functions are called on made-up pictures.)
 - The page asks nothing of anywhere but the unit.
 
 It fails, rather than skips, when no Chromium or Chrome is on the machine:
@@ -152,6 +160,27 @@ new Promise(async resolve => {
   out.ticker = !!document.getElementById("ticker") || !!document.getElementById("crawl");
   out.gists = [...document.querySelectorAll("#list li")].map(li => [!!ev(li.dataset.key) && !!ev(li.dataset.key).pinned,
     (li.querySelector(".gist") || {}).textContent || null, ev(li.dataset.key) ? ev(li.dataset.key).summary : null]);
+  // The radar painted by type, on made-up pixels.
+  const px = (rgb, a) => [rgb >> 16, (rgb >> 8) & 255, rgb & 255, a];
+  const ref = new Uint8ClampedArray([].concat(
+    px(0x00C800, 255), px(0x00C800, 255), px(0x00C800, 255), px(0x9C9B7B, 102), px(0, 0),
+    px(0xFF0000, 255), px(0x00ECEC, 255)));
+  const typ = new Uint8ClampedArray([].concat(
+    px(0xC8C8C8, 255), px(0x0450A4, 255), px(0, 0), px(0xC8C8C8, 255), px(0xC8C8C8, 255),
+    px(0x6EFFFF, 255), px(0xC8C8C8, 255)));
+  const counts = paintTypes(ref, typ);
+  const hex = i => "#" + [ref[i * 4], ref[i * 4 + 1], ref[i * 4 + 2]].map(v => v.toString(16).padStart(2, "0")).join("") + "/" + ref[i * 4 + 3];
+  out.typed = [counts, [0, 1, 2, 3, 4, 5, 6].map(hex)];
+  const cv = document.createElement("canvas"); cv.width = cv.height = 4;
+  const ov = new CanvasOverlay(cv, [[30, -100], [40, -90]], { pane: "radar", opacity: 0.75, interactive: false }).addTo(map);
+  out.typed_canvas = [map.getPane("radar").contains(cv), cv.classList.contains("leaflet-image-layer"), cv.style.opacity];
+  ov.remove();
+  radarKey(true);
+  const rk = document.getElementById("radar-key");
+  out.typed_key = [rk.hidden, [...rk.querySelectorAll("b")].map(b => b.textContent), rk.querySelectorAll("i").length];
+  radarKey(false);
+  out.typed_key_off = rk.hidden;
+
   // Snow and ice: off, then on, then off again.
   const snowAsked = () => performance.getEntriesByType("resource").filter(e => e.name.includes("/api/snowice")).length;
   const snowPane = () => [map.getPane("snow").querySelectorAll("img").length, map.getPane("snow").querySelectorAll("path").length];
@@ -253,6 +282,15 @@ if _browser.available():
               (True, False, True, False))
         check("a storm-based warning farther out: drawn only while selected",
               (got.get("farbox_before"), got.get("farbox_selected")), (False, True))
+        typed = got.get("typed") or [{}, []]
+        check("the radar painted by type: 30 dBZ snow, rain, no type; faint and empty left; 55 dBZ rain; 10 dBZ snow",
+              typed[1], ["#1b3fb4/255", "#1f9a1f/255", "#b4b4b4/110", "#9c9b7b/102", "#000000/0",
+                         "#c80000/255", "#d2e9ff/255"])
+        check("  counted as it painted", typed[0], {"rain": 2, "snow": 2, "none": 1})
+        check("  the painted picture a canvas in the radar's pane", got.get("typed_canvas"), [True, True, "0.75"])
+        check("  the key under the switch: rain and snow, light to heavy",
+              got.get("typed_key"), [False, ["Rain", "Snow"], 14])
+        check("  and hidden when the radar is not painted", got.get("typed_key_off"), True)
         check("snow and ice: off at first, and nothing asked for them",
               got.get("snow_off"), [True, 0, [0, 0], ""])
         check("  switched on: the day's fill, the snow line and the ice edge, the source named",

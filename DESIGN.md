@@ -128,6 +128,48 @@ The page says which source it is showing and how old the picture is, and
 the drawing is SITREP's, not an official product. A failure keeps the
 last picture and its time, and leaves a line in the log.
 
+### Rain and snow on the radar
+
+Over the lower 48 the radar is painted by what is falling (Scott,
+2026-12-09): rain in greens, yellows and reds, snow in blues, the way most
+people expect a radar to look. nowCOAST's reflectivity has one scale for
+everything, so snow and rain looked alike, and its weakest echoes are
+cyan and blue, which read as snow.
+
+The type is the NWS's MRMS surface precipitation type, a 1 km picture
+every two minutes from opengeo.ncep.noaa.gov, the server behind
+radar.weather.gov. With each new reflectivity picture the unit asks for
+the type picture nearest its time (within five minutes), for the same box
+at the same size, so the two line up pixel for pixel. The browser paints:
+nowCOAST's legend gives each of its colors a dBZ, and the type picture
+says rain or snow for each pixel. On a Pi 5 that takes about 0.4 s every
+five minutes. A failure costs the colors, never the radar: the picture is
+then shown as it comes, and the log says why.
+
+MRMS's picture has no legend (its key comes back blank), so its colors
+were read against what airports reported falling under them
+(`tools/ptype_check.py`, 2,693 METARs, 2026-12-09):
+
+| Color | Airports under it with something falling | Taken as |
+|---|---|---|
+| dark blue | rain 24 of 24, 5 to 14 C | rain |
+| grey | snow 4 of 4, -8 to -1 C | snow |
+| cyan | rain 2 of 2; dry airports -0.3 to 7 C | rain (MRMS's cold rain) |
+| red | none that day | hail, painted as rain by strength |
+
+`tests/test_ptype.py` checks the page's key against those airports, kept
+in `tests/data/`. The check should be run again on days of mixed weather.
+MRMS says rain, snow or hail; it does not say freezing rain or sleet, so
+the map does not either. About a third of the echo has no type, nearly
+all of it under 20 dBZ, echo MRMS judges does not reach the ground; it is
+drawn a faint grey, as nowCOAST draws its weakest. And about half the
+airports reporting light rain or snow that night were under no echo at
+all: precipitation too light for the radar to see.
+
+Outside the lower 48 nothing changes: Alaska, Hawaii, the Caribbean and
+Guam come as nowCOAST draws them, and RainViewer's world composite shows
+snow in a paler blue of its own.
+
 ### Snow and ice
 
 Snow cover and sea ice (Scott, 2026-12-09) are a third switch on the map,
@@ -585,7 +627,10 @@ in the same commit as it does.
   builds these URLs): `nowcoast.noaa.gov`, a region's capabilities and its
   whole picture, never the station's position; and
   `api.rainviewer.com/public/weather-maps.json` with the tiles from
-  `tilecache.rainviewer.com`, which see the area being viewed
+  `tilecache.rainviewer.com`, which see the area being viewed; and for the
+  lower 48 `opengeo.ncep.noaa.gov`, MRMS's precipitation type: its
+  capabilities and the whole lower 48's picture, with each new nowCOAST
+  picture, never the station's position
 - snow and ice, only while a display has it switched on
   (`sitrep/snowice.py` builds these URLs): `noaadata.apps.nsidc.org`, the
   year's listing of the National Ice Center's IMS 24 km files at most once

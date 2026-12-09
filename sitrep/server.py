@@ -200,10 +200,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/radar":
             return self._json(r.status())
         m = re.fullmatch(r"/api/radar/noaa/([a-z]+)\.png", path)
+        t = re.fullmatch(r"/api/radar/type/([a-z]+)\.png", path)
         w = re.fullmatch(r"/api/radar/world/(\d{1,2})/(\d{1,4})/(\d{1,4})\.png", path)
         try:
             if m:
                 png = r.noaa_png(m.group(1))
+            elif t:
+                png = r.noaa_type_png(t.group(1))
             elif w:
                 png = r.world_tile(*(int(g) for g in w.groups()))
             else:

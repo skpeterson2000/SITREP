@@ -1,0 +1,1250 @@
+[
+{
+"station": "CYSC",
+"time": 1796810280.0,
+"wx": "-SN",
+"temp": -2.0,
+"color": "#c8c8c8",
+"falling": "snow"
+},
+{
+"station": "CYWK",
+"time": 1796810280.0,
+"wx": "-SN",
+"temp": -9.0,
+"color": "clear",
+"falling": "snow"
+},
+{
+"station": "KLGD",
+"time": 1796810160.0,
+"wx": "-RA",
+"temp": 5.0,
+"color": "#0450a4",
+"falling": "rain"
+},
+{
+"station": "KILE",
+"time": 1796810160.0,
+"wx": "",
+"temp": 7.8,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KSDY",
+"time": 1796810160.0,
+"wx": "-RA",
+"temp": 5.6,
+"color": "#6effff",
+"falling": "rain"
+},
+{
+"station": "KLRD",
+"time": 1796810160.0,
+"wx": "-RA BR",
+"temp": 12.2,
+"color": "clear",
+"falling": "rain"
+},
+{
+"station": "KGDV",
+"time": 1796810160.0,
+"wx": "-RA",
+"temp": 1.7,
+"color": "clear",
+"falling": "rain"
+},
+{
+"station": "KSMP",
+"time": 1796810160.0,
+"wx": "-RA",
+"temp": 1.1,
+"color": "clear",
+"falling": "rain"
+},
+{
+"station": "KMEH",
+"time": 1796810160.0,
+"wx": "-RA",
+"temp": 4.4,
+"color": "clear",
+"falling": "rain"
+},
+{
+"station": "KD07",
+"time": 1796810160.0,
+"wx": "",
+"temp": 2.2,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "KSLE",
+"time": 1796810160.0,
+"wx": "-RA",
+"temp": 10.6,
+"color": "clear",
+"falling": "rain"
+},
+{
+"station": "K1M4",
+"time": 1796810160.0,
+"wx": "-RA",
+"temp": 8.9,
+"color": "#0450a4",
+"falling": "rain"
+},
+{
+"station": "K2WX",
+"time": 1796810160.0,
+"wx": "",
+"temp": 2.2,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "CYAH",
+"time": 1796810160.0,
+"wx": "-SN",
+"temp": -7.0,
+"color": "clear",
+"falling": "snow"
+},
+{
+"station": "KDNN",
+"time": 1796810100.0,
+"wx": "BR",
+"temp": 7.6,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KCZT",
+"time": 1796810100.0,
+"wx": "DZ",
+"temp": 10.0,
+"color": "clear",
+"falling": "rain"
+},
+{
+"station": "KSTF",
+"time": 1796810100.0,
+"wx": "-RA",
+"temp": 7.0,
+"color": "#0450a4",
+"falling": "rain"
+},
+{
+"station": "KLMS",
+"time": 1796810100.0,
+"wx": "",
+"temp": 8.0,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KX59",
+"time": 1796810100.0,
+"wx": "-RA BR",
+"temp": 21.6,
+"color": "clear",
+"falling": "rain"
+},
+{
+"station": "KSPF",
+"time": 1796810100.0,
+"wx": "",
+"temp": 5.0,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KPLR",
+"time": 1796810100.0,
+"wx": "",
+"temp": 9.0,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KM40",
+"time": 1796810100.0,
+"wx": "-DZ",
+"temp": 8.0,
+"color": "#0450a4",
+"falling": "rain"
+},
+{
+"station": "KJFX",
+"time": 1796810100.0,
+"wx": "-RA",
+"temp": 9.0,
+"color": "#0450a4",
+"falling": "rain"
+},
+{
+"station": "K9Y1",
+"time": 1796810100.0,
+"wx": "",
+"temp": 3.0,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "K1JW",
+"time": 1796810100.0,
+"wx": "-PL",
+"temp": 0.9,
+"color": "clear",
+"falling": "sleet"
+},
+{
+"station": "KUVA",
+"time": 1796810100.0,
+"wx": "",
+"temp": 11.8,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KCBM",
+"time": 1796810100.0,
+"wx": "",
+"temp": 8.7,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KGOP",
+"time": 1796810100.0,
+"wx": "",
+"temp": 8.0,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KGNB",
+"time": 1796810100.0,
+"wx": "-SN",
+"temp": -9.0,
+"color": "clear",
+"falling": "snow"
+},
+{
+"station": "K1BM",
+"time": 1796810100.0,
+"wx": "",
+"temp": 4.6,
+"color": "#6effff",
+"falling": "nothing"
+},
+{
+"station": "KHLR",
+"time": 1796810100.0,
+"wx": "-RA",
+"temp": 8.8,
+"color": "#0450a4",
+"falling": "rain"
+},
+{
+"station": "KJSO",
+"time": 1796810100.0,
+"wx": "",
+"temp": 8.8,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KHDC",
+"time": 1796810100.0,
+"wx": "",
+"temp": 11.6,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KGVL",
+"time": 1796810100.0,
+"wx": "",
+"temp": 8.3,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KGTU",
+"time": 1796810100.0,
+"wx": "-RA",
+"temp": 8.3,
+"color": "clear",
+"falling": "rain"
+},
+{
+"station": "KDZB",
+"time": 1796810100.0,
+"wx": "RA",
+"temp": 8.0,
+"color": "#0450a4",
+"falling": "rain"
+},
+{
+"station": "KDUB",
+"time": 1796810100.0,
+"wx": "",
+"temp": -1.0,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "KFSO",
+"time": 1796810100.0,
+"wx": "-RA",
+"temp": 5.5,
+"color": "#6effff",
+"falling": "rain"
+},
+{
+"station": "KEFK",
+"time": 1796810100.0,
+"wx": "-SN",
+"temp": 2.0,
+"color": "clear",
+"falling": "snow"
+},
+{
+"station": "K6S2",
+"time": 1796810100.0,
+"wx": "BR UP",
+"temp": 13.0,
+"color": "clear",
+"falling": "unknown"
+},
+{
+"station": "KORS",
+"time": 1796810100.0,
+"wx": "",
+"temp": 7.0,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KVNC",
+"time": 1796810100.0,
+"wx": "-RA BR",
+"temp": 21.2,
+"color": "clear",
+"falling": "rain"
+},
+{
+"station": "KJCA",
+"time": 1796810100.0,
+"wx": "",
+"temp": 7.8,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KLXY",
+"time": 1796810100.0,
+"wx": "",
+"temp": 7.5,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KAGI",
+"time": 1796810100.0,
+"wx": "-DZ",
+"temp": 21.0,
+"color": "clear",
+"falling": "rain"
+},
+{
+"station": "K9A4",
+"time": 1796810100.0,
+"wx": "",
+"temp": 8.0,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "K4A9",
+"time": 1796810100.0,
+"wx": "-RA",
+"temp": 11.0,
+"color": "#0450a4",
+"falling": "rain"
+},
+{
+"station": "K49B",
+"time": 1796810100.0,
+"wx": "",
+"temp": 6.0,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "K42A",
+"time": 1796810100.0,
+"wx": "",
+"temp": 5.0,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "K0CO",
+"time": 1796810100.0,
+"wx": "+SN",
+"temp": -13.0,
+"color": "clear",
+"falling": "snow"
+},
+{
+"station": "KNGW",
+"time": 1796810040.0,
+"wx": "-RA",
+"temp": 13.9,
+"color": "clear",
+"falling": "rain"
+},
+{
+"station": "KZZV",
+"time": 1796809980.0,
+"wx": "-FZRA",
+"temp": -3.9,
+"color": "clear",
+"falling": "freezing rain"
+},
+{
+"station": "KUIL",
+"time": 1796809980.0,
+"wx": "-RA BR",
+"temp": 8.9,
+"color": "clear",
+"falling": "rain"
+},
+{
+"station": "KBMQ",
+"time": 1796809980.0,
+"wx": "-RA",
+"temp": 7.8,
+"color": "#0450a4",
+"falling": "rain"
+},
+{
+"station": "KBLI",
+"time": 1796809980.0,
+"wx": "-RA",
+"temp": 7.8,
+"color": "#0450a4",
+"falling": "rain"
+},
+{
+"station": "KCPR",
+"time": 1796809980.0,
+"wx": "-SN",
+"temp": 1.1,
+"color": "clear",
+"falling": "snow"
+},
+{
+"station": "KCLM",
+"time": 1796809980.0,
+"wx": "-RA",
+"temp": 7.2,
+"color": "#0450a4",
+"falling": "rain"
+},
+{
+"station": "KCDR",
+"time": 1796809980.0,
+"wx": "",
+"temp": -1.1,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "KGEY",
+"time": 1796809980.0,
+"wx": "",
+"temp": -4.4,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "KMLU",
+"time": 1796809980.0,
+"wx": "",
+"temp": 9.4,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KTCL",
+"time": 1796809980.0,
+"wx": "-RA",
+"temp": 10.0,
+"color": "#0450a4",
+"falling": "rain"
+},
+{
+"station": "CYVO",
+"time": 1796809980.0,
+"wx": "-SN",
+"temp": -10.0,
+"color": "clear",
+"falling": "snow"
+},
+{
+"station": "CYHU",
+"time": 1796809980.0,
+"wx": "-SN",
+"temp": -1.0,
+"color": "#c8c8c8",
+"falling": "snow"
+},
+{
+"station": "KRMG",
+"time": 1796809980.0,
+"wx": "",
+"temp": 7.8,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KSHR",
+"time": 1796809980.0,
+"wx": "",
+"temp": 7.2,
+"color": "#6effff",
+"falling": "nothing"
+},
+{
+"station": "KCOT",
+"time": 1796809980.0,
+"wx": "-RA BR",
+"temp": 10.6,
+"color": "clear",
+"falling": "rain"
+},
+{
+"station": "KNWL",
+"time": 1796809980.0,
+"wx": "-RA BR",
+"temp": 13.9,
+"color": "#0450a4",
+"falling": "rain"
+},
+{
+"station": "KLXV",
+"time": 1796809980.0,
+"wx": "-SN BR",
+"temp": -12.8,
+"color": "clear",
+"falling": "snow"
+},
+{
+"station": "KPOU",
+"time": 1796809920.0,
+"wx": "-SN",
+"temp": 1.1,
+"color": "clear",
+"falling": "snow"
+},
+{
+"station": "KREO",
+"time": 1796809920.0,
+"wx": "",
+"temp": 1.7,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "KNGP",
+"time": 1796809920.0,
+"wx": "-RA BR",
+"temp": 13.0,
+"color": "#0450a4",
+"falling": "rain"
+},
+{
+"station": "CYQD",
+"time": 1796809860.0,
+"wx": "-SN",
+"temp": -1.0,
+"color": "clear",
+"falling": "snow"
+},
+{
+"station": "KTPL",
+"time": 1796809860.0,
+"wx": "-RA BR",
+"temp": 8.3,
+"color": "#0450a4",
+"falling": "rain"
+},
+{
+"station": "CYVR",
+"time": 1796809860.0,
+"wx": "RA",
+"temp": 7.0,
+"color": "#0450a4",
+"falling": "rain"
+},
+{
+"station": "KJCT",
+"time": 1796809860.0,
+"wx": "",
+"temp": 8.3,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KAHN",
+"time": 1796809860.0,
+"wx": "",
+"temp": 8.3,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KXWA",
+"time": 1796809860.0,
+"wx": "",
+"temp": 1.1,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "KRYY",
+"time": 1796809800.0,
+"wx": "-RA",
+"temp": 8.9,
+"color": "#0450a4",
+"falling": "rain"
+},
+{
+"station": "CYKL",
+"time": 1796809800.0,
+"wx": "-SN",
+"temp": -10.0,
+"color": "clear",
+"falling": "snow"
+},
+{
+"station": "KJDN",
+"time": 1796809680.0,
+"wx": "",
+"temp": 2.8,
+"color": "#6effff",
+"falling": "nothing"
+},
+{
+"station": "CYYD",
+"time": 1796809620.0,
+"wx": "-RA",
+"temp": 1.0,
+"color": "clear",
+"falling": "rain"
+},
+{
+"station": "CYYR",
+"time": 1796808900.0,
+"wx": "-SN BLSN",
+"temp": -5.0,
+"color": "clear",
+"falling": "snow"
+},
+{
+"station": "KPSN",
+"time": 1796808900.0,
+"wx": "-RA",
+"temp": 8.0,
+"color": "#0450a4",
+"falling": "rain"
+},
+{
+"station": "KT82",
+"time": 1796808900.0,
+"wx": "-RA BR",
+"temp": 8.0,
+"color": "#0450a4",
+"falling": "rain"
+},
+{
+"station": "KCCU",
+"time": 1796808900.0,
+"wx": "-SN",
+"temp": -12.0,
+"color": "clear",
+"falling": "snow"
+},
+{
+"station": "KSOA",
+"time": 1796808900.0,
+"wx": "",
+"temp": 7.0,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "K2M2",
+"time": 1796808900.0,
+"wx": "",
+"temp": 7.0,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KNOW",
+"time": 1796808900.0,
+"wx": "",
+"temp": 8.7,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KAFO",
+"time": 1796808900.0,
+"wx": "UP",
+"temp": 0.0,
+"color": "clear",
+"falling": "unknown"
+},
+{
+"station": "K9A5",
+"time": 1796808900.0,
+"wx": "",
+"temp": 7.0,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KCVC",
+"time": 1796808900.0,
+"wx": "",
+"temp": 9.0,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KCPP",
+"time": 1796808900.0,
+"wx": "",
+"temp": 9.0,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KCNI",
+"time": 1796808900.0,
+"wx": "",
+"temp": 8.9,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KBVS",
+"time": 1796808900.0,
+"wx": "",
+"temp": 8.0,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KPUJ",
+"time": 1796808900.0,
+"wx": "",
+"temp": 9.0,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KVPC",
+"time": 1796808900.0,
+"wx": "",
+"temp": 10.0,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KCMD",
+"time": 1796808900.0,
+"wx": "-RA",
+"temp": 10.0,
+"color": "#0450a4",
+"falling": "rain"
+},
+{
+"station": "KAQO",
+"time": 1796808900.0,
+"wx": "-RA",
+"temp": 8.0,
+"color": "clear",
+"falling": "rain"
+},
+{
+"station": "KBFZ",
+"time": 1796808900.0,
+"wx": "",
+"temp": 11.0,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KAPY",
+"time": 1796808900.0,
+"wx": "DZ",
+"temp": 14.5,
+"color": "clear",
+"falling": "rain"
+},
+{
+"station": "K4BM",
+"time": 1796808900.0,
+"wx": "-SN",
+"temp": -6.0,
+"color": "clear",
+"falling": "snow"
+},
+{
+"station": "KERV",
+"time": 1796808900.0,
+"wx": "-DZ",
+"temp": 8.6,
+"color": "#0450a4",
+"falling": "rain"
+},
+{
+"station": "KLZZ",
+"time": 1796808900.0,
+"wx": "",
+"temp": 8.0,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KEMM",
+"time": 1796808900.0,
+"wx": "BR UP",
+"temp": -5.0,
+"color": "clear",
+"falling": "unknown"
+},
+{
+"station": "KECU",
+"time": 1796808900.0,
+"wx": "",
+"temp": 8.0,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "KRAS",
+"time": 1796808900.0,
+"wx": "",
+"temp": 13.9,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "K8A1",
+"time": 1796808900.0,
+"wx": "",
+"temp": 11.0,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "CYOW",
+"time": 1796808840.0,
+"wx": "-SN",
+"temp": 0.0,
+"color": "clear",
+"falling": "snow"
+},
+{
+"station": "CYQI",
+"time": 1796808600.0,
+"wx": "-SHRA",
+"temp": 4.0,
+"color": "clear",
+"falling": "rain"
+},
+{
+"station": "KPOY",
+"time": 1796808600.0,
+"wx": "",
+"temp": 1.0,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "KHEI",
+"time": 1796807040.0,
+"wx": "",
+"temp": 2.2,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "CWEZ",
+"time": 1796806800.0,
+"wx": "",
+"temp": 9.2,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "CYMT",
+"time": 1796806800.0,
+"wx": "-SN",
+"temp": -11.0,
+"color": "clear",
+"falling": "snow"
+},
+{
+"station": "CYTS",
+"time": 1796806800.0,
+"wx": "-SN",
+"temp": -6.0,
+"color": "clear",
+"falling": "snow"
+},
+{
+"station": "CYYJ",
+"time": 1796806800.0,
+"wx": "-RA",
+"temp": 8.0,
+"color": "#0450a4",
+"falling": "rain"
+},
+{
+"station": "CYXX",
+"time": 1796806800.0,
+"wx": "-SHRA",
+"temp": 8.0,
+"color": "clear",
+"falling": "rain"
+},
+{
+"station": "CYUL",
+"time": 1796806800.0,
+"wx": "-SN",
+"temp": 0.0,
+"color": "clear",
+"falling": "snow"
+},
+{
+"station": "CYBG",
+"time": 1796806800.0,
+"wx": "-SHSN",
+"temp": -8.0,
+"color": "#c8c8c8",
+"falling": "snow"
+},
+{
+"station": "CXSH",
+"time": 1796806800.0,
+"wx": "",
+"temp": -2.8,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "CWEW",
+"time": 1796806800.0,
+"wx": "",
+"temp": -1.2,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "CWEL",
+"time": 1796806800.0,
+"wx": "",
+"temp": 9.1,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "CTCK",
+"time": 1796806800.0,
+"wx": "",
+"temp": -0.3,
+"color": "#6effff",
+"falling": "nothing"
+},
+{
+"station": "CWIZ",
+"time": 1796806800.0,
+"wx": "",
+"temp": -0.2,
+"color": "#6effff",
+"falling": "nothing"
+},
+{
+"station": "CWIT",
+"time": 1796806800.0,
+"wx": "",
+"temp": 1.3,
+"color": "#6effff",
+"falling": "nothing"
+},
+{
+"station": "CWHV",
+"time": 1796806800.0,
+"wx": "",
+"temp": -3.7,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "CWMM",
+"time": 1796806800.0,
+"wx": "",
+"temp": 6.1,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "CWLM",
+"time": 1796806800.0,
+"wx": "",
+"temp": 9.0,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "CMGB",
+"time": 1796806800.0,
+"wx": "",
+"temp": -0.2,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "CWWK",
+"time": 1796806800.0,
+"wx": "",
+"temp": 9.1,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "CWWA",
+"time": 1796806800.0,
+"wx": "",
+"temp": 6.3,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "CWVQ",
+"time": 1796806800.0,
+"wx": "",
+"temp": -0.6,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "CWVF",
+"time": 1796806800.0,
+"wx": "",
+"temp": 10.2,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "CWTY",
+"time": 1796806800.0,
+"wx": "",
+"temp": -0.5,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "CWTT",
+"time": 1796806800.0,
+"wx": "",
+"temp": -0.3,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "CWSK",
+"time": 1796806800.0,
+"wx": "",
+"temp": 5.4,
+"color": "#6effff",
+"falling": "nothing"
+},
+{
+"station": "CWSP",
+"time": 1796806800.0,
+"wx": "",
+"temp": 8.6,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "CWQK",
+"time": 1796806800.0,
+"wx": "",
+"temp": 9.9,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "CWQH",
+"time": 1796806800.0,
+"wx": "",
+"temp": -1.2,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "CWPZ",
+"time": 1796806800.0,
+"wx": "",
+"temp": -5.9,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "CWNQ",
+"time": 1796806800.0,
+"wx": "",
+"temp": -0.5,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "CWBS",
+"time": 1796806800.0,
+"wx": "",
+"temp": -1.0,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "CWZO",
+"time": 1796806800.0,
+"wx": "",
+"temp": null,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "CWZA",
+"time": 1796806800.0,
+"wx": "",
+"temp": 7.3,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "CWYJ",
+"time": 1796806800.0,
+"wx": "",
+"temp": 9.0,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "CYXT",
+"time": 1796806800.0,
+"wx": "-RA BR",
+"temp": 4.0,
+"color": "clear",
+"falling": "rain"
+},
+{
+"station": "CYIN",
+"time": 1796806800.0,
+"wx": "",
+"temp": 3.0,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "CYMX",
+"time": 1796806800.0,
+"wx": "-SN",
+"temp": -1.0,
+"color": "clear",
+"falling": "snow"
+},
+{
+"station": "CYQL",
+"time": 1796806800.0,
+"wx": "",
+"temp": 4.0,
+"color": "#6effff",
+"falling": "nothing"
+},
+{
+"station": "CYZT",
+"time": 1796806800.0,
+"wx": "-SHRA",
+"temp": 6.0,
+"color": "clear",
+"falling": "rain"
+},
+{
+"station": "CYRV",
+"time": 1796806800.0,
+"wx": "",
+"temp": 1.0,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "CYRQ",
+"time": 1796806800.0,
+"wx": "-SN",
+"temp": -2.0,
+"color": "#c8c8c8",
+"falling": "snow"
+},
+{
+"station": "CWEB",
+"time": 1796806800.0,
+"wx": "",
+"temp": 8.0,
+"color": "#0450a4",
+"falling": "nothing"
+},
+{
+"station": "CWJO",
+"time": 1796806800.0,
+"wx": "",
+"temp": -7.3,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "CWUX",
+"time": 1796806800.0,
+"wx": "",
+"temp": -7.5,
+"color": "#c8c8c8",
+"falling": "nothing"
+},
+{
+"station": "KNJW",
+"time": 1796806620.0,
+"wx": "-RA",
+"temp": 8.3,
+"color": "#0450a4",
+"falling": "rain"
+},
+{
+"station": "KGRK",
+"time": 1796806500.0,
+"wx": "-RA",
+"temp": 8.6,
+"color": "#0450a4",
+"falling": "rain"
+}
+]
