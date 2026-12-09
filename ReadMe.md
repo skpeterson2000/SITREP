@@ -132,7 +132,11 @@ address to start it on one tier, and `?theme=light` for a light page.
     for t in tests/test_*.py; do python3 "$t" >/dev/null || echo "FAIL $t"; done
 
 The tests read the saved payloads in `sitrep/data/demo/` and never touch
-the network.
+the network. `tests/test_page.py` drives the page in a real headless
+Chromium or Chrome, on the demo, clicking each tab as a person would
+(`tests/_browser.py`, a small devtools client copied from ELMER's). It
+fails, rather than skips, when no browser is on the machine; a Pi kiosk
+already has Chromium.
 
 ## Not done yet
 
