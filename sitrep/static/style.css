@@ -258,6 +258,18 @@ main { flex: 1; display: flex; min-height: 0; }
 .evicon.evsev4 { --evsev: var(--sev4); }
 .evicon.pulse { animation: iconpulse 1.6s ease-in-out infinite; }
 @keyframes iconpulse { 50% { opacity: 0.45; } }
+/* An alert's figure ("60 mph") on a badge of its severity's color, in the
+   middle of the counties it covers. The badge is centered on the point
+   from inside, as Leaflet's own transform places the icon. */
+.evfig { width: 0; height: 0; }
+.evfig span {
+  position: absolute; transform: translate(-50%, -50%); white-space: nowrap; cursor: pointer;
+  padding: 1px 6px; border-radius: 10px; font-size: 12px; font-weight: 700; line-height: 1.35;
+  color: #0b1220; border: 1px solid rgba(0, 0, 0, 0.55); box-shadow: 0 0 3px rgba(0, 0, 0, 0.6);
+}
+.evfig.pulse { animation: iconpulse 1.6s ease-in-out infinite; }
+/* One that would cover a worse one, tucked to a dot (app.js declutter). */
+.evfig.tucked span { font-size: 0; padding: 0; width: 10px; height: 10px; border-radius: 50%; }
 
 .leaflet-popup-content { font-size: 14px; }
 .leaflet-popup-content .ptitle { font-weight: 700; margin-bottom: 4px; }

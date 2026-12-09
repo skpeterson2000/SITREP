@@ -19,7 +19,13 @@ anywhere.
   has those counties shaded in its color when it is within the Regional
   ring or selected, so a statement for thirty-five counties shows as the
   thirty-five, from Census county outlines that ship with SITREP; a
-  storm-based warning is drawn as its own polygon.
+  storm-based warning is drawn as its own polygon. A shaded alert has no
+  dot over it, since the shading already shows where it is. An NWS alert
+  that gives a figure shows it on a badge in the middle of its counties:
+  gusts ("60 mph"), snow ("5–10 in"), hail, wind chill, a low or a heat
+  index, in km/h, cm and °C when the display is set to km. Where badges
+  would cover each other, the worst keeps its figure and the rest become
+  dots beneath it.
 - A list beside the map, filtered by tier. Severe and extreme events in
   the Local ring are pinned at the top, and so are moderate hazards there -
   weather, a quake, a volcano, a disaster, an incident - such as a Special

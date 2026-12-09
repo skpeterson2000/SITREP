@@ -23,7 +23,13 @@ Proves, by clicking each tab as a person would (Scott, 2026-12-08):
   polygon: every one within the Regional ring (the NWS frost advisories
   round Arkansas, Regional, and the Iowa flood warnings' boxes, Local),
   none farther out, until one is selected; and each covers the place the
-  alert's dot is. An info alert is not shaded: the demo's RAVEN hears
+  alert's marker is, the middle of its counties.
+- A shaded alert has no dot over it (Scott, 2026-12-09): the shading is
+  its marker, and chosen in the list its popup opens there. An alert with
+  a figure shows it on a badge, "33°F", in the display's units, and one
+  that would cover another's gives way to a dot beneath it. The demo's
+  alerts are trimmed of their words, so the test gives a frost advisory
+  its figure on the page. An info alert is not shaded: the demo's RAVEN hears
   only its weekly test in the first minutes, and Polk County stays clear.
 - The page asks nothing of anywhere but the unit.
 
@@ -66,7 +72,8 @@ new Promise(async resolve => {
       other_unpinned: rows.filter(e => !radio(e) && !e.pinned).length,
       within: picture.events.filter(e => within(e, t)).length,
       within_radio: picture.events.filter(e => within(e, t) && radio(e)).length,
-      markers: [...new Set([...markers.keys()].map(ev).filter(Boolean).map(e => radio(e) ? "radio" : e.tier))].sort(),
+      // on the map: a marker, or the shading that stands for one
+      markers: [...new Set([...markers.keys(), ...areas.keys()].map(ev).filter(Boolean).map(e => radio(e) ? "radio" : e.tier))].sort(),
       first: rows.slice(0, 3).map(e => [e.title, !!e.pinned, radio(e)]),
     };
   }
@@ -84,7 +91,35 @@ new Promise(async resolve => {
   out.areas_pane = [...areas.values()].every(p => p.options.pane === "areas" && map.hasLayer(p));
   out.areas_sources = [...new Set([...areas.keys()].map(k => ev(k).source + ":" + ev(k).tier))].sort();
   out.area_holds_dot = [...areas.entries()].filter(([k, p]) => ev(k).lat !== null)
-    .map(([k, p]) => p.getBounds().contains([ev(k).lat, ev(k).lon]));
+    .map(([k, p]) => p.getBounds().contains(ev(k).mark || [ev(k).lat, ev(k).lon]));
+  // A shaded alert has no dot over it; given a figure, a badge with it, in the display's units.
+  out.shaded_dots = [...areas.keys()].filter(k => !ev(k).figure && !ev(k).icon).map(k => markers.has(k));
+  const frost = picture.events.find(e => e.title === "Frost Advisory" && areas.has(e.key));
+  if (frost) {
+    frost.figure = {what: "low", value: 33, low: null};
+    drawMarkers();
+    const b = markers.get(frost.key);
+    const span = b && b.getElement() && b.getElement().querySelector("span");
+    out.badge = span ? [span.textContent, span.className, areas.get(frost.key).getBounds().contains(b.getLatLng())] : null;
+    settings.units = "km"; drawMarkers();
+    out.badge_km = (markers.get(frost.key).getElement().querySelector("span") || {}).textContent;
+    settings.units = "mi"; frost.figure = null; drawMarkers();
+    out.badge_gone = markers.has(frost.key);
+    // Two badges in one place: one keeps its figure, the other is tucked under it.
+    const dots = picture.events.filter(e => e.lat !== null && shown(e) && !e.icon);
+    const pair = dots.filter(e => e.severity === dots[0].severity).slice(0, 2);     // equals: the figure decides
+    pair[0].figure = {what: "gust", value: 60, low: null}; pair[1].figure = {what: "gust", value: 45, low: null};
+    drawMarkers();
+    markers.get(pair[1].key).setLatLng(markers.get(pair[0].key).getLatLng()); declutter();
+    const tucked = k => markers.get(k).getElement().classList.contains("tucked");
+    out.overlap = [tucked(pair[0].key), tucked(pair[1].key),
+                   markers.get(pair[1].key).options.zIndexOffset < markers.get(pair[0].key).options.zIndexOffset];
+    pair[0].figure = pair[1].figure = null; drawMarkers();
+    select(frost.key, true);
+    out.area_popup = areas.get(frost.key).isPopupOpen();
+    out.area_popup_text = (document.querySelector(".leaflet-popup-content") || {}).innerText || "";
+    select(null, false); map.closePopup();
+  }
   out.area_rings = [...areas.entries()].filter(([k, p]) => ev(k).counties.length)
     .map(([k, p]) => [ev(k).counties.length, p.getLatLngs().length]);
   out.boxes = [...areas.keys()].map(ev).filter(e => e.shape.length).map(e => e.source + ":" + e.tier + ":" + e.title).sort();
@@ -179,9 +214,19 @@ if _browser.available():
               got.get("info_areas"), [["Required Weekly Test", False]])
         check("  the Iowa flood warnings drawn as their own boxes",
               got.get("boxes"), ["nws:local:Flood Warning", "nws:local:Flood Warning"])
-        check("  under the dots, in their own pane", got.get("areas_pane"), True)
-        check("  each covers the place its dot is",
+        check("  under the markers, in their own pane", got.get("areas_pane"), True)
+        check("  each covers the place its marker is, the middle of its counties",
               bool(got.get("area_holds_dot")) and all(got.get("area_holds_dot")), True)
+        check("  and has no dot over it: its shading is its marker",
+              (bool(got.get("shaded_dots")), any(got.get("shaded_dots") or [True])), (True, False))
+        check("  an alert's figure on a badge of its severity's color, inside its counties",
+              got.get("badge"), ["33\u00b0F", "sev1", True])
+        check("  in the display's units", got.get("badge_km"), "1\u00b0C")
+        check("  and gone with the figure", got.get("badge_gone"), False)
+        check("  two in one place: the larger keeps its figure, the other is tucked to a dot under it",
+              got.get("overlap"), [False, True, True])
+        check("  chosen in the list, a dotless alert's popup opens on its shading",
+              (got.get("area_popup"), "Frost Advisory" in (got.get("area_popup_text") or "")), (True, True))
         check("  a county's outline for each county named",
               all(names == rings for names, rings in got.get("area_rings") or [[1, 0]]), True)
         check("  the outlines fetched once, from the unit", got.get("county_file"), 1)

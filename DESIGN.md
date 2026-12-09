@@ -143,9 +143,8 @@ placed; shipping the NWS marine-zone centroids is the next fix.
 
 An alert placed by county also carries the counties' FIPS codes
 (`counties` in the snapshot), and the page shades them, each county's
-outline in the alert's severity color under the dots, so a statement for
-thirty-five counties shows as the thirty-five and not one dot (Scott,
-2026-12-08). RAVEN's alerts, placed by the same table, are shaded too.
+outline in the alert's severity color, so a statement for thirty-five
+counties shows as the thirty-five and not one dot (Scott, 2026-12-08). RAVEN's alerts, placed by the same table, are shaded too.
 The outlines are `static/maps/county-areas.json` (440 KB), built by
 `tools/build_county_areas.py` from the Census's 2024 cartographic
 boundaries at 1:20m, public domain and the same vintage as the
@@ -161,10 +160,40 @@ into West and East Polk - so a split county is shaded whole.
 A storm-based warning (tornado, severe thunderstorm, flash flood, a
 river's flood warning) comes with its own polygon, and that is drawn
 instead, by the same rule (Scott, 2026-12-09): `shape` in the snapshot,
-its rings as [lat, lon] to about 10 m (`geo.geometry_rings`), the dot
-still at the middle. An info alert is neither shaded nor drawn: NOAA
-Weather Radio's weekly test, heard by RAVEN, would otherwise paint the
-station's own county every Wednesday.
+its rings as [lat, lon] to about 10 m (`geo.geometry_rings`). An info
+alert is neither shaded nor drawn: NOAA Weather Radio's weekly test, heard
+by RAVEN, would otherwise paint the station's own county every Wednesday.
+
+A shaded alert has no dot (Scott, 2026-12-09): a dot over the shading
+said nothing the shading did not, and the shading is clicked for the
+alert's popup instead, or chosen in the list. Any alert's marker, dot or
+badge, is at `mark` in the snapshot: of its points, the one nearest their
+middle (`Store._mark`), so it sits among its counties and in one of them.
+It used to sit on whichever county was nearest the station, at the edge
+of the shading; that county still sets the alert's distance and its ring.
+
+An alert with a number shows the number: "a number inside the circle
+representing the warning" (Scott). `nws.figure` reads it. The feed gives
+it as a field only for thunderstorms (`maxWindGust`, `maxHailSize`), so
+for the rest it comes from the forecaster's words:
+- the highest gust, in "gusts up to 60 mph" and "gusting as high as 30
+  to 40 mph";
+- the largest snow range, in "total snow accumulations of 5 to 10 inches",
+  numbers in words included;
+- the coldest wind chill or temperature, for cold, frost and freeze alerts
+  ("as low as 35 below zero" is -35);
+- a heat index.
+
+Words that match none of these give no figure, never a guess: "low
+temperatures in the middle 30s" is none, and so are knots. On the night of
+2026-12-09, every wind alert in the country gave a gust and every winter
+alert its snow, but Grand Forks's wintry mix gave nothing. The figure is
+in the display's units on a badge of the severity's color. Zoomed out on
+the country, a dozen high wind warnings in Wyoming made one pile of
+labels, so a badge that would cover another gives way: the worse alert
+keeps its figure (the larger figure, between equals), and the other
+shrinks to a dot of its color beneath it. It is still clicked, with its
+figure in its tooltip, and the check is done again at each zoom.
 
 An alert's summary is a line of the NWS's own words on what it is about
 (`nws.gist`), as ELMER's station clock has it, copied from ELMER's

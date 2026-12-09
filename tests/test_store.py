@@ -11,7 +11,9 @@ night of 2026-12-08, the whole country's alerts (tests/data, real), Grand
 Forks's Special Weather Statement is local and moderate, and pinned; a P25
 talkgroup, local and newer, is not, nor is moderate local news, while a
 P25 emergency, severe, is. The crawl puts the local statement first, where
-by time alone it was behind the country's small craft advisories.
+by time alone it was behind the country's small craft advisories. Its
+marker sits among its counties, on the one nearest their middle, while the
+county nearest the station still sets its distance and tier (2026-12-09).
 """
 
 import json
@@ -21,7 +23,7 @@ from _check import check, finish
 
 from pathlib import Path
 
-from sitrep import fetch
+from sitrep import fetch, geo
 from sitrep.events import Event, Store, crawl
 from sitrep.sources import nws
 from sitrep.sources import Source
@@ -148,5 +150,19 @@ check("  severity 0 left out, and no more than 25", (any(e["severity"] < 1 for e
 by_time = sorted([e for e in snap if e["severity"] >= 1], key=lambda e: -e["time"])
 check("  by time alone, the country's alerts filled the crawl before it",
       gf["key"] in [e["key"] for e in by_time if e["source"] == "nws"][:3], False)
+
+# Its marker (Scott, 2026-12-09): among its counties, not on the one nearest the station.
+ev_gf = next(e for e in alerts if "Light wintry mix" in e.summary)
+pts = [[round(v, 4) for v in p] for p in ev_gf.points]
+mid = (sum(p[0] for p in ev_gf.points) / len(pts), sum(p[1] for p in ev_gf.points) / len(pts))
+check("the statement's marker is one of its counties' points", gf["mark"] in pts, True)
+check("  the one nearest their middle",
+      [round(v, 4) for v in min(ev_gf.points, key=lambda p: geo.distance_km(*mid, *p))], gf["mark"])
+check("  not the county nearest Pequot Lakes, which still sets its distance and tier",
+      (gf["mark"] != [gf["lat"], gf["lon"]], gf["tier"]), (True, "local"))
+one = Store(station=DSM)
+one.replace("t", [ev("p", [(42.0, -93.0)]), ev("q", [])], now=NOW)
+marks = {e["key"]: e["mark"] for e in one.snapshot(NOW)}
+check("an event of one point is marked there; one with none, nowhere", (marks["t:p"], marks["t:q"]), ([42.0, -93.0], None))
 
 finish()

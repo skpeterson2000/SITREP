@@ -62,6 +62,7 @@ class Event:
     icon: str = ""          # the source's own map symbol, /api/icons/<key>.png; "" for a dot
     counties: list = field(default_factory=list)   # FIPS codes it was placed by, shaded on the map
     shape: list = field(default_factory=list)      # its own polygon's rings of (lat, lon), drawn on the map
+    figure: dict | None = None      # the number its map badge shows (sources/nws.py figure), or None
 
 
 def clamp_severity(n):
@@ -134,6 +135,18 @@ class Store:
             tier = "global"
         return best, d, b, tier
 
+    @staticmethod
+    def _mark(ev):
+        """Where its marker goes: of its points, the one nearest their
+        middle, so an alert for twenty counties is marked among them, in
+        one of them, and not on whichever is nearest the station (Scott,
+        2026-12-09). Its distance and tier are still the nearest one's."""
+        if len(ev.points) < 2:
+            return ev.points[0] if ev.points else None
+        lat = sum(p[0] for p in ev.points) / len(ev.points)
+        lon = sum(p[1] for p in ev.points) / len(ev.points)
+        return min(ev.points, key=lambda p: geo.distance_km(lat, lon, *p))
+
     def live(self, ev, now):
         if ev.expires is not None:
             return ev.expires > now
@@ -150,6 +163,7 @@ class Store:
             if not self.live(ev, now):
                 continue
             pos, d, b, tier = self._place(ev)
+            mark = self._mark(ev)
             seen = first.get((ev.source, ev.id))
             out.append({
                 "key": ev.source + ":" + ev.id,
@@ -165,6 +179,8 @@ class Store:
                 "severity_name": SEVERITY[ev.severity],
                 "lat": None if pos is None else round(pos[0], 4),
                 "lon": None if pos is None else round(pos[1], 4),
+                "mark": None if mark is None else [round(mark[0], 4), round(mark[1], 4)],
+                "figure": ev.figure,
                 "areas": len(ev.points),
                 "counties": list(ev.counties),
                 "shape": [[list(p) for p in ring] for ring in ev.shape],

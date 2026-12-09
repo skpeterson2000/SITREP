@@ -91,6 +91,50 @@ check("NWS: an advisory whose headline only repeats it gives its WHAT",
 check("NWS: May the month only before a date", (nws.sentence_case("MIX MAY IMPACT"), nws.sentence_case("UNTIL MAY 3")),
       ("Mix may impact", "Until May 3"))
 
+# The figure a map badge shows (Scott, 2026-12-09), from the same real alerts' words.
+fig = {(e.title, e.place.split(";")[0]): e.figure for e in real}
+check("NWS figure: a wind advisory's gusts, 'gusts up to 40 mph'",
+      fig[("Wind Advisory", "Santa Clarita Valley")], {"what": "gust", "value": 40, "low": None})
+check("NWS figure: the highest gust, 'isolated gusts to 60 mph' after 'gusts up to 50'",
+      fig[("Wind Advisory", "Western Santa Monica Mountains Recreational Area")]["value"], 60)
+check("NWS figure: a statement's 'gusts of up to 50 to 60 mph'",
+      fig[("Special Weather Statement", "Lewiston Area")]["value"], 60)
+check("NWS figure: a winter advisory's snow as its range, 'between 5 and 10 inches'",
+      fig[("Winter Weather Advisory", "Upper Slopes of the Eastern Washington Cascades Crest")],
+      {"what": "snow", "value": 10, "low": 5})
+check("NWS figure: the larger of two ranges, 1 to 3 then 3 to 5 then 4 to 6 inches",
+      fig[("Winter Weather Advisory", "Municipality of Skagway")], {"what": "snow", "value": 6, "low": 4})
+check("NWS figure: Grand Forks's wintry mix gives no number, so none",
+      fig[("Special Weather Statement", "West Polk")], None)
+
+
+def fig_of(event, text, **params):
+    return nws.figure({"event": event, "description": text, "parameters": params})
+
+
+check("NWS figure: a wind chill below zero is negative",
+      fig_of("Cold Weather Advisory", "* WHAT...Very cold wind chills. Wind chills as low as 35 below zero."),
+      {"what": "chill", "value": -35, "low": None})
+check("NWS figure: and one written with its sign",
+      fig_of("Extreme Cold Warning", "Dangerously cold wind chills as low as -45 expected.")["value"], -45)
+check("NWS figure: a frost advisory's low, 'temperatures as low as 33'",
+      fig_of("Frost Advisory", "* WHAT...Temperatures as low as 33 will result in frost formation."),
+      {"what": "low", "value": 33, "low": None})
+check("NWS figure: 'in the middle 30s' is no number",
+      fig_of("Cold Weather Advisory", "Cold conditions with low temperatures in the middle 30s."), None)
+check("NWS figure: a heat index", fig_of("Heat Advisory", "* WHAT...Heat index values up to 108 expected.")["value"], 108)
+check("NWS figure: numbers in words, 'two to five inches' of snow",
+      fig_of("Winter Weather Advisory", "Additional snow accumulations of two to five inches."),
+      {"what": "snow", "value": 5, "low": 2})
+check("NWS figure: a word is not read inside another, 'often'",
+      fig_of("Wind Advisory", "Gusts often strong near ridges."), None)
+check("NWS figure: a thunderstorm's own field first, maxWindGust 60 MPH",
+      fig_of("Severe Thunderstorm Warning", "Hail and 70 mph gusts.", maxWindGust=["60 MPH"], maxHailSize=["1.00"])["value"],
+      60)
+check("NWS figure: else its hail, maxHailSize 1.75",
+      fig_of("Severe Thunderstorm Warning", "", maxHailSize=["1.75"]), {"what": "hail", "value": 1.75, "low": None})
+check("NWS figure: knots are not mph", fig_of("Gale Warning", "West winds 25 to 35 kt with gusts up to 45 kt."), None)
+
 # --- SWPC ---
 kp = swpc.parse_kp(load("kp.json"), NOW)
 check("SWPC: one Kp event", len(kp), 1)

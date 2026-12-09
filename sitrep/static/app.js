@@ -715,36 +715,75 @@ function popup(ev) {
   return box;
 }
 
+// What an alert's figure reads on its badge, in the display's units:
+// gusts in mph or km/h, snow and hail in inches or cm, temperatures in
+// degrees F or C. "" for none.
+function figureText(ev) {
+  const f = ev.figure;
+  if (!f || typeof f.value !== "number") return "";
+  const km = settings && settings.units === "km";
+  const neg = (n) => (n < 0 ? "−" + Math.abs(n) : String(n));
+  switch (f.what) {
+    case "gust": return km ? Math.round(f.value * 1.609344) + " km/h" : f.value + " mph";
+    case "snow": {
+      const v = (n) => (km ? Math.round(n * 2.54) : n);
+      return (f.low !== null && f.low !== undefined ? v(f.low) + "–" : "") + v(f.value) + (km ? " cm" : " in");
+    }
+    case "hail": return km ? (f.value * 2.54).toFixed(1) + " cm" : f.value.toFixed(2) + " in";
+    case "chill": case "low": case "heat":
+      return neg(km ? Math.round((f.value - 32) * 5 / 9) : f.value) + (km ? "°C" : "°F");
+    default: return "";
+  }
+}
+
+const FIGURE_SAYS = { gust: "gusts to", snow: "snow", hail: "hail", chill: "wind chill", low: "low", heat: "heat index" };
+
 function drawMarkers() {
+  // The areas first: an alert whose counties are shaded needs no dot over
+  // them (Scott, 2026-12-09); the shading is what is clicked.
+  drawAreas();
   const keep = new Set();
   // Low severity first, so the worst sits on top.
   const evs = picture.events.filter((e) => e.lat !== null && shown(e))
     .sort((a, b) => a.severity - b.severity);
   for (const ev of evs) {
-    keep.add(ev.key);
-    let m = markers.get(ev.key);
+    const at = ev.mark || [ev.lat, ev.lon];
     const icon = /^\/api\/icons\/[0-9a-f]{16}\.png$/.test(ev.icon || "") ? ev.icon : "";
-    if (m && m.sitrepIcon !== icon) {     // a dot became a symbol, or the other way
+    const fig = icon ? "" : figureText(ev);
+    if (!icon && !fig && areas.has(ev.key)) continue;     // its shading is its marker
+    keep.add(ev.key);
+    const kind = icon ? "icon:" + icon : fig ? "figure" : "dot";
+    let m = markers.get(ev.key);
+    if (m && m.sitrepKind !== kind) {     // a dot became a symbol or a badge, or the other way
       m.remove();
       markers.delete(ev.key);
       m = null;
     }
-    if (icon) {
-      // The source's own symbol (S2's ArcGIS icons), haloed in the severity's color.
-      const look = () => L.icon({
-        iconUrl: icon, iconSize: [32, 32], iconAnchor: [16, 16], popupAnchor: [0, -12],
-        className: "evicon evsev" + ev.severity + (ev.new ? " pulse" : ""),
-      });
+    if (icon || fig) {
+      // The source's own symbol (S2's ArcGIS icons), haloed in the severity's
+      // color; or the alert's figure on a badge of that color.
+      const look = () => {
+        if (icon) {
+          return L.icon({
+            iconUrl: icon, iconSize: [32, 32], iconAnchor: [16, 16], popupAnchor: [0, -12],
+            className: "evicon evsev" + ev.severity + (ev.new ? " pulse" : ""),
+          });
+        }
+        const b = el("span", "sev" + ev.severity, fig);
+        b.title = ev.title + ": " + FIGURE_SAYS[ev.figure.what] + " " + fig;
+        return L.divIcon({ html: b, className: "evfig" + (ev.new ? " pulse" : ""), iconSize: null, popupAnchor: [0, -10] });
+      };
+      const lookKey = ev.severity + ":" + ev.new + ":" + fig + ":" + ev.title;
       if (!m) {
-        m = L.marker([ev.lat, ev.lon], { icon: look(), title: ev.title, keyboard: false }).addTo(map);
-        m.sitrepIcon = icon;
+        m = L.marker(at, { icon: look(), title: icon ? ev.title : "", keyboard: false }).addTo(map);
+        m.sitrepKind = kind;
         m.on("click", () => select(ev.key, false));
         markers.set(ev.key, m);
       } else {
-        m.setLatLng([ev.lat, ev.lon]);
-        if (m.sitrepLook !== ev.severity + ":" + ev.new) m.setIcon(look());
+        m.setLatLng(at);
+        if (m.sitrepLook !== lookKey) m.setIcon(look());
       }
-      m.sitrepLook = ev.severity + ":" + ev.new;
+      m.sitrepLook = lookKey;
       m.setZIndexOffset(ev.severity * 100);
       m.bindPopup(() => popup(ev), { maxWidth: 320 });
       continue;
@@ -755,12 +794,12 @@ function drawMarkers() {
       className: ev.new ? "pulse" : "",
     };
     if (!m) {
-      m = L.circleMarker([ev.lat, ev.lon], style).addTo(map);
-      m.sitrepIcon = "";
+      m = L.circleMarker(at, style).addTo(map);
+      m.sitrepKind = kind;
       m.on("click", () => select(ev.key, false));
       markers.set(ev.key, m);
     } else {
-      m.setLatLng([ev.lat, ev.lon]);
+      m.setLatLng(at);
       m.setStyle(style);
       const path = m.getElement && m.getElement();
       if (path) path.classList.toggle("pulse", ev.new);
@@ -774,16 +813,46 @@ function drawMarkers() {
       markers.delete(key);
     }
   }
-  drawAreas();
+  declutter();
 }
+
+// Badges that would cover each other: the worst keeps its figure (the
+// larger, between equals) and the rest are tucked to a dot of their color,
+// still clicked for their popup, the figure in its tooltip. Zoomed out on
+// the country, a dozen high wind warnings in Wyoming were one pile of
+// labels. Done again at each zoom, when the distances change.
+function declutter() {
+  const figs = [...markers.entries()].filter(([, m]) => m.sitrepKind === "figure" && m.getElement())
+    .map(([key, m]) => ({ key, m, ev: picture.events.find((e) => e.key === key) }))
+    .filter((f) => f.ev)
+    .sort((a, b) => b.ev.severity - a.ev.severity || Math.abs(b.ev.figure.value) - Math.abs(a.ev.figure.value) ||
+      (a.key < b.key ? -1 : 1));
+  const placed = [];
+  for (const f of figs) {
+    const outer = f.m.getElement();
+    outer.classList.remove("tucked");     // measured at full size
+    const span = outer.querySelector("span");
+    const p = map.latLngToLayerPoint(f.m.getLatLng());
+    const w = span.offsetWidth / 2 + 2, h = span.offsetHeight / 2 + 2;
+    const box = [p.x - w, p.y - h, p.x + w, p.y + h];
+    const tuck = placed.some((o) => box[0] < o[2] && o[0] < box[2] && box[1] < o[3] && o[1] < box[3]);
+    outer.classList.toggle("tucked", tuck);
+    f.m.setZIndexOffset(f.ev.severity * 100 - (tuck ? 1000 : 0));     // under the badge it gave way to
+    if (!tuck) placed.push(box);
+  }
+}
+map.on("zoomend", () => { if (picture) declutter(); });
 
 // --- the counties an alert covers ---
 
 // An alert placed by county (most NWS alerts, and NOAA Weather Radio's
 // heard by RAVEN) is shaded over every county it names, in its severity's
-// color under the dots, so a statement for twenty counties shows as the
-// twenty counties (Scott, 2026-12-08); a storm-based warning, which comes
-// with its own polygon, is drawn as that polygon. Not for an info alert -
+// color, so a statement for twenty counties shows as the twenty counties
+// (Scott, 2026-12-08); a storm-based warning, which comes with its own
+// polygon, is drawn as that polygon. A shaded alert has no dot over it:
+// the shading is its marker, clicked for its popup, with its figure on a
+// badge in the middle of it when the NWS gave one ("60 mph"; Scott,
+// 2026-12-09). Not for an info alert -
 // NOAA Weather Radio's weekly test would paint the station's own county on
 // every display - and only for the alerts within the
 // Regional ring and the one selected: the NWS has hundreds out across the
@@ -821,7 +890,7 @@ function loadCounties() {
         }));
       }
       countyShapes = shapes;
-      if (picture) drawAreas();
+      if (picture) drawMarkers();     // the areas, and the dots they make unneeded
     })
     .catch(() => { countyLoad = null; });     // the next poll tries again
 }
@@ -846,9 +915,11 @@ function drawAreas() {
         fillColor: color, fillOpacity: 0.14,
       }).addTo(map);
       p.sitrepLook = look;
-      p.on("click", () => select(ev.key, false));
+      p.on("click", () => select(ev.key, false, true));
       areas.set(ev.key, p);
     }
+    p.sitrepMark = ev.mark || [ev.lat, ev.lon];
+    p.bindPopup(() => popup(ev), { maxWidth: 320 });
     keep.add(ev.key);
     p.bringToFront();           // the worst on top
   }
@@ -909,17 +980,23 @@ function drawList() {
   document.getElementById("empty").hidden = items.length > 0;
 }
 
-function select(key, fly) {
+// `clicked`: from a click on its shading, where the popup opens by itself.
+function select(key, fly, clicked) {
   selected = key;
-  drawAreas();
+  drawMarkers();
   for (const li of document.querySelectorAll("#list li")) {
     li.classList.toggle("sel", li.dataset.key === key);
     if (li.dataset.key === key && !fly) li.scrollIntoView({ block: "nearest" });
   }
   const m = markers.get(key);
+  const p = areas.get(key);
   if (m) {
     if (fly) map.flyTo(m.getLatLng(), Math.max(map.getZoom(), 6), { duration: 0.8 });
     m.openPopup();
+  } else if (p && !clicked) {
+    // An alert shown by its shading alone: its popup at the middle of its counties.
+    if (fly) map.flyToBounds(p.getBounds(), { maxZoom: Math.max(map.getZoom(), 6), duration: 0.8 });
+    p.openPopup(p.sitrepMark);
   }
 }
 

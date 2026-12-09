@@ -151,6 +151,99 @@ def gist(props, names=None):
     return ""
 
 
+# --- the figure a map badge shows ---
+#
+# The number an alert is about, for its badge on the map (Scott,
+# 2026-12-09: a dot over shading that already shows the counties says
+# nothing; "60 mph" inside it would). The feed carries it as a field only
+# for thunderstorms (maxWindGust, maxHailSize); the rest is in the
+# forecaster's words, so it is read from them - "gusts up to 60 mph",
+# "total snow accumulations of 5 to 10 inches", "temperatures as low as
+# 33", "wind chills as low as 35 below zero" - and an alert whose words do
+# not match has no figure rather than a guessed one. The highest gust and
+# snowfall are the figure, and the coldest temperature.
+
+WORDS = {w: n for n, w in enumerate(("zero", "one", "two", "three", "four", "five", "six", "seven", "eight",
+                                     "nine", "ten", "eleven", "twelve"))}
+NUM = r"\b(\d+|" + "|".join(WORDS) + r")\b"
+GUST = re.compile(r"\bgust\w*\b[^.\d]{0,30}?" + NUM + r"(?:\s*(?:to|-)\s*" + NUM + r")?\s*mph", re.I)
+SNOW = re.compile(r"(?:" + NUM + r"\s*(?:to|-|and)\s*)?" + NUM + r"\s*inches", re.I)
+CHILL = re.compile(r"\bwind chills?\b[^.\d-]{0,30}?(-?\d+)(?!\d|s\b|%)(\s*(?:degrees\s*)?below\b)?", re.I)
+TEMP = re.compile(r"\btemperatures?\b[^.\d-]{0,30}?(-?\d+)(?!\d|s\b|%)(\s*(?:degrees\s*)?below\b)?", re.I)
+HEAT = re.compile(r"\bheat index (?:values? )?[^.\d]{0,20}?(\d+)(?!\d|s\b|%)", re.I)
+WINTER = ("snow", "winter", "blizzard", "lake effect")
+COLD = ("cold", "wind chill", "freeze", "frost")
+
+
+def _n(text):
+    return int(text) if text.isdigit() else WORDS[text.lower()]
+
+
+def _sentences(text, word):
+    """The sentences of an alert's words that hold `word`."""
+    return [s for s in re.split(r"(?<=[.!?])\s+", " ".join(text.split())) if word in s.lower()]
+
+
+def _gust(text):
+    best = None
+    for m in GUST.finditer(" ".join(text.split())):
+        hi = max(_n(g) for g in m.groups() if g)
+        if best is None or hi > best:
+            best = hi
+    return None if best is None else {"what": "gust", "value": best, "low": None}
+
+
+def _snow(text):
+    best = None
+    for s in _sentences(text, "snow"):
+        for m in SNOW.finditer(s):
+            low, high = (_n(m.group(1)) if m.group(1) else None), _n(m.group(2))
+            if low is not None and low >= high:
+                low = None
+            if best is None or high > best[1]:
+                best = (low, high)
+    return None if best is None else {"what": "snow", "value": best[1], "low": best[0]}
+
+
+def _cold(text):
+    for what, rx in (("chill", CHILL), ("low", TEMP)):
+        found = []
+        for m in rx.finditer(" ".join(text.split())):
+            v = int(m.group(1))
+            found.append(-abs(v) if m.group(2) else v)
+        if found:
+            return {"what": what, "value": min(found), "low": None}
+    return None
+
+
+def figure(props):
+    """The number an alert's badge shows, as {"what": gust (mph) | snow
+    (inches, with "low" for a range) | hail (inches) | chill | low | heat
+    (degrees F), "value", "low"}; None when its words give none."""
+    params = props.get("parameters") or {}
+    for v in params.get("maxWindGust") or []:
+        m = re.match(r"\s*(\d+)\s*MPH", str(v), re.I)
+        if m:
+            return {"what": "gust", "value": int(m.group(1)), "low": None}
+    for v in params.get("maxHailSize") or []:
+        try:
+            size = float(v)
+        except (TypeError, ValueError):
+            continue
+        if size > 0:
+            return {"what": "hail", "value": size, "low": None}
+    event = (props.get("event") or "").lower()
+    text = props.get("description") or ""
+    if any(w in event for w in COLD):
+        return _cold(text)
+    if "heat" in event:
+        m = HEAT.search(" ".join(text.split()))
+        return {"what": "heat", "value": int(m.group(1)), "low": None} if m else None
+    if any(w in event for w in WINTER):
+        return _snow(text) or _gust(text)
+    return _gust(text) or _snow(text)
+
+
 def url(area=""):
     q = {"status": "actual"}
     area = ",".join(a.strip().upper() for a in str(area or "").split(",") if a.strip())
@@ -203,6 +296,7 @@ def parse(body, now=None, min_severity=0, unplaced_tier="global"):
                 tier_hint=unplaced_tier,
                 counties=fips,
                 shape=shape,
+                figure=figure(p),
             ))
         except (KeyError, TypeError, ValueError):
             continue
