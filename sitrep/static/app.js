@@ -58,9 +58,20 @@ function pinned(ev) {
   return ev.pinned ? 1 : 0;
 }
 
+// On the map and in the list, by the tab chosen. The Radio tab is the
+// radio and the warnings that are immediately pertinent: those pinned
+// (Scott, 2026-12-08).
 function shown(ev) {
-  if (tier === "radio") return isRadio(ev);
+  if (tier === "radio") return isRadio(ev) || ev.pinned;
   return tier === "all" || ev.tier === tier;
+}
+
+// The list keeps the radio whatever the tab: it is what is happening now
+// round the station, and choosing Regional or National to look farther
+// out must not take it away (Scott, 2026-12-08). The map still frames the
+// tab's own ring.
+function listed(ev) {
+  return isRadio(ev) || shown(ev);
 }
 
 // --- the top bar ---
@@ -648,7 +659,7 @@ function drawList() {
   for (const ev of picture.events) {
     counts.all += 1;
     counts[ev.tier] += 1;
-    if (isRadio(ev)) counts.radio += 1;
+    if (isRadio(ev) || ev.pinned) counts.radio += 1;     // what the Radio tab shows
   }
   for (const b of document.querySelectorAll("#tiers button")) {
     b.querySelector("b").textContent = counts[b.dataset.tier];
@@ -659,7 +670,7 @@ function drawList() {
   // Local events severe and up, or moderate hazards, are pinned at the top, newest first.
   // Below them, newest first, as a log reads: a P25 talkgroup's entry goes
   // back to the top with each call, and an alert in between takes its place.
-  const evs = picture.events.filter(shown).sort((a, b) =>
+  const evs = picture.events.filter(listed).sort((a, b) =>
     pinned(b) - pinned(a) || b.time - a.time || b.severity - a.severity);
   for (const ev of evs) {
     const li = el("li");

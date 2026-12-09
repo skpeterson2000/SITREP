@@ -76,7 +76,10 @@ anywhere.
   off until pressed, playing each call just after it ends, with the
   talkgroup being heard named at the top of the list. The activity
   itself is metadata only: OP25 reports who keyed up, not what was said
-  or where. The Radio tab also shows OP25's own
+  or where. The radio's entries stay in the list on every tab, so
+  looking farther out never hides what is on the air round the station;
+  the Radio tab shows the radio and the pinned warnings alone, and also
+  OP25's own
   receiver: whether it is decoding the control channel and how fast, the
   site, the control frequency, the tuning error and when a call was last
   heard, so a quiet night can be told from a deaf receiver. When OP25

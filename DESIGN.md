@@ -289,7 +289,16 @@ neither, but what is said is the operator's call.
 `sitrep/awareness.py` reads the sources' states each poll. With no radio
 source working (GhostNet, P25, or NOAA Weather Radio through RAVEN), the
 unit is web-only: the bar says WEB ONLY. A Radio tab appears when a radio source is configured, with a line
-saying when one is down or hears only encrypted traffic. Now and then,
+saying when one is down or hears only encrypted traffic.
+
+The radio's entries (GhostNet, P25, RAVEN) stay in the list whatever tab
+is chosen, in their place by time (Scott, 2026-12-08): they are what is
+happening round the station now, and choosing Regional or National to
+look farther out took them away. The map still frames the tab's own ring,
+and each ring's count is still its own events. The Radio tab is the radio
+and the warnings that are immediately pertinent - those pinned, inside the
+Local ring and severe, or moderate and a hazard - on the map and in the
+list, and its count is what it shows. Now and then,
 one suggestion: a minute after the page opens and then every twenty
 minutes, shown for two minutes, one at a time, each with why it would
 help. "Not now" puts it away for a day and "Don't show this again" for
