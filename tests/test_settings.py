@@ -82,24 +82,24 @@ check("no .bak when there was no file", path.with_name("sitrep.toml.bak").exists
 # --- a second save keeps the old file ---
 first = path.read_text()
 ed.save({"set": {"display.units": "km", "sources.gvp.enabled": False,
-                 "sources.ghost.enabled": True, "sources.ghost.url": "http://192.168.1.20:5200"}})
+                 "sources.ghost.enabled": True, "sources.ghost.url": "http://192.0.2.20:5200"}})
 check(".bak holds the file before the save", path.with_name("sitrep.toml.bak").read_text(), first)
 cfg = config.load(path)
 check("display and sources changed",
       (cfg["display"]["units"], cfg["sources"]["gvp"]["enabled"], cfg["sources"]["ghost"]["url"]),
-      ("km", False, "http://192.168.1.20:5200"))
+      ("km", False, "http://192.0.2.20:5200"))
 check("an unchanged save writes nothing", ed.save({"set": {"display.units": "km"}}), [])
-ed.save({"set": {"sources.op25.stream_url": "http://192.168.1.139:8000/op25_stream_0"}})
+ed.save({"set": {"sources.op25.stream_url": "http://192.0.2.10:8000/op25_stream_0"}})
 check("OP25's audio stream set", config.load(path)["sources"]["op25"]["stream_url"],
-      "http://192.168.1.139:8000/op25_stream_0")
+      "http://192.0.2.10:8000/op25_stream_0")
 ed.save({"set": {"sources.op25.stream_url": " "}})
 check("and cleared, which offers no switch", config.load(path)["sources"]["op25"]["stream_url"], "")
 
 # --- what the page may never change ---
 before = path.read_text()
 for field, value in [("station.receive_only", False), ("report.enabled", True),
-                     ("report.allow_from", ["0.0.0.0"]), ("settings.allow_from", ["192.168.1.5"]),
-                     ("incidents.allow_from", ["192.168.1.5"]), ("server.port", 80),
+                     ("report.allow_from", ["0.0.0.0"]), ("settings.allow_from", ["192.0.2.5"]),
+                     ("incidents.allow_from", ["192.0.2.5"]), ("server.port", 80),
                      ("station.lat", 10.0), ("map.tile_url", "https://evil.example/{z}")]:
     why = refused(ed, {"set": {field: value}})
     check("refuses " + field, why is not None and "may not change" in why, True)

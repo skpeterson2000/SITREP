@@ -50,6 +50,9 @@ check("NWS: Flood Warning is severe", (keokuk.title, keokuk.severity), ("Flood W
 check("NWS: expiry read from ends", keokuk.expires, timeparse.iso("2026-11-08T23:25:00-06:00"))
 frost = next(e for e in w if e.title == "Frost Advisory")
 check("NWS: county alert placed at each county", len(frost.points) > 5, True)
+check("NWS: and names its counties, by FIPS, for the map to shade",
+      (len(frost.counties), len(frost.points)), (len(frost.points), len(frost.points)))
+check("NWS: a polygon alert names none", keokuk.counties, [])
 check("NWS: severity floor drops minor", any(e.severity < 2 for e in nws.parse(load("nws.json"), NOW,
                                                                                min_severity=2)), False)
 marine = [e for e in nws.parse(load("nws.json"), NOW, unplaced_tier="regional") if not e.points]
@@ -62,8 +65,13 @@ cancel = json.dumps({"features": [{"properties": {"id": "c", "messageType": "Can
                                                   "sent": "2026-11-08T00:00:00Z"}}]})
 check("NWS: a cancellation is not shown", nws.parse(cancel), [])
 # Real alerts with their text, 2026-12-08: the summary is the NWS's own line on what it is about.
-text = {(e.title, e.place.split(";")[0]): e.summary for e in nws.parse(
-    (Path(__file__).resolve().parent / "data" / "nws_alerts_text_2026-12-08.json").read_bytes(), NOW)}
+real = nws.parse((Path(__file__).resolve().parent / "data" / "nws_alerts_text_2026-12-08.json").read_bytes(), NOW)
+text = {(e.title, e.place.split(";")[0]): e.summary for e in real}
+sps = next(e for e in real if e.title == "Special Weather Statement" and e.place.startswith("West Polk"))
+check("NWS: Grand Forks's statement names Hubbard, Wadena and East Otter Tail's counties among its own",
+      {"27057", "27159", "27111"} <= set(sps.counties), True)
+check("NWS: each county once, though the NWS splits Polk in two zones",
+      (len(sps.counties) == len(set(sps.counties)), sps.counties.count("27119")), (True, 1))
 gf = next(v for k, v in text.items() if k == ("Special Weather Statement", "West Polk"))
 check("NWS: a statement's summary is its headline, in sentence case, not the boilerplate",
       gf, "Light wintry mix may impact Wednesday morning commute")

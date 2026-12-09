@@ -176,8 +176,11 @@ def parse(body, now=None, min_severity=0, unplaced_tier="global"):
             if sev < min_severity:
                 continue
             points = geo.geometry_points(f.get("geometry"))
+            fips = []
             if not points:
-                points = geo.same_points((p.get("geocode") or {}).get("SAME"))
+                same = (p.get("geocode") or {}).get("SAME")
+                points = geo.same_points(same)
+                fips = geo.same_fips(same)
             issued = timeparse.iso(p.get("sent")) or timeparse.iso(p.get("effective"))
             ends = timeparse.iso(p.get("ends")) or timeparse.iso(p.get("expires"))
             if issued is None:
@@ -197,6 +200,7 @@ def parse(body, now=None, min_severity=0, unplaced_tier="global"):
                 url=p.get("@id") or f.get("id") or "",
                 expires=ends,
                 tier_hint=unplaced_tier,
+                counties=fips,
             ))
         except (KeyError, TypeError, ValueError):
             continue

@@ -15,6 +15,10 @@ anywhere.
 - A map with a marker for each event, colored and sized by severity
   (info, minor, moderate, severe, extreme), with Local, Regional and
   National rings around the station. Arrivals pulse for ten minutes.
+  An alert that names counties (most NWS alerts, and NOAA Weather Radio's)
+  has those counties shaded in its color when it is within the Regional
+  ring or selected, so a statement for thirty-five counties shows as the
+  thirty-five, from Census county outlines that ship with SITREP.
 - A list beside the map, filtered by tier. Severe and extreme events in
   the Local ring are pinned at the top, and so are moderate hazards there -
   weather, a quake, a volcano, a disaster, an incident - such as a Special
@@ -23,6 +27,8 @@ anywhere.
   that comes in between takes its place in line.
   Choosing a tier frames the map on it: Local, Regional and National fit
   their ring, Global shows the world, and All returns to the opening view.
+  A tier takes in the nearer ones: Regional is everything within the
+  Regional ring, the Local events included, on the map and in the list.
 - The map's ground is dark by default: the look of ELMER's station clock,
   shaded relief taken down to half, dark-blue water, faint counties and
   heavier borders, drawn in the browser from public domain map files that

@@ -38,6 +38,13 @@ their ring around the station, Global shows the world, All goes back to
 the opening view (the station at zoom 4), and Radio leaves the map alone,
 since what a radio hears can be next door or a continent away.
 
+A tier's tab takes in the nearer tiers, on the map, in the list and in
+its count: Regional is everything within the Regional ring (Scott,
+2026-12-08). Each tab held only its own band, so the Regional map framed
+the station's own counties and left out the Special Weather Statement
+over them, which was Local. Global, the last ring, so holds what All
+does, and differs only in framing the world.
+
 ## The list's order
 
 Newest first, by each event's own time: when it was issued, or for a P25
@@ -77,7 +84,7 @@ browser by `static/darkmap.js` on Leaflet's grid, tile by tile in Web
 Mercator: Natural Earth's shaded relief at half brightness, the sea and
 lakes a dark blue that is not the radar's, rivers, faint US counties, state
 lines and heavier national borders. The files are ELMER's, copied into
-`static/maps/` (5 MB): Natural Earth and the US Census's cartographic
+`static/maps/` (5 MB, and the county outlines below): Natural Earth and the US Census's cartographic
 boundaries, all public domain. It is the default because events and radar
 are what the eye should go to, and because it needs nothing from outside:
 a unit with no internet still has a map. Its weakness is close in: the
@@ -133,6 +140,25 @@ Census internal point; `tools/build_counties.py` builds it from the
 public-domain 2024 Gazetteer. It ships with the program and is never
 fetched. Marine zones are not in it, so marine alerts are listed but not
 placed; shipping the NWS marine-zone centroids is the next fix.
+
+An alert placed by county also carries the counties' FIPS codes
+(`counties` in the snapshot), and the page shades them, each county's
+outline in the alert's severity color under the dots, so a statement for
+thirty-five counties shows as the thirty-five and not one dot (Scott,
+2026-12-08). RAVEN's alerts, placed by the same table, are shaded too.
+The outlines are `static/maps/county-areas.json` (440 KB), built by
+`tools/build_county_areas.py` from the Census's 2024 cartographic
+boundaries at 1:20m, public domain and the same vintage as the
+Gazetteer's points, so every county an alert is placed by has its
+outline (Connecticut by planning region, as both have it). The page
+fetches it from the unit the first time an alert wants it. Only the
+alerts within the Regional ring are shaded, and whichever one is
+selected: on a given evening the NWS has several hundred out across the
+country, and shading every county under all of them would bury the map
+and load a Pi. Zones are not counties - the NWS splits Polk County, MN,
+into West and East Polk - so a split county is shaded whole. An alert
+with its own polygon, a storm-based warning, is still a dot at the
+polygon's middle.
 
 An alert's summary is a line of the NWS's own words on what it is about
 (`nws.gist`), as ELMER's station clock has it, copied from ELMER's
@@ -295,7 +321,7 @@ The radio's entries (GhostNet, P25, RAVEN) stay in the list whatever tab
 is chosen, in their place by time (Scott, 2026-12-08): they are what is
 happening round the station now, and choosing Regional or National to
 look farther out took them away. The map still frames the tab's own ring,
-and each ring's count is still its own events. The Radio tab is the radio
+and each tab's count is what its ring takes in. The Radio tab is the radio
 and the warnings that are immediately pertinent - those pinned, inside the
 Local ring and severe, or moderate and a hazard - on the map and in the
 list, and its count is what it shows. Now and then,

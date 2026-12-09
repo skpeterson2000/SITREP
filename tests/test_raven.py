@@ -69,6 +69,7 @@ check("a watch would be moderate, another warning severe",
       (raven.severity({"event": "SVA", "category": "watch"}), raven.severity({"event": "SVR", "category": "warning"})),
       (2, 3))
 check("placed at each county's internal point", tor.points, geo.same_points(["027137", "327017"]))
+check("and names those counties for the map to shade", tor.counties, ["27137", "27017"])
 check("named from the county table, with the part of the county", tor.place,
       "St. Louis County MN, northeast Carlton County MN")
 check("issued and expiring at the header's times", (tor.time, tor.expires), (ISSUED, ISSUED + 2700))
@@ -77,7 +78,7 @@ check("the summary says how it was heard", tor.summary,
 check("weather, from this source, regional when unplaced", (tor.kind, tor.source, tor.tier_hint),
       ("weather", "raven", "regional"))
 rwt = evs["Required Weekly Test"]
-check("a whole-state code has no point", (rwt.points, rwt.place), ([], "all of state 27"))
+check("a whole-state code has no point", (rwt.points, rwt.place, rwt.counties), ([], "all of state 27", []))
 check("the id follows the header, so a repeat is not new", raven.parse(body([TOR]))[0].id, tor.id)
 check("a broken alert is skipped, not fatal", len(raven.parse(body([{"raw": "x"}, TOR]))), 1)
 

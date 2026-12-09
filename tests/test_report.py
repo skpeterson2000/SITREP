@@ -66,9 +66,9 @@ check("and it fits with a group in front", len("@GHOSTNET " + report.compose(HEA
 check("only what JS8 carries", report.clean("Fire @ 5th & Main — évacuate!"), "FIRE 5TH MAIN EVACUATE!")
 
 check("a wall display may not transmit",
-      refused(r.send, "192.168.1.50", "@GHOSTNET", "TEST", event=EV).startswith("this display may not"), True)
+      refused(r.send, "192.0.2.50", "@GHOSTNET", "TEST", event=EV).startswith("this display may not"), True)
 check("nor switch emergency operation",
-      refused(r.set_emergency, True, "192.168.1.50").startswith("this display may not"), True)
+      refused(r.set_emergency, True, "192.0.2.50").startswith("this display may not"), True)
 check("a group not listed is refused",
       refused(r.send, "127.0.0.1", "@GNUSATX", "TEST", event=EV).endswith("report.groups"), True)
 check("FLASH needs its confirmation",
@@ -103,7 +103,7 @@ check("lifts the cap", r.send("127.0.0.1", "@GHOSTNET", "THIRD")["emergency"], T
 check("lifts once-per-event", "sent" in r.send("127.0.0.1", "@GHOSTNET", "UPDATE", event=EV), True)
 check("lifts the severity floor", "sent" in r.send("127.0.0.1", "@GHOSTNET", "FROST", event=MINOR), True)
 check("still not from a wall display",
-      refused(r.send, "192.168.1.50", "@GHOSTNET", "X").startswith("this display may not"), True)
+      refused(r.send, "192.0.2.50", "@GHOSTNET", "X").startswith("this display may not"), True)
 check("FLASH still needs its confirmation",
       "confirm it as FLASH" in refused(r.send, "127.0.0.1", "@GSTFLASH", "X"), True)
 check("FLASH sent when confirmed",
@@ -177,7 +177,7 @@ code, ans = post(base, "/api/report", {"key": "nws:gone", "group": "@GHOSTNET", 
 check("an event no longer shown is refused", (code, ans["error"]), (409, "that event is no longer in the picture"))
 check("one transmission, from the one good request", handed, [("http://127.0.0.1:5200/api/js8/send",
                                                                  "@GHOSTNET FLOOD WARNING KEOKUK")])
-r2.allow_from = {"10.0.0.9"}
+r2.allow_from = {"192.0.2.9"}
 code, ans = post(base, "/api/report", {"group": "@GHOSTNET", "text": "X"})
 check("a display not allowed gets 403", code, 403)
 r2.enabled = False

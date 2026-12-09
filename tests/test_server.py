@@ -64,18 +64,23 @@ check("the crawl's order is sent, nearest ring first, every key an event's",
 check("every event says whether it is pinned", all(isinstance(e["pinned"], bool) for e in pic["events"]), True)
 check("the Iowa flood warnings are local to Des Moines", local, ["Flood Warning", "Flood Warning"])
 check("station sent to the page", pic["station"], {"lat": demo.STATION[0], "lon": demo.STATION[1]})
+frost = [e for e in pic["events"] if e["title"] == "Frost Advisory"]
+check("an alert placed by county sends its counties; one with a polygon sends none",
+      (bool(frost) and all(len(e["counties"]) == e["areas"] for e in frost),
+       {len(e["counties"]) for e in pic["events"] if e["title"] == "Flood Warning" and e["source"] == "nws"}),
+      (True, {0}))
 
 code, _, body = get(base, "/api/settings")
 st = json.loads(body)
 check("settings", (code, st["demo"], st["units"]), (200, True, "mi"))
 check("the page gets every ring", (st["local_km"], st["regional_km"], st["national_km"]), (150, 1000, 2500))
 check("no P25 audio switch without OP25 and a stream", st["op25_stream"], "")
-cfg["sources"]["op25"].update(enabled=True, stream_url="http://192.168.1.139:8000/op25_stream_0")
+cfg["sources"]["op25"].update(enabled=True, stream_url="http://192.0.2.10:8000/op25_stream_0")
 check("the page gets OP25's stream when both are set", httpd.settings()["op25_stream"],
-      "http://192.168.1.139:8000/op25_stream_0")
+      "http://192.0.2.10:8000/op25_stream_0")
 cfg["sources"]["op25"].update(enabled=False, stream_url="")
 for path in ("/", "/app.js", "/darkmap.js", "/style.css", "/vendor/leaflet/leaflet.js",
-             "/maps/land.json", "/maps/relief.jpg"):
+             "/maps/land.json", "/maps/relief.jpg", "/maps/county-areas.json"):
     check("serves " + path, get(base, path)[0], 200)
 page = get(base, "/")[2].decode()
 script = get(base, "/app.js")[2].decode()

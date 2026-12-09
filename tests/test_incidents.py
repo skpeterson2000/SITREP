@@ -136,7 +136,7 @@ code, ans = post(base, "/api/incidents", {"type": "Fire", "what": "x"}, headers=
 check("another site's page is refused", code, 403)
 code, ans = post(base, "/api/incidents", {"type": "Nope", "what": "x"})
 check("a bad incident is a 400 with the reason", (code, ans["error"].startswith("type must be")), (400, True))
-httpd.enter_from = {"10.0.0.9"}
+httpd.enter_from = {"192.0.2.9"}
 code, ans = post(base, "/api/incidents", {"type": "Fire", "what": "x"})
 check("a display not allowed may not enter", code, 403)
 httpd.shutdown()

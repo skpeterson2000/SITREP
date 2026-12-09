@@ -120,6 +120,19 @@ def same_points(same_codes):
     return out
 
 
+def same_fips(same_codes):
+    """The counties a list of SAME codes names, as five-digit FIPS codes
+    the table holds, each once and in order: the page shades them from
+    static/maps/county-areas.json, built from the same Census vintage."""
+    table = counties()
+    out = []
+    for code in same_codes or []:
+        code = str(code)
+        if len(code) == 6 and code[1:] in table and code[1:] not in out:
+            out.append(code[1:])
+    return out
+
+
 def maidenhead(grid):
     """The center of a Maidenhead locator (2, 4, 6 or 8 characters) as
     (lat, lon), or None when it is not one."""

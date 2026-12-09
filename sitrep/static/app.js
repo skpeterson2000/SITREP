@@ -11,6 +11,9 @@ let tier = "all";
 let selected = null;
 let lastOk = 0;
 const markers = new Map();      // key -> Leaflet circle marker
+const areas = new Map();        // key -> Leaflet polygon of the counties an alert covers
+let countyShapes = null;        // FIPS -> rings of [lat, lon], loaded when first wanted
+let countyLoad = null;
 let rings = [];
 let stationMarker = null;
 let crawlKey = "";
@@ -58,12 +61,24 @@ function pinned(ev) {
   return ev.pinned ? 1 : 0;
 }
 
+// The rings out from the station, nearest first. A ring's tab takes in
+// the nearer rings too: Regional is everything within the Regional ring,
+// as its map frames it. Each tab held only its own band, and the
+// station's own Special Weather Statement, Local, was missing from the
+// Regional map that showed its counties (Scott, 2026-12-08). Global, the
+// last ring, so holds what All does; it frames the world.
+const RINGS = ["local", "regional", "national", "global"];
+
+function within(ev, t) {
+  return RINGS.indexOf(ev.tier) <= RINGS.indexOf(t);
+}
+
 // On the map and in the list, by the tab chosen. The Radio tab is the
 // radio and the warnings that are immediately pertinent: those pinned
 // (Scott, 2026-12-08).
 function shown(ev) {
   if (tier === "radio") return isRadio(ev) || ev.pinned;
-  return tier === "all" || ev.tier === tier;
+  return tier === "all" || within(ev, tier);
 }
 
 // The list keeps the radio whatever the tab: it is what is happening now
@@ -226,6 +241,7 @@ function setupMap() {
   radar.on = pick("radar", "sitrep-radar", ["on", "off"], "off") === "on";
   map.createPane("radar").style.zIndex = 350;   // over the ground, under the events
   map.getPane("radar").style.pointerEvents = "none";
+  map.createPane("areas").style.zIndex = 360;   // over the radar, under the events' dots
 
   const Ctl = L.Control.extend({
     options: { position: "topright" },
@@ -650,6 +666,80 @@ function drawMarkers() {
       markers.delete(key);
     }
   }
+  drawAreas();
+}
+
+// --- the counties an alert covers ---
+
+// An alert placed by county (most NWS alerts, and NOAA Weather Radio's
+// heard by RAVEN) is shaded over every county it names, in its severity's
+// color under the dots, so a statement for twenty counties shows as the
+// twenty counties (Scott, 2026-12-08). Only for the alerts within the
+// Regional ring and the one selected: the NWS has hundreds out across the
+// country, and shading them all would bury the map and load a Pi. The
+// outlines are the Census's, shipped in maps/county-areas.json
+// (tools/build_county_areas.py), and fetched from the unit the first time
+// one is wanted.
+function wantsArea(ev) {
+  return ev.counties && ev.counties.length > 0 && shown(ev) &&
+    (ev.tier === "local" || ev.tier === "regional" || ev.key === selected);
+}
+
+function loadCounties() {
+  if (countyLoad) return;
+  countyLoad = fetch("maps/county-areas.json")
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then((j) => {
+      const q = j.q;
+      const shapes = new Map();
+      for (const [fips, rings] of Object.entries(j.counties)) {
+        // Each ring: the first point, then each point's change from the last.
+        shapes.set(fips, rings.map((r) => {
+          const pts = [];
+          let lat = 0, lon = 0;
+          for (let i = 0; i < r.length; i += 2) {
+            lat += r[i];
+            lon += r[i + 1];
+            pts.push([lat / q, lon / q]);
+          }
+          return pts;
+        }));
+      }
+      countyShapes = shapes;
+      if (picture) drawAreas();
+    })
+    .catch(() => { countyLoad = null; });     // the next poll tries again
+}
+
+function drawAreas() {
+  const want = picture.events.filter(wantsArea).sort((a, b) => a.severity - b.severity);
+  if (want.length && !countyShapes) loadCounties();
+  const keep = new Set();
+  for (const ev of countyShapes ? want : []) {
+    const look = ev.severity + ":" + ev.counties.join(",");
+    let p = areas.get(ev.key);
+    if (!p || p.sitrepLook !== look) {
+      if (p) p.remove();
+      const shapes = ev.counties.map((f) => countyShapes.get(f)).filter(Boolean);
+      if (!shapes.length) continue;
+      const color = sevColor(ev.severity);
+      p = L.polygon(shapes, {
+        pane: "areas", color: color, weight: 1, opacity: 0.75,
+        fillColor: color, fillOpacity: 0.14,
+      }).addTo(map);
+      p.sitrepLook = look;
+      p.on("click", () => select(ev.key, false));
+      areas.set(ev.key, p);
+    }
+    keep.add(ev.key);
+    p.bringToFront();           // the worst on top
+  }
+  for (const [key, p] of areas) {
+    if (!keep.has(key)) {
+      p.remove();
+      areas.delete(key);
+    }
+  }
 }
 
 // --- the list ---
@@ -658,7 +748,7 @@ function drawList() {
   const counts = { all: 0, local: 0, regional: 0, national: 0, global: 0, radio: 0 };
   for (const ev of picture.events) {
     counts.all += 1;
-    counts[ev.tier] += 1;
+    for (const t of RINGS) if (within(ev, t)) counts[t] += 1;     // what each ring's tab shows
     if (isRadio(ev) || ev.pinned) counts.radio += 1;     // what the Radio tab shows
   }
   for (const b of document.querySelectorAll("#tiers button")) {
@@ -703,6 +793,7 @@ function drawList() {
 
 function select(key, fly) {
   selected = key;
+  drawAreas();
   for (const li of document.querySelectorAll("#list li")) {
     li.classList.toggle("sel", li.dataset.key === key);
     if (li.dataset.key === key && !fly) li.scrollIntoView({ block: "nearest" });
