@@ -81,9 +81,9 @@ anywhere.
   when everything heard is encrypted. With OP25's Icecast stream set
   (`sources.op25.stream_url`), each display also gets a P25 audio switch,
   off until pressed, playing each call just after it ends, with the
-  talkgroup being heard named at the top of the list. A call after a
-  minute or more of quiet is cued: the display says "Public service
-  communications" just before it. The activity
+  talkgroup being heard named at the top of the list. Switching it on
+  first plays a short primer, "Public service communications", to wake
+  the speakers so the first calls are not missed. The activity
   itself is metadata only: OP25 reports who keyed up, not what was said
   or where. The radio's entries stay in the list on every tab, so
   looking farther out never hides what is on the air round the station;
@@ -144,7 +144,7 @@ The tests read the saved payloads in `sitrep/data/demo/` and never touch
 the network. `tests/test_page.py` drives the page in a real headless
 Chromium or Chrome, on the demo, clicking each tab as a person would
 (`tests/_browser.py`, a small devtools client copied from ELMER's), and
-`tests/test_cue.py` times the P25 cue there. They fail, rather than skip,
+`tests/test_audio.py` runs the P25 audio there against a stand-in Icecast. They fail, rather than skip,
 when no browser is on the machine; a Pi kiosk already has Chromium.
 
 ## Not done yet

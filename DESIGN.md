@@ -296,18 +296,20 @@ not play until somebody presses something puts the switch back to Off and
 says so; a kiosk started with `--autoplay-policy=no-user-gesture-required`
 picks the audio up again by itself after a restart.
 
-A call that comes after a quiet spell is cued (Scott, 2026-12-09): the
-display says "Public service communications" (`static/sounds/p25-cue.mp3`,
-2.9 s, Scott's clip) so the room knows radio traffic is coming. Only
-while the switch is on, and only when the stream has been idle a minute
-or more, so a busy exchange is not cued call by call. The page learns of
-a call when Icecast's title changes at the live edge, the listening lag
-(some 16 s) before it is heard, so the cue plays in the silence before
-the call and ends a second ahead of it; with too little lag to fit it, it
-is skipped rather than said over the call. It plays
-at half volume: the clip is recorded louder than the calls (-17 dB mean
-against about -30), and Scott asked for it a bit lower. It is in the
-display's own speaker only, never in the stream.
+When the switch is turned on, and when a display opens with it on, the
+display first plays a primer, "Public service communications"
+(`static/sounds/p25-primer.mp3`, 2.9 s, Scott's clip), and connects the
+stream only when it has ended. It is there to give the speakers
+something to wake on - a TV's HDMI input, an amplifier gone to sleep -
+so the first calls are not missed (Scott, 2026-12-09). Once each time
+the audio is switched on: not on a reconnect, and never before a call.
+It was first played before each call that came after a quiet minute,
+timed into the silence from the listening lag, and it walked on the
+beginnings of calls; Scott had meant it for startup. A primer the
+browser will not play does not hold the stream back. It plays at half
+volume: the clip is recorded louder than the calls (-17 dB mean against
+about -30), and Scott asked for it a bit lower. It is in the display's
+own speaker only, never in the stream.
 
 The listening lag is measured. Icecast sends a new listener a burst at
 once (64 KB on the OP25 Pi, 16.5 s at 32 kbps), so the display starts
@@ -318,9 +320,8 @@ once and reads the bitrate from the MP3 frames (Icecast lets any page
 read the stream); the lag is then that burst, plus the time since
 connecting, less what has been played. The browser's own buffered range
 shows only what it has read ahead, 2.3 s on the kiosk against 16 s heard:
-measured that way, the first call to come after a quiet minute was too
-near to cue and went uncued, and the now-playing line changed some 14 s
-before the audio did (2026-12-09).
+measured that way, the now-playing line changed some 14 s before the
+audio did (2026-12-09).
 
 While the switch is on, the top of the list names the call being heard:
 its talkgroup in OP25's Smart Color, its number and how long it has

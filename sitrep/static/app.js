@@ -298,6 +298,37 @@ function setupMap() {
 const audio = { el: new Audio(), on: false, retry: null, lastPos: -1, stuckSince: 0, startedAt: 0, burstS: null };
 audio.el.preload = "none";
 
+// The primer: "Public service communications" (Scott's clip), played when
+// the audio is switched on, and when a display opens with it on, before
+// the stream connects. It gives the speakers something to wake on - a
+// TV's HDMI input, an amplifier gone to sleep - so the first calls are not
+// missed, which is what it is for (Scott, 2026-12-09). Once each time the
+// audio is switched on: not on a reconnect and never before a call; cued
+// before each call after a quiet minute, it walked on their beginnings.
+// Half volume: it is recorded louder than the calls (-17 dB mean against
+// about -30). A primer that cannot play, or never ends, does not hold the
+// stream back.
+const PRIMER = { el: new Audio("sounds/p25-primer.mp3"), volume: 0.5, holdS: 6, timer: null };
+PRIMER.el.preload = "auto";
+PRIMER.el.volume = PRIMER.volume;
+
+function primeThenStart() {
+  let gone = false;
+  const go = () => {
+    if (gone) return;
+    gone = true;
+    clearTimeout(PRIMER.timer);
+    PRIMER.el.onended = null;
+    if (audio.on) audioStart();
+  };
+  PRIMER.el.onended = go;
+  PRIMER.timer = setTimeout(go, PRIMER.holdS * 1000);
+  PRIMER.el.volume = PRIMER.volume;
+  PRIMER.el.currentTime = 0;
+  audioSay("Audio: starting");
+  PRIMER.el.play().catch(go);
+}
+
 function setupAudio(on) {
   for (const r of document.querySelectorAll('input[name="mapctl-audio"]')) {
     r.checked = (r.value === "on") === on;
@@ -335,8 +366,11 @@ function setupAudio(on) {
 function audioSet(on) {
   audio.on = on;
   clearTimeout(audio.retry);
-  if (on) audioStart();
+  clearTimeout(PRIMER.timer);
+  PRIMER.el.onended = null;
+  if (on) primeThenStart();
   else {
+    PRIMER.el.pause();
     audio.el.pause();
     audio.el.removeAttribute("src");
     audio.el.load();
@@ -369,41 +403,8 @@ function audioStart() {
 // display hears the stream some seconds behind that edge, so a title is
 // shown only after that lag: the same way OP25's own listening page does it.
 
-const np = { poll: null, tick: null, last: null, pending: [], shown: null, since: 0, ended: 0, edgeIdle: null };
+const np = { poll: null, tick: null, last: null, pending: [], shown: null, since: 0, ended: 0 };
 
-// The cue: "Public service communications", played on this display before
-// a call that comes after a quiet spell, so the room knows radio traffic
-// is coming (Scott, 2026-12-09). Not before each call of a busy exchange:
-// only when the stream has been idle a minute or more. The page learns of
-// a call at Icecast's live edge, the listening lag (some 16 s) before it
-// is heard, so the cue plays in the silence just before the call, ending
-// a second ahead of it (gapMs: the title can change a little after the
-// call reaches the edge, and the titles are read once a second); with too
-// little lag for that it is skipped rather than said over the call. Half volume: the clip is
-// recorded louder than the calls (-17 dB mean against about -30), and
-// Scott asked for it a bit lower. Only while the audio switch is on.
-const CUE = { quietMs: 60000, gapMs: 1000, volume: 0.5, fallbackS: 2.93, timer: null, el: new Audio("sounds/p25-cue.mp3") };
-CUE.el.preload = "auto";
-CUE.el.volume = CUE.volume;
-
-function cueBefore(at) {
-  const len = isFinite(CUE.el.duration) && CUE.el.duration > 0 ? CUE.el.duration : CUE.fallbackS;
-  const wait = at - len * 1000 - CUE.gapMs - Date.now();
-  if (wait < 0) return;           // the call is too near: no cue said over it
-  clearTimeout(CUE.timer);
-  CUE.timer = setTimeout(() => {
-    if (!audio.on) return;
-    CUE.el.volume = CUE.volume;
-    CUE.el.currentTime = 0;
-    CUE.el.play().catch(() => {});
-  }, wait);
-}
-
-function cueCancel() {
-  clearTimeout(CUE.timer);
-  CUE.timer = null;
-  CUE.el.pause();
-}
 
 function nowSet(on) {
   clearInterval(np.poll);
@@ -424,8 +425,6 @@ function nowReset() {
   np.last = null;
   np.pending = [];
   np.shown = null;
-  np.edgeIdle = null;
-  cueCancel();
 }
 
 // Icecast's status, from the stream's own server: a neighbor on this network.
@@ -449,8 +448,8 @@ async function nowPoll() {
 // the player took to start or has stalled since: the burst, plus the time
 // since connecting, less what has been played. The browser's own buffered
 // range shows only the couple of seconds it has read ahead (2.3 s on the
-// kiosk, against 16 s heard), which put the P25 cue's call too near to
-// cue and the now-playing line 14 s ahead of the audio (2026-12-09). Until
+// kiosk, against 16 s heard), which put the now-playing line 14 s ahead
+// of the audio (2026-12-09). Until
 // the burst is measured, that buffered range is all there is.
 function listenLag() {
   if (audio.el.paused) return 0;
@@ -522,18 +521,8 @@ function mp3Kbps(b) {
 
 function nowTitle(raw) {
   if (raw === np.last) return;
-  const first = np.last === null;
   np.last = raw;
   const lag = listenLag();
-  // A call after a minute or more of [idle] at the live edge gets the cue.
-  // The first title seen is where this display came in, not a call starting.
-  const now = Date.now();
-  if (!parseStreamTitle(raw)) {
-    np.edgeIdle = now;
-  } else {
-    if (!first && np.edgeIdle !== null && now - np.edgeIdle >= CUE.quietMs) cueBefore(now + lag * 1000);
-    np.edgeIdle = null;
-  }
   if (lag < 0.3) { np.pending = []; nowShow(raw); return; }
   np.pending.push({ at: Date.now() + lag * 1000, raw });
 }

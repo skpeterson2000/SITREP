@@ -84,7 +84,7 @@ check("the page gets OP25's stream when both are set", httpd.settings()["op25_st
       "http://192.0.2.10:8000/op25_stream_0")
 cfg["sources"]["op25"].update(enabled=False, stream_url="")
 for path in ("/", "/app.js", "/darkmap.js", "/style.css", "/vendor/leaflet/leaflet.js",
-             "/maps/land.json", "/maps/relief.jpg", "/maps/county-areas.json", "/sounds/p25-cue.mp3"):
+             "/maps/land.json", "/maps/relief.jpg", "/maps/county-areas.json", "/sounds/p25-primer.mp3"):
     check("serves " + path, get(base, path)[0], 200)
 page = get(base, "/")[2].decode()
 script = get(base, "/app.js")[2].decode()
