@@ -192,8 +192,13 @@ of a second on the dev box):
   from the equator to 85 degrees north, so it lies straight on the map.
   A line alone did not say which side the snow was on, and in the
   mountains of the West it was a scribble of small loops;
-- the snow line, white, where snow-covered land meets bare land;
-- the ice edge, a dashed light blue, where ice meets open water.
+- the snow line, a solid sky blue (#2ab3f7), where snow-covered land
+  meets bare land. It was white until 2026-12-09, the same white as the
+  fill under it; the blue is the one the Pi's OP25 gives Brainerd Baxter
+  Police;
+- the ice edge, a dashed pale cyan, where ice meets open water. The
+  dashes and the paler color keep it apart from the snow line where the
+  two meet along a frozen coast.
 
 The lines follow the edges of the grid's cells, the steps smoothed and
 thinned to what shows; patches smaller than about 190 km of edge are left

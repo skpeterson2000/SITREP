@@ -907,7 +907,8 @@ function radarSay(text) {
 // Snow cover and sea ice: the US National Ice Center's analysis of the
 // day (IMS), traced by this unit. Asked for once an hour while it is on,
 // and nothing at all while it is off. A faint white where there is snow
-// or ice, a white line at the snow's edge, a dashed blue one at the ice's.
+// or ice, a blue line at the snow's edge (the blue of Brainerd Baxter
+// Police on the Pi's scanner), a dashed pale cyan one at the ice's.
 async function snowRefresh() {
   clearTimeout(snow.timer);
   if (!snow.on) {
@@ -944,7 +945,7 @@ function snowDraw(info) {
     L.imageOverlay("api/snowice.png?d=" + info.date, [[f.south, f.west], [f.north, f.east]],
                    { pane: "snow", opacity: 0.22, interactive: false, className: "snowfill",
                      attribution: "Snow and ice: US National Ice Center (IMS)" }),
-    L.polyline(info.snow, { pane: "snow", color: "#f4f8ff", weight: 1.5, opacity: 0.85,
+    L.polyline(info.snow, { pane: "snow", color: "#2ab3f7", weight: 1.5, opacity: 0.9,
                             interactive: false, className: "snowline" }),
     L.polyline(info.ice, { pane: "snow", color: "#7fe3ff", weight: 1.5, opacity: 0.9,
                            dashArray: "6 4", interactive: false, className: "iceline" }));
