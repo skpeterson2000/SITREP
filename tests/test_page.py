@@ -184,6 +184,20 @@ new Promise(async resolve => {
   out.feed_say = [feedFilterSay({}), feedFilterSay({ breaking: true, words: [], max_age_hours: 12 }),
                   feedFilterSay({ breaking: true, words: ["Nisswa", "Hwy 371"], max_age_hours: 0 }),
                   !!document.getElementById("s-feed-breaking")];
+  // The news line: the news feeds' headlines on a line of their own, stepped.
+  const nl = () => { const b = document.getElementById("news-now");
+    return [".nl-src", ".nl-title", ".nl-n"].map((c) => b.querySelector(c).textContent); };
+  out.news_line = [document.getElementById("newsline").hidden, nl()];
+  stepNews();
+  out.news_step = nl();
+  out.news_kept_out = [picture.events.some((e) => e.source === "kx7" || e.source === "wire"),
+    [...document.querySelectorAll("#list li")].some((li) => /^(kx7|wire):/.test(li.dataset.key || ""))];
+  out.news_animated = getComputedStyle(document.getElementById("news-now")).animationName;
+  document.getElementById("news-now").click();
+  out.news_dialog = [document.getElementById("news").open,
+    [...document.querySelectorAll("#news-list .ntitle")].map((x) => x.textContent),
+    document.querySelectorAll("#news-list a[target=_blank]").length];
+  document.getElementById("news").close();
   // The operator's feeds of one kind share a chip.
   const fs = (name, group, state, events) => ({ name: name, label: name.toUpperCase(), group: group, state: state, events: events });
   const fold = (list) => feedGroups(list).map((c) => [c.label, c.state, c.events]);
@@ -302,6 +316,19 @@ if _browser.available():
         check("Settings: a feed's list line says what it keeps, and the add form has the box",
               got.get("feed_say"), ["", " · only breaking news · up to 12 h old",
                                     " · only breaking news or Nisswa, Hwy 371", True])
+        check("the news line: shown, the newest headline first, with its station",
+              got.get("news_line"), [False, ["KX 7 News", "Hwy 65 closed at Mitchellville after a semi rollover",
+                                            "1 of 4"]])
+        check("  it steps to the next", got.get("news_step"),
+              ["Central Iowa Radio", "Missing Altoona teen found safe", "2 of 4"])
+        check("  the news is not in the picture the list and map draw, nor in the list",
+              got.get("news_kept_out"), [False, False])
+        check("  and nothing on it animates", got.get("news_animated"), "none")
+        check("  pressed, every headline held, newest first, each with its story",
+              got.get("news_dialog"), [True, ["Hwy 65 closed at Mitchellville after a semi rollover",
+                                              "Missing Altoona teen found safe",
+                                              "Crews restore power to most of Ankeny after an outage",
+                                              "Two injured in a crash on I-35 near Ames"], 4])
         check("the bar: news feeds share one chip, a lone feed keeps its own, the rest as they were",
               got.get("feed_chips"),
               [[["NWS", "live", 4], ["News 3", "live", 3], ["F", "live", 3], ["P25", "live", 5]],

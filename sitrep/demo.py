@@ -128,6 +128,45 @@ def p25_update(now, started=SAVED_AT):
     return [{"json_type": "trunk_update", "0": trunk}, upd]
 
 
+# Two made-up stations' news feeds, so the demo shows the news line. Each
+# headline is (minutes before now, title); a feed keeps its breaking news,
+# so the game and the cookies are left out, as a real station's would be.
+NEWS_URL = "http://demo-news/"
+NEWS = {
+    "kx7": ("KX 7 News", [
+        (4, "Hwy 65 closed at Mitchellville after a semi rollover"),
+        (25, "Lady Cyclones win in overtime"),
+        (50, "Crews restore power to most of Ankeny after an outage"),
+        (130, "12 days of cookies: snickerdoodles"),
+        (900, "Barn fire near Colfax, no one hurt"),
+    ]),
+    "wire": ("Central Iowa Radio", [
+        (12, "Missing Altoona teen found safe"),
+        (70, "Polk County budget hearing set for Thursday"),
+        (190, "Two injured in a crash on I-35 near Ames"),
+    ]),
+}
+
+
+def news_feed(name, now):
+    """A made-up station's RSS, its items dated back from now."""
+    from email.utils import formatdate
+    from xml.sax.saxutils import escape
+    _, items = NEWS[name]
+    body = "".join("<item><title>%s</title><guid>demo-%s-%d</guid><pubDate>%s</pubDate>"
+                   "<link>https://example.org/%s/%d</link></item>"
+                   % (escape(t), name, i, formatdate(now - m * 60, usegmt=True), name, i)
+                   for i, (m, t) in enumerate(items))
+    return ("<rss><channel>%s</channel></rss>" % body).encode()
+
+
+def news_feeds(defaults):
+    """The made-up stations as [[feeds]], over the config's defaults."""
+    return [dict(defaults, name=name, label=label, url=NEWS_URL + name + ".rss", kind="news",
+                 tier="local", breaking=True, max_age_hours=12)
+            for name, (label, _) in NEWS.items()]
+
+
 def demo_incidents():
     return [{"type": "Road closed", "what": "Tree down across both lanes", "how": "witnessed",
              "place": "Demo Rd at 3rd Ave", "lat": 41.61, "lon": -93.55, "severity": 2,
@@ -140,6 +179,8 @@ def make_getter(clock):
             return ghost_heard(clock())
         if url.startswith(RAVEN_URL):
             return raven_alerts(clock())
+        if url.startswith(NEWS_URL):
+            return news_feed(url[len(NEWS_URL):].split(".")[0], clock())
         return getter(url, headers)
     return get
 

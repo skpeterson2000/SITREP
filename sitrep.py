@@ -44,7 +44,7 @@ def main(argv=None):
     getter = clock = None
     if args.demo:
         station = station or demo.STATION
-        cfg["feeds"] = []
+        cfg["feeds"] = demo.news_feeds(config.FEED_DEFAULTS)
         clock = demo.Clock()
         getter = demo.make_getter(clock)
         if args.demo == "radio":

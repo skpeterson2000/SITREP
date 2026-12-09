@@ -1317,6 +1317,82 @@ function drawCrawl() {
   crawl.style.animationDuration = Math.max(20, px / 80) + "s";
 }
 
+// --- the news line ---
+
+// The headlines from the operator's news feeds ([[feeds]] of kind "news",
+// a group on the bar) go on a line of their own along the bottom, not in
+// the list or on the map with the alerts and the radio (Scott,
+// 2026-12-09). The line shows one at a time, newest first, and steps to
+// the next every NEWS_STEP_MS: a scroll redraws its strip every frame,
+// and the ticker that scrolled took 65 to 79% of a core.
+const NEWS_STEP_MS = 9000;
+const news = { items: [], at: 0, key: "", timer: null };
+
+function takeNews() {
+  const feeds = new Set(picture.sources.filter((s) => s.group === "news").map((s) => s.name));
+  news.items = picture.events.filter((e) => feeds.has(e.source)).sort((a, b) => b.time - a.time);
+  picture.events = picture.events.filter((e) => !feeds.has(e.source));
+}
+
+function newsLabel(ev) {
+  const s = picture.sources.find((x) => x.name === ev.source);
+  return s ? s.label : ev.source;
+}
+
+function drawNews() {
+  const line = document.getElementById("newsline");
+  if (!line) return;
+  const was = news.items.length && news.key ? news.key : "";
+  line.hidden = !news.items.length;
+  if (!news.items.length) {
+    clearInterval(news.timer);
+    news.timer = null;
+    news.key = "";
+    return;
+  }
+  // Stay on the headline showing, if it is still held.
+  const i = news.items.findIndex((e) => e.key === was);
+  news.at = i >= 0 ? i : 0;
+  showNews();
+  if (!news.timer) news.timer = setInterval(stepNews, NEWS_STEP_MS);
+}
+
+function stepNews() {
+  if (!news.items.length) return;
+  news.at = (news.at + 1) % news.items.length;
+  showNews();
+}
+
+function showNews() {
+  const ev = news.items[news.at];
+  news.key = ev.key;
+  const b = document.getElementById("news-now");
+  b.querySelector(".nl-src").textContent = newsLabel(ev);
+  b.querySelector(".nl-age").textContent = ago(ev.time);
+  b.querySelector(".nl-title").textContent = ev.title;
+  b.querySelector(".nl-n").textContent = news.items.length > 1 ? (news.at + 1) + " of " + news.items.length : "";
+}
+
+function openNews() {
+  document.getElementById("news-hint").textContent =
+    "Headlines from your news feeds, newest first. Each feed keeps what its settings keep" +
+    " (breaking news, your words, its age); the line along the bottom shows one at a time.";
+  document.getElementById("news-list").replaceChildren(...news.items.map((ev) => {
+    const li = el("li");
+    li.append(el("div", "nmeta", newsLabel(ev) + " · " + ago(ev.time)), el("div", "ntitle", ev.title));
+    if (ev.summary) li.append(el("div", "nsum", ev.summary));
+    if (ev.url && /^https?:\/\//.test(ev.url)) {
+      const a = el("a", "", "The story");
+      a.href = ev.url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      li.append(a);
+    }
+    return li;
+  }));
+  document.getElementById("news").showModal();
+}
+
 // --- reporting: a person reads the line and presses Send ---
 
 const NOT_JS8 = /[^A-Z0-9 .,/?+\-!():]/g;
@@ -1840,6 +1916,7 @@ async function poll() {
     const r = await fetch("api/events", { cache: "no-store" });
     if (!r.ok) throw new Error("HTTP " + r.status);
     picture = await r.json();
+    takeNews();
     if (settings && picture.started !== settings.started) {
       location.reload();        // SITREP started again, perhaps with new settings
       return;
@@ -1858,6 +1935,7 @@ async function poll() {
     drawMarkers();
     drawList();
     drawCrawl();
+    drawNews();
   } catch (e) {
     const s = document.getElementById("stale");
     const mins = lastOk ? Math.round((Date.now() - lastOk) / 60000) : null;
@@ -1885,6 +1963,7 @@ async function start() {
       zoomTo(tier, true);
     });
   }
+  document.getElementById("news-now").addEventListener("click", openNews);
   wireReport();
   wireIncidents();
   wireSetup();

@@ -93,6 +93,9 @@ without it, radar on and every marker drawn. A scroll costs its frames,
 not its speed. To put it back, uncomment the footer and the
 "Ticker from" in `index.html` and its line in `SETUP_INPUTS` in `app.js`.
 
+News from the stations' feeds has its own line along the bottom that
+steps instead of scrolling ("The news line", below).
+
 ## The map's ground and the radar
 
 The dark map is ELMER's station clock's (its regional map), drawn in the
@@ -585,10 +588,42 @@ items are not crowded out by the many others.
 The Settings dialog adds a feed as breaking news with a box, which writes
 `breaking = true` and `max_age_hours = 12`. A shift is about how long a
 crash or a closed road stays news. The words are a hand edit in
-sitrep.toml. A station's story has no position, so it takes the feed's
-tier, Local by default in the dialog. The station's town is not
-necessarily the station's area, which is why the tier is the
-operator's call.
+sitrep.toml.
+
+### The news line
+
+The headlines from news feeds (`kind = "news"`, the default) are not
+in the list or on the map. They go on a line of their own along the
+bottom (Scott, 2026-12-09). The list and the map are for the alerts,
+the incidents and the radio, and a crash on the evening news is not a
+warning. The page takes them out of the picture as it arrives, so the
+tabs' counts leave them out too. A feed of another kind (logistics, an
+agency's notices) stays in the list, and so does its tier.
+
+The line shows one headline at a time, newest first: the station, how
+old it is, the headline, and "3 of 10". It steps to the next every
+9 seconds and does not move in between. The ticker that scrolled took 65
+to 79% of a core (above, under "The list's order"). A step redraws the strip once,
+where a scroll redraws it every frame. Measured the same way
+(headless Chromium, 1920 by 1080, radar on, 20-second windows, every
+Chromium process counted, each case twice), on the Pi's live picture
+(594 events, 184 on the map, nine news feeds) run by this code on the
+dev box, with markers' pulses held still so they did not cloud it:
+
+| At the bottom of the page | Browser CPU |
+|---|---|
+| nothing | 3.1 and 3.3% of a core |
+| the news line, stepping every 9 s | 3.1 and 3.6% |
+| the old ticker, scrolling | 14.5 and 14.1% |
+
+The line costs nothing that can be told from nothing. The ticker
+measured 14% here against 65 to 79% before. The pulses were held still
+this time, and the rest of the difference is not pinned down; either way
+the scroll was what cost, and the news line does not scroll.
+
+Pressing the line opens every headline held, newest first, with the
+station, its age, its summary and a link to the story. The line is
+hidden when there is no news.
 
 Nine stations put nine chips on the bar, which then took a second row
 off the map. The operator's feeds of one kind (`kind`, "news" by

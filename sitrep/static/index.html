@@ -171,6 +171,18 @@
     <details><summary>FLASH relay dry run: what it would have sent</summary><ol id="r-dry"></ol></details>
   </form>
 </dialog>
+<footer id="newsline" hidden aria-label="Breaking news from the stations' feeds">
+  <button type="button" id="news-now" title="Every headline held"><span class="nl-tag">NEWS</span><span
+    class="nl-src"></span><span class="nl-age"></span><span class="nl-title"></span><span class="nl-n"></span></button>
+</footer>
+<dialog id="news">
+  <form method="dialog">
+    <h2>News from the stations</h2>
+    <p class="hint" id="news-hint"></p>
+    <ol id="news-list"></ol>
+    <div class="row"><span class="grow"></span><button value="close" autofocus>Close</button></div>
+  </form>
+</dialog>
 <!-- The ticker, switched off (Scott, 2026-12-09); see drawCrawl in app.js.
 <footer id="ticker" aria-label="Newest events"><div id="crawl"></div></footer>
 -->
