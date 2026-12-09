@@ -15,6 +15,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from . import __version__, awareness, icons, incidents, radar, report, settings
+from .events import crawl
 
 log = logging.getLogger("sitrep.server")
 
@@ -64,10 +65,13 @@ class SitrepServer(ThreadingHTTPServer):
         now = self.clock()
         st = self.store.station
         statuses = [s.status(now) for s in self.sources]
+        events = self.store.snapshot(now)
         return {
             "time": now,
             "station": None if st is None else {"lat": st[0], "lon": st[1]},
-            "events": self.store.snapshot(now),
+            "events": events,
+            # The crawl's order, nearest ring first (events.crawl), by key.
+            "crawl": [e["key"] for e in crawl(events, self.cfg["display"]["ticker_min_severity"])],
             "sources": statuses,
             # Every display shows the emergency banner, not only the sender's.
             "emergency": bool(self.reporter and self.reporter.emergency(now)),

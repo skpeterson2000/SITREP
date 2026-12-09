@@ -52,9 +52,10 @@ function isRadio(ev) {
   return picture && picture.awareness.radio.includes(ev.source);
 }
 
-// A severe or extreme event within the Local ring stays at the top of the list.
+// Kept at the top of the list: within the Local ring, severe or extreme, or
+// moderate and a hazard (the server's events.pinned).
 function pinned(ev) {
-  return ev.tier === "local" && ev.severity >= 3 ? 1 : 0;
+  return ev.pinned ? 1 : 0;
 }
 
 function shown(ev) {
@@ -655,7 +656,7 @@ function drawList() {
   }
   const list = document.getElementById("list");
   const items = [];
-  // Severe and extreme local events are pinned at the top, newest first.
+  // Local events severe and up, or moderate hazards, are pinned at the top, newest first.
   // Below them, newest first, as a log reads: a P25 talkgroup's entry goes
   // back to the top with each call, and an alert in between takes its place.
   const evs = picture.events.filter(shown).sort((a, b) =>
@@ -705,9 +706,9 @@ function select(key, fly) {
 // --- the crawl ---
 
 function drawCrawl() {
-  const evs = picture.events
-    .filter((e) => e.severity >= settings.ticker_min_severity && e.source !== "swpc_kp")
-    .sort((a, b) => b.time - a.time).slice(0, 25);
+  // In the server's order, nearest ring first (events.crawl).
+  const byKey = new Map(picture.events.map((e) => [e.key, e]));
+  const evs = (picture.crawl || []).map((k) => byKey.get(k)).filter(Boolean);
   const key = evs.map((e) => e.key + e.severity).join("|");
   if (key === crawlKey) return;     // unchanged: do not restart the scroll
   crawlKey = key;

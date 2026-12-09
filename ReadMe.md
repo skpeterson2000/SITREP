@@ -16,7 +16,9 @@ anywhere.
   (info, minor, moderate, severe, extreme), with Local, Regional and
   National rings around the station. Arrivals pulse for ten minutes.
 - A list beside the map, filtered by tier. Severe and extreme events in
-  the Local ring are pinned at the top; below them it runs newest first: a
+  the Local ring are pinned at the top, and so are moderate hazards there -
+  weather, a quake, a volcano, a disaster, an incident - such as a Special
+  Weather Statement for the station's own county; below them it runs newest first: a
   P25 talkgroup's entry goes back to the top with each call, and an alert
   that comes in between takes its place in line.
   Choosing a tier frames the map on it: Local, Regional and National fit
@@ -32,7 +34,9 @@ anywhere.
   world composite elsewhere, with the picture's age beside the switch. Each
   display remembers its choices; `?map=street` and `?radar=on` set them
   from the address.
-- A crawl along the bottom of the newest events at minor and above.
+- A crawl along the bottom of the events at minor and above, the nearest
+  ring first and newest first within each, so the station's own alerts
+  come before the rest of the country's.
 - UTC and local clocks, the current planetary K index, and each source's
   health ("live", "stale", "down"). A source that fails keeps its last
   good picture up, marked stale, so a dead feed never looks like a quiet day.

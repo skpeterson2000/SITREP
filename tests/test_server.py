@@ -58,6 +58,10 @@ check("every source live", {s["name"]: s["state"] for s in pic["sources"]},
 tiers = {e["tier"] for e in pic["events"]}
 check("all four tiers present", tiers, {"local", "regional", "national", "global"})
 local = [e["title"] for e in pic["events"] if e["tier"] == "local"]
+keyed = {e["key"]: e for e in pic["events"]}
+check("the crawl's order is sent, nearest ring first, every key an event's",
+      ([keyed[k]["tier"] for k in pic["crawl"][:2]], all(k in keyed for k in pic["crawl"])), (["local", "local"], True))
+check("every event says whether it is pinned", all(isinstance(e["pinned"], bool) for e in pic["events"]), True)
 check("the Iowa flood warnings are local to Des Moines", local, ["Flood Warning", "Flood Warning"])
 check("station sent to the page", pic["station"], {"lat": demo.STATION[0], "lon": demo.STATION[1]})
 

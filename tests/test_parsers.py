@@ -8,6 +8,7 @@ never raised, because one bad record must not empty a whole feed.
 """
 
 import json
+from pathlib import Path
 
 from _check import check, finish
 
@@ -60,6 +61,18 @@ check("NWS: url area is upper-cased and trimmed", nws.url(" mn, wi "),
 cancel = json.dumps({"features": [{"properties": {"id": "c", "messageType": "Cancel",
                                                   "sent": "2026-11-08T00:00:00Z"}}]})
 check("NWS: a cancellation is not shown", nws.parse(cancel), [])
+# Real alerts with their text, 2026-12-08: the summary is the NWS's own line on what it is about.
+text = {(e.title, e.place.split(";")[0]): e.summary for e in nws.parse(
+    (Path(__file__).resolve().parent / "data" / "nws_alerts_text_2026-12-08.json").read_bytes(), NOW)}
+gf = next(v for k, v in text.items() if k == ("Special Weather Statement", "West Polk"))
+check("NWS: a statement's summary is its headline, in sentence case, not the boilerplate",
+      gf, "Light wintry mix may impact Wednesday morning commute")
+check("NWS: no summary is the 'issued ... by NWS' boilerplate", any(" by NWS " in v for v in text.values()), False)
+wind = next(v for k, v in text.items() if k[0] == "Wind Advisory")
+check("NWS: an advisory whose headline only repeats it gives its WHAT",
+      wind.startswith("Northeast winds 15 to 25 mph with gusts up to 40 mph expected."), True)
+check("NWS: May the month only before a date", (nws.sentence_case("MIX MAY IMPACT"), nws.sentence_case("UNTIL MAY 3")),
+      ("Mix may impact", "Until May 3"))
 
 # --- SWPC ---
 kp = swpc.parse_kp(load("kp.json"), NOW)

@@ -5,6 +5,13 @@ covering many counties is local if one is), that an event with no points
 takes its source's tier, that expired and aged-out events leave, that a
 source's first set is not shown as new while later arrivals are, and that
 a fetch that fails keeps the last good picture and says so.
+
+And what stays in sight (Scott, 2026-12-08): from Pequot Lakes on the
+night of 2026-12-08, the whole country's alerts (tests/data, real), Grand
+Forks's Special Weather Statement is local and moderate, and pinned; a P25
+talkgroup, local and newer, is not, nor is moderate local news, while a
+P25 emergency, severe, is. The crawl puts the local statement first, where
+by time alone it was behind the country's small craft advisories.
 """
 
 import json
@@ -12,8 +19,11 @@ import logging
 
 from _check import check, finish
 
+from pathlib import Path
+
 from sitrep import fetch
-from sitrep.events import Event, Store
+from sitrep.events import Event, Store, crawl
+from sitrep.sources import nws
 from sitrep.sources import Source
 
 logging.disable(logging.CRITICAL)   # the failures below are on purpose
@@ -103,5 +113,40 @@ never = Source("never", "Never", "x", lambda b, n: [], 60, st,
                getter=lambda u, headers=None: (_ for _ in ()).throw(fetch.FetchError("down")))
 never.poll()
 check("never fetched: down", never.status(NOW)["state"], "down")
+
+# --- what stays in sight ---
+TEXT = (Path(__file__).resolve().parent / "data" / "nws_alerts_text_2026-12-08.json").read_bytes()
+alerts = nws.parse(TEXT, min_severity=1)
+issued = max(e.time for e in alerts)
+pequot = Store(station=(46.60417, -94.29167), local_km=63, regional_km=250)
+pequot.replace("nws", alerts, now=issued)
+radio = [Event(id="tg", source="op25", kind="radio", title="Sheriff", time=issued + 600, points=[(46.6, -94.3)]),
+         Event(id="em", source="op25", kind="radio", title="Emergency", time=issued + 300, severity=3,
+               points=[(46.6, -94.3)]),
+         Event(id="nw", source="rss", kind="news", title="Local news", time=issued + 900, severity=2,
+               points=[(46.6, -94.3)])]
+pequot.replace("op25", radio[:2], now=issued)
+pequot.replace("rss", radio[2:], now=issued)
+snap = pequot.snapshot(issued + 1000)
+by = {e["title"]: e for e in snap}
+gf = next(e for e in snap if "Light wintry mix" in e["summary"])
+check("Grand Forks's statement from Pequot Lakes: local, moderate, pinned",
+      (gf["tier"], gf["severity"], gf["pinned"]), ("local", 2, True))
+check("a P25 talkgroup, local and newer: not pinned; its emergency, severe: pinned",
+      (by["Sheriff"]["pinned"], by["Emergency"]["pinned"]), (False, True))
+check("moderate local news: not pinned", by["Local news"]["pinned"], False)
+check("the statement is the only alert pinned", [e["title"] for e in snap if e["pinned"] and e["source"] == "nws"],
+      ["Special Weather Statement"])
+order = crawl(snap, min_severity=1)
+keys = [e["key"] for e in order]
+first_far = next(n for n, e in enumerate(order) if e["tier"] != "local")
+check("the crawl: the local ring first, newest first - the news, the emergency, the statement - then farther out",
+      ([e["title"] for e in order[:3]], keys.index(gf["key"]) < first_far, all(e["tier"] != "local" for e in order[first_far:])),
+      (["Local news", "Emergency", "Special Weather Statement"], True, True))
+check("  severity 0 left out, and no more than 25", (any(e["severity"] < 1 for e in order), len(order) <= 25),
+      (False, True))
+by_time = sorted([e for e in snap if e["severity"] >= 1], key=lambda e: -e["time"])
+check("  by time alone, the country's alerts filled the crawl before it",
+      gf["key"] in [e["key"] for e in by_time if e["source"] == "nws"][:3], False)
 
 finish()

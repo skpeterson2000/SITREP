@@ -15,6 +15,32 @@ from . import geo
 
 SEVERITY = ["info", "minor", "moderate", "severe", "extreme"]
 TIERS = ("local", "regional", "national", "global")
+# The kinds that are a hazard to the people round the station: at moderate
+# and up inside the Local ring they are pinned at the top of the list, as
+# any event at severe and up is (Scott, 2026-12-08). A Special Weather
+# Statement for the station's own county is moderate, and steady P25
+# traffic, newer by the minute, had pushed one out of sight.
+HAZARD_KINDS = ("weather", "alert", "quake", "volcano", "hazard", "disaster", "incident")
+CRAWL_LENGTH = 25
+
+
+def pinned(ev):
+    """Whether an event from the snapshot stays at the top of the list: in
+    the Local ring, and severe or extreme, or moderate and a hazard."""
+    return ev["tier"] == "local" and (ev["severity"] >= 3 or (ev["severity"] >= 2 and ev["kind"] in HAZARD_KINDS))
+
+
+def crawl(events, min_severity=1, length=CRAWL_LENGTH):
+    """The crawl's events, from the snapshot, in its order: the nearest
+    ring first - Local, Regional, National, then Global - and within each
+    the newest first, at min_severity and up, without the Kp index, which
+    the bar shows. By time alone, the whole country's small craft
+    advisories filled it and the station's own Special Weather Statement,
+    198th, never came round (Scott, 2026-12-08)."""
+    rank = {t: n for n, t in enumerate(TIERS)}
+    evs = [e for e in events if e["severity"] >= min_severity and e["source"] != "swpc_kp"]
+    evs.sort(key=lambda e: (rank.get(e["tier"], len(TIERS)), -e["time"]))
+    return evs[:length]
 
 
 @dataclass
@@ -148,5 +174,6 @@ class Store:
                 "first_seen": seen,
                 "new": seen is not None and now - seen <= self.new_seconds,
             })
+            out[-1]["pinned"] = pinned(out[-1])
         out.sort(key=lambda e: e["time"], reverse=True)
         return out

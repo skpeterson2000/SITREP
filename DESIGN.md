@@ -52,6 +52,24 @@ everything else, newest first, marked "pinned", for as long as it is live
 (Scott, 2026-12-08): steady radio traffic must not push a tornado warning
 for the station's own county out of sight.
 
+That line was too high. The same night, Grand Forks's Special Weather
+Statement - a light wintry mix for the morning commute, with Wadena and
+Hubbard counties in it, 53 km from Pequot Lakes - was the only Local alert
+in the country, and ELMER's clock showed it while SITREP did not: it is
+moderate, so it sank under every P25 call since 3:31 PM, and the crawl,
+newest first from anywhere, was filled with small craft advisories, the
+statement 198th of 442. So a moderate event inside the Local ring is
+pinned too when it is a hazard to the people round the station - weather,
+a NOAA radio alert, a quake, a volcano, a hazard, a disaster, an incident
+(`events.HAZARD_KINDS`) - and not a P25 call or the news. The server
+decides (`events.pinned`, sent as each event's `pinned`), so the rule is
+tested where it is made.
+
+The crawl runs the nearest ring first - Local, Regional, National, Global -
+newest first within each, at the display's floor, 25 long (`events.crawl`;
+the server sends its order as `crawl`, by key). The country's alerts still
+fill what the station's own leave.
+
 ## The map's ground and the radar
 
 The dark map is ELMER's station clock's (its regional map), drawn in the
@@ -115,6 +133,20 @@ Census internal point; `tools/build_counties.py` builds it from the
 public-domain 2024 Gazetteer. It ships with the program and is never
 fetched. Marine zones are not in it, so marine alerts are listed but not
 placed; shipping the NWS marine-zone centroids is the next fix.
+
+An alert's summary is a line of the NWS's own words on what it is about
+(`nws.gist`), as ELMER's station clock has it, copied from ELMER's
+`wxalerts.py` (the two share no code): the feed's `headline` is
+boilerplate, "Special Weather Statement issued December 8 at 3:31PM CST by
+NWS Grand Forks ND", which said nothing a statement is about. In order:
+the forecaster's NWSheadline unless it only repeats the event and its
+times, the "* WHAT..." bullet, a storm warning's "HAZARD..." line, the
+description's first sentence past a product code; 160 characters at most.
+Headlines come in capitals and are put in sentence case, with the days,
+the months ("May" only before a date), the hours, zones of time, road
+numbers and the names the NWS writes mid-sentence in the feed or as an
+alert's counties given their capitals back. Nothing more is asked: it is
+in the alert already fetched.
 
 ## Volcanoes
 

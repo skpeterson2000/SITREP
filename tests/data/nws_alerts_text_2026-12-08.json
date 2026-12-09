@@ -1,0 +1,414 @@
+{
+ "type": "FeatureCollection",
+ "title": "NWS active alerts with their text, taken 2026-12-08 (Special Weather Statements, Wind Advisories, Winter Weather Advisories)",
+ "features": [
+  {
+   "type": "Feature",
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.d75a974d09c2a68ecaa636cf614df5dbff211bf9.001.1",
+   "geometry": null,
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.d75a974d09c2a68ecaa636cf614df5dbff211bf9.001.1",
+    "event": "Special Weather Statement",
+    "severity": "Moderate",
+    "headline": "Special Weather Statement issued December 8 at 6:17PM PST by NWS Spokane WA",
+    "sent": "2026-12-08T18:17:00-08:00",
+    "onset": "2026-12-08T18:17:00-08:00",
+    "effective": "2026-12-08T18:17:00-08:00",
+    "ends": null,
+    "expires": "2026-12-08T20:15:00-08:00",
+    "geocode": {
+     "SAME": [
+      "016069",
+      "016061"
+     ],
+     "UGC": [
+      "IDZ026",
+      "IDZ027"
+     ]
+    },
+    "areaDesc": "Lewiston Area; Lewis and Southern Nez Perce Counties",
+    "senderName": "NWS Spokane WA",
+    "description": "Strong winds with gusts of up to 50 to 60 mph will occur in the\nLewiston Area and on the Camas Prairie through 800 PM this\nevening. Winds will be capable of producing tree damage and\nscattered power outages. Strong cross winds will make travel\ndifficult for high profile vehicles along Highway 95 over the\nCamas Prairie. Winds are expected to decrease late this evening\nand overnight.",
+    "instruction": null,
+    "parameters": {}
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.5efe4e1737fa6cfe55b1c9bd1c2433bc85ec5c17.001.1",
+   "geometry": null,
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.5efe4e1737fa6cfe55b1c9bd1c2433bc85ec5c17.001.1",
+    "event": "Special Weather Statement",
+    "severity": "Moderate",
+    "headline": "Special Weather Statement issued December 8 at 6:35PM MST by NWS Great Falls MT",
+    "sent": "2026-12-08T18:35:00-07:00",
+    "onset": "2026-12-08T18:35:00-07:00",
+    "effective": "2026-12-08T18:35:00-07:00",
+    "ends": null,
+    "expires": "2026-12-09T00:00:00-07:00",
+    "geocode": {
+     "SAME": [
+      "030049",
+      "030013",
+      "030059",
+      "030045",
+      "030015",
+      "030007",
+      "030031",
+      "030043",
+      "030001"
+     ],
+     "UGC": [
+      "MTZ315",
+      "MTZ316",
+      "MTZ317",
+      "MTZ320",
+      "MTZ322",
+      "MTZ327"
+     ]
+    },
+    "areaDesc": "Upper Blackfoot and MacDonald Pass; Gates of the Mountains; Little Belt and Highwood Mountains; Big Belt, Bridger and Castle Mountains; Elkhorn and Boulder Mountains; Northwest Beaverhead County",
+    "senderName": "NWS Great Falls MT",
+    "description": "Bands of rain and snow will track east across central Montana this\nevening with snow levels initially near 6000 feet falling to 4000\nfeet by 9 PM. Brief but intense precipitation and gusty winds\nwill occur with some showers.\n\nExpect brief periods of lower visibility and slushy snow\naccumulation on road surfaces over mountain passes this evening.\nLittle or no snow accumulation is expected at lower elevations\nwith up to 2 inches possible over mountain passes. Temperatures\nfalling to near and below freezing may also lead to icy surfaces,\nprimarily over mountain passes. Snow showers will diminish after\nmidnight.",
+    "instruction": null,
+    "parameters": {}
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.1e71108530e6fb293cbddd4b415efb151be08885.001.1",
+   "geometry": null,
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.1e71108530e6fb293cbddd4b415efb151be08885.001.1",
+    "event": "Special Weather Statement",
+    "severity": "Moderate",
+    "headline": "Special Weather Statement issued December 8 at 3:31PM CST by NWS Grand Forks ND",
+    "sent": "2026-12-08T15:31:00-06:00",
+    "onset": "2026-12-08T15:31:00-06:00",
+    "effective": "2026-12-08T15:31:00-06:00",
+    "ends": null,
+    "expires": "2026-12-09T03:15:00-06:00",
+    "geocode": {
+     "SAME": [
+      "027119",
+      "027107",
+      "027027",
+      "027069",
+      "027135",
+      "027077",
+      "027089",
+      "027007",
+      "027113",
+      "027125",
+      "027029",
+      "027087",
+      "027057",
+      "027005",
+      "027167",
+      "027111",
+      "027159",
+      "027051",
+      "038095",
+      "038019",
+      "038067",
+      "038005",
+      "038071",
+      "038099",
+      "038027",
+      "038063",
+      "038035",
+      "038039",
+      "038091",
+      "038097",
+      "038003",
+      "038017",
+      "038073",
+      "038081",
+      "038077"
+     ],
+     "UGC": [
+      "MNZ001",
+      "MNZ002",
+      "MNZ003",
+      "MNZ004",
+      "MNZ005",
+      "MNZ006",
+      "MNZ007",
+      "MNZ008",
+      "MNZ009",
+      "MNZ013",
+      "MNZ014",
+      "MNZ015",
+      "MNZ016",
+      "MNZ017",
+      "MNZ022",
+      "MNZ023",
+      "MNZ024",
+      "MNZ027",
+      "MNZ028",
+      "MNZ029",
+      "MNZ030",
+      "MNZ031",
+      "MNZ032",
+      "MNZ040",
+      "NDZ006",
+      "NDZ007",
+      "NDZ008",
+      "NDZ014",
+      "NDZ015",
+      "NDZ016",
+      "NDZ024",
+      "NDZ026",
+      "NDZ027",
+      "NDZ028",
+      "NDZ029",
+      "NDZ030",
+      "NDZ038",
+      "NDZ039",
+      "NDZ049",
+      "NDZ052",
+      "NDZ053",
+      "NDZ054"
+     ]
+    },
+    "areaDesc": "West Polk; Norman; Clay; Kittson; Roseau; Lake Of The Woods; West Marshall; East Marshall; North Beltrami; Pennington; Red Lake; East Polk; North Clearwater; South Beltrami; Mahnomen; South Clearwater; Hubbard; West Becker; East Becker; Wilkin; West Otter Tail; East Otter Tail; Wadena; Grant; Towner; Cavalier; Pembina; Benson; Ramsey; Eastern Walsh County; Eddy; Nelson; Grand Forks; Griggs; Steele; Traill; Barnes; Cass; Ransom; Sargent; Richland; Western Walsh County",
+    "senderName": "NWS Grand Forks ND",
+    "description": "A light wintry mix may lead to slippery travel conditions across\nportions of eastern North Dakota into northwest and west-central\nMinnesota Wednesday morning. A glaze of ice and snowfall less\nthan 1 inch may occur. This may impact the morning commute.\nPrepare for winter driving conditions and slippery surfaces. Allow\nextra time to reach your destination, and check the latest\nforecast and current road conditions before you depart on your\ncommute. Don't use cruise control. Be especially careful around\nstop lights, school bus stops, and intersections.\n\nCheck road conditions...\nBy Phone: call 511\nWebsite for North Dakota: travel.dot.nd.gov\nWebsite for Minnesota: 511mn.org",
+    "instruction": null,
+    "parameters": {
+     "NWSheadline": [
+      "LIGHT WINTRY MIX MAY IMPACT WEDNESDAY MORNING COMMUTE"
+     ]
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.6e4e094b17b2e1385ff405c402f76f6728d4aa45.002.1",
+   "geometry": null,
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.6e4e094b17b2e1385ff405c402f76f6728d4aa45.002.1",
+    "event": "Special Weather Statement",
+    "severity": "Moderate",
+    "headline": "Special Weather Statement issued December 8 at 10:44AM AKST by NWS Fairbanks AK",
+    "sent": "2026-12-08T10:44:00-09:00",
+    "onset": "2026-12-08T10:44:00-09:00",
+    "effective": "2026-12-08T10:44:00-09:00",
+    "ends": null,
+    "expires": "2026-12-09T06:00:00-09:00",
+    "geocode": {
+     "SAME": [
+      "002240"
+     ],
+     "UGC": [
+      "AKZ836"
+     ]
+    },
+    "areaDesc": "Upper Tanana Valley",
+    "senderName": "NWS Fairbanks AK",
+    "description": "A low in the Gulf of Alaska will bring gusty winds and light snow\nto the Upper Tanana Valley. Northwest winds will begin to increase\nWednesday night with gusts of 30 to 40 mph expected. The\nstrongest winds will be from Robertson River to Tetlin Junction.\nDuring this time, light snow will be falling with accumulations\nup to 2 inches. Gusty winds and falling snow could reduce\nvisibility at times.",
+    "instruction": null,
+    "parameters": {
+     "NWSheadline": [
+      "GUSTY WINDS AND LIGHT SNOW WEDNESDAY THROUGH THURSDAY MORNING"
+     ]
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.6e4e094b17b2e1385ff405c402f76f6728d4aa45.001.1",
+   "geometry": null,
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.6e4e094b17b2e1385ff405c402f76f6728d4aa45.001.1",
+    "event": "Special Weather Statement",
+    "severity": "Moderate",
+    "headline": "Special Weather Statement issued December 8 at 10:44AM AKST by NWS Fairbanks AK",
+    "sent": "2026-12-08T10:44:00-09:00",
+    "onset": "2026-12-08T10:44:00-09:00",
+    "effective": "2026-12-08T10:44:00-09:00",
+    "ends": null,
+    "expires": "2026-12-09T06:00:00-09:00",
+    "geocode": {
+     "SAME": [
+      "002290",
+      "002240",
+      "002090",
+      "002068"
+     ],
+     "UGC": [
+      "AKZ832",
+      "AKZ834",
+      "AKZ837",
+      "AKZ838",
+      "AKZ839",
+      "AKZ840",
+      "AKZ841",
+      "AKZ842",
+      "AKZ843",
+      "AKZ844",
+      "AKZ845",
+      "AKZ846",
+      "AKZ847",
+      "AKZ849"
+     ]
+    },
+    "areaDesc": "Dalton Highway Summits; White Mountains and High Terrain South of the Yukon River; Delta Junction; Upper Chena River Valley; Tanana Flats; Eielson AFB and Salcha; Goldstream Valley and Nenana Hills; Chatanika River Valley; Two Rivers; Fairbanks Metro Area; Nenana; Central Interior; Northern Denali Borough; Eastern Alaska Range North of Trims Camp",
+    "senderName": "NWS Fairbanks AK",
+    "description": "Light to moderate snow is expected Wednesday through Thursday\nafternoon across much of the Central Interior. We are expecting 3\nto 5 inches of snow for the majority of the area with locally\nhigher amounts possible south and west of Fairbanks. In Fairbanks\nNorth Star Borough, we could see the higher end of amounts\ndepending on the placement of the front. As of now, the front\nremains west with the highest amounts from Nenana north towards\nthe Dalton Highway Summits. This will be a dry and fluffy snow, so\nbe cautious driving as there will be suspended snow behind\nvehicles resulting in lowered visibility at times.",
+    "instruction": null,
+    "parameters": {
+     "NWSheadline": [
+      "SNOW EXPECTED WEDNESDAY AND THURSDAY"
+     ]
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.fdc25b368d8c3a78ef2cdd87c6891b3445885f2a.002.1",
+   "geometry": null,
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.fdc25b368d8c3a78ef2cdd87c6891b3445885f2a.002.1",
+    "event": "Wind Advisory",
+    "severity": "Moderate",
+    "headline": "Wind Advisory issued December 8 at 7:23PM PST until December 9 at 4:00PM PST by NWS Los Angeles/Oxnard CA",
+    "sent": "2026-12-08T19:23:00-08:00",
+    "onset": "2026-12-08T19:23:00-08:00",
+    "effective": "2026-12-08T19:23:00-08:00",
+    "ends": "2026-12-09T16:00:00-08:00",
+    "expires": "2026-12-09T08:00:00-08:00",
+    "geocode": {
+     "SAME": [
+      "006037",
+      "006111"
+     ],
+     "UGC": [
+      "CAZ088",
+      "CAZ355",
+      "CAZ362",
+      "CAZ371",
+      "CAZ372",
+      "CAZ374"
+     ]
+    },
+    "areaDesc": "Santa Clarita Valley; Ventura County Inland Coast; Malibu Coast; Calabasas and Agoura Hills; Western San Fernando Valley; Southeastern Ventura County Valleys",
+    "senderName": "NWS Los Angeles/Oxnard CA",
+    "description": "* WHAT...Northeast winds 15 to 25 mph with gusts up to 40 mph\nexpected.\n\n* WHERE...Calabasas and Agoura Hills, Malibu Coast, Santa Clarita\nValley, Southeastern Ventura County Valleys, Ventura County Inland\nCoast, and Western San Fernando Valley.\n\n* WHEN...Until 4 PM PST Wednesday.\n\n* IMPACTS...Due to soaked soils from recent rains, trees may be blown\nover more easily. Tree limbs could be blown down and a few power\noutages may result. Gusty winds will blow around unsecured objects.",
+    "instruction": "Avoid parking under trees. Winds this strong can make driving\ndifficult, especially for high profile vehicles. Use extra caution.",
+    "parameters": {
+     "NWSheadline": [
+      "WIND ADVISORY REMAINS IN EFFECT UNTIL 4 PM PST WEDNESDAY"
+     ]
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.fdc25b368d8c3a78ef2cdd87c6891b3445885f2a.003.1",
+   "geometry": null,
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.fdc25b368d8c3a78ef2cdd87c6891b3445885f2a.003.1",
+    "event": "Wind Advisory",
+    "severity": "Moderate",
+    "headline": "Wind Advisory issued December 8 at 7:23PM PST until December 9 at 4:00PM PST by NWS Los Angeles/Oxnard CA",
+    "sent": "2026-12-08T19:23:00-08:00",
+    "onset": "2026-12-08T19:23:00-08:00",
+    "effective": "2026-12-08T19:23:00-08:00",
+    "ends": "2026-12-09T16:00:00-08:00",
+    "expires": "2026-12-09T08:00:00-08:00",
+    "geocode": {
+     "SAME": [
+      "006037",
+      "006111"
+     ],
+     "UGC": [
+      "CAZ369",
+      "CAZ375",
+      "CAZ379",
+      "CAZ380"
+     ]
+    },
+    "areaDesc": "Western Santa Monica Mountains Recreational Area; Santa Susana Mountains; Western San Gabriel Mountains and Highway 14 Corridor; Eastern San Gabriel Mountains",
+    "senderName": "NWS Los Angeles/Oxnard CA",
+    "description": "* WHAT...Northeast winds 20 to 30 mph with gusts up to 50 mph\nexpected. Isolated gusts to 60 mph possible.\n\n* WHERE...Eastern San Gabriel Mountains, Santa Susana Mountains,\nWestern San Gabriel Mountains and Highway 14 Corridor, and Western\nSanta Monica Mountains Recreational Area.\n\n* WHEN...Until 4 PM PST Wednesday.\n\n* IMPACTS...Due to soaked soils from recent rains, trees may be blown\nover more easily. Tree limbs could be blown down and a few power\noutages may result. Gusty winds will blow around unsecured objects.",
+    "instruction": "Avoid parking under trees. Winds this strong can make driving\ndifficult, especially for high profile vehicles. Use extra caution.",
+    "parameters": {
+     "NWSheadline": [
+      "WIND ADVISORY REMAINS IN EFFECT UNTIL 4 PM PST WEDNESDAY"
+     ]
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.1963c0323c333c154d9b80e34b89782fd7f5e518.001.1",
+   "geometry": null,
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.1963c0323c333c154d9b80e34b89782fd7f5e518.001.1",
+    "event": "Winter Weather Advisory",
+    "severity": "Moderate",
+    "headline": "Winter Weather Advisory issued December 8 at 3:49PM AKST until December 10 at 3:00AM AKST by NWS Juneau AK",
+    "sent": "2026-12-08T15:49:00-09:00",
+    "onset": "2026-12-09T03:00:00-09:00",
+    "effective": "2026-12-08T15:49:00-09:00",
+    "ends": "2026-12-10T03:00:00-09:00",
+    "expires": "2026-12-09T00:00:00-09:00",
+    "geocode": {
+     "SAME": [
+      "002230",
+      "002100"
+     ],
+     "UGC": [
+      "AKZ318",
+      "AKZ319"
+     ]
+    },
+    "areaDesc": "Municipality of Skagway; Haines Borough and Klukwan",
+    "senderName": "NWS Juneau AK",
+    "description": "...HEAVY SNOW WEDNESDAY...\n\n.A low pressure system will develop and move into the eastern Gulf\nTuesday night, bringing two quick-moving fronts north into the\npanhandle overnight through the day Wednesday. This will come after a\nshort break between systems on Tuesday night, with a shift to\nnortherly winds that will bring colder air and lowered snow levels\nahead of the first front. The first round of snowfall Wednesday\nmorning will bring the heaviest snow rates lasting into midday\nWednesday. The front will largely favor the Haines area.\n\nUncertainty in the low track leads to a wider range of possible snow\ntotals across the northern panhandle, largely dependent on how far\nnorth the low travels and how much precipitation makes it up along\nthe highways.\n\n* WHAT...Snow expected. For Haines Borough and the Haines Highway,\ntotal snow accumulations up to 3 to 5 inches. For the Klondike\nHighway, total snow accumulations of 4 to 6 inches.\n\n* WHERE...Haines Borough and Klukwan, Haines Highway, and Klondike\nHighway near Skagway.\n\n* WHEN...From 3 AM Wednesday to 3 AM AKST Thursday.\n\n* IMPACTS...Plan on slippery road conditions.\n\n* ADDITIONAL DETAILS...Haines proper will see variable snowfall\namounts depending on localized enhancements. Most parts of town\nwill see 1 to 3 inches, while the Haines Airport, Mud Bay, and the\nHaines Highway will see the higher end 3 to 5 inches. The Klondike\nHighway will see the higher end accumulations near White Pass, with\n4 to 6 inches expected largely past milepost 6 out to the border.\nSkagway proper up to milepost 6 will see some snow accumulations,\nbut will likely see between 2 to 3 inches in this timeframe.",
+    "instruction": "Slow down and use caution while traveling. For the latest road\nconditions where available call 511 or visit 511.alaska.gov.",
+    "parameters": {
+     "NWSheadline": [
+      "WINTER WEATHER ADVISORY IN EFFECT FROM 3 AM WEDNESDAY TO 3 AM AKST THURSDAY"
+     ]
+    }
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.b5197c1025dea2a46e08f517434eb7831af30b1a.001.1",
+   "geometry": null,
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.b5197c1025dea2a46e08f517434eb7831af30b1a.001.1",
+    "event": "Winter Weather Advisory",
+    "severity": "Moderate",
+    "headline": "Winter Weather Advisory issued December 8 at 2:35PM PST until December 11 at 10:00PM PST by NWS Pendleton OR",
+    "sent": "2026-12-08T14:35:00-08:00",
+    "onset": "2026-12-10T13:00:00-08:00",
+    "effective": "2026-12-08T14:35:00-08:00",
+    "ends": "2026-12-11T22:00:00-08:00",
+    "expires": "2026-12-08T23:15:00-08:00",
+    "geocode": {
+     "SAME": [
+      "053037",
+      "053077"
+     ],
+     "UGC": [
+      "WAZ522"
+     ]
+    },
+    "areaDesc": "Upper Slopes of the Eastern Washington Cascades Crest",
+    "senderName": "NWS Pendleton OR",
+    "description": "* WHAT...Moderate to heavy snow expected. Total snow accumulations\nbetween 5 and 10 inches. Winds gusting as high as 30 to 40 mph.\n\n* WHERE...Upper Slopes of the Eastern Washington Cascades Crest.\n\n* WHEN...From 1 PM Thursday to 10 PM PST Friday.\n\n* IMPACTS...Periods of moderate and heavy snow will combine with low\nvisibilities to create difficult driving conditions. Gusty winds\ncould bring down tree branches. Roads, and especially bridges and\noverpasses, will likely become slick and hazardous.",
+    "instruction": "Slow down and use caution while traveling. The latest road conditions\ncan be obtained by visiting the website wsdot.wa.gov/travel.",
+    "parameters": {
+     "NWSheadline": [
+      "WINTER WEATHER ADVISORY REMAINS IN EFFECT FROM 1 PM THURSDAY TO 10 PM PST FRIDAY"
+     ]
+    }
+   }
+  }
+ ]
+}
