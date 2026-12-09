@@ -17,9 +17,12 @@ log = logging.getLogger("sitrep.sources")
 
 class Source:
     def __init__(self, name, label, url, parse, interval, store,
-                 headers=None, getter=None, clock=None, on_events=None, conditional=False):
+                 headers=None, getter=None, clock=None, on_events=None, conditional=False,
+                 group=""):
         self.name = name
         self.label = label
+        # The operator's [[feeds]] of one kind share a chip on the page.
+        self.group = group
         self.url = url
         self.parse = parse
         self.interval = max(60.0, float(interval))
@@ -120,4 +123,5 @@ class Source:
             "events": self.store.count(self.name, now),
             "last_ok": self.last_ok,
             "error": self.last_error,
+            "group": self.group,
         }

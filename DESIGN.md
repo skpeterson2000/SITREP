@@ -590,6 +590,12 @@ tier, Local by default in the dialog. The station's town is not
 necessarily the station's area, which is why the tier is the
 operator's call.
 
+Nine stations put nine chips on the bar, which then took a second row
+off the map. The operator's feeds of one kind (`kind`, "news" by
+default) share one chip once there are two or more: "News 9" when every
+one is live, "News 8 of 9" in amber when some are not, red only when
+none is. Each feed's state and reason are in the chip's title.
+
 ## S2 Underground
 
 S2 Underground runs GhostNet and publishes two things SITREP reads, both
@@ -688,6 +694,15 @@ in the same commit as it does.
 
 A fetch that fails ends in the last good picture, a "stale" or "down" chip
 on the bar, and a line in the log.
+
+Every request offers gzip, which makes a big feed about a quarter of the
+size. KARE 11's server, on 2026-12-09, never answered an HTTP/1.1
+request that offered it, from the Pi or the dev box, and answered one
+without it in 0.3 s. So a request that times out while offering gzip is
+tried once more without it (`sitrep/fetch.py`). A host that then answers
+is asked that way from then on, without waiting out another timeout, and
+the log says so once. A server that is simply down costs two timeouts
+instead of one, on a background thread.
 
 ## Planned: transmitting reports (auto-report)
 

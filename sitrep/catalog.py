@@ -19,10 +19,10 @@ def build(cfg, store, getter=None, clock=None, watchers=None):
     s = cfg["sources"]
     out = []
 
-    def add(name, label, url, parse, interval, headers=None, conditional=False):
+    def add(name, label, url, parse, interval, headers=None, conditional=False, group=""):
         out.append(Source(name, label, url, parse, interval, store,
                           headers=headers, getter=getter, clock=clock,
-                          on_events=watchers.get(name), conditional=conditional))
+                          on_events=watchers.get(name), conditional=conditional, group=group))
 
     if s["usgs"]["enabled"]:
         feed = s["usgs"]["feed"]
@@ -93,7 +93,7 @@ def build(cfg, store, getter=None, clock=None, watchers=None):
             functools.partial(rss.parse_feed, name=name, kind=f["kind"], tier=f["tier"],
                               severity=int(f["severity"]), keep=rss.matcher(words),
                               max_age=float(f["max_age_hours"]) * 3600.0),
-            f["interval"])
+            f["interval"], group=str(f["kind"]))
     names = [x.name for x in out]
     if len(names) != len(set(names)):
         raise ValueError("two sources share a name: %s" % names)

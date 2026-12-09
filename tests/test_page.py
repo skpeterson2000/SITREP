@@ -184,6 +184,14 @@ new Promise(async resolve => {
   out.feed_say = [feedFilterSay({}), feedFilterSay({ breaking: true, words: [], max_age_hours: 12 }),
                   feedFilterSay({ breaking: true, words: ["Nisswa", "Hwy 371"], max_age_hours: 0 }),
                   !!document.getElementById("s-feed-breaking")];
+  // The operator's feeds of one kind share a chip.
+  const fs = (name, group, state, events) => ({ name: name, label: name.toUpperCase(), group: group, state: state, events: events });
+  const fold = (list) => feedGroups(list).map((c) => [c.label, c.state, c.events]);
+  out.feed_chips = [
+    fold([fs("nws", "", "live", 4), fs("a", "news", "live", 1), fs("b", "news", "live", 2), fs("c", "news", "live", 0),
+          fs("f", "logistics", "live", 3), fs("p25", undefined, "live", 5)]),
+    fold([fs("a", "news", "live", 1), fs("b", "news", "down", 0), fs("c", "news", "live", 0)]),
+    fold([fs("a", "news", "down", 0), fs("b", "news", "waiting", 0)])];
 
   // Snow and ice: off, then on, then off again.
   const snowAsked = () => performance.getEntriesByType("resource").filter(e => e.name.includes("/api/snowice")).length;
@@ -294,6 +302,11 @@ if _browser.available():
         check("Settings: a feed's list line says what it keeps, and the add form has the box",
               got.get("feed_say"), ["", " · only breaking news · up to 12 h old",
                                     " · only breaking news or Nisswa, Hwy 371", True])
+        check("the bar: news feeds share one chip, a lone feed keeps its own, the rest as they were",
+              got.get("feed_chips"),
+              [[["NWS", "live", 4], ["News 3", "live", 3], ["F", "live", 3], ["P25", "live", 5]],
+               [["News 2 of 3", "stale", 1]],
+               [["News 0 of 2", "down", 0]]])
         check("  the painted picture a canvas in the radar's pane", got.get("typed_canvas"), [True, True, "0.75"])
         check("  the key under the switch: rain and snow, light to heavy",
               got.get("typed_key"), [False, ["Rain", "Snow"], 14])

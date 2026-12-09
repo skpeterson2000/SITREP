@@ -144,10 +144,41 @@ function receiverLine(r) {
   return parts.join(" · ");
 }
 
+// The operator's feeds of one kind, two or more of them, share a chip:
+// "News 9", or "News 8 of 9" when one is not live (amber; red only when
+// none is), with each feed's state in its title. Nine stations' chips took a second row of the bar.
+function feedGroups(sources) {
+  const by = {};
+  for (const s of sources) if (s.group) (by[s.group] = by[s.group] || []).push(s);
+  const out = [], done = new Set();
+  for (const s of sources) {
+    const g = s.group && by[s.group].length > 1 ? by[s.group] : null;
+    if (!g) { out.push(s); continue; }
+    if (done.has(s.group)) continue;
+    done.add(s.group);
+    const live = g.filter((x) => x.state === "live").length;
+    const name = s.group.charAt(0).toUpperCase() + s.group.slice(1);
+    out.push({
+      name: "group:" + s.group, group_of: g,
+      label: name + " " + (live === g.length ? g.length : live + " of " + g.length),
+      state: live === g.length ? "live" : live ? "stale" : "down",
+      events: g.reduce((n, x) => n + x.events, 0),
+    });
+  }
+  return out;
+}
+
 function bar() {
   const box = document.getElementById("sources");
   box.replaceChildren();
-  for (const s of picture.sources) {
+  for (const s of feedGroups(picture.sources)) {
+    if (s.group_of) {
+      const chip = el("span", "src " + s.state, s.label);
+      chip.title = s.group_of.map((x) => x.label + ": " + x.state + (x.error ? ": " + x.error : "") +
+                                   " (" + x.events + " events)").join("\n");
+      box.append(chip);
+      continue;
+    }
     const chip = el("span", "src " + s.state, s.label);
     chip.title = s.state + (s.error ? ": " + s.error : "") + (s.note ? ". " + s.note : "") +
       " (" + s.events + " events)" + (s.receiver ? "\n" + receiverLine(s.receiver) : "");
