@@ -295,7 +295,7 @@ function setupMap() {
 // activity; OP25's own page is the real-time ear. A stream that errors or
 // stops moving for 15 seconds is connected again, a fresh connection each
 // time so no stale buffer plays. ?audio=on|off sets it from the address.
-const audio = { el: new Audio(), on: false, retry: null, lastPos: -1, stuckSince: 0 };
+const audio = { el: new Audio(), on: false, retry: null, lastPos: -1, stuckSince: 0, startedAt: 0, burstS: null };
 audio.el.preload = "none";
 
 function setupAudio(on) {
@@ -349,6 +349,9 @@ function audioStart() {
   nowReset();     // a fresh connection starts at a new point behind the live edge
   const sep = settings.op25_stream.includes("?") ? "&" : "?";
   audio.el.src = settings.op25_stream + sep + "t=" + Date.now();
+  audio.startedAt = Date.now();
+  audio.burstS = null;
+  measureBurst(audio.startedAt);
   audio.el.play()
     .then(() => audioSay("Audio: P25, each call just after it ends"))
     .catch(() => {
@@ -374,11 +377,12 @@ const np = { poll: null, tick: null, last: null, pending: [], shown: null, since
 // only when the stream has been idle a minute or more. The page learns of
 // a call at Icecast's live edge, the listening lag (some 16 s) before it
 // is heard, so the cue plays in the silence just before the call, ending
-// GAP_MS ahead of it; with too little lag for that (just after connecting)
-// it is skipped rather than said over the call. Half volume: the clip is
+// a second ahead of it (gapMs: the title can change a little after the
+// call reaches the edge, and the titles are read once a second); with too
+// little lag for that it is skipped rather than said over the call. Half volume: the clip is
 // recorded louder than the calls (-17 dB mean against about -30), and
 // Scott asked for it a bit lower. Only while the audio switch is on.
-const CUE = { quietMs: 60000, gapMs: 400, volume: 0.5, fallbackS: 2.93, timer: null, el: new Audio("sounds/p25-cue.mp3") };
+const CUE = { quietMs: 60000, gapMs: 1000, volume: 0.5, fallbackS: 2.93, timer: null, el: new Audio("sounds/p25-cue.mp3") };
 CUE.el.preload = "auto";
 CUE.el.volume = CUE.volume;
 
@@ -439,11 +443,81 @@ async function nowPoll() {
   }
 }
 
-// How far behind the download edge this display is hearing.
+// How far behind Icecast's live edge this display is hearing, in seconds.
+// Icecast sends a new listener a burst at once (64 KB, some 16 s at
+// 32 kbps), so playing starts that far back, and further by however long
+// the player took to start or has stalled since: the burst, plus the time
+// since connecting, less what has been played. The browser's own buffered
+// range shows only the couple of seconds it has read ahead (2.3 s on the
+// kiosk, against 16 s heard), which put the P25 cue's call too near to
+// cue and the now-playing line 14 s ahead of the audio (2026-12-09). Until
+// the burst is measured, that buffered range is all there is.
 function listenLag() {
+  if (audio.el.paused) return 0;
+  if (audio.burstS !== null && audio.startedAt) {
+    return Math.max(0, audio.burstS + (Date.now() - audio.startedAt) / 1000 - audio.el.currentTime);
+  }
   const b = audio.el.buffered;
-  if (audio.el.paused || !b.length) return 0;
+  if (!b.length) return 0;
   return Math.max(0, b.end(b.length - 1) - audio.el.currentTime);
+}
+
+// The burst, measured: the stream opened a second time for half a second
+// at most, as the player connects (Icecast allows any page to read it).
+// What comes in the first 400 ms after the first byte, less 400 ms of
+// real-time trickle, at the bitrate the MP3 frames give, is the burst in
+// seconds of audio. The player's own connection gets the same burst.
+async function measureBurst(started) {
+  const ctl = new AbortController();
+  const stop = setTimeout(() => ctl.abort(), 3000);
+  try {
+    const sep = settings.op25_stream.includes("?") ? "&" : "?";
+    const r = await fetch(settings.op25_stream + sep + "burst=" + Date.now(), { cache: "no-store", signal: ctl.signal });
+    const reader = r.body.getReader();
+    let n = 0, first = 0;
+    const head = [];
+    while (!first || Date.now() - first < 400) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (!first) first = Date.now();
+      n += value.length;
+      if (head.length < 8192) head.push(...value.slice(0, 8192 - head.length));
+    }
+    const kbps = mp3Kbps(head);
+    if (kbps && audio.startedAt === started) {
+      audio.burstS = Math.max(0, n * 8 / (kbps * 1000) - (Date.now() - first) / 1000);
+    }
+  } catch (e) {
+    // Left unmeasured: the buffered range stands in.
+  } finally {
+    clearTimeout(stop);
+    ctl.abort();
+  }
+}
+
+// The bitrate of an MP3 stream, in kbps, from the first two frame headers
+// that follow each other; null when there are none.
+function mp3Kbps(b) {
+  const L3 = { 3: [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320],
+               2: [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160] };
+  const RATES = { 3: [44100, 48000, 32000], 2: [22050, 24000, 16000], 0: [11025, 12000, 8000] };
+  const frame = (i) => {
+    if (i + 4 > b.length || b[i] !== 0xff || (b[i + 1] & 0xe0) !== 0xe0) return null;
+    const ver = (b[i + 1] >> 3) & 3, layer = (b[i + 1] >> 1) & 3;
+    const bi = b[i + 2] >> 4, si = (b[i + 2] >> 2) & 3, pad = (b[i + 2] >> 1) & 1;
+    if (ver === 1 || layer !== 1 || bi === 0 || bi === 15 || si === 3) return null;
+    const kbps = L3[ver === 3 ? 3 : 2][bi];
+    const len = Math.floor((ver === 3 ? 144 : 72) * kbps * 1000 / RATES[ver][si]) + pad;
+    return { kbps, len };
+  };
+  for (let i = 0; i + 4 <= b.length; i++) {
+    const f = frame(i);
+    if (f && f.len > 4) {
+      const g = frame(i + f.len);
+      if (g && g.kbps === f.kbps) return f.kbps;
+    }
+  }
+  return null;
 }
 
 function nowTitle(raw) {

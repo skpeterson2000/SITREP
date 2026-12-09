@@ -69,9 +69,11 @@ def _free_port():
         return s.getsockname()[1]
 
 
-def evaluate(url, js, width=1280, height=800, settle=1.0):
+def evaluate(url, js, width=1280, height=800, settle=1.0, gesture=False):
     """Load `url` in a headless Chromium, wait for it to load and `settle`
     seconds more, and return `js` evaluated in it (a promise is awaited).
+    With `gesture`, `js` runs as if a person had just pressed something,
+    so a page may start playing audio.
 
     One browser per test script, started by the first call and stopped when
     the script ends; each call gets a browser context of its own, closed
@@ -87,7 +89,7 @@ def evaluate(url, js, width=1280, height=800, settle=1.0):
             browser = None
             try:
                 browser = _shared(chromium, width, height)
-                return browser.drive(url, width, height, js, settle)
+                return browser.drive(url, width, height, js, settle, gesture)
             except _LaunchFlake as exc:
                 last = exc
                 if browser is not None:
@@ -301,7 +303,7 @@ class _Browser:
                 break
             time.sleep(0.25)
 
-    def drive(self, url, w, h, js, settle):
+    def drive(self, url, w, h, js, settle, gesture=False):
         # A context of its own for this call - cookies, storage and cache as
         # separate as a fresh profile - and a page in it, both closed after.
         context = self.sock.call("Target.createBrowserContext", disposeOnDetach=False)["browserContextId"]
@@ -320,7 +322,7 @@ class _Browser:
                 page.call("Page.enable")
             except (PageSilent, OSError) as exc:
                 raise _LaunchFlake(f"the page did not open: {exc}") from None
-            return _drive(page, url, w, h, js, settle)
+            return _drive(page, url, w, h, js, settle, gesture)
         finally:
             if page is not None:
                 page.close()
@@ -332,7 +334,7 @@ class _Browser:
                 pass
 
 
-def _drive(page, url, w, h, js, settle):
+def _drive(page, url, w, h, js, settle, gesture=False):
     # Up to the page being loaded, a broken connection is the browser, not
     # the test - Chromium under a busy machine now and then resets a page as
     # it loads - and loading it again is what a reload does, with the test's
@@ -342,7 +344,7 @@ def _drive(page, url, w, h, js, settle):
         _load(page, url, w, h)
     except (PageSilent, OSError) as exc:
         raise _LaunchFlake(f"the page did not load: {exc}") from None
-    return _after_load(page, js, settle)
+    return _after_load(page, js, settle, gesture)
 
 
 def _load(page, url, w, h):
@@ -368,11 +370,12 @@ def _load(page, url, w, h):
         waited += 0.1
 
 
-def _after_load(page, js, settle):
+def _after_load(page, js, settle, gesture=False):
     time.sleep(settle)
     if not js:
         return None
-    got = page.call("Runtime.evaluate", expression=js, returnByValue=True, awaitPromise=True)
+    got = page.call("Runtime.evaluate", expression=js, returnByValue=True, awaitPromise=True,
+                    userGesture=bool(gesture))
     if got.get("exceptionDetails"):
         return "EXCEPTION " + str(got["exceptionDetails"].get("text"))
     return (got.get("result") or {}).get("value")

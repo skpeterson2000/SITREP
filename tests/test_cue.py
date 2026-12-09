@@ -17,12 +17,20 @@ records when the cue is played instead of playing it. Proves:
   said over the call.
 - Turning the audio off cancels a cue not yet played.
 - The cue plays at half volume, and the clip comes from the unit.
+- The listening lag is measured, not guessed from the browser's buffer:
+  against a stand-in Icecast that sends a 16 s burst on connecting, as
+  the real one does, the page reads the burst from the MP3 frames, and its
+  lag is the burst and the player's start, steady while it plays. The
+  browser's buffered range had shown 2.3 s against 16 heard, so the first
+  call on the kiosk went uncued (2026-12-09).
 
 It fails, rather than skips, when no Chromium or Chrome is on the machine.
 """
 
 import json
+import socket
 import subprocess
+import threading
 import sys
 import tempfile
 import time
@@ -34,6 +42,78 @@ from _check import check, finish
 import _browser
 
 ROOT = Path(__file__).resolve().parent.parent
+
+# MPEG-2 Layer III, 32 kbps, 22050 Hz, mono: what OP25's stream sends.
+# A frame of silence: its header, then nothing. 576 samples, 104 bytes.
+FRAME = bytes([0xFF, 0xF3, 0x40, 0xC4]) + bytes(100)
+FRAME_S = 576 / 22050
+BURST_S = 16
+
+
+class FakeIcecast(threading.Thread):
+    """A stream like Icecast's: on connecting, BURST_S seconds of frames at
+    once, then frames in real time; and a status page naming it idle."""
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.sock = socket.create_server(("127.0.0.1", 0))
+        self.port = self.sock.getsockname()[1]
+
+    def run(self):
+        while True:
+            conn, _ = self.sock.accept()
+            threading.Thread(target=self.serve, args=(conn,), daemon=True).start()
+
+    def serve(self, conn):
+        try:
+            req = conn.recv(4096).decode("latin-1")
+            path = req.split(" ")[1] if " " in req else "/"
+            if path.startswith("/status-json.xsl"):
+                body = json.dumps({"icestats": {"source": {
+                    "listenurl": "http://127.0.0.1:%d/stream" % self.port, "title": "[idle]"}}}).encode()
+                conn.sendall(b"HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n"
+                             b"Access-Control-Allow-Origin: *\r\nContent-Length: %d\r\n\r\n" % len(body) + body)
+                return
+            conn.sendall(b"HTTP/1.0 200 OK\r\nContent-Type: audio/mpeg\r\nCache-Control: no-cache\r\n"
+                         b"Access-Control-Allow-Origin: *\r\n\r\n")
+            conn.sendall(FRAME * int(BURST_S / FRAME_S))
+            start, sent = time.time(), 0
+            while True:
+                due = int((time.time() - start) / FRAME_S) - sent
+                if due > 0:
+                    conn.sendall(FRAME * due)
+                    sent += due
+                time.sleep(0.05)
+        except OSError:
+            pass
+        finally:
+            conn.close()
+
+
+LAG = """
+new Promise(async resolve => {
+  const nap = ms => new Promise(r => setTimeout(r, ms));
+  const out = {};
+  // A frame header MPEG-1 128 kbps 44.1 kHz, twice, 417 bytes apart; and noise.
+  const f1 = new Array(417).fill(0); f1[0] = 0xff; f1[1] = 0xfb; f1[2] = 0x90;
+  out.kbps_mpeg1 = mp3Kbps(f1.concat(f1).concat([0, 0, 0, 0]));
+  out.kbps_noise = mp3Kbps([0xff, 0xfb, 0x90, 0, 1, 2, 3, 0xff, 0xe0, 0, 0, 0]);
+  audioSet(true);
+  for (let i = 0; i < 40 && audio.burstS === null; i++) await nap(100);
+  out.burst = audio.burstS;
+  await nap(3000);
+  out.lag_a = listenLag();
+  out.played_a = audio.el.currentTime;
+  await nap(4000);
+  out.lag_b = listenLag();
+  out.played_b = audio.el.currentTime;
+  const b = audio.el.buffered;
+  out.buffered_ahead = b.length ? b.end(b.length - 1) - audio.el.currentTime : null;
+  out.say = document.getElementById("audio-say").textContent;
+  audioSet(false);
+  resolve(JSON.stringify(out));
+})
+"""
 
 DRIVE = """
 new Promise(async resolve => {
@@ -125,6 +205,40 @@ if _browser.available():
         check("too little lag to fit it before the call: skipped", got.get("too_near"), 0)
         check("audio turned off while a cue waits: it never plays",
               (got.get("waiting"), got.get("after_off")), (True, 0))
+    finally:
+        server.terminate()
+        server.wait(timeout=10)
+
+    # --- the lag, against a stand-in Icecast ---
+    ice = FakeIcecast()
+    ice.start()
+    conf = Path(tempfile.mkdtemp()) / "sitrep.toml"
+    conf.write_text('[sources.op25]\nenabled = true\nstream_url = "http://127.0.0.1:%d/stream"\n' % ice.port)
+    port = _browser._free_port()
+    server = subprocess.Popen([sys.executable, str(ROOT / "sitrep.py"), "--demo", "--port", str(port),
+                               "--config", str(conf)],
+                              cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        base = "http://127.0.0.1:%d/" % port
+        for _ in range(100):
+            try:
+                urllib.request.urlopen(base + "api/events", timeout=1).read()
+                break
+            except OSError:
+                time.sleep(0.2)
+        got = json.loads(_browser.evaluate(base, LAG, settle=1.0, gesture=True) or "{}")
+        check("the bitrate read from two MP3 frame headers, and none from noise",
+              (got.get("kbps_mpeg1"), got.get("kbps_noise")), (128, None))
+        check("the stream plays", (got.get("played_b") or 0) > (got.get("played_a") or 0) > 0, True)
+        burst = got.get("burst")
+        check("the burst measured from the stream: %s s, sent %d s" % (burst and round(burst, 2), BURST_S),
+              burst is not None and abs(burst - BURST_S) < 0.6, True)
+        lag_a, lag_b = got.get("lag_a") or 0, got.get("lag_b") or 0
+        check("the lag is the burst and the player's start (%.2f s)" % lag_a, BURST_S - 0.6 < lag_a < BURST_S + 3, True)
+        check("  steady while it plays (%.2f s, then %.2f s)" % (lag_a, lag_b), abs(lag_b - lag_a) < 0.5, True)
+        ahead = got.get("buffered_ahead")
+        check("  where the browser's buffered range shows far less (%s s)" % (ahead and round(ahead, 1)),
+              ahead is not None and ahead < lag_a - 5, True)
     finally:
         server.terminate()
         server.wait(timeout=10)

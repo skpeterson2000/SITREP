@@ -303,11 +303,24 @@ while the switch is on, and only when the stream has been idle a minute
 or more, so a busy exchange is not cued call by call. The page learns of
 a call when Icecast's title changes at the live edge, the listening lag
 (some 16 s) before it is heard, so the cue plays in the silence before
-the call and ends 0.4 s ahead of it; with too little lag to fit it, just
-after connecting, it is skipped rather than said over the call. It plays
+the call and ends a second ahead of it; with too little lag to fit it, it
+is skipped rather than said over the call. It plays
 at half volume: the clip is recorded louder than the calls (-17 dB mean
 against about -30), and Scott asked for it a bit lower. It is in the
 display's own speaker only, never in the stream.
+
+The listening lag is measured. Icecast sends a new listener a burst at
+once (64 KB on the OP25 Pi, 16.5 s at 32 kbps), so the display starts
+that far behind the live edge, and further by however long the player
+takes to start or stalls. As the player connects, the page opens the
+stream a second time for under half a second, counts what arrives at
+once and reads the bitrate from the MP3 frames (Icecast lets any page
+read the stream); the lag is then that burst, plus the time since
+connecting, less what has been played. The browser's own buffered range
+shows only what it has read ahead, 2.3 s on the kiosk against 16 s heard:
+measured that way, the first call to come after a quiet minute was too
+near to cue and went uncued, and the now-playing line changed some 14 s
+before the audio did (2026-12-09).
 
 While the switch is on, the top of the list names the call being heard:
 its talkgroup in OP25's Smart Color, its number and how long it has
