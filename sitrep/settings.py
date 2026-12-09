@@ -31,6 +31,11 @@ from .events import Store
 
 log = logging.getLogger("sitrep.settings")
 
+# A feed added as "Breaking news only" keeps its headlines this long: a
+# crash or a road closed is news for a shift, and the stations' feeds hold
+# items for one to two days.
+BREAKING_HOURS = 12
+
 # The public feeds, as the dialog names them.
 PUBLIC = {
     "usgs": "Earthquakes (USGS)",
@@ -164,7 +169,8 @@ class Editor:
             "file": str(self.path),
             "values": values,
             "public": [{"key": k, "label": v} for k, v in PUBLIC.items()],
-            "feeds": [{k: f.get(k) for k in ("name", "label", "url", "kind", "tier", "enabled")}
+            "feeds": [{k: f.get(k) for k in ("name", "label", "url", "kind", "tier", "enabled",
+                                             "breaking", "words", "max_age_hours")}
                       for f in cfg["feeds"]],
         }
 
@@ -280,10 +286,13 @@ class Editor:
             url = _url(op.get("url"), "feed address")
             tier = _choice(*TIERS)(op.get("tier", "local"), "feed tier")
             kind = _text(20)(op.get("kind") or "news", "feed kind") or "news"
+            breaking = _boolean(op.get("breaking", False), "feed breaking news only")
             name = _feed_name(label, taken)
             taken.add(name)
-            text = tomledit.add_feed(text, {"name": name, "label": label, "url": url,
-                                            "kind": kind, "tier": tier})
+            feed = {"name": name, "label": label, "url": url, "kind": kind, "tier": tier}
+            if breaking:
+                feed.update(breaking=True, max_age_hours=BREAKING_HOURS)
+            text = tomledit.add_feed(text, feed)
             state.append([name, url, True])
         return text, [tuple(s) for s in state]
 

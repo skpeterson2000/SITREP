@@ -541,6 +541,53 @@ which can change live. Every display notices that the server started
 again and reloads, so a wall display takes up new units and distances
 too. The demo writes nothing and shows no Settings button.
 
+## Breaking news from the stations
+
+A local TV or radio station is often first with what is happening nearby:
+a crash closing the highway, a fire, a standoff, an outage, a child
+missing. Its RSS feed is mostly something else. On 2026-12-09, ten
+feeds from nine Minnesota newsrooms (WCCO, FOX 9's two, KSTP, KARE 11,
+the Brainerd Dispatch, Lakeland PBS, WDIO, Northern News Now and KTTC)
+held 225 headlines from the last two days. About 20 were about something
+happening; the rest were sports, court cases, politics, recipes and
+gift guides. A situation display listing all 225 would bury the 20.
+
+So a `[[feeds]]` block may keep only some of its items
+(`sitrep/sources/rss.py`):
+
+- `breaking = true` keeps the headlines holding one of SITREP's
+  breaking-news words (`rss.BREAKING`): crash, rollover, hit-and-run,
+  fire, blaze, explosion, evacuate, missing, Amber Alert, shooting,
+  standoff, lockdown, killed, injured, closed, detour, outage, without
+  power, boil water, gas leak, hazmat, spill, derail, tornado, flood,
+  blizzard, storm, rescue, search, breaking, developing and a few more.
+  On those 225 headlines it kept 21. It passed over every sports, court
+  and political story, and kept a few that are far away (a singer's house
+  fire in Massachusetts) or not urgent (a vehicle recall over a fire
+  risk).
+- `words = ["Nisswa", "Hwy 371"]` keeps the headlines holding one of the
+  operator's own words, with or without `breaking`.
+- `max_age_hours = 12` keeps only items younger than that, and takes each
+  off the display when it reaches that age. The stations keep items in
+  their feeds for one to two days, and WCCO and FOX 9 keep a few for
+  months.
+
+The words are whole words, case aside: "fire" keeps "barn fire" and not
+"fired coach", and "breaking" does not keep "record-breaking", since a
+hyphen joins words. A `*` at the end takes any ending ("crash*" keeps
+"crashes"). Only the headline is read. A summary mentions too much in
+passing: a story about a hockey game can say a player is injured.
+The filter comes before a feed's limit of 40 items, so the few kept
+items are not crowded out by the many others.
+
+The Settings dialog adds a feed as breaking news with a box, which writes
+`breaking = true` and `max_age_hours = 12`. A shift is about how long a
+crash or a closed road stays news. The words are a hand edit in
+sitrep.toml. A station's story has no position, so it takes the feed's
+tier, Local by default in the dialog. The station's town is not
+necessarily the station's area, which is why the tier is the
+operator's call.
+
 ## S2 Underground
 
 S2 Underground runs GhostNet and publishes two things SITREP reads, both

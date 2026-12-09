@@ -7,6 +7,8 @@ import copy
 import tomllib
 from pathlib import Path
 
+from .sources import rss
+
 DEFAULTS = {
     "station": {
         # Where "local" is. Never sent anywhere: distances are worked out
@@ -98,7 +100,14 @@ DEFAULTS = {
 }
 
 FEED_DEFAULTS = {"kind": "news", "tier": "global", "severity": 0, "interval": 900,
-                 "enabled": True, "label": ""}
+                 "enabled": True, "label": "",
+                 # Keep only headlines holding one of SITREP's breaking-news
+                 # words (rss.BREAKING), or one of the feed's own words, or
+                 # either when both are given. Neither keeps everything.
+                 "breaking": False, "words": [],
+                 # Keep only items younger than this; 0 is no limit beyond
+                 # display.max_age_hours.
+                 "max_age_hours": 0}
 
 
 def _merge(base, extra):
@@ -132,6 +141,19 @@ def parse(data, path=None):
         f.setdefault("name", "feed%d" % (i + 1))
         if f["tier"] not in ("local", "regional", "national", "global"):
             raise ValueError("feed %r: tier must be local, regional, national or global" % f["name"])
+        if not isinstance(f["breaking"], bool):
+            raise ValueError("feed %r: breaking must be true or false" % f["name"])
+        if not isinstance(f["words"], list):
+            raise ValueError("feed %r: words must be a list, e.g. [\"Pequot Lakes\", \"Hwy 371\"]"
+                             % f["name"])
+        for w in f["words"]:
+            why = rss.word_error(w)
+            if why:
+                raise ValueError("feed %r: words: %s" % (f["name"], why))
+        age = f["max_age_hours"]
+        if isinstance(age, bool) or not isinstance(age, (int, float)) or age < 0:
+            raise ValueError("feed %r: max_age_hours must be a number of hours, or 0 for no limit"
+                             % f["name"])
         feeds.append(f)
     cfg["feeds"] = feeds
     if cfg["display"]["units"] not in ("mi", "km"):

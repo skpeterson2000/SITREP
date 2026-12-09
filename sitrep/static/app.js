@@ -1660,7 +1660,8 @@ function drawSetupFeeds() {
     on.title = "On: fetched. Off: kept in the file, not fetched.";
     on.addEventListener("change", () => { f.enabled = on.checked; });
     const what = el("div", "what");
-    what.append(el("div", "", (f.label || f.name) + " · " + f.tier), el("div", "url", f.url));
+    what.append(el("div", "", (f.label || f.name) + " · " + f.tier + feedFilterSay(f)),
+                el("div", "url", f.url));
     const b = el("button", "", f.gone ? "Keep" : "Remove");
     b.type = "button";
     b.addEventListener("click", () => {
@@ -1674,6 +1675,16 @@ function drawSetupFeeds() {
   if (!setupFeeds.length) ol.append(el("li", "hint", "None yet."));
 }
 
+// What a feed keeps, when it does not keep everything.
+function feedFilterSay(f) {
+  const kept = [];
+  if (f.breaking) kept.push("breaking news");
+  if (f.words && f.words.length) kept.push(f.words.join(", "));
+  let say = kept.length ? " · only " + kept.join(" or ") : "";
+  if (f.max_age_hours) say += " · up to " + f.max_age_hours + " h old";
+  return say;
+}
+
 function addSetupFeed() {
   const label = document.getElementById("s-feed-label").value.trim();
   const url = document.getElementById("s-feed-url").value.trim();
@@ -1681,10 +1692,13 @@ function addSetupFeed() {
     setupMessage("s-error", "A feed needs a label and an address.");
     return;
   }
+  const breaking = document.getElementById("s-feed-breaking").checked;
   setupFeeds.push({ label: label, url: url, tier: document.getElementById("s-feed-tier").value,
+                    breaking: breaking, max_age_hours: breaking ? 12 : 0,
                     enabled: true, isNew: true });
   document.getElementById("s-feed-label").value = "";
   document.getElementById("s-feed-url").value = "";
+  document.getElementById("s-feed-breaking").checked = false;
   setupMessage();
   drawSetupFeeds();
 }
@@ -1710,6 +1724,7 @@ async function openSetup(field) {
   drawSetupFeeds();
   document.getElementById("s-feed-label").value = "";
   document.getElementById("s-feed-url").value = "";
+  document.getElementById("s-feed-breaking").checked = false;
   setupMessage();
   const save = document.getElementById("s-save");
   save.disabled = false;
@@ -1743,7 +1758,7 @@ async function saveSetup() {
   }
   const feeds = [];
   for (const f of setupFeeds) {
-    if (f.isNew) feeds.push({ op: "add", label: f.label, url: f.url, tier: f.tier });
+    if (f.isNew) feeds.push({ op: "add", label: f.label, url: f.url, tier: f.tier, breaking: f.breaking });
     else if (f.gone) feeds.push({ op: "remove", index: f.index, name: f.name });
     else if (f.enabled !== f.was) feeds.push({ op: "enabled", index: f.index, name: f.name, value: f.enabled });
   }

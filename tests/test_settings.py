@@ -138,6 +138,33 @@ check("a feed list that changed under the dialog is refused",
       True)
 check("a feed with a bad address is refused",
       refused(ed, {"feeds": [{"op": "add", "label": "x", "url": "file:///etc/passwd"}]}) is not None, True)
+ed.save({"feeds": [{"op": "add", "label": "KX 7 News", "url": "https://example.org/kx7.rss",
+                    "breaking": True}]})
+f = config.load(path)["feeds"][-1]
+check("a feed added as breaking news only keeps it 12 hours",
+      (f["name"], f["breaking"], f["max_age_hours"], f["words"]), ("kx-7-news", True, 12, []))
+check("and the dialog shows it so", {k: ed.view()["feeds"][-1][k] for k in ("breaking", "max_age_hours")},
+      {"breaking": True, "max_age_hours": 12})
+check("breaking must be on or off",
+      "on or off" in (refused(ed, {"feeds": [{"op": "add", "label": "y", "url": "https://example.org/y",
+                                              "breaking": "yes"}]}) or ""), True)
+for label, extra, said in [
+        ("breaking as text", {"breaking": "yes"}, "true or false"),
+        ("words not a list", {"words": "fire"}, "must be a list"),
+        ("a * in the middle", {"words": ["fi*re"]}, "only at the end"),
+        ("a word of one letter", {"words": ["x"]}, "too short"),
+        ("a negative age", {"max_age_hours": -1}, "number of hours"),
+        ("an age as text", {"max_age_hours": "12"}, "number of hours")]:
+    try:
+        config.parse({"feeds": [dict({"url": "https://example.org/z"}, **extra)]})
+        why = ""
+    except ValueError as e:
+        why = str(e)
+    check("a feed's " + label + " is refused, and says why", said in why, True)
+check("a feed's own words and breaking together build",
+      len(catalog.build(config.parse({"feeds": [{"url": "https://example.org/z", "breaking": True,
+                                                  "words": ["Pequot Lakes", "Hwy 371"],
+                                                  "max_age_hours": 6.5}]}), Store())) > 0, True)
 check("the comments are all still there", comments(path.read_text()), comments(ex))
 
 # --- files a line edit should not touch ---

@@ -80,7 +80,10 @@ anywhere.
     the last two weeks from its GhostMaps Common Intelligence Picture, on
     the map with S2's own symbols. Its undated places are left out.
     CC BY-NC-SA 4.0
-  - any RSS or Atom feed you list (news, logistics, agency notices)
+  - any RSS or Atom feed you list (news, logistics, agency notices). A
+    local TV or radio station's feed can be kept to its breaking news:
+    crashes, fires, closed roads, outages, storms, people missing, up to
+    12 hours old, or to words of your own
   - GhostNet traffic heard by your own JS8Call, through
     [GHOST](https://github.com/skpeterson2000/GHOST), when you switch it on:
     @GSTFLASH is shown as extreme, and a message is placed at the sender's grid

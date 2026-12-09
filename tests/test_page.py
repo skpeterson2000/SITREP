@@ -180,6 +180,10 @@ new Promise(async resolve => {
   out.typed_key = [rk.hidden, [...rk.querySelectorAll("b")].map(b => b.textContent), rk.querySelectorAll("i").length];
   radarKey(false);
   out.typed_key_off = rk.hidden;
+  // What the Settings dialog says a feed keeps.
+  out.feed_say = [feedFilterSay({}), feedFilterSay({ breaking: true, words: [], max_age_hours: 12 }),
+                  feedFilterSay({ breaking: true, words: ["Nisswa", "Hwy 371"], max_age_hours: 0 }),
+                  !!document.getElementById("s-feed-breaking")];
 
   // Snow and ice: off, then on, then off again.
   const snowAsked = () => performance.getEntriesByType("resource").filter(e => e.name.includes("/api/snowice")).length;
@@ -287,6 +291,9 @@ if _browser.available():
               typed[1], ["#1b3fb4/255", "#1f9a1f/255", "#b4b4b4/110", "#9c9b7b/102", "#000000/0",
                          "#c80000/255", "#d2e9ff/255"])
         check("  counted as it painted", typed[0], {"rain": 2, "snow": 2, "none": 1})
+        check("Settings: a feed's list line says what it keeps, and the add form has the box",
+              got.get("feed_say"), ["", " · only breaking news · up to 12 h old",
+                                    " · only breaking news or Nisswa, Hwy 371", True])
         check("  the painted picture a canvas in the radar's pane", got.get("typed_canvas"), [True, True, "0.75"])
         check("  the key under the switch: rain and snow, light to heavy",
               got.get("typed_key"), [False, ["Rain", "Snow"], 14])

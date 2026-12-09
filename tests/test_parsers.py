@@ -8,6 +8,7 @@ never raised, because one bad record must not empty a whole feed.
 """
 
 import json
+from email.utils import formatdate
 from pathlib import Path
 
 from _check import check, finish
@@ -181,6 +182,42 @@ RSS = b"""<rss><channel><item><title>Wire story</title><link>https://example.org
 r = rss.parse_feed(RSS, NOW, name="wire")
 check("RSS: no position, so the feed's tier", (r[0].points, r[0].tier_hint), ([], "global"))
 check("RSS: pubDate read", r[0].time, timeparse.rfc822("Sat, 07 Nov 2026 23:36:33 GMT"))
+
+# --- a station's feed, kept to its breaking news ---
+# Made-up headlines in the shapes the stations' feeds use. The words are
+# whole words, so "Fired coach" and "record-breaking" are not news to keep.
+STATION = [
+    ("Pedestrian killed in hit-and-run north of Cass Lake", 1),
+    ("Hwy 371 closed after semi rollover near Nisswa", 2),
+    ("Crashes slow the morning drive on I-94", 3),
+    ("Boil water advisory for Crosby after water main break", 4),
+    ("Fired coach sues the school district", 5),
+    ("Singer's record-breaking week at No. 1", 6),
+    ("12 days of cookies: lemon thumbprints", 7),
+    ("Firefighters called to a barn blaze in Pillager", 30),
+    ("Wild beat Oilers in overtime", 40),
+]
+BODY = ("<rss><channel>" + "".join(
+    "<item><title>%s</title><guid>g%d</guid><pubDate>%s</pubDate></item>"
+    % (t, i, formatdate(NOW - h * 3600, usegmt=True)) for i, (t, h) in enumerate(STATION)) + "</channel></rss>").encode()
+news = rss.parse_feed(BODY, NOW, name="tv", keep=rss.matcher(list(rss.BREAKING)))
+check("breaking: the news kept, the rest left out", [e.title for e in news],
+      [t for t, _ in STATION[:4]] + ["Firefighters called to a barn blaze in Pillager"])
+news = rss.parse_feed(BODY, NOW, name="tv", keep=rss.matcher(list(rss.BREAKING)), max_age=12 * 3600)
+check("breaking, up to 12 hours: the day-old fire left out too", len(news), 4)
+check("each leaves the display when it is 12 hours old",
+      [round((e.expires - e.time) / 3600) for e in news], [12, 12, 12, 12])
+check("with no age, the display's own age rules", {e.expires for e in rss.parse_feed(BODY, NOW, name="tv")},
+      {None})
+check("the operator's words: a town, and a road with any ending",
+      [e.title for e in rss.parse_feed(BODY, NOW, name="tv", keep=rss.matcher(["nisswa", "I-94"]))],
+      [STATION[1][0], STATION[2][0]])
+check("no words keep everything", (rss.matcher([]), len(rss.parse_feed(BODY, NOW, name="tv"))), (None, 9))
+check("the filter comes before the limit",
+      len(rss.parse_feed(BODY, NOW, name="tv", keep=rss.matcher(["wild"]), limit=1)), 1)
+check("a word that cannot work is named",
+      [bool(rss.word_error(w)) for w in ("fire", "Pequot Lakes", "flood*", "a*b", "x", "", "  ", 3)],
+      [False, False, False, True, True, True, True, True])
 
 # --- volcanoes ---
 from sitrep.events import Store  # noqa: E402

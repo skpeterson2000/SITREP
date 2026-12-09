@@ -7,6 +7,13 @@ the map and are ranked by distance like everything else. Items that do not
 take the feed's configured tier, since a city paper's stories are local
 and a wire service's are global, and SITREP cannot tell which from the text.
 
+A feed may keep only some of its items: those whose headline holds one of
+a list of words (BREAKING, SITREP's own, and the operator's), and those
+younger than an age. A TV station's feed is mostly sports, recipes and
+politics; the few headlines about a crash, a fire or a road closed are the
+ones a situation display is for (DESIGN.md, "Breaking news from the
+stations").
+
 Elements are matched by local name, so a feed's choice of namespace
 prefixes does not matter.
 """
@@ -23,6 +30,31 @@ GDACS_URL = "https://www.gdacs.org/xml/rss.xml"
 GDACS_LEVEL = {"green": 1, "orange": 3, "red": 4}
 TAG = re.compile(r"<[^>]+>")
 SPACE = re.compile(r"\s+")
+
+# The words that keep a headline when a feed has breaking = true: something
+# happening now, nearby, that a station might act on. Tried on 225
+# headlines from ten Minnesota newsroom feeds on 2026-12-09, it kept 21,
+# and the ones it passed over were sports, court cases and politics.
+# Whole words, case aside; a * at the end takes any ending; a space is any
+# run of space. A hyphen joins words, so "breaking" does not keep
+# "record-breaking".
+BREAKING = (
+    "crash*", "collision", "rollover", "pileup", "pile-up", "jackknife*", "hit-and-run",
+    "hit by", "struck by", "pedestrian",
+    "fire", "fires", "blaze", "wildfire*", "firefighter*", "smoke", "explosion", "explode*",
+    "evacuat*",
+    "missing", "amber alert", "endangered",
+    "shooting", "shootings", "gunfire", "stabbing", "standoff", "lockdown", "manhunt",
+    "barricade*", "hostage",
+    "killed", "fatal", "fatally", "injured", "injuring", "injuries",
+    "closed", "closes", "closure", "closures", "detour",
+    "outage*", "without power",
+    "boil water", "water main", "gas leak", "hazmat", "hazardous", "spill", "derail*",
+    "chemical",
+    "tornado*", "funnel", "flood*", "blizzard", "storm", "storms", "whiteout", "ice jam",
+    "drown*", "rescue*", "search", "searching", "airlift*",
+    "breaking", "developing",
+)
 
 
 def _local(tag):
@@ -90,12 +122,44 @@ def items(body):
             yield el, _children(el)
 
 
-def parse_feed(body, now, name, kind="news", tier="global", severity=0, limit=40):
-    """A plain feed of the operator's choosing."""
+def word_error(word):
+    """Why word cannot be a headline word, or "" if it can."""
+    if not isinstance(word, str) or not word.strip():
+        return "a word must be some text"
+    w = word.strip()
+    if "*" in w[:-1]:
+        return "%r: a * goes only at the end" % word
+    if len(w.rstrip("*")) < 2:
+        return "%r: too short to mean anything" % word
+    return ""
+
+
+def matcher(words):
+    """A pattern that finds any of words in a headline (see BREAKING), or
+    None for no words, which keeps everything."""
+    alts = []
+    for w in words:
+        w = w.strip()
+        rx = r"\s+".join(re.escape(p) for p in w.rstrip("*").split())
+        alts.append(rx + (r"\w*" if w.endswith("*") else ""))
+    if not alts:
+        return None
+    return re.compile(r"(?<![\w-])(?:%s)(?![\w-])" % "|".join(alts), re.IGNORECASE)
+
+
+def parse_feed(body, now, name, kind="news", tier="global", severity=0, limit=40,
+               keep=None, max_age=0):
+    """A plain feed of the operator's choosing. keep, a pattern from
+    matcher(), keeps only the items whose headline it finds; max_age, in
+    seconds, keeps only the younger items, and drops each from the display
+    when it reaches that age. Both come before the limit, so a feed's few
+    matching items are not crowded out by the many others."""
     out = []
     for el, kids in items(body):
         title = plain(_text(kids.get("title")), 200)
         if not title:
+            continue
+        if keep is not None and not keep.search(title):
             continue
         t = None
         for key in ("pubDate", "published", "updated", "date"):
@@ -104,6 +168,8 @@ def parse_feed(body, now, name, kind="news", tier="global", severity=0, limit=40
                 break
         if t is None:
             t = now     # undated: as of this fetch
+        if max_age and now - t > max_age:
+            continue
         link = _link(kids, el)
         guid = _text(kids.get("guid")) or _text(kids.get("id")) or link or title
         out.append(Event(
@@ -118,6 +184,7 @@ def parse_feed(body, now, name, kind="news", tier="global", severity=0, limit=40
                           or _text(kids.get("content"))),
             url=link,
             tier_hint=tier,
+            expires=t + max_age if max_age else None,
         ))
     out.sort(key=lambda e: e.time, reverse=True)
     return out[:limit]

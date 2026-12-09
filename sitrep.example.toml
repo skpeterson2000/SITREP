@@ -163,6 +163,19 @@ allow_from = ["127.0.0.1", "::1"]
 # url = "https://example.org/supply-chain.rss"
 # kind = "logistics"
 # tier = "global"
+#
+# A TV or radio station's news, kept to its breaking news: headlines with
+# a word like crash, fire, closed, outage, storm or missing (DESIGN.md has
+# the list), or one of your own words, and none older than 12 hours.
+#
+# [[feeds]]
+# name = "tv-news"
+# label = "TV news"
+# url = "https://example.org/local-news.rss"
+# tier = "local"
+# breaking = true               # SITREP's breaking-news words
+# words = ["Main Street", "Hwy 10"]   # and your own; a * at the end takes any ending
+# max_age_hours = 12            # 0 is no limit of the feed's own
 
 [report]
 # Reporting an event on GhostNet through GHOST (sources.ghost.url). Every

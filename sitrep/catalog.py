@@ -88,9 +88,11 @@ def build(cfg, store, getter=None, clock=None, watchers=None):
                              " and not a built-in source's name" % name)
         if not str(f["url"]).startswith(("https://", "http://")):
             raise ValueError("feed %r: url must start with https:// or http://" % name)
+        words = list(f["words"]) + (list(rss.BREAKING) if f["breaking"] else [])
         add(name, f["label"] or name, f["url"],
             functools.partial(rss.parse_feed, name=name, kind=f["kind"], tier=f["tier"],
-                              severity=int(f["severity"])),
+                              severity=int(f["severity"]), keep=rss.matcher(words),
+                              max_age=float(f["max_age_hours"]) * 3600.0),
             f["interval"])
     names = [x.name for x in out]
     if len(names) != len(set(names)):
