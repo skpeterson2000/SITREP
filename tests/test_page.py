@@ -18,11 +18,13 @@ Proves, by clicking each tab as a person would (Scott, 2026-12-08):
   and local, and the road closure entered by hand, moderate, a hazard.
 - The crawl runs in the server's order, nearest ring first, and the page
   draws it so.
-- An alert placed by county is shaded over its counties, from the Census
-  outlines shipped with SITREP: every one within the Regional ring (the
-  demo's RAVEN flood warning, Local, and the NWS frost advisories round
-  Arkansas, Regional), none farther out, until one is selected; and the
-  shading covers the county the alert's dot is in.
+- An alert placed by county (minor and up) is shaded over its counties, from the Census
+  outlines shipped with SITREP, and a storm-based warning over its own
+  polygon: every one within the Regional ring (the NWS frost advisories
+  round Arkansas, Regional, and the Iowa flood warnings' boxes, Local),
+  none farther out, until one is selected; and each covers the place the
+  alert's dot is. An info alert is not shaded: the demo's RAVEN hears
+  only its weekly test in the first minutes, and Polk County stays clear.
 - The page asks nothing of anywhere but the unit.
 
 It fails, rather than skips, when no Chromium or Chrome is on the machine:
@@ -74,13 +76,19 @@ new Promise(async resolve => {
   document.querySelector('#tiers button[data-tier="regional"]').click();
   for (let i = 0; i < 40 && !areas.size; i++) await nap();
   const byCounty = picture.events.filter(e => e.counties && e.counties.length);
-  out.areas_want = byCounty.filter(e => e.tier === "local" || e.tier === "regional").map(e => e.key).sort();
+  const withArea = picture.events.filter(e => (e.counties && e.counties.length) || (e.shape && e.shape.length));
+  out.areas_want = withArea.filter(e => e.severity >= 1 && (e.tier === "local" || e.tier === "regional")).map(e => e.key).sort();
+  out.info_areas = withArea.filter(e => e.severity === 0 && (e.tier === "local" || e.tier === "regional"))
+    .map(e => [e.title, areas.has(e.key)]);
   out.areas_drawn = [...areas.keys()].sort();
   out.areas_pane = [...areas.values()].every(p => p.options.pane === "areas" && map.hasLayer(p));
   out.areas_sources = [...new Set([...areas.keys()].map(k => ev(k).source + ":" + ev(k).tier))].sort();
   out.area_holds_dot = [...areas.entries()].filter(([k, p]) => ev(k).lat !== null)
     .map(([k, p]) => p.getBounds().contains([ev(k).lat, ev(k).lon]));
-  out.area_rings = [...areas.entries()].map(([k, p]) => [ev(k).counties.length, p.getLatLngs().length]);
+  out.area_rings = [...areas.entries()].filter(([k, p]) => ev(k).counties.length)
+    .map(([k, p]) => [ev(k).counties.length, p.getLatLngs().length]);
+  out.boxes = [...areas.keys()].map(ev).filter(e => e.shape.length).map(e => e.source + ":" + e.tier + ":" + e.title).sort();
+  const farBox = picture.events.find(e => e.shape && e.shape.length && (e.tier === "national" || e.tier === "global"));
   const far = byCounty.find(e => e.tier === "national" || e.tier === "global");
   out.far_title = far ? far.title : null;
   document.querySelector('#tiers button[data-tier="all"]').click(); await nap(400);
@@ -89,6 +97,10 @@ new Promise(async resolve => {
   out.far_selected = far ? areas.has(far.key) : null;
   if (far) { select(null, false); await nap(400); }
   out.far_after = far ? areas.has(far.key) : null;
+  out.farbox_before = farBox ? areas.has(farBox.key) : null;
+  if (farBox) { select(farBox.key, false); await nap(400); }
+  out.farbox_selected = farBox ? areas.has(farBox.key) : null;
+  if (farBox) { select(null, false); await nap(400); }
   out.county_file = performance.getEntriesByType("resource").filter(e => e.name.endsWith("/maps/county-areas.json")).length;
   out.radio_total = picture.events.filter(radio).length;
   out.pinned_total = picture.events.filter(e => e.pinned && !radio(e)).length;
@@ -159,12 +171,16 @@ if _browser.available():
         check("  and the page draws it in that order",
               bool(firsts) and all(page.find(firsts[i]) <= page.find(firsts[i + 1]) for i in range(len(firsts) - 1))
               and page.find(firsts[0]) >= 0, True)
-        check("counties shaded for every county-placed alert within the Regional ring",
+        check("counties or polygon shaded for every alert with an area within the Regional ring",
               (got.get("areas_drawn"), bool(got.get("areas_want"))), (got.get("areas_want"), True))
-        check("  the RAVEN flood warning (Local) and the NWS frost advisories (Regional) among them",
-              {"raven:local", "nws:regional"} <= set(got.get("areas_sources") or []), True)
+        check("  the NWS frost advisories (Regional) and flood warnings (Local), and nothing else",
+              got.get("areas_sources"), ["nws:local", "nws:regional"])
+        check("  but not an info alert: NOAA Weather Radio's weekly test leaves Polk County clear",
+              got.get("info_areas"), [["Required Weekly Test", False]])
+        check("  the Iowa flood warnings drawn as their own boxes",
+              got.get("boxes"), ["nws:local:Flood Warning", "nws:local:Flood Warning"])
         check("  under the dots, in their own pane", got.get("areas_pane"), True)
-        check("  each covers the county its dot is in",
+        check("  each covers the place its dot is",
               bool(got.get("area_holds_dot")) and all(got.get("area_holds_dot")), True)
         check("  a county's outline for each county named",
               all(names == rings for names, rings in got.get("area_rings") or [[1, 0]]), True)
@@ -172,6 +188,8 @@ if _browser.available():
         check("an alert by county farther out: not shaded, shaded while selected, then not",
               (bool(got.get("far_title")), got.get("far_before"), got.get("far_selected"), got.get("far_after")),
               (True, False, True, False))
+        check("a storm-based warning farther out: drawn only while selected",
+              (got.get("farbox_before"), got.get("farbox_selected")), (False, True))
         check("nothing asked of anywhere but the unit, by the page", got.get("away"), [])
     finally:
         server.terminate()

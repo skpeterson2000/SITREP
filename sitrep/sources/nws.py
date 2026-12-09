@@ -176,6 +176,7 @@ def parse(body, now=None, min_severity=0, unplaced_tier="global"):
             if sev < min_severity:
                 continue
             points = geo.geometry_points(f.get("geometry"))
+            shape = geo.geometry_rings(f.get("geometry"))
             fips = []
             if not points:
                 same = (p.get("geocode") or {}).get("SAME")
@@ -201,6 +202,7 @@ def parse(body, now=None, min_severity=0, unplaced_tier="global"):
                 expires=ends,
                 tier_hint=unplaced_tier,
                 counties=fips,
+                shape=shape,
             ))
         except (KeyError, TypeError, ValueError):
             continue

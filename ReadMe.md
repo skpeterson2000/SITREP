@@ -18,7 +18,8 @@ anywhere.
   An alert that names counties (most NWS alerts, and NOAA Weather Radio's)
   has those counties shaded in its color when it is within the Regional
   ring or selected, so a statement for thirty-five counties shows as the
-  thirty-five, from Census county outlines that ship with SITREP.
+  thirty-five, from Census county outlines that ship with SITREP; a
+  storm-based warning is drawn as its own polygon.
 - A list beside the map, filtered by tier. Severe and extreme events in
   the Local ring are pinned at the top, and so are moderate hazards there -
   weather, a quake, a volcano, a disaster, an incident - such as a Special

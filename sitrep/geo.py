@@ -90,6 +90,36 @@ def geometry_points(geom):
     return []
 
 
+def geometry_rings(geom):
+    """A GeoJSON Polygon or MultiPolygon's rings as lists of (lat, lon),
+    rounded to about 10 m, each ring with three corners or more and every
+    corner a usable position: the outline the page draws for an alert
+    that comes with its own polygon, a storm-based warning's box. Holes
+    are rings too; the page fills them even-odd."""
+    if not geom:
+        return []
+    kind = geom.get("type")
+    coords = geom.get("coordinates")
+    try:
+        if kind == "Polygon":
+            polys = [coords]
+        elif kind == "MultiPolygon":
+            polys = coords
+        elif kind == "GeometryCollection":
+            return [r for g in geom.get("geometries") or [] for r in geometry_rings(g)]
+        else:
+            return []
+        out = []
+        for poly in polys:
+            for ring in poly:
+                pts = [(round(float(p[1]), 4), round(float(p[0]), 4)) for p in ring if len(p) >= 2]
+                if len(pts) >= 3 and all(valid_position(*p) for p in pts):
+                    out.append(pts)
+        return out
+    except (TypeError, IndexError, ValueError):
+        return []
+
+
 _counties = None
 
 

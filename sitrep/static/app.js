@@ -674,14 +674,21 @@ function drawMarkers() {
 // An alert placed by county (most NWS alerts, and NOAA Weather Radio's
 // heard by RAVEN) is shaded over every county it names, in its severity's
 // color under the dots, so a statement for twenty counties shows as the
-// twenty counties (Scott, 2026-12-08). Only for the alerts within the
+// twenty counties (Scott, 2026-12-08); a storm-based warning, which comes
+// with its own polygon, is drawn as that polygon. Not for an info alert -
+// NOAA Weather Radio's weekly test would paint the station's own county on
+// every display - and only for the alerts within the
 // Regional ring and the one selected: the NWS has hundreds out across the
 // country, and shading them all would bury the map and load a Pi. The
 // outlines are the Census's, shipped in maps/county-areas.json
 // (tools/build_county_areas.py), and fetched from the unit the first time
 // one is wanted.
+function hasArea(ev) {
+  return (ev.counties && ev.counties.length > 0) || (ev.shape && ev.shape.length > 0);
+}
+
 function wantsArea(ev) {
-  return ev.counties && ev.counties.length > 0 && shown(ev) &&
+  return hasArea(ev) && ev.severity >= 1 && shown(ev) &&
     (ev.tier === "local" || ev.tier === "regional" || ev.key === selected);
 }
 
@@ -713,14 +720,17 @@ function loadCounties() {
 
 function drawAreas() {
   const want = picture.events.filter(wantsArea).sort((a, b) => a.severity - b.severity);
-  if (want.length && !countyShapes) loadCounties();
+  if (want.some((e) => e.counties && e.counties.length) && !countyShapes) loadCounties();
   const keep = new Set();
-  for (const ev of countyShapes ? want : []) {
-    const look = ev.severity + ":" + ev.counties.join(",");
+  for (const ev of want) {
+    const byCounty = ev.counties && ev.counties.length > 0;
+    if (byCounty && !countyShapes) continue;      // drawn when the outlines arrive
+    const look = ev.severity + ":" + (byCounty ? ev.counties.join(",") : JSON.stringify(ev.shape));
     let p = areas.get(ev.key);
     if (!p || p.sitrepLook !== look) {
       if (p) p.remove();
-      const shapes = ev.counties.map((f) => countyShapes.get(f)).filter(Boolean);
+      // A county alert: each county's rings. A storm-based warning: its own.
+      const shapes = byCounty ? ev.counties.map((f) => countyShapes.get(f)).filter(Boolean) : [ev.shape];
       if (!shapes.length) continue;
       const color = sevColor(ev.severity);
       p = L.polygon(shapes, {

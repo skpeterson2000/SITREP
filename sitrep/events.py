@@ -61,6 +61,7 @@ class Event:
     color: str = ""         # a talkgroup's color from OP25's Smart Colors, "" for none
     icon: str = ""          # the source's own map symbol, /api/icons/<key>.png; "" for a dot
     counties: list = field(default_factory=list)   # FIPS codes it was placed by, shaded on the map
+    shape: list = field(default_factory=list)      # its own polygon's rings of (lat, lon), drawn on the map
 
 
 def clamp_severity(n):
@@ -166,6 +167,7 @@ class Store:
                 "lon": None if pos is None else round(pos[1], 4),
                 "areas": len(ev.points),
                 "counties": list(ev.counties),
+                "shape": [[list(p) for p in ring] for ring in ev.shape],
                 "relayed_by": list(ev.relayed_by),
                 "color": ev.color,
                 "icon": ev.icon,

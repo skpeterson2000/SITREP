@@ -69,6 +69,10 @@ check("an alert placed by county sends its counties; one with a polygon sends no
       (bool(frost) and all(len(e["counties"]) == e["areas"] for e in frost),
        {len(e["counties"]) for e in pic["events"] if e["title"] == "Flood Warning" and e["source"] == "nws"}),
       (True, {0}))
+floods = [e for e in pic["events"] if e["title"] == "Flood Warning" and e["source"] == "nws"]
+check("a storm-based warning sends its polygon, as [lat, lon] rings",
+      all(e["shape"] and len(e["shape"][0]) >= 3 and len(e["shape"][0][0]) == 2 for e in floods) and bool(floods), True)
+check("  and a county alert none", {len(e["shape"]) for e in frost}, {0})
 
 code, _, body = get(base, "/api/settings")
 st = json.loads(body)

@@ -53,6 +53,15 @@ check("NWS: county alert placed at each county", len(frost.points) > 5, True)
 check("NWS: and names its counties, by FIPS, for the map to shade",
       (len(frost.counties), len(frost.points)), (len(frost.points), len(frost.points)))
 check("NWS: a polygon alert names none", keokuk.counties, [])
+check("NWS: and brings its polygon for the map, as (lat, lon), its dot inside the box it draws",
+      (len(keokuk.shape), len(keokuk.shape[0]) >= 3,
+       min(p[0] for p in keokuk.shape[0]) <= keokuk.points[0][0] <= max(p[0] for p in keokuk.shape[0]),
+       min(p[1] for p in keokuk.shape[0]) <= keokuk.points[0][1] <= max(p[1] for p in keokuk.shape[0])),
+      (1, True, True, True))
+check("NWS: a county alert brings no polygon", frost.shape, [])
+check("NWS: a polygon with a corner at 0,0 or off the earth is not drawn",
+      [geo.geometry_rings({"type": "Polygon", "coordinates": [r]}) for r in
+       ([[0, 0], [1, 1], [1, 0], [0, 0]], [[-94, 46], [-94, 99], [-93, 46], [-94, 46]])], [[], []])
 check("NWS: severity floor drops minor", any(e.severity < 2 for e in nws.parse(load("nws.json"), NOW,
                                                                                min_severity=2)), False)
 marine = [e for e in nws.parse(load("nws.json"), NOW, unplaced_tier="regional") if not e.points]

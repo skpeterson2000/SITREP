@@ -156,9 +156,15 @@ alerts within the Regional ring are shaded, and whichever one is
 selected: on a given evening the NWS has several hundred out across the
 country, and shading every county under all of them would bury the map
 and load a Pi. Zones are not counties - the NWS splits Polk County, MN,
-into West and East Polk - so a split county is shaded whole. An alert
-with its own polygon, a storm-based warning, is still a dot at the
-polygon's middle.
+into West and East Polk - so a split county is shaded whole.
+
+A storm-based warning (tornado, severe thunderstorm, flash flood, a
+river's flood warning) comes with its own polygon, and that is drawn
+instead, by the same rule (Scott, 2026-12-09): `shape` in the snapshot,
+its rings as [lat, lon] to about 10 m (`geo.geometry_rings`), the dot
+still at the middle. An info alert is neither shaded nor drawn: NOAA
+Weather Radio's weekly test, heard by RAVEN, would otherwise paint the
+station's own county every Wednesday.
 
 An alert's summary is a line of the NWS's own words on what it is about
 (`nws.gist`), as ELMER's station clock has it, copied from ELMER's
