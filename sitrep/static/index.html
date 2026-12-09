@@ -94,10 +94,12 @@
       <div class="row">
         <label>Distances in <select id="s-units">
           <option value="mi">miles</option><option value="km">kilometers</option></select></label>
+        <!-- The ticker is switched off; see drawCrawl in app.js.
         <label>Ticker from <select id="s-ticker">
           <option value="0">info</option><option value="1">minor</option>
           <option value="2">moderate</option><option value="3">severe</option>
           <option value="4">extreme</option></select></label>
+        -->
       </div>
       <div class="row">
         <label>Local within (km) <input id="s-local" type="number" min="1" max="20000"></label>
@@ -168,7 +170,9 @@
     <details><summary>FLASH relay dry run: what it would have sent</summary><ol id="r-dry"></ol></details>
   </form>
 </dialog>
+<!-- The ticker, switched off (Scott, 2026-12-09); see drawCrawl in app.js.
 <footer id="ticker" aria-label="Newest events"><div id="crawl"></div></footer>
+-->
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="darkmap.js"></script>
 <script src="app.js"></script>

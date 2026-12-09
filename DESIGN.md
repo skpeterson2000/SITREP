@@ -53,9 +53,9 @@ each call and an alert that comes in between takes its place in line
 (Scott's choice, 2026-12-08). It was local first, then by severity; that
 kept a talkgroup's entry wherever its tier put it, and a call could be
 heard with its entry out of sight. Severity still shows in every entry's
-stripe and badge, on the map, and in the crawl, which takes minor and
-above. And a severe or extreme event inside the Local ring is pinned above
-everything else, newest first, marked "pinned", for as long as it is live
+stripe and badge, on the map, and in the crawl when it is on, which
+takes minor and above. And a severe or extreme event inside the Local
+ring is pinned above everything else, newest first, marked "pinned", for as long as it is live
 (Scott, 2026-12-08): steady radio traffic must not push a tornado warning
 for the station's own county out of sight.
 
@@ -72,10 +72,26 @@ a NOAA radio alert, a quake, a volcano, a hazard, a disaster, an incident
 decides (`events.pinned`, sent as each event's `pinned`), so the rule is
 tested where it is made.
 
+A pinned alert's row gives its summary, the NWS's own line on what it is
+about, under its name (Scott, 2026-12-09): "Special Weather Statement" and
+a list of counties said nothing of what the statement was for. Other rows
+keep to the name, the badges and the place, so the list stays short.
+
 The crawl runs the nearest ring first - Local, Regional, National, Global -
 newest first within each, at the display's floor, 25 long (`events.crawl`;
 the server sends its order as `crawl`, by key). The country's alerts still
 fill what the station's own leave.
+
+The ticker that ran it along the bottom is switched off (Scott,
+2026-12-09), commented out in `index.html` with the Settings dialog's
+"Ticker from", and kept for a use that may come: the list beside the map
+says more, and a click on the map more again. It also kept the browser
+busy. In a headless Chromium on the dev box, drawing the Pi's live picture
+at 1920 by 1080, the page took 65 to 79% of a core with the ticker
+scrolling, 76% with it slowed to under a third of its speed, and 3%
+without it, radar on and every marker drawn. A scroll costs its frames,
+not its speed. To put it back, uncomment the footer and the
+"Ticker from" in `index.html` and its line in `SETUP_INPUTS` in `app.js`.
 
 ## The map's ground and the radar
 

@@ -1,5 +1,6 @@
 // SITREP display: polls /api/events and draws the map, the tiered list
-// and the bottom crawl. All text from the feeds goes in through
+// and, when index.html has it, the bottom crawl (switched off: see
+// drawCrawl). All text from the feeds goes in through
 // textContent, never innerHTML: a feed's words are data.
 "use strict";
 
@@ -972,6 +973,10 @@ function drawList() {
       meta.append(el("span", "", "relayed by " + ev.relayed_by.join(", ")));
     }
     li.append(meta);
+    // A pinned alert says what it is about, in the NWS's words, and not only
+    // its name and counties: "Special Weather Statement" alone said nothing
+    // of the statement's significance (Scott, 2026-12-09).
+    if (pinned(ev) && ev.summary) li.append(el("div", "gist", ev.summary));
     if (ev.place) li.append(el("div", "place", ev.place));
     li.addEventListener("click", () => select(ev.key, true));
     items.push(li);
@@ -1002,14 +1007,20 @@ function select(key, fly, clicked) {
 
 // --- the crawl ---
 
+// Switched off (Scott, 2026-12-09), kept for a use that may come: the
+// list beside the map says more, and the scroll kept a Pi's browser busy
+// (DESIGN.md). It runs again when the footer in index.html, and the
+// Settings dialog's "Ticker from" with its line in SETUP_INPUTS, are put
+// back.
 function drawCrawl() {
+  const crawl = document.getElementById("crawl");
+  if (!crawl) return;
   // In the server's order, nearest ring first (events.crawl).
   const byKey = new Map(picture.events.map((e) => [e.key, e]));
   const evs = (picture.crawl || []).map((k) => byKey.get(k)).filter(Boolean);
   const key = evs.map((e) => e.key + e.severity).join("|");
   if (key === crawlKey) return;     // unchanged: do not restart the scroll
   crawlKey = key;
-  const crawl = document.getElementById("crawl");
   const parts = evs.map((ev) => {
     const s = el("span", "item");
     s.append(badge(ev));
@@ -1348,7 +1359,7 @@ const SETUP_INPUTS = {
   "station.where": ["s-where", "text"],
   "station.name": ["s-name", "text"],
   "display.units": ["s-units", "text"],
-  "display.ticker_min_severity": ["s-ticker", "int"],
+  // "display.ticker_min_severity": ["s-ticker", "int"],    // the ticker is switched off (drawCrawl)
   "display.local_km": ["s-local", "int"],
   "display.regional_km": ["s-regional", "int"],
   "display.national_km": ["s-national", "int"],

@@ -1,5 +1,5 @@
-"""The page, in a real browser: what the list, the tabs, the map and the
-crawl show, on the demo's saved feeds and its made-up radio.
+"""The page, in a real browser: what the list, the tabs and the map
+show, on the demo's saved feeds and its made-up radio.
 
 Proves, by clicking each tab as a person would (Scott, 2026-12-08):
 
@@ -16,8 +16,11 @@ Proves, by clicking each tab as a person would (Scott, 2026-12-08):
 - Pinned events are at the top of the list, above radio traffic that is
   newer: the demo's two Flood Warnings for counties near Des Moines, severe
   and local, and the road closure entered by hand, moderate, a hazard.
-- The crawl runs in the server's order, nearest ring first, and the page
-  draws it so.
+- A pinned alert's row says what it is about, its summary, and other rows
+  do not (Scott, 2026-12-09: "Special Weather Statement" alone did not).
+- The ticker along the bottom is switched off (Scott, 2026-12-09): the list
+  beside the map says more, and its scroll kept a Pi's browser busy. The
+  page runs without its footer.
 - An alert placed by county (minor and up) is shaded over its counties, from the Census
   outlines shipped with SITREP, and a storm-based warning over its own
   polygon: every one within the Regional ring (the NWS frost advisories
@@ -141,9 +144,9 @@ new Promise(async resolve => {
   out.pinned_total = picture.events.filter(e => e.pinned && !radio(e)).length;
   out.newest_radio_newer_than_pins = Math.max(...picture.events.filter(radio).map(e => e.time)) >
                                       Math.max(...picture.events.filter(e => e.pinned).map(e => e.time));
-  out.crawl_server = picture.crawl.slice(0, 4).map(k => ev(k).title);
-  out.crawl_tiers = picture.crawl.slice(0, 6).map(k => ev(k).tier);
-  out.crawl_page = document.getElementById("crawl").innerText;
+  out.ticker = !!document.getElementById("ticker") || !!document.getElementById("crawl");
+  out.gists = [...document.querySelectorAll("#list li")].map(li => [!!ev(li.dataset.key) && !!ev(li.dataset.key).pinned,
+    (li.querySelector(".gist") || {}).textContent || null, ev(li.dataset.key) ? ev(li.dataset.key).summary : null]);
   out.away = performance.getEntriesByType("resource").map(e => e.name).filter(u => !u.startsWith(location.origin));
   resolve(JSON.stringify(out));
 })
@@ -199,13 +202,11 @@ if _browser.available():
         check("All: pinned first, above radio traffic newer than them",
               (got.get("newest_radio_newer_than_pins"), [pin for _, pin, _ in a.get("first") or []]), (True, [True, True, True]))
 
-        check("the crawl: the server's order, nearest ring first",
-              (got.get("crawl_tiers") or [])[:3], ["local", "local", "local"])
-        page = got.get("crawl_page") or ""
-        firsts = got.get("crawl_server") or []
-        check("  and the page draws it in that order",
-              bool(firsts) and all(page.find(firsts[i]) <= page.find(firsts[i + 1]) for i in range(len(firsts) - 1))
-              and page.find(firsts[0]) >= 0, True)
+        gists = got.get("gists") or []
+        check("a pinned alert's row gives its summary",
+              [g for pin, g, summary in gists if pin and summary] == [s for pin, g, s in gists if pin and s] != [], True)
+        check("  and no other row does", [g for pin, g, _ in gists if not pin and g is not None], [])
+        check("the ticker switched off: no footer, and the page runs without it", got.get("ticker"), False)
         check("counties or polygon shaded for every alert with an area within the Regional ring",
               (got.get("areas_drawn"), bool(got.get("areas_want"))), (got.get("areas_want"), True))
         check("  the NWS frost advisories (Regional) and flood warnings (Local), and nothing else",

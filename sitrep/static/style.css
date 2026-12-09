@@ -214,9 +214,10 @@ main { flex: 1; display: flex; min-height: 0; }
   padding: 9px 12px 9px 0; border-bottom: 1px solid var(--line); cursor: pointer;
 }
 #list li:hover, #list li.sel { background: var(--sel); }
-#list li .stripe { grid-row: span 3; border-radius: 0 3px 3px 0; }
+#list li .stripe { grid-row: span 4; border-radius: 0 3px 3px 0; }
 #list li .title { font-weight: 600; }
 #list li .meta { color: var(--muted); font-size: 13px; display: flex; gap: 8px; flex-wrap: wrap; }
+#list li .gist { font-size: 15px; margin-top: 2px; }
 #list li .place { color: var(--muted); font-size: 14px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .badge {
