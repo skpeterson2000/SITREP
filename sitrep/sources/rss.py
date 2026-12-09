@@ -36,8 +36,9 @@ SPACE = re.compile(r"\s+")
 # headlines from ten Minnesota newsroom feeds on 2026-12-09, it kept 21,
 # and the ones it passed over were sports, court cases and politics.
 # Whole words, case aside; a * at the end takes any ending; a space is any
-# run of space. A hyphen joins words, so "breaking" does not keep
-# "record-breaking".
+# run of space. A hyphen joins words, so "fire" does not keep "cease-fire".
+# "Breaking" and "developing" are not here: in a headline they are far
+# more often "breaking a 168-year record" than breaking news.
 BREAKING = (
     "crash*", "collision", "rollover", "pileup", "pile-up", "jackknife*", "hit-and-run",
     "hit by", "struck by", "pedestrian",
@@ -53,7 +54,6 @@ BREAKING = (
     "chemical",
     "tornado*", "funnel", "flood*", "blizzard", "storm", "storms", "whiteout", "ice jam",
     "drown*", "rescue*", "search", "searching", "airlift*",
-    "breaking", "developing",
 )
 
 

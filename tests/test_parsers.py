@@ -185,14 +185,15 @@ check("RSS: pubDate read", r[0].time, timeparse.rfc822("Sat, 07 Nov 2026 23:36:3
 
 # --- a station's feed, kept to its breaking news ---
 # Made-up headlines in the shapes the stations' feeds use. The words are
-# whole words, so "Fired coach" and "record-breaking" are not news to keep.
+# whole words, so "Fired coach" is not news to keep, and "breaking" is not
+# a word of the list: a headline's "breaking" is more often a record.
 STATION = [
     ("Pedestrian killed in hit-and-run north of Cass Lake", 1),
     ("Hwy 371 closed after semi rollover near Nisswa", 2),
     ("Crashes slow the morning drive on I-94", 3),
     ("Boil water advisory for Crosby after water main break", 4),
     ("Fired coach sues the school district", 5),
-    ("Singer's record-breaking week at No. 1", 6),
+    ("Mayor at 24, breaking a 168-year record", 6),
     ("12 days of cookies: lemon thumbprints", 7),
     ("Firefighters called to a barn blaze in Pillager", 30),
     ("Wild beat Oilers in overtime", 40),

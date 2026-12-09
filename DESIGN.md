@@ -560,7 +560,9 @@ So a `[[feeds]]` block may keep only some of its items
   fire, blaze, explosion, evacuate, missing, Amber Alert, shooting,
   standoff, lockdown, killed, injured, closed, detour, outage, without
   power, boil water, gas leak, hazmat, spill, derail, tornado, flood,
-  blizzard, storm, rescue, search, breaking, developing and a few more.
+  blizzard, storm, rescue, search and a few more. "Breaking" and
+  "developing" are not among them: in a headline they are more often
+  "breaking a 168-year record" (KCTV5, the same day) than breaking news.
   On those 225 headlines it kept 21. It passed over every sports, court
   and political story, and kept a few that are far away (a singer's house
   fire in Massachusetts) or not urgent (a vehicle recall over a fire
@@ -573,8 +575,8 @@ So a `[[feeds]]` block may keep only some of its items
   months.
 
 The words are whole words, case aside: "fire" keeps "barn fire" and not
-"fired coach", and "breaking" does not keep "record-breaking", since a
-hyphen joins words. A `*` at the end takes any ending ("crash*" keeps
+"fired coach", and "fire" does not keep "cease-fire", since a hyphen
+joins words. A `*` at the end takes any ending ("crash*" keeps
 "crashes"). Only the headline is read. A summary mentions too much in
 passing: a story about a hockey game can say a player is injured.
 The filter comes before a feed's limit of 40 items, so the few kept
