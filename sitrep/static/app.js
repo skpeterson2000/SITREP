@@ -1097,6 +1097,20 @@ function drawMarkers() {
   declutter();
 }
 
+// What is new blinks: the markers of arrivals, for display.new_minutes,
+// and the On air lamp. One timer flips .hi on all of them at once, every
+// BLINK_MS, so the map is redrawn about once a second. A CSS animation
+// redrew it every frame: on the Pi, one new Wind Advisory held the browser
+// at 46% of a core for its ten minutes, and six new alerts at 110%
+// (2026-12-09). Blinking measured 1.6 to 4.2% against 21% on the dev box.
+const BLINK_MS = 800;
+let blinkHi = false;
+
+function blink() {
+  blinkHi = !blinkHi;
+  for (const x of document.querySelectorAll(".pulse, #nowplaying.on .np-lamp")) x.classList.toggle("hi", blinkHi);
+}
+
 // Badges that would cover each other: the worst keeps its figure (the
 // larger, between equals) and the rest are tucked to a dot of their color,
 // still clicked for their popup, the figure in its tooltip. Zoomed out on
@@ -1974,6 +1988,7 @@ async function start() {
   setInterval(poll, POLL_MS);
   setInterval(() => { if (!document.getElementById("report").open) refreshReport(); }, 30000);
   setInterval(clocks, 15000);
+  setInterval(blink, BLINK_MS);
 }
 
 start().catch((e) => {

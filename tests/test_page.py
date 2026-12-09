@@ -198,6 +198,16 @@ new Promise(async resolve => {
     [...document.querySelectorAll("#news-list .ntitle")].map((x) => x.textContent),
     document.querySelectorAll("#news-list a[target=_blank]").length];
   document.getElementById("news").close();
+  // A new marker blinks by a timer, not a CSS animation.
+  const nm = L.circleMarker([41.6, -93.6], { radius: 6, className: "pulse" }).addTo(map);
+  const np_ = nm.getElement();
+  const sw = () => getComputedStyle(np_).strokeWidth;
+  blink();     // one made between ticks starts unlit; from here on it flips with each
+  const b2 = [np_.classList.contains("hi"), sw()]; blink();
+  const b3 = [np_.classList.contains("hi"), sw()];
+  out.blink = [b2[0] !== b3[0], b2[1] !== b3[1] && [b2[1], b3[1]].includes("9px"), BLINK_MS,
+               document.getAnimations().filter((a) => a.playState === "running").map((a) => a.animationName || "?")];
+  nm.remove();
   // The operator's feeds of one kind share a chip.
   const fs = (name, group, state, events) => ({ name: name, label: name.toUpperCase(), group: group, state: state, events: events });
   const fold = (list) => feedGroups(list).map((c) => [c.label, c.state, c.events]);
@@ -329,6 +339,8 @@ if _browser.available():
                                               "Missing Altoona teen found safe",
                                               "Crews restore power to most of Ankeny after an outage",
                                               "Two injured in a crash on I-35 near Ames"], 4])
+        check("a new marker blinks by the timer every 0.8 s, and nothing on the page animates",
+              got.get("blink"), [True, True, 800, []])
         check("the bar: news feeds share one chip, a lone feed keeps its own, the rest as they were",
               got.get("feed_chips"),
               [[["NWS", "live", 4], ["News 3", "live", 3], ["F", "live", 3], ["P25", "live", 5]],

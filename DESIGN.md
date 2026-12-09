@@ -675,6 +675,32 @@ is never shown. The KMZ is fetched only when it has changed.
 A source's first fetch is the picture as SITREP found it, so none of it is
 marked new. Only later arrivals are, for ten minutes.
 
+A new arrival blinks on the map for those ten minutes, and the On air
+lamp blinks during a call. Both used to pulse with a CSS animation, and
+that was the display's heaviest work. A smooth pulse redraws the map's
+whole drawing layer every frame. A three-hour sample on the OP25 Pi on
+2026-12-09 (its kiosk browser's CPU each minute, beside P25 air time read
+from Icecast's title) found:
+
+| On the Pi's display | Kiosk browser CPU |
+|---|---|
+| nothing new, no call (62 minutes) | 11% of a core (median) |
+| calls on the air 46-60 s of the minute | 25% |
+| one new Wind Advisory pulsing, no calls | 46%, flat for its ten minutes |
+| six new alerts pulsing | 107 to 112% for their ten minutes |
+
+The radio was not the cost; the pulse was. OP25's own receiver took 17%
+of a core at rest and 24% with a call on the air the whole minute.
+
+So the pulse is now a blink (`blink()` in app.js): one timer flips a
+class on everything new, all in step, every 0.8 s, and the map is
+redrawn about once a second. On the demo on the dev box, one new dot
+took the browser from 1.2% to 21% pulsing; stepped CSS (`steps()`) still
+took 14%, since the browser runs a CSS animation every frame whatever it
+draws; the timer's blink took 1.6 to 4.2%, and a highlight held still
+1.7%. The blink keeps the meaning of the pulse, "this just arrived",
+for the cost of a highlight.
+
 ## What leaves a unit
 
 Every fetch is an HTTPS GET with the User-Agent `SITREP/<version>
