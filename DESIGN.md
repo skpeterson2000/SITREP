@@ -128,6 +128,45 @@ The page says which source it is showing and how old the picture is, and
 the drawing is SITREP's, not an official product. A failure keeps the
 last picture and its time, and leaves a line in the log.
 
+### Snow and ice
+
+Snow cover and sea ice (Scott, 2026-12-09) are a third switch on the map,
+off until a display turns it on, like the radar. They come from the US
+National Ice Center's daily analysis, IMS, which NSIDC keeps as dataset
+G02156: the whole Northern Hemisphere on a 24 km polar stereographic grid,
+each cell open water, bare land, ice or snow. Analysts draw it once a day
+from satellites of several kinds and reports on the ground, so it has no
+holes where there was cloud, as a single satellite's snow picture does.
+The day's file is a gzipped text file of about 28 KB, posted about 14:10
+UTC.
+
+The unit draws three things from it (`sitrep/snowice.py`, about a tenth
+of a second on the dev box):
+
+- a faint white fill over the snow and the ice, a picture in Web Mercator
+  from the equator to 85 degrees north, so it lies straight on the map.
+  A line alone did not say which side the snow was on, and in the
+  mountains of the West it was a scribble of small loops;
+- the snow line, white, where snow-covered land meets bare land;
+- the ice edge, a dashed light blue, where ice meets open water.
+
+The lines follow the edges of the grid's cells, the steps smoothed and
+thinned to what shows; patches smaller than about 190 km of edge are left
+to the fill. They sit in their own pane, over the ground and under the
+radar and the events. The grid's geometry is NSIDC's (Ims24km.gpd): a
+sphere of 6371.2 km, true at 60 N, 80 W straight down, 23,684.997 m a
+cell. A cell's corner lands within 0.16 degrees of where NSIDC's table of
+corners puts it, under a cell.
+
+The page asks the unit once an hour while the switch is on, and the unit
+asks NSIDC for the year's listing at most once an hour, and for a day's
+file only when the listing names one newer than the one held. In the
+first days of January it looks in last year's listing too. The same file
+goes to everyone. The panel names the Ice Center and the day; the drawing
+is SITREP's, not the Ice Center's product. A failure keeps the day held,
+says so beside the switch, leaves a line in the log, and is not tried
+again for ten minutes. The demo has a saved day, November 7.
+
 ## Severity
 
 One scale for every source, 0 to 4: info, minor, moderate, severe,
@@ -547,6 +586,11 @@ in the same commit as it does.
   whole picture, never the station's position; and
   `api.rainviewer.com/public/weather-maps.json` with the tiles from
   `tilecache.rainviewer.com`, which see the area being viewed
+- snow and ice, only while a display has it switched on
+  (`sitrep/snowice.py` builds these URLs): `noaadata.apps.nsidc.org`, the
+  year's listing of the National Ice Center's IMS 24 km files at most once
+  an hour, and the newest day's file when it is new. The same file for
+  everyone, and nothing about the station
 
 A fetch that fails ends in the last good picture, a "stale" or "down" chip
 on the bar, and a line in the log.

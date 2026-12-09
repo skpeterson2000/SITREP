@@ -27,6 +27,12 @@ FILES = [
     ("gdacs.org", "gdacs.xml"),
     ("hans-public", "volcano.json"),
     ("volcano.si.edu", "gvp.xml"),
+    # The National Ice Center's snow and ice (snowice.py): the newest day
+    # there was when the rest were saved, Nov 7's, fetched from NSIDC on
+    # 2026-12-09 with the year's listing cut to its last week. The file
+    # before the listing: the listing's address is in the file's.
+    ("_24km_v1.3.asc.gz", "ims2026311_00UTC_24km_v1.3.asc.gz"),
+    ("G02156/24km/", "ims_listing.html"),
 ]
 
 

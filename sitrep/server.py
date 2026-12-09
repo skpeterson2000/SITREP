@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, awareness, icons, incidents, radar, report, settings
+from . import __version__, awareness, icons, incidents, radar, report, settings, snowice
 from .events import crawl
 
 log = logging.getLogger("sitrep.server")
@@ -34,11 +34,14 @@ class SitrepServer(ThreadingHTTPServer):
     drain_seconds = DRAIN_SECONDS
 
     def __init__(self, address, store, sources, cfg, clock=None, demo=False, reporter=None,
-                 relay=None, incidents=None, editor=None, restart=False, radar=None):
+                 relay=None, incidents=None, editor=None, restart=False, radar=None, snow=None):
         super().__init__(address, Handler)
         # The weather radar, a radar.Radar, or None (the demo, which fetches
         # nothing). It asks outside only when a page asks it.
         self.radar = radar
+        # Snow cover and sea ice, a snowice.SnowIce, or None: asked for
+        # outside only when a page with Snow/ice on asks for it.
+        self.snow = snow
         self._busy = threading.Condition()
         self._in_flight = 0
         # The Settings dialog: an Editor for sitrep.toml, or None (the demo).
@@ -180,6 +183,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._config_get()
         if path == "/api/radar" or path.startswith("/api/radar/"):
             return self._radar(path)
+        if path in ("/api/snowice", "/api/snowice.png"):
+            return self._snowice(path)
         if path.startswith("/api/icons/"):
             return self._icon(path)
         if path == "/":
@@ -212,6 +217,26 @@ class Handler(BaseHTTPRequestHandler):
         # The page names the picture's time in the address, so an address
         # is one picture and a browser may keep it.
         self.send_header("Cache-Control", "max-age=600")
+        self.send_header("Content-Length", str(len(png)))
+        self.end_headers()
+        self.wfile.write(png)
+
+    def _snowice(self, path):
+        s = self.server.snow
+        if s is None:
+            if path != "/api/snowice":
+                return self.send_error(404)
+            return self._json({"available": False, "why": "not on this unit"})
+        if path == "/api/snowice":
+            return self._json(s.picture())
+        try:
+            png = s.fill()
+        except snowice.Unavailable as e:
+            return self._json({"error": str(e)}, 503)
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        # The page names the day in the address, so an address is one day.
+        self.send_header("Cache-Control", "max-age=3600")
         self.send_header("Content-Length", str(len(png)))
         self.end_headers()
         self.wfile.write(png)

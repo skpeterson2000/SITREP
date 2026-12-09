@@ -34,6 +34,11 @@ Proves, by clicking each tab as a person would (Scott, 2026-12-08):
   alerts are trimmed of their words, so the test gives a frost advisory
   its figure on the page. An info alert is not shaded: the demo's RAVEN hears
   only its weekly test in the first minutes, and Polk County stays clear.
+- Snow and ice (Scott, 2026-12-09) are off until the display turns them
+  on, and nothing is asked for them until then. Switched on, the map has
+  the Ice Center's day as a faint fill, the snow line and the ice edge, in
+  their own pane under the radar, and the panel says whose and which day.
+  Switched off, all of it goes.
 - The page asks nothing of anywhere but the unit.
 
 It fails, rather than skips, when no Chromium or Chrome is on the machine:
@@ -147,6 +152,18 @@ new Promise(async resolve => {
   out.ticker = !!document.getElementById("ticker") || !!document.getElementById("crawl");
   out.gists = [...document.querySelectorAll("#list li")].map(li => [!!ev(li.dataset.key) && !!ev(li.dataset.key).pinned,
     (li.querySelector(".gist") || {}).textContent || null, ev(li.dataset.key) ? ev(li.dataset.key).summary : null]);
+  // Snow and ice: off, then on, then off again.
+  const snowAsked = () => performance.getEntriesByType("resource").filter(e => e.name.includes("/api/snowice")).length;
+  const snowPane = () => [map.getPane("snow").querySelectorAll("img").length, map.getPane("snow").querySelectorAll("path").length];
+  const snowRadio = v => document.querySelector('input[name="mapctl-snow"][value="' + v + '"]');
+  out.snow_off = [snowRadio("off").checked, snowAsked(), snowPane(), document.getElementById("snow-say").textContent];
+  snowRadio("on").click();
+  for (let i = 0; i < 40 && !snow.layers.length; i++) await nap();
+  out.snow_on = [snowAsked() > 0, snowPane(), document.getElementById("snow-say").textContent,
+                 +getComputedStyle(map.getPane("snow")).zIndex < +getComputedStyle(map.getPane("radar")).zIndex,
+                 localStorage.getItem("sitrep-snow")];
+  snowRadio("off").click(); await nap();
+  out.snow_off_again = [snowPane(), document.getElementById("snow-say").textContent, snow.layers.length];
   out.away = performance.getEntriesByType("resource").map(e => e.name).filter(u => !u.startsWith(location.origin));
   resolve(JSON.stringify(out));
 })
@@ -236,6 +253,11 @@ if _browser.available():
               (True, False, True, False))
         check("a storm-based warning farther out: drawn only while selected",
               (got.get("farbox_before"), got.get("farbox_selected")), (False, True))
+        check("snow and ice: off at first, and nothing asked for them",
+              got.get("snow_off"), [True, 0, [0, 0], ""])
+        check("  switched on: the day's fill, the snow line and the ice edge, the source named",
+              got.get("snow_on"), [True, [1, 2], "Snow and ice: US National Ice Center, Nov 7", True, "on"])
+        check("  switched off: all of it gone", got.get("snow_off_again"), [[0, 0], "", 0])
         check("nothing asked of anywhere but the unit, by the page", got.get("away"), [])
     finally:
         server.terminate()

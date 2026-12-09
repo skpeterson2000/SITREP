@@ -49,6 +49,11 @@ anywhere.
   world composite elsewhere, with the picture's age beside the switch. Each
   display remembers its choices; `?map=street` and `?radar=on` set them
   from the address.
+- Snow cover and sea ice, off until a display turns them on: the US
+  National Ice Center's analysis of the day, a faint white over the snow
+  and the ice, a white line at the snow's edge and a dashed blue one at
+  the ice's, all of the Northern Hemisphere. `?snow=on` sets it from the
+  address.
 - A crawl along the bottom of the events at minor and above, the nearest
   ring first: switched off for now (2026-12-09), since the list beside the
   map says more and the scroll kept a Pi's browser busy; DESIGN.md says

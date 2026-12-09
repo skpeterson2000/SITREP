@@ -225,12 +225,15 @@ function drawStation() {
 // Dark is the station clock's map, drawn here from files shipped with
 // SITREP (darkmap.js); Street is the configured tile server's. The radar
 // is off until a display turns it on, and each display remembers both.
-// ?map=dark|street and ?radar=on|off set them from the address.
+// ?map=dark|street and ?radar=on|off set them from the address. Snow and
+// ice (?snow=on|off) are the same: off until turned on, and remembered.
 let basemap = "dark";
 let groundLayer = null;
 const radar = { on: false, info: null, layer: null, key: "", timer: null };
 const RADAR_REFRESH_MS = 5 * 60 * 1000;
 const NOAA_SHARE = 0.75;        // of the view, for NOAA's picture to be the one shown
+const snow = { on: false, info: null, layers: [], date: "", timer: null };
+const SNOW_REFRESH_MS = 60 * 60 * 1000;   // the ice center draws one a day
 
 function setupMap() {
   const params = new URLSearchParams(location.search);
@@ -240,6 +243,9 @@ function setupMap() {
   };
   basemap = pick("map", "sitrep-map", ["dark", "street"], "dark");
   radar.on = pick("radar", "sitrep-radar", ["on", "off"], "off") === "on";
+  snow.on = pick("snow", "sitrep-snow", ["on", "off"], "off") === "on";
+  map.createPane("snow").style.zIndex = 340;    // over the ground, under the radar
+  map.getPane("snow").style.pointerEvents = "none";
   map.createPane("radar").style.zIndex = 350;   // over the ground, under the events
   map.getPane("radar").style.pointerEvents = "none";
   map.createPane("areas").style.zIndex = 360;   // over the radar, under the events' dots
@@ -256,6 +262,10 @@ function setupMap() {
         '<label><input type="radio" name="mapctl-radar" value="off"> Off</label>' +
         '<label><input type="radio" name="mapctl-radar" value="on"> On</label></div>' +
         '<div id="radar-say"></div>' +
+        '<div class="row"><span>Snow</span>' +
+        '<label><input type="radio" name="mapctl-snow" value="off"> Off</label>' +
+        '<label><input type="radio" name="mapctl-snow" value="on"> On</label></div>' +
+        '<div id="snow-say"></div>' +
         (settings.op25_stream
           ? '<div class="row"><span>Audio</span>' +
             '<label><input type="radio" name="mapctl-audio" value="off"> Off</label>' +
@@ -284,9 +294,18 @@ function setupMap() {
       radarRefresh();
     });
   }
+  for (const r of document.querySelectorAll('input[name="mapctl-snow"]')) {
+    r.checked = (r.value === "on") === snow.on;
+    r.addEventListener("change", () => {
+      snow.on = r.value === "on";
+      localStorage.setItem("sitrep-snow", r.value);
+      snowRefresh();
+    });
+  }
   setGround();
   map.on("moveend", radarPlace);
   radarRefresh();
+  snowRefresh();
   if (settings.op25_stream) setupAudio(pick("audio", "sitrep-audio", ["on", "off"], "off") === "on");
 }
 
@@ -683,6 +702,67 @@ function radarSay(text) {
   if (!say) return;
   say.textContent = text;
   say.title = text ? "Drawn by SITREP from the source named, not an official product." : "";
+}
+
+// Snow cover and sea ice: the US National Ice Center's analysis of the
+// day (IMS), traced by this unit. Asked for once an hour while it is on,
+// and nothing at all while it is off. A faint white where there is snow
+// or ice, a white line at the snow's edge, a dashed blue one at the ice's.
+async function snowRefresh() {
+  clearTimeout(snow.timer);
+  if (!snow.on) {
+    snowDraw(null);
+    snowSay("");
+    return;
+  }
+  try {
+    const r = await fetch("api/snowice", { cache: "no-store" });
+    snow.info = await r.json();
+  } catch (e) {
+    snowSay("Snow and ice: SITREP did not answer");
+  }
+  const info = snow.info;
+  if (info && info.available) {
+    snowDraw(info);
+    snowSay("Snow and ice: US National Ice Center, " + dayName(info.date) +
+            (info.error ? " (could not get a newer one)" : ""));
+  } else if (info) {
+    snowDraw(null);
+    snowSay("Snow and ice: " + (info.why || "not available"));
+  }
+  snow.timer = setTimeout(snowRefresh, SNOW_REFRESH_MS);
+}
+
+function snowDraw(info) {
+  if (info && info.date === snow.date && snow.layers.length) return;
+  for (const l of snow.layers) l.remove();
+  snow.layers = [];
+  snow.date = "";
+  if (!info) return;
+  const f = info.fill;
+  snow.layers.push(
+    L.imageOverlay("api/snowice.png?d=" + info.date, [[f.south, f.west], [f.north, f.east]],
+                   { pane: "snow", opacity: 0.22, interactive: false, className: "snowfill",
+                     attribution: "Snow and ice: US National Ice Center (IMS)" }),
+    L.polyline(info.snow, { pane: "snow", color: "#f4f8ff", weight: 1.5, opacity: 0.85,
+                            interactive: false, className: "snowline" }),
+    L.polyline(info.ice, { pane: "snow", color: "#7fe3ff", weight: 1.5, opacity: 0.9,
+                           dashArray: "6 4", interactive: false, className: "iceline" }));
+  for (const l of snow.layers) l.addTo(map);
+  snow.date = info.date;
+}
+
+// "2026-12-08" as "Dec 8", the day the analysis is of.
+function dayName(date) {
+  const d = new Date(date + "T12:00:00Z");
+  return isNaN(d) ? date : d.toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+}
+
+function snowSay(text) {
+  const say = document.getElementById("snow-say");
+  if (!say) return;
+  say.textContent = text;
+  say.title = text ? "Traced by SITREP from the ice center's 24 km grid, not an official product." : "";
 }
 
 function popup(ev) {

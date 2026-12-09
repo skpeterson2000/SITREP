@@ -12,7 +12,7 @@ import os
 import sys
 from pathlib import Path
 
-from sitrep import (catalog, config, demo, incidents, op25, radar, relay, report, server,
+from sitrep import (catalog, config, demo, incidents, op25, radar, relay, report, server, snowice,
                     settings, talkgroups)
 from sitrep.events import Store
 
@@ -122,7 +122,9 @@ def main(argv=None):
     httpd = server.SitrepServer((host, port), store, sources, cfg, clock=clock,
                                 demo=bool(args.demo), reporter=reporter, relay=flash,
                                 incidents=book, editor=editor, restart=editor is not None,
-                                radar=None if args.demo else radar.Radar())
+                                radar=None if args.demo else radar.Radar(),
+                                # The demo's from a saved day, the rest from NSIDC.
+                                snow=snowice.SnowIce(getter=getter if args.demo else None, clock=clock))
     log.info("display at http://%s:%d/", "localhost" if host == "0.0.0.0" else host, port)
     try:
         httpd.serve_forever()
