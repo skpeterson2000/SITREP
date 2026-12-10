@@ -560,6 +560,9 @@ function setupStation(on) {
       stationSet(r.value === "on");
     });
   }
+  // Asked again the moment it plays, so the line does not say "starting"
+  // for the five seconds until the next ask.
+  station.el.addEventListener("playing", () => { if (station.on) stationPoll(); });
   station.el.addEventListener("error", () => {
     if (!station.on) return;
     clearTimeout(station.retry);

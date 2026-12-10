@@ -265,6 +265,7 @@ new Promise(async resolve => {
   document.querySelector('input[name="mapctl-station"][value="on"]').click();
   for (let i = 0; i < 40 && !(station.el.currentTime > 0.5); i++) await nap();
   out.playing = [station.on, station.el.currentTime > 0.5, Math.round(station.el.volume * 100) / 100];
+  for (let i = 0; i < 8 && !/under P25/.test(document.getElementById("station-say").textContent); i++) await nap();
   out.say = document.getElementById("station-say").textContent;
   audio.on = true;
   np.shown = { tag: "Law Main 1" };
