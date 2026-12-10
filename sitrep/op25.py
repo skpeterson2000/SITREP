@@ -107,6 +107,24 @@ def receiver(messages):
                     out["nac"] = "%X" % v["nac"]
                 if v.get("rxchan"):
                     out["cc_mhz"] = round(float(v["rxchan"]) / 1e6, 5)
+                # The frequencies OP25 has seen the site use: voice grants,
+                # the control channel and its alternates ("secondary").
+                seen = {}
+                fd = v.get("frequency_data")
+                for f, d in (fd.items() if isinstance(fd, dict) else []):
+                    try:
+                        seen[round(float(f) / 1e6, 5)] = str((d or {}).get("type") or "voice")
+                    except (TypeError, ValueError):
+                        pass
+                for f in v.get("secondary") or []:
+                    try:
+                        seen.setdefault(round(float(f) / 1e6, 5), "alternate")
+                    except (TypeError, ValueError):
+                        pass
+                if seen:
+                    out["seen"] = seen
+                if isinstance(v.get("rfid"), int) and isinstance(v.get("stid"), int):
+                    out["site_ids"] = (v["rfid"], v["stid"])
                 break
         elif m.get("json_type") == "channel_update":
             rx = []
@@ -148,6 +166,44 @@ def meter_channels(receivers, cc_mhz):
     return out
 
 
+def meter_frequencies(receivers, cc_mhz, site=None, seen=None):
+    """A needle for each of the site's frequencies, rather than each of
+    OP25's receivers: Scott, 2026-12-10, a dial "for each monitored channel
+    or frequency". The frequencies are the site's own when the site export
+    names them (sites.py), or else those OP25 has seen the site use, and
+    any a receiver is on. The control channel first, then the voice
+    channels from the bottom of the band, then the alternate control
+    channels. Each reads the MER of whichever receiver is decoding it: the
+    control channel always, a voice channel while it carries a call, and
+    otherwise None (idle). A receiver on the active control channel decodes
+    it; one on a voice channel without a call is not counted."""
+    freqs = {}
+    for f, control in (site or {}).get("freqs") or []:
+        freqs[round(f, 4)] = "alternate" if control else "voice"
+    if not freqs:
+        for f, kind in (seen or {}).items():
+            freqs[round(f, 4)] = "alternate" if kind in ("control", "alternate") else "voice"
+        for r in receivers:
+            if r.get("mhz"):
+                freqs.setdefault(round(r["mhz"], 4), "voice")
+    cc = round(cc_mhz, 4) if cc_mhz else None
+    if cc:
+        freqs[cc] = "control"
+    out = []
+    for f, role in freqs.items():
+        on = [r for r in receivers if r.get("mhz") and round(r["mhz"], 4) == f]
+        if role == "control":
+            dec = [r for r in on if is_control(r, cc_mhz)] or on
+        else:
+            dec = [r for r in on if r.get("mer_db") is not None and not is_control(r, cc_mhz)]
+        r = dec[0] if dec else None
+        out.append({"mhz": f, "role": role, "mer_db": r.get("mer_db") if r else None,
+                    "channel": r["name"] if r else None, "device": (r.get("device") or None) if r else None})
+    rank = {"control": 0, "voice": 1, "alternate": 2}
+    out.sort(key=lambda c: (rank[c["role"]], c["mhz"]))
+    return out
+
+
 class Monitor:
     """Polls OP25 every few seconds, joins what it sees into calls, and
     hands the store a summary: one event per busy talkgroup, and one per
@@ -157,8 +213,9 @@ class Monitor:
     label = "P25"
 
     def __init__(self, url, store, talkgroups=None, interval=3.0, window_min=30,
-                 clock=None, getter=None, directory=None):
+                 clock=None, getter=None, directory=None, sites=None):
         self.url = url.rstrip("/") + "/"
+        self.sites = sites          # sites.Sites: the site OP25 is on, by name
         self.store = store
         self.directory = directory or Directory(manual=talkgroups)
         self._next_refresh = 0.0
@@ -247,7 +304,7 @@ class Monitor:
         """Keep OP25's receiver picture and time its control channel."""
         with self._lock:
             rx = self.rx
-            for k in ("system", "site", "nac", "cc_mhz", "receivers"):
+            for k in ("system", "site", "nac", "cc_mhz", "receivers", "seen", "site_ids"):
                 if k in info:
                     rx[k] = info[k]
             n = info.get("tsbks")
@@ -313,7 +370,14 @@ class Monitor:
         recs = rx.get("receivers") or []
         if not any("mer_db" in r for r in recs):
             return {"ok": False, "reason": "this OP25 does not report MER (KC9SP's multi_rx.py does)"}
-        return {"ok": True, "channels": meter_channels(recs, rx.get("cc_mhz"))}
+        with self._lock:
+            seen, ids = dict(self.rx.get("seen") or {}), self.rx.get("site_ids")
+        known = self.sites.get(*ids) if self.sites and ids else None
+        site = {"id": rx.get("site", ""), "system": rx.get("system", ""),
+                "name": (known or {}).get("name") or None, "county": (known or {}).get("county") or None}
+        return {"ok": True, "site": site,
+                "frequencies": meter_frequencies(recs, rx.get("cc_mhz"), known, seen),
+                "channels": meter_channels(recs, rx.get("cc_mhz"))}
 
     def all_encrypted(self):
         h = self.heard()

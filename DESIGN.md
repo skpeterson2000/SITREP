@@ -1338,6 +1338,43 @@ reads neither and the meter says this OP25 does not report MER.
   and the meter reads its last answer. An OP25 that has stopped answering
   is not read from an old one.
 
+### A needle for each of the site's frequencies, named for the site
+
+2026-12-10. The site the Pi hears has five voice frequencies, a control
+channel and an alternate, and OP25's channels follow the calls around
+them, so a needle per channel said which receiver was busy rather than
+which frequency. Scott asked for dials "for each monitored channel or
+frequency", in place of the per-channel ones, and for the ARMER dials to
+say "ARMER" or "Jenkins", the tower site, following a mobile rig from
+tower to tower: "we may need to collate the data with TowerWitch, which
+lists tower locations with noun names".
+
+- A P25 control channel gives only the site's numbers: OP25's update says
+  RFSS 5, site 18. TowerWitch keeps the operator's RadioReference site
+  export, `trs_sites_<system>.csv`: every site of the system by those
+  numbers, with its name, county, place, range and every frequency, the
+  control channels marked "c". `sitrep/sites.py` reads it where it lies
+  (`[talkgroup_sources] towerwitch_sites`, `~/TowerWitch/trs_sites_*.csv`
+  unless set) and again when it changes; it is never copied or shipped.
+  So the meters are named for whichever site OP25 is on: Jenkins today,
+  the next tower's name when a mobile unit's OP25 reaches it. A site not
+  in the export, or no export, is named by the system and its numbers
+  ("MN ARMER 5.18").
+- The needles are the site's frequencies, from the export, or without it
+  the frequencies OP25 has seen the site use (its `frequency_data` and
+  `secondary`) and any a channel is on. The control channel first, then
+  the voice channels up the band, then the alternates, which say
+  "standby". Each reads the MER of whichever OP25 channel is decoding it
+  at the moment: the control channel always, a voice channel while it
+  carries a call, else "idle". A frequency no dongle reaches stays idle,
+  which is how the export showed the Pi a fifth voice frequency, 851.375,
+  that OP25 had not seen granted all day and no dongle covers.
+- "MER" on the dial read as "ARMER" cut short. The face says "QUALITY dB"
+  and the reading "Quality 23.7 dB"; the tooltip says it is the MER and
+  that above about 20 dB is clean.
+- In the column on a wide screen the dials are up to 176 px wide, and
+  eight - the station, and Jenkins's seven - fit a 1080-line screen.
+
 ## A station to listen to, under the scanner
 
 2026-12-09. With 102.7 FM playing on the Pi's speakers straight from RAVEN,

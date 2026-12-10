@@ -125,8 +125,8 @@ stream_url = ""
 # own length; the stream above is then for ?p25=stream. SITREP asks it on
 # a display's behalf, so 127.0.0.1 is right when both run on the OP25 Pi.
 switchboard = ""          # e.g. "http://127.0.0.1:7290"
-# A receiver meter for each of OP25's channels: the MER of the symbols it
-# decodes, beside RAVEN's meter. It needs OP25's multi_rx.py to report it,
+# A receiver meter for each of the site's frequencies: the decode quality
+# (MER) of whichever OP25 channel is on it, beside RAVEN's meter. It needs OP25's multi_rx.py to report it,
 # which boatbod's does not: docs/op25-mer.patch adds it. It asks OP25
 # nothing more than the poll above does.
 meter = false
@@ -140,6 +140,11 @@ meter = false
 [talkgroup_sources]
 op25_apps = "~/op25/op25/gr-op25_repeater/apps"
 towerwitch = "~/TowerWitch/data/talkgroups.json"
+# The radio sites by name, for the P25 meters: TowerWitch's RadioReference
+# site export. OP25 gives only the site's numbers (RFSS 5, site 18); this
+# names it (Jenkins) and lists every frequency there, so the meters follow
+# whichever site OP25 is on. A pattern takes the first file it matches.
+towerwitch_sites = "~/TowerWitch/trs_sites_*.csv"
 system = ""               # one TowerWitch system id, e.g. "3508"; "" is all
 
 # Your own word on a talkgroup, over OP25 and TowerWitch: a label, and

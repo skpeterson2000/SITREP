@@ -3098,7 +3098,10 @@ const RX_PEAK_MS = 60000;               // the peak mark holds the last minute's
 // channel's messages at 17.8 and none above about 21 (the Pi, 2026-12-09).
 const SPEC_SNR = { min: 0, max: 40, minor: 5, label: 20, unit: "S/N dB",
                    bands: [[0, 3, "rx-band-noise"], [3, 10, "rx-band-fair"], [10, 40, "rx-band-good"]] };
-const SPEC_MER = { min: 10, max: 35, minor: 5, label: 10, unit: "MER dB",
+// MER, the modulation error ratio: how cleanly OP25 decodes the site's
+// symbols. Called "quality" on the face, since "MER" beside "ARMER" reads
+// as the system's name cut short (Scott, 2026-12-10).
+const SPEC_MER = { min: 10, max: 35, minor: 5, label: 10, unit: "QUALITY dB",
                    bands: [[10, 15, "rx-band-noise"], [15, 21, "rx-band-fair"], [21, 35, "rx-band-good"]] };
 
 function rxAngle(spec, v) {
@@ -3236,11 +3239,33 @@ function rxDraw(r) {
   });
   const p = r.op25;
   if (p && !p.ok) shown.push(rxShow("op25", SPEC_MER, null, "P25", p.reason));
-  for (const c of (p && p.ok ? p.channels : [])) {
+  // A needle for each of the site's frequencies, named for the site: the
+  // tower's name from TowerWitch's site export, or the system and the
+  // site's numbers.
+  const site = p && p.ok && p.site ? (p.site.name || [p.site.system, p.site.id].filter(Boolean).join(" ")) : "";
+  const about = p && p.ok && p.site ? (p.site.system || "P25") + " site " + p.site.id +
+    (p.site.name ? ", " + p.site.name + (p.site.county ? " (" + p.site.county + " County)" : "") : "") : "";
+  for (const f of (p && p.ok && p.frequencies ? p.frequencies : [])) {
+    const role = f.role === "control" ? "CC " : f.role === "alternate" ? "alt CC " : "";
+    const idle = f.role === "alternate" ? "standby" : "idle";
+    shown.push(rxShow("op25:" + f.mhz.toFixed(4), SPEC_MER, f.mer_db,
+                      (site ? site + " · " : "") + role + f.mhz.toFixed(4),
+                      f.mer_db === null ? idle : "Quality " + f.mer_db.toFixed(1) + " dB",
+                      about + ": " + f.mhz.toFixed(4) + " MHz, " +
+                      (f.role === "control" ? "the control channel" : f.role === "alternate" ?
+                        "an alternate control channel" : "a voice channel") + ". " +
+                      (f.mer_db === null ?
+                        (f.role === "alternate" ? "Not in use while the site keeps its control channel."
+                          : "No call on it now.") :
+                        "Decode quality: the MER (modulation error ratio) of the symbols OP25 decodes there, " +
+                        "by channel " + f.channel + (f.device ? " on dongle " + f.device : "") +
+                        "; above about 20 dB is clean.")));
+  }
+  for (const c of (p && p.ok && !p.frequencies ? p.channels : [])) {
     const where = (c.control ? "CC " : c.channel + " ") + (c.mhz ? c.mhz.toFixed(4) : "");
     shown.push(rxShow("op25:" + c.device + ":" + c.channel, SPEC_MER, c.mer_db,
                       (c.device ? c.device + " · " : "") + where,
-                      c.mer_db === null ? "idle" : "MER " + c.mer_db.toFixed(1) + " dB",
+                      c.mer_db === null ? "idle" : "Quality " + c.mer_db.toFixed(1) + " dB",
                       "OP25 channel " + c.channel + (c.device ? " on dongle " + c.device : "") +
                       ": the MER of the symbols it decodes, " +
                       (c.control ? "on the control channel" : c.mer_db === null ? "idle between calls" : "on a call")));

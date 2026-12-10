@@ -135,6 +135,15 @@ P25_TALKGROUPS = [
 ]
 
 
+# The made-up site, as TowerWitch's RadioReference site export would name
+# it (sitrep/sites.py): its control channel and an alternate, the three
+# voice channels the made-up dongles follow, and one they never reach.
+P25_SITES = {(1, 7): {"rfss": 1, "site": 7, "name": "Demo Tower", "county": "Demo", "lat": 41.6,
+                      "lon": -93.3, "range_mi": 20.0,
+                      "freqs": [(851.0125, True), (851.2625, False), (851.5125, False), (852.0375, False),
+                                (852.2875, False), (852.5125, True)]}}
+
+
 def p25_update(now, started=SAVED_AT):
     s = int(now - started)
     # Two made-up dongles, as KC9SP's OP25 names them: sdr1 with the control

@@ -59,9 +59,10 @@ DEFAULTS = {
                  # turn between calls, instead of the stream above. Asked by
                  # this unit for a display, so 127.0.0.1 is right on the Pi.
                  "switchboard": "",
-                 # A receiver meter for each of OP25's channels: the MER of
-                 # the symbols it decodes. Needs KC9SP's multi_rx.py, which
-                 # reports it; asks OP25 nothing more than the poll does.
+                 # A receiver meter for each of the site's frequencies: the
+                 # MER of the symbols OP25 decodes there. Needs KC9SP's
+                 # multi_rx.py, which reports it; asks OP25 nothing more
+                 # than the poll does.
                  "meter": False},
         # GHOST, on this network, for GhostNet traffic heard over JS8Call.
         # Off until set: it needs GHOST and JS8Call running.
@@ -106,6 +107,9 @@ DEFAULTS = {
     "talkgroup_sources": {
         "op25_apps": "~/op25/op25/gr-op25_repeater/apps",
         "towerwitch": "~/TowerWitch/data/talkgroups.json",
+        # The radio sites by name, for the P25 meters: TowerWitch's
+        # RadioReference site export (sitrep/sites.py). "" leaves them unnamed.
+        "towerwitch_sites": "~/TowerWitch/trs_sites_*.csv",
         "system": "",               # a TowerWitch system id, e.g. "3508"; "" is all
     },
     # [[talkgroups]] tables: the operator's word, over OP25 and TowerWitch.

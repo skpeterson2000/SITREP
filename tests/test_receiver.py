@@ -58,6 +58,7 @@ import json
 import logging
 import subprocess
 import sys
+import os
 import tempfile
 import threading
 import time
@@ -67,7 +68,7 @@ from pathlib import Path
 from _check import check, finish
 
 import _browser
-from sitrep import config, demo, op25, receiver, server, settings
+from sitrep import config, demo, op25, receiver, server, settings, sites
 from sitrep.events import Store
 from sitrep.fetch import FetchError
 
@@ -261,11 +262,84 @@ answer = {"now": PI}
 mon = op25.Monitor("http://op25.test:8080", Store(station=(46.6, -94.3)), interval=3, clock=clock,
                    getter=lambda url: answer["now"])
 check("an OP25 not yet heard from says so", mon.meter(), {"ok": False, "reason": "OP25 has not answered yet"})
+
+# -- the sites by name, from TowerWitch's RadioReference site export --
+EXPORT = (
+    "RFSS,Site Dec,Site Hex,Site NAC,Description,County Name,Lat,Lon,Range,Frequencies,,,,,,,,\n"
+    "1,1,1,400,Minneapolis City Center Simulcast,Hennepin,44.97,-93.26,40,856.2375,858.237500c,,,,,,,\n"
+    "5,18,12,406,Jenkins,Crow Wing,46.614964,-94.305376,20,851.375,852.975000c,856.2625,857.2625,"
+    "858.262500c,851.7,853.6875,,\n"
+    "x,y,,,a row that is not a site,,,,,,,,,,,,,\n")
+table = sites.parse(EXPORT)
+check("the export: each site by its RFSS and site numbers, a row that is not one passed over",
+      sorted(table), [(1, 1), (5, 18)])
+j = table[(5, 18)]
+check("  its name, county, place and range", (j["name"], j["county"], j["lat"], j["range_mi"]),
+      ("Jenkins", "Crow Wing", 46.614964, 20.0))
+check("  and every frequency, the control channels marked", j["freqs"],
+      [(851.375, False), (852.975, True), (856.2625, False), (857.2625, False), (858.2625, True),
+       (851.7, False), (853.6875, False)])
+with tempfile.TemporaryDirectory() as d:
+    f = Path(d) / "trs_sites_3508.csv"
+    f.write_text(EXPORT)
+    named = sites.Sites(str(Path(d) / "trs_sites_*.csv"))
+    check("  found by its pattern, as TowerWitch names it", (named.get(5, 18) or {}).get("name"), "Jenkins")
+    check("  a site not in it: None", named.get(5, 99), None)
+    f.write_text(EXPORT.replace("Jenkins", "Jenkins Tower"))
+    os.utime(f, (NOW + 5, NOW + 5))
+    check("  read again when it changes", (named.get(5, 18) or {}).get("name"), "Jenkins Tower")
+    check("  no file there: None, never a raise", sites.Sites(str(Path(d) / "none.csv")).get(5, 18), None)
+    check("  none named: None", sites.Sites("").get(5, 18), None)
+
+WIDE_PI = [{"name": "A1", "mhz": 858.2625, "on": "control channel", "mer_db": 27.0, "device": "sdr1"},
+           {"name": "A2", "mhz": 856.2625, "on": "LAW MAIN 1", "mer_db": 24.0, "device": "sdr1"},
+           {"name": "A3", "mhz": 857.2625, "on": "", "mer_db": None, "device": "sdr1"},
+           {"name": "B1", "mhz": 853.6875, "on": "", "mer_db": None, "device": "sdr0"},
+           {"name": "C1", "mhz": 851.7, "on": "CW HWY", "mer_db": 19.5, "device": "sdr0"}]
+fq = op25.meter_frequencies(WIDE_PI, 858.2625, j)
+check("a needle for each of the site's frequencies: control first, voice up the band, the alternate last",
+      [(c["mhz"], c["role"]) for c in fq],
+      [(858.2625, "control"), (851.375, "voice"), (851.7, "voice"), (853.6875, "voice"), (856.2625, "voice"),
+       (857.2625, "voice"), (852.975, "alternate")])
+check("  each reads the channel decoding it, and a frequency nobody is on is idle",
+      [(c["mhz"], c["mer_db"], c["channel"]) for c in fq],
+      [(858.2625, 27.0, "A1"), (851.375, None, None), (851.7, 19.5, "C1"), (853.6875, None, None),
+       (856.2625, 24.0, "A2"), (857.2625, None, None), (852.975, None, None)])
+moved = op25.meter_frequencies(WIDE_PI[1:] + [dict(WIDE_PI[0], mhz=852.975)], 852.975, j)
+check("  the control channel moved to its alternate: that one is the control channel now",
+      [(c["mhz"], c["role"], c["mer_db"]) for c in moved if c["role"] != "voice"],
+      [(852.975, "control", 27.0), (858.2625, "alternate", None)])
+seen = {853.6875: "voice", 856.2625: "voice", 857.2625: "voice", 858.2625: "control", 852.975: "alternate"}
+check("  no export: the frequencies OP25 has seen the site use, and any a receiver is on",
+      [(c["mhz"], c["role"]) for c in op25.meter_frequencies(WIDE_PI, 858.2625, None, seen)],
+      [(858.2625, "control"), (851.7, "voice"), (853.6875, "voice"), (856.2625, "voice"), (857.2625, "voice"),
+       (852.975, "alternate")])
+trunk = {"json_type": "trunk_update", "0": {
+    "top_line": "P25 WQPR647  System BEE07.40F  Site 5.18  NAC 406  CC 858.262500  tsbks 231458",
+    "system": "MN ARMER", "rfid": 5, "stid": 18, "rxchan": 858262500, "secondary": [852975000],
+    "frequency_data": {"853687500": {"type": "voice"}, "858262500": {"type": "control"}}}}
+got = op25.receiver([trunk])
+check("OP25's answer: the site's numbers, and the frequencies it has seen, its alternate among them",
+      (got.get("site_ids"), got.get("seen")),
+      ((5, 18), {853.6875: "voice", 858.2625: "control", 852.975: "alternate"}))
+
 mon.poll()
 m = mon.meter()
 check("the monitor's meter: each channel, from the answer it already polls for",
       (m["ok"], [(c["channel"], c["mer_db"]) for c in m["channels"]]),
       (True, [("B1", None), ("A1", 27.4), ("A2", None), ("A3", 19.0)]))
+check("  and each frequency, the site unnamed with no export",
+      ([(c["mhz"], c["mer_db"]) for c in m["frequencies"]], m["site"]["name"]),
+      ([(858.2625, 27.4), (853.6875, None), (856.2625, None), (857.2625, 19.0)], None))
+answer["now"] = [dict(trunk), PI[1]]
+named_mon = op25.Monitor("http://op25.test:8080", Store(station=(46.6, -94.3)), interval=3, clock=clock,
+                         getter=lambda url: answer["now"], sites=sites.Sites(table=table))
+named_mon.poll()
+nm = named_mon.meter()
+check("  with the export, named for the site OP25 is on, and every frequency there",
+      (nm["site"], len(nm["frequencies"])),
+      ({"id": "5.18", "system": "MN ARMER", "name": "Jenkins", "county": "Crow Wing"}, 7))
+answer["now"] = PI
 answer["now"] = [PI[0], {"json_type": "channel_update", "channels": ["0"], "0": chan("A1", 858.2625)}]
 mon.poll()
 check("  boatbod's OP25 gives the reason: it does not report MER", mon.meter()["reason"],
@@ -322,7 +396,7 @@ new Promise(async resolve => {
   const nap = ms => new Promise(r => setTimeout(r, ms || 250));
   const box = document.getElementById("rxmeter");
   const card = key => box.querySelector('.meter[data-key="' + key + '"]');
-  const CC = "op25:sdr1:control";
+  const CC = "op25:851.0125";
   for (let i = 0; i < 60 && !(settings && (box.hidden || (card("raven") && card("raven:1") && card(CC)))); i++) await nap();
   const out = {shown: !box.hidden, settings: [!!document.getElementById("s-raven-meter"), !!document.getElementById("s-op25-meter")]};
   if (box.hidden) { resolve(JSON.stringify(out)); return; }
@@ -336,6 +410,8 @@ new Promise(async resolve => {
   out.raven = [text("raven", ".m-name"), text("raven", ".m-value")];
   out.noaa = [text("raven:1", ".m-name"), text("raven:1", ".m-value"), card("raven:1").title.startsWith("RAVEN's NOAA weather watch")];
   out.cc = [text(CC, ".m-name"), text(CC, ".m-value")];
+  out.spare = [text("op25:852.2875", ".m-name"), text("op25:852.2875", ".m-value"),
+               text("op25:852.5125", ".m-name"), text("op25:852.5125", ".m-value")];
   out.home = box.parentElement.id;
   out.railShown = !document.getElementById("rail").hidden;
   out.js8 = box.querySelector(".rx-js8").textContent;
@@ -375,7 +451,7 @@ new Promise(async resolve => {
   try {
     const nap = ms => new Promise(r => setTimeout(r, ms || 250));
     const box = document.getElementById("rxmeter");
-    for (let i = 0; i < 60 && !(settings && (box.hidden || box.querySelectorAll(".meter").length >= 6)); i++) await nap();
+    for (let i = 0; i < 60 && !(settings && (box.hidden || box.querySelectorAll(".meter").length >= 8)); i++) await nap();
     await nap(500);
     const rail = document.getElementById("rail");
     const out = {home: box.parentElement.id, railShown: !rail.hidden};
@@ -391,6 +467,7 @@ new Promise(async resolve => {
                  Math.round(r(mapEl).right), Math.round(r(panel).left)];
     out.leaflet = [map.getSize().x, Math.round(r(mapEl).width)];
     out.listTop = Math.round(r(document.getElementById("list")).top);
+    out.fits = rail.scrollHeight <= rail.clientHeight;
     out.inPanel = !!panel.querySelector("#rxmeter");
     resolve(JSON.stringify(out));
   } catch (e) { resolve(JSON.stringify({error: String(e)})); }
@@ -423,9 +500,11 @@ if _browser.available():
                   (got.get("shown"), got.get("settings")), (True, [True, True]))
             check("  at 1280 px wide, in the panel, and no column", (got.get("home"), got.get("railShown")),
                   ("panel", False))
-            check("  two rows of three: the HF RAVEN, the NOAA watch and sdr0's channel; then sdr1's, its control channel first",
+            check("  three to a row: the HF RAVEN, the NOAA watch, then each of the site's frequencies, "
+                  "the control channel first and the alternate last",
                   (got.get("row"), got.get("rows")),
-                  (["raven", "raven:1", "op25:sdr0:B1", "op25:sdr1:control", "op25:sdr1:A2", "op25:sdr1:A3"], [3, 3]))
+                  (["raven", "raven:1", "op25:851.0125", "op25:851.2625", "op25:851.5125", "op25:852.0375",
+                    "op25:852.2875", "op25:852.5125"], [3, 3, 2]))
             check("  each small: at most 170 px wide", all(0 < w <= 170 for w in got.get("widths") or [0]), True)
             check("  RAVEN's: 7.107 MHz USB, and its S/N",
                   ((got.get("raven") or ["", ""])[0], (got.get("raven") or ["", ""])[1].startswith("S/N ")),
@@ -433,18 +512,21 @@ if _browser.available():
             check("  the NOAA watch's: named so, its S/N, and its tooltip says whose",
                   ((got.get("noaa") or ["", "", False])[0], (got.get("noaa") or ["", "", False])[1].startswith("S/N "),
                    (got.get("noaa") or ["", "", False])[2]), ("NOAA 162.475 MHz", True, True))
-            check("  sdr1's control channel, and its MER",
-                  ((got.get("cc") or ["", ""])[0], (got.get("cc") or ["", ""])[1].startswith("MER ")),
-                  ("sdr1 \u00b7 CC 851.0125", True))
+            check("  the control channel, named for the site, and its decode quality",
+                  ((got.get("cc") or ["", ""])[0], (got.get("cc") or ["", ""])[1].startswith("Quality ")),
+                  ("Demo Tower \u00b7 CC 851.0125", True))
+            check("  a frequency no channel reaches is idle; the alternate control channel stands by",
+                  got.get("spare"), ["Demo Tower \u00b7 852.2875", "idle", "Demo Tower \u00b7 alt CC 852.5125",
+                                     "standby"])
             check("  and what JS8Call has decoded, through GHOST", (got.get("js8") or "").startswith("JS8Call: "), True)
             check("  S/N 0 to 40 dB and MER 10 to 35, a tick every 5", (got.get("numbers"), got.get("ticks")),
                   (["0", "20", "40", "|", "10", "20", "30"], [9, 6]))
             check("each needle upright at the middle of its own scale: S/N 20, MER 22.5", got.get("upright"),
-                  [0, 0, "S/N +20.0 dB", "sdr1 \u00b7 CC 858.2625", "MER 22.5 dB"])
+                  [0, 0, "S/N +20.0 dB", "sdr1 \u00b7 CC 858.2625", "Quality 22.5 dB"])
             check("  an idle channel says so, its needle down", got.get("idle"), [True, "idle", True])
             check("  S/N 10 dB is a quarter of the way over: 22.5 degrees left", got.get("quarter"), -22.5)
             check("  below its scale the needle rests on its peg, and the figure says how far below",
-                  got.get("below"), [-48.6, "MER 4.0 dB"])
+                  got.get("below"), [-48.6, "Quality 4.0 dB"])
             check("  a channel, or a RAVEN, no longer reported loses its meter", got.get("gone"), True)
             check("a reason in place of each reading, the needles down",
                   got.get("down"), [True, "RAVEN is not listening to anything", True, "OP25 has not answered yet", 2])
@@ -452,11 +534,13 @@ if _browser.available():
             check("at 1920 px wide the meters leave the panel for a column at the map's left edge",
                   (wide.get("error"), wide.get("home"), wide.get("railShown"), wide.get("inPanel"), order[0]),
                   (None, "rail", True, False, 0))
-            check("  one above another: six meters, one column, six rows",
-                  (wide.get("count"), wide.get("lefts"), wide.get("tops")), (6, 1, 6))
-            check("  each at most 160 px wide", all(0 < w <= 160 for w in wide.get("widths") or [0]), True)
+            check("  one above another: eight meters, one column, eight rows",
+                  (wide.get("count"), wide.get("lefts"), wide.get("tops")), (8, 1, 8))
+            check("  each larger than in the panel, at most 176 px wide",
+                  all(160 < w <= 176 for w in wide.get("widths") or [0]), True)
+            check("  and all eight fit a 1080-line screen without scrolling", wide.get("fits"), True)
             check("  the map between the column and the panel, edge to edge",
-                  (order[1] == order[2], order[3] == order[4], order[2] - order[1] == 0 and order[1] <= 181), (True, True, True))
+                  (order[1] == order[2], order[3] == order[4], order[2] - order[1] == 0 and order[1] <= 201), (True, True, True))
             check("  and the panel's list starts higher than under the meters", 0 < (wide.get("listTop") or 9999) < 200, True)
             lf = wide.get("leaflet") or [0, 1]
             check("  and the map knows its new width", lf[0] == lf[1], True)

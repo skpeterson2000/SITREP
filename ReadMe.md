@@ -121,9 +121,12 @@ anywhere.
   watch's when it runs on a RAVEN of its own. With GhostNet on, under
   them is what JS8Call has decoded in the last hour, with JS8Call's own
   SNR: a JS8 signal decodes well below the noise, so the needle can rest
-  at 0 while stations are heard. OP25's, one for each channel, show the
-  MER of the symbols it decodes: steady on the control channel, a voice
-  channel's during a call, and idle between. That needs a small change
+  at 0 while stations are heard. OP25's, one for each of the site's
+  frequencies, show the decode quality (MER) there: steady on the control
+  channel, a voice channel's during a call, idle between, and "standby"
+  on an alternate control channel. They are named for the tower site
+  OP25 is on (Jenkins), from TowerWitch's RadioReference site export
+  when it is on the unit, and follow a mobile unit from site to site. That needs a small change
   to OP25's multi_rx.py, in `docs/op25-mer.patch`, and the NOAA needle
   needs a RAVEN from 2026-12-10 or later.
 

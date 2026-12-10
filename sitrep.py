@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 from sitrep import (catalog, config, demo, incidents, listen, op25, radar, receiver, relay, report, server,
-                    settings, snowice, talkgroups, voice)
+                    settings, sites, snowice, talkgroups, voice)
 from sitrep.events import Store
 
 HERE = Path(__file__).resolve().parent
@@ -116,8 +116,10 @@ def main(argv=None):
             tgdir = talkgroups.Directory(op25_apps=ts["op25_apps"], towerwitch=ts["towerwitch"],
                                         system=ts["system"], manual=cfg["talkgroups"],
                                         station=station)
+        named = (sites.Sites(table=demo.P25_SITES) if args.demo == "radio"
+                 else sites.Sites(ts["towerwitch_sites"]))
         mon = op25.Monitor(p["url"], store, interval=p["interval"], window_min=p["window_minutes"],
-                           clock=clock, directory=tgdir)
+                           clock=clock, directory=tgdir, sites=named)
         if args.demo == "radio":
             mon.getter = lambda url: demo.p25_update(clock())
             mon.url = "demo P25 (made up)"
