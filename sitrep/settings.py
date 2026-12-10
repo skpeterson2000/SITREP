@@ -107,6 +107,13 @@ def _mhz(v, field):
         raise Invalid("%s: %s" % (field, e))
 
 
+def _squelch(v, field):
+    try:
+        return listen.squelch_value(v)
+    except listen.Invalid as e:
+        raise Invalid("%s: %s" % (field, e))
+
+
 def _url_or_empty(v, field):
     if isinstance(v, str) and not v.strip():
         return ""
@@ -133,6 +140,7 @@ FIELDS = {
     # Written by the RAVEN window's Tune, which retunes the station live.
     "listen.freq_mhz": _mhz,
     "listen.mode": _choice(*listen.MODES),
+    "listen.squelch": _squelch,
 }
 FIELDS.update({"sources.%s.enabled" % k: _boolean for k in PUBLIC})
 # Not a key in the file: a grid square or "lat, lon", written as

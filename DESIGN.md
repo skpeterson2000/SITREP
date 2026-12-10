@@ -1298,3 +1298,30 @@ feeds it refers to, and put the RAVEN window up there, above the meters."
   old file beside it as .bak, so it stays after a restart. No restart is
   needed for it. When the file cannot take it, the station is tuned
   anyway, and the window says it will not stay.
+
+### The squelch
+
+2026-12-10. Scott tuned the station to the air band's guard channel,
+121.5 MHz AM, and found "much noise and no signals (thankfully)": "We're
+going to need a squelch for AM monitoring."
+
+- RAVEN had two squelches, and neither works on AM. Auto opens when an FM
+  carrier quiets the hiss above the voice band, and AM has no such hiss,
+  so on AM it stays open. A threshold in dBFS of channel power moves with
+  the gains, and SITREP asks RAVEN for its AGC, which walks the noise up
+  through any fixed threshold.
+- So RAVEN has a third, `snr:N`: open when the channel stands N dB above
+  the noise floor around it, the median of the spectrum RAVEN works out
+  from the same samples. The gains move signal and floor together, so the
+  AGC cannot open it. It is the reading the station's meter needle shows,
+  so the needle is how to choose N. In RAVEN's test, synthesized white
+  noise reads about 0 dB and a carrier put 20 dB over it reads 19. It has
+  not yet been measured on the air.
+- It holds open 0.2 s after the channel drops. An AM transmitter's
+  carrier stays up through the pauses between words, so the hang is only
+  for a fading carrier, and each tail is that much noise at full level.
+- `[listen] squelch` is "off", "auto", or a number of dB over the noise.
+  The RAVEN window sets it on the displays that may tune, beside the
+  memory channels: Off, Auto (FM), and 3, 6, 10, 15 and 20 dB S/N. It
+  applies at once to what is tuned, a tune that does not say keeps it,
+  and it is written to `[listen]` with the frequency.

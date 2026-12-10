@@ -456,8 +456,8 @@ class Handler(BaseHTTPRequestHandler):
         return self._json({"changed": changed, "restarting": restarting})
 
     def _tune(self):
-        """The RAVEN window's Tune: the station to another frequency or
-        mode, at once, and written to [listen] so it stays after a restart.
+        """The RAVEN window's Tune: the station to another frequency, mode
+        or squelch, at once, and written to [listen] so it stays after a restart.
         The displays that may change settings may tune it."""
         st = self.server.station
         if st is None:
@@ -470,12 +470,14 @@ class Handler(BaseHTTPRequestHandler):
             return None
         try:
             freq, mode = listen.tuning(body.get("freq_mhz"), body.get("mode"))
+            squelch = listen.squelch_value(body["squelch"]) if "squelch" in body else st.squelch
         except listen.Invalid as e:
             return self._json({"error": str(e)}, 400)
-        st.tune(freq, mode)
+        st.tune(freq, mode, squelch)
         saved, why = True, ""
         try:
-            self.server.editor.save({"set": {"listen.freq_mhz": freq, "listen.mode": mode}},
+            self.server.editor.save({"set": {"listen.freq_mhz": freq, "listen.mode": mode,
+                                             "listen.squelch": squelch}},
                                     self.client_address[0])
         except settings.Invalid as e:
             saved, why = False, str(e)

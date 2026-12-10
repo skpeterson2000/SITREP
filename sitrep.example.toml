@@ -170,6 +170,10 @@ freq_mhz = 0.0
 mode = "wfm"
 volume = 0.5
 buffer_s = 120
+# "off", "auto" (opens when an FM carrier quiets the hiss), or a number of
+# dB the channel must stand above the noise (the station's meter reads it):
+# the one for AM, where auto stays open.
+squelch = "off"
 
 [incidents]
 # The displays that may enter incidents by hand. Entering sends nothing.

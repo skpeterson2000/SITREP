@@ -9,6 +9,9 @@ Proves:
 
 - listen.tuning() takes a frequency in MHz and one of RAVEN's modes, and
   refuses anything else with a sentence.
+- The squelch (Scott, 2026-12-10, on the air band guard channel: "much
+  noise and no signals") is off, auto, or dB over the noise, which RAVEN
+  is asked for as its S/N squelch, snr:N; anything else is refused.
 - Station.tune() ends the connection open now and the next asks RAVEN for
   the new frequency and mode; RAVEN still holding the radio for a moment
   after is asked again soon, without a line in the log; until it plays,
@@ -27,7 +30,8 @@ Proves:
   by its RDS name, with the RadioText and the frequency; On plays it;
   the volume slider sets this display's level and the ducking works on top
   of it; the level is remembered; a step up tunes the unit once the taps
-  stop, and the map panel's row follows; a memory channel tunes to it.
+  stop, and the map panel's row follows; a memory channel tunes to it;
+  the squelch asks RAVEN for it at once, and is kept.
 
 It fails, rather than skips, when no Chromium or Chrome is on the machine.
 """
@@ -123,6 +127,19 @@ check("  refused with a sentence: no number, a bool, out of range, an unknown mo
       ["give the frequency in MHz", "give the frequency in MHz", "the frequency must be from 0.5 to 6000 MHz",
        "the mode must be one of am, disc, lsb, nfm, usb, wfm"])
 
+# -- the squelch --
+check("the squelch: off, auto, or dB over the noise",
+      [listen.squelch_value(v) for v in (None, "", "off", "Auto", 6, "10", 0)],
+      ["off", "off", "off", "auto", 6.0, 10.0, 0.0])
+check("  refused with a sentence",
+      [refused(lambda: listen.squelch_value("loud")), refused(lambda: listen.squelch_value(-3)),
+       refused(lambda: listen.squelch_value(True)), refused(lambda: listen.squelch_value(99))],
+      ["the squelch is off, auto, or dB over the noise", "the squelch is 0 to 60 dB over the noise",
+       "the squelch is off, auto, or dB over the noise", "the squelch is 0 to 60 dB over the noise"])
+check("  RAVEN is asked for none, auto, or its S/N squelch",
+      [listen.audio_url("http://r", 121.5, "am", 0.5, v).split("volume=0.5")[1] for v in ("off", "auto", 6, 7.5)],
+      ["", "&squelch=auto", "&squelch=snr:6", "&squelch=snr:7.5"])
+
 # -- tuning while it plays --
 raven = Raven()
 st = listen.Station("http://raven.test", 102.7, "wfm", volume=0.5, buffer_s=30, folder=TMP / "a",
@@ -142,7 +159,14 @@ check("  RAVEN still busy for a moment was asked again soon, three asks in all",
       raven.asked[-3:], ["http://raven.test/api/audio?freq=162.55&mode=nfm&agc=1&volume=0.5"] * 3)
 check("  the log: the tune and the station playing again, no warning",
       [x for x in lines.lines if x[0] == "WARNING"], [])
-check("  the tune is logged", ("INFO", "listen: tuned to 162.55 MHz NFM") in lines.lines, True)
+check("  the tune is logged", ("INFO", "listen: tuned to 162.55 MHz NFM, squelch off") in lines.lines, True)
+st.tune(121.5, "am", 6)
+check("  tuned with a squelch: RAVEN is asked for it, and the status says it",
+      (wait_for(lambda: raven.asked[-1].endswith("&squelch=snr:6") and st.status()["ok"]), st.status()["squelch"]),
+      (True, 6.0))
+st.tune(121.5, "am")
+check("  a tune that does not say keeps the squelch",
+      (wait_for(lambda: st.status()["ok"]), raven.asked[-1].endswith("&squelch=snr:6")), (True, True))
 st.stop()
 
 # -- what RAVEN says about it --
@@ -243,6 +267,13 @@ check("  a tune: the station plays it at once, and it is kept",
       (200, 162.55, "nfm", True, 162.55))
 check("  written to [listen] in sitrep.toml", (config.load(toml)["listen"]["freq_mhz"],
                                                config.load(toml)["listen"]["mode"]), (162.55, "nfm"))
+code, ans = post(base, "api/listen", {"freq_mhz": 121.5, "mode": "am", "squelch": "loud"})
+check("  a squelch that is neither off, auto nor dB: 400", (code, st.freq_mhz), (400, 162.55))
+code, ans = post(base, "api/listen", {"freq_mhz": 121.5, "mode": "am", "squelch": 6})
+check("  a tune with a squelch: played, and written to [listen]",
+      (code, ans["squelch"], st.squelch, config.load(toml)["listen"]["squelch"]), (200, 6.0, 6.0, 6.0))
+code, ans = post(base, "api/listen", {"freq_mhz": 121.6, "mode": "am"})
+check("  a tune that does not say keeps it", (ans["squelch"], config.load(toml)["listen"]["squelch"]), (6.0, 6.0))
 check("/api/listen/about passes on RAVEN's memory channels", len(get(base, "api/listen/about")["presets"]), 2)
 httpd.shutdown()
 httpd.server_close()
@@ -286,6 +317,12 @@ new Promise(async resolve => {
   for (let i = 0; i < 40 && !(station.status && station.status.mode === "nfm"); i++) await nap();
   out.preset = [station.status.freq_mhz, station.status.mode, q("rw-freq").textContent, q("rw-mode").value,
                 q("rw-mhz").value];
+  const sq = w.querySelector(".rw-sq select");
+  out.sq_before = [sq.value, [...w.querySelectorAll(".rw-tune")].map(r => r.hidden)];
+  sq.value = "6"; sq.dispatchEvent(new Event("change"));
+  for (let i = 0; i < 40 && !(station.status && station.status.squelch === 6); i++) await nap();
+  await nap(300);
+  out.sq_after = [station.status.squelch, station.status.freq_mhz, sq.value];
   resolve(JSON.stringify(out));
 })
 """
@@ -323,8 +360,14 @@ if _browser.available():
     check("RAVEN's memory channels to choose from", got.get("presets"),
           ["Memories", "NOAA WX1: 162.550 NFM", "Air guard: 121.500 AM"])
     check("  choosing one tunes to it", got.get("preset"), [162.55, "nfm", "162.550 MHz NFM", "nfm", "162.550"])
+    check("the squelch, off, beside the memories, on a display that may tune",
+          got.get("sq_before"), ["off", [False, False]])
+    check("  set to 6 dB S/N: on what is tuned, at once", got.get("sq_after"), [6, 162.55, "6"])
+    check("  RAVEN asked for its S/N squelch",
+          raven.asked[-1].endswith("freq=162.55&mode=nfm&agc=1&volume=0.5&squelch=snr:6"), True)
     check("  and the last tune is the one kept", (config.load(toml)["listen"]["freq_mhz"],
-                                                   config.load(toml)["listen"]["mode"]), (162.55, "nfm"))
+                                                   config.load(toml)["listen"]["mode"],
+                                                   config.load(toml)["listen"]["squelch"]), (162.55, "nfm", 6.0))
 
 shutil.rmtree(TMP, ignore_errors=True)
 finish()

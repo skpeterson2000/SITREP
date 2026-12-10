@@ -52,11 +52,47 @@ PRESETS_FRESH_S = 60.0          # RAVEN's memory channels
 ASK_TIMEOUT_S = 3.0
 MODES = tuple(sorted(WIDTH_HZ))     # the demodulators RAVEN has that SITREP knows the width of
 LOWEST_MHZ, HIGHEST_MHZ = 0.5, 6000.0
+SQUELCH_MAX_DB = 60.0
 RETUNED = "retuned"
 
 
 class Invalid(ValueError):
     """A frequency or mode the station cannot be tuned to; says why."""
+
+
+def squelch_value(value):
+    """[listen] squelch, checked: "off", "auto" (RAVEN's FM squelch, which
+    opens when a carrier quiets the hiss), or a number of dB the channel
+    must stand above the noise floor (RAVEN's S/N squelch, for AM, the
+    reading the station's meter shows). Raises Invalid."""
+    if value is None or value is False:
+        return "off"
+    if isinstance(value, str):
+        word = value.strip().lower()
+        if word in ("", "off", "open", "none"):
+            return "off"
+        if word == "auto":
+            return "auto"
+        try:
+            value = float(word)
+        except ValueError:
+            raise Invalid("the squelch is off, auto, or dB over the noise") from None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value:
+        raise Invalid("the squelch is off, auto, or dB over the noise")
+    if not 0 <= value <= SQUELCH_MAX_DB:
+        raise Invalid("the squelch is 0 to %g dB over the noise" % SQUELCH_MAX_DB)
+    return float(value)
+
+
+def raven_squelch(value):
+    """The squelch as RAVEN's /api/audio spells it, or "" for none."""
+    v = squelch_value(value)
+    return "" if v == "off" else v if v == "auto" else "snr:%g" % v
+
+
+def describe_squelch(value):
+    v = squelch_value(value)
+    return v if isinstance(v, str) else "%g dB S/N" % v
 
 
 def tuning(freq_mhz, mode):
@@ -88,8 +124,10 @@ def wav_header():
             b"data" + struct.pack("<I", 0xFFFFFFFF))
 
 
-def audio_url(base, freq_mhz, mode, volume):
-    return "%s/api/audio?freq=%s&mode=%s&agc=1&volume=%s" % (base.rstrip("/"), freq_mhz, mode, volume)
+def audio_url(base, freq_mhz, mode, volume, squelch="off"):
+    url = "%s/api/audio?freq=%s&mode=%s&agc=1&volume=%s" % (base.rstrip("/"), freq_mhz, mode, volume)
+    sq = raven_squelch(squelch)
+    return url + ("&squelch=" + sq if sq else "")
 
 
 class Station:
@@ -97,12 +135,13 @@ class Station:
     segment files, and plays the buffer to whoever asks."""
 
     def __init__(self, url, freq_mhz, mode="wfm", volume=0.5, buffer_s=120, folder=None,
-                 opener=None, clock=None, asker=None):
+                 opener=None, clock=None, asker=None, squelch="off"):
         self.base = url.rstrip("/")
         self.freq_mhz = float(freq_mhz)
         self.mode = str(mode)
         self.volume = volume
-        self.url = audio_url(self.base, self.freq_mhz, self.mode, volume)
+        self.squelch = squelch_value(squelch)
+        self.url = audio_url(self.base, self.freq_mhz, self.mode, volume, self.squelch)
         self.asker = asker or self._ask
         self._tuned = 0                 # counts tunes; a connection ends when it moves
         self._asked = {}                # RAVEN's /api/listen and /api/memories: (at, answer)
@@ -143,19 +182,21 @@ class Station:
     def segment(self, n):
         return self.folder / ("seg-%06d.pcm" % n)
 
-    def tune(self, freq_mhz, mode):
-        """Play another frequency or mode from now: the connection open
-        now ends, and the next asks RAVEN for this. Raises Invalid."""
+    def tune(self, freq_mhz, mode, squelch=None):
+        """Play another frequency, mode or squelch from now (squelch None
+        keeps it): the connection open now ends, and the next asks RAVEN
+        for this. Raises Invalid."""
         f, m = tuning(freq_mhz, mode)
+        sq = self.squelch if squelch is None else squelch_value(squelch)
         with self._cond:
-            self.freq_mhz, self.mode = f, m
-            self.url = audio_url(self.base, f, m, self.volume)
+            self.freq_mhz, self.mode, self.squelch = f, m, sq
+            self.url = audio_url(self.base, f, m, self.volume, sq)
             self._tuned += 1
             self.ok = False
             self.reason = "tuning to %s MHz %s" % (f, m.upper())
             self._said = None
             self._asked.pop("/api/listen", None)
-        log.info("listen: tuned to %s MHz %s", f, m.upper())
+        log.info("listen: tuned to %s MHz %s, squelch %s", f, m.upper(), describe_squelch(sq))
 
     def _run(self):
         tries = 0
@@ -316,7 +357,7 @@ class Station:
 
     def status(self):
         return {"ok": self.ok, "reason": self.reason, "freq_mhz": self.freq_mhz, "mode": self.mode,
-                "buffered_s": self.buffered_s()}
+                "squelch": self.squelch, "buffered_s": self.buffered_s()}
 
     # --- playing ---
 

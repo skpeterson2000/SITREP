@@ -94,6 +94,12 @@ def main(argv=None):
         log.error("cannot use %s: [listen] needs freq_mhz and a mode RAVEN has (%s)",
                   args.config, ", ".join(sorted(receiver.WIDTH_HZ)))
         return 2
+    if ls.get("enabled") and not args.demo:
+        try:
+            listen.squelch_value(ls.get("squelch"))
+        except listen.Invalid as e:
+            log.error("cannot use %s: [listen] squelch: %s", args.config, e)
+            return 2
     try:
         sources = catalog.build(cfg, store, getter=getter, clock=clock, watchers=watchers)
     except ValueError as e:
@@ -136,7 +142,8 @@ def main(argv=None):
     station = None
     if ls.get("enabled") and not args.demo:
         station = listen.Station(ls["url"], ls["freq_mhz"], ls["mode"], volume=ls["volume"],
-                                 buffer_s=ls["buffer_s"], folder=listen.buffer_dir(ls.get("folder"), port))
+                                 buffer_s=ls["buffer_s"], folder=listen.buffer_dir(ls.get("folder"), port),
+                                 squelch=ls.get("squelch"))
         station.start()
     # The RAVEN meters: the RAVEN playing the station when there is one, and
     # [sources.raven]'s when it is another (the NOAA watch on a dongle of

@@ -627,9 +627,19 @@ function ravenDraw() {
   if (rt.title !== rtext) rt.title = rtext;
   const power = ravenEl("rw-power");
   setText(power, station.on ? "Off" : "On");
-  const tune = ravenEl("rw-tune");
   const can = !!(st && st.can_tune);
-  if (tune.hidden === can) tune.hidden = !can;
+  for (const row of document.querySelectorAll("#ravenwin .rw-tune")) if (row.hidden === can) row.hidden = !can;
+  const sq = ravenSquelchSelect();
+  if (st && st.squelch !== undefined && document.activeElement !== sq) {
+    const want = String(st.squelch);
+    if (![...sq.options].some((o) => o.value === want)) {
+      const o = document.createElement("option");
+      o.value = want;
+      o.textContent = want + " dB S/N";
+      sq.append(o);
+    }
+    if (sq.value !== want) sq.value = want;
+  }
   const mhz = ravenEl("rw-mhz");
   if (!station.editing && document.activeElement !== mhz) {
     const want = fmtMhz(t.freq_mhz, t.mode);
@@ -667,7 +677,11 @@ async function ravenAbout() {
   ravenDraw();
 }
 
-async function ravenTune(freq, mode) {
+function ravenSquelchSelect() {
+  return document.querySelector("#ravenwin .rw-sq select");
+}
+
+async function ravenTune(freq, mode, squelch) {
   clearTimeout(station.tuneTimer);
   station.editing = false;
   ravenSay("Tuning to " + fmtMhz(freq, mode) + " MHz " + mode.toUpperCase() + "…");
@@ -675,7 +689,8 @@ async function ravenTune(freq, mode) {
   try {
     const r = await fetch("api/listen", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ freq_mhz: freq, mode: mode }),
+      body: JSON.stringify(squelch === undefined ? { freq_mhz: freq, mode: mode }
+                                                 : { freq_mhz: freq, mode: mode, squelch: squelch }),
     });
     ans = await r.json();
     if (!r.ok) throw new Error(ans.error || "HTTP " + r.status);
@@ -758,6 +773,13 @@ function setupRaven() {
     clearTimeout(station.tuneTimer);
     station.tuneTimer = setTimeout(() => ravenTune(next, w.mode), 900);
   };
+  // The squelch is the unit's too, and applies at once to what is tuned.
+  const sq = ravenSquelchSelect();
+  sq.addEventListener("change", () => {
+    const t = stationTuned();
+    ravenTune(t.freq_mhz, t.mode, sq.value === "off" || sq.value === "auto" ? sq.value : Number(sq.value));
+    sq.blur();
+  });
   ravenEl("rw-down").addEventListener("click", () => step(-1));
   ravenEl("rw-up").addEventListener("click", () => step(1));
   const preset = ravenEl("rw-preset");

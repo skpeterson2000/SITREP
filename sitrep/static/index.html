@@ -55,6 +55,15 @@
         <button type="button" class="rw-up" title="Up a step, and tune">&#9654;</button>
         <select class="rw-mode" aria-label="Mode"></select>
         <button type="button" class="rw-go">Tune</button>
+      </div>
+      <div class="rw-row rw-tune" hidden>
+        <label class="rw-sq" title="Off; Auto opens when an FM carrier quiets the hiss; a number of dB opens when the channel stands that far above the noise, as the station's meter reads it: the one for AM">Squelch
+          <select>
+            <option value="off">Off</option><option value="auto">Auto (FM)</option>
+            <option value="3">3 dB S/N</option><option value="6">6 dB S/N</option>
+            <option value="10">10 dB S/N</option><option value="15">15 dB S/N</option>
+            <option value="20">20 dB S/N</option>
+          </select></label>
         <select class="rw-preset" aria-label="RAVEN's memory channels"><option value="">Memories</option></select>
       </div>
       <p class="rw-say"></p>

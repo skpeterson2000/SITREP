@@ -237,6 +237,7 @@ main { flex: 1; display: flex; min-height: 0; }
 #ravenwin .rw-pct { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
 #ravenwin .rw-mhz { width: 5.4em; font-variant-numeric: tabular-nums; }
 #ravenwin .rw-preset { flex: 1; min-width: 0; }
+#ravenwin .rw-sq { display: flex; align-items: center; gap: 6px; }
 #ravenwin .rw-say { margin: 4px 0 0; font-size: 13px; min-height: 0; }
 #ravenwin .rw-say:empty { display: none; }
 

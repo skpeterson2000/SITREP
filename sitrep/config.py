@@ -76,7 +76,7 @@ DEFAULTS = {
     # it on, turned down under the P25 audio. Off until set; freq_mhz 0 is
     # none. It holds RAVEN's radio while it is on.
     "listen": {"enabled": False, "url": "http://127.0.0.1:7283", "freq_mhz": 0.0, "mode": "wfm",
-               "volume": 0.5, "buffer_s": 120, "folder": ""},
+               "volume": 0.5, "buffer_s": 120, "folder": "", "squelch": "off"},
     # Reporting an event on GhostNet through GHOST. Always a person pressing
     # send; see sitrep/report.py. Off until set.
     "report": {

@@ -109,7 +109,9 @@ anywhere.
   while it is playing a P25 call, and brings it back after. The window
   names the station by its RDS name, sets its volume on that display, and
   on the displays that may change settings, tunes it: a frequency and a
-  mode, a step either way, or one of RAVEN's memory channels.
+  mode, a step either way, or one of RAVEN's memory channels, with a
+  squelch: Auto for FM, or a number of dB over the noise for AM, the
+  air band's guard channel for one.
 - **Receiver meters**, when you switch them on: small needles above the
   list, three to a row, each with the last minute's highest marked. Each
   RAVEN's shows how far the channel it is listening to stands above the
