@@ -22,6 +22,7 @@ RAVEN is a neighbor on this network, asked for the one stream, its
 /api/listen and its /api/memories; nothing here goes to the internet.
 """
 
+import http.client
 import json
 import logging
 import os
@@ -203,7 +204,13 @@ class Station:
         quick_until = 0.0
         while not self._stop.is_set():
             began = self.clock()
-            why = self.record_once()
+            try:
+                why = self.record_once()
+            except Exception as e:      # noqa: BLE001 - the recorder must outlive anything RAVEN does
+                # A thread that died here left the station silent, and its
+                # status saying "ok", until SITREP restarted (2026-12-10).
+                log.exception("listen: the recorder failed")
+                why = "the recorder failed: %s" % e
             if self._stop.is_set():
                 break
             if why == RETUNED:
@@ -232,7 +239,7 @@ class Station:
                 return "RAVEN would not play: %s" % json.loads(e.read().decode("utf-8", "replace")).get("reason")
             except (ValueError, OSError, AttributeError):
                 return "RAVEN would not play: HTTP %d" % e.code
-        except (urllib.error.URLError, OSError) as e:
+        except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
             return "cannot reach RAVEN at %s: %s" % (self.base, getattr(e, "reason", e))
         self.since = self.clock()
         out = None
@@ -243,7 +250,9 @@ class Station:
                         return RETUNED
                     try:
                         data = resp.read(CHUNK)
-                    except (OSError, ValueError) as e:
+                    except (OSError, ValueError, http.client.HTTPException) as e:
+                        # A RAVEN restarted mid-stream ends the chunked body
+                        # short: http.client's IncompleteRead.
                         return "RAVEN's stream broke: %s" % e
                     if not data:
                         return "RAVEN ended the stream"

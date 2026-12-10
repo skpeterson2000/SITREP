@@ -37,6 +37,7 @@ Proves:
 It fails, rather than skips, when no Chromium or Chrome is on the machine.
 """
 
+import http.client
 import io
 import json
 import logging
@@ -149,6 +150,47 @@ check("the log: one line a reason, not one a try, and one when RAVEN plays again
 st._failed("cannot reach RAVEN")
 check("  the status says why while it cannot play", (st.status()["ok"], st.status()["reason"]),
       (False, "cannot reach RAVEN"))
+
+
+# RAVEN restarted mid-stream: the chunked body ends short, and http.client
+# says so with IncompleteRead, which is neither an OSError nor a ValueError.
+# It killed the recorder's thread on the Pi, leaving the station silent and
+# its status saying "ok" until SITREP restarted (2026-12-10).
+class Broken(io.BytesIO):
+    def read(self, n=-1):
+        raise http.client.IncompleteRead(b"")
+
+
+st.opener = lambda url: Broken()
+check("RAVEN restarted mid-stream: the reason, not a raise", st.record_once(), "RAVEN's stream broke: IncompleteRead(0 bytes read)")
+
+
+class Flaky:
+    """An opener that raises what nobody expected, then plays."""
+
+    def __init__(self):
+        self.n = 0
+
+    def __call__(self, url):
+        self.n += 1
+        if self.n == 1:
+            raise RuntimeError("something nobody expected")
+        return Stream(sound(30), pace=0.05)
+
+
+logging.getLogger("sitrep.listen").setLevel(logging.CRITICAL)     # the traceback is expected
+flaky = listen.Station("http://raven.test", 102.7, "wfm", folder=TMP / "flaky", buffer_s=30, opener=Flaky())
+listen.RETRY_S, saved_retry = (0.2,), listen.RETRY_S
+flaky.start()
+end = time.time() + 5
+while time.time() < end and not flaky.status()["ok"]:
+    time.sleep(0.02)
+alive = flaky.status()["ok"]
+check("  anything else the recorder raises: the thread lives, says why, and plays again",
+      (alive, flaky._thread.is_alive(), flaky.opener.n), (True, True, 2))
+flaky.stop()
+listen.RETRY_S = saved_retry
+logging.getLogger("sitrep.listen").setLevel(logging.INFO)
 
 # -- playing to a listener --
 st = listen.Station("http://raven.test", 102.7, folder=TMP / "b", buffer_s=60)
