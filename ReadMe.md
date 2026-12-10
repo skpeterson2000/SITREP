@@ -105,8 +105,11 @@ anywhere.
 - **A station to listen to**, when you set one up: an FM broadcaster, a
   weather channel or a repeater through RAVEN, recorded into a short
   rolling buffer on the unit, which any display can switch on from the map
-  panel. Each display turns it down while it is playing a P25 call, and
-  brings it back after.
+  panel or the RAVEN window above the meters. Each display turns it down
+  while it is playing a P25 call, and brings it back after. The window
+  names the station by its RDS name, sets its volume on that display, and
+  on the displays that may change settings, tunes it: a frequency and a
+  mode, a step either way, or one of RAVEN's memory channels.
 - **Receiver meters**, when you switch them on: small needles above the
   list, three to a row, each with the last minute's highest marked. Each
   RAVEN's shows how far the channel it is listening to stands above the

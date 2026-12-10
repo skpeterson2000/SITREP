@@ -1,0 +1,330 @@
+"""The RAVEN window: the station's volume on each display, and tuning it.
+
+Scott, 2026-12-10: "add a RAVEN window that allows the user to change
+broadcast radio's volume relative to the rest of the system, and change
+frequencies", above the meters, with OP25's now-playing line moved down
+beside the P25 entries it is about.
+
+Proves:
+
+- listen.tuning() takes a frequency in MHz and one of RAVEN's modes, and
+  refuses anything else with a sentence.
+- Station.tune() ends the connection open now and the next asks RAVEN for
+  the new frequency and mode; RAVEN still holding the radio for a moment
+  after is asked again soon, without a line in the log; until it plays,
+  the status says it is tuning.
+- Station.about() gives the RDS name and RadioText only when RAVEN is
+  playing this station's frequency and mode, RAVEN's memory channels in
+  the modes SITREP knows, asks RAVEN no more than its freshness allows,
+  and a RAVEN that does not answer is one log line, not one per ask.
+- The server: /api/listen says whether this display may tune; POST
+  /api/listen tunes and writes [listen] to sitrep.toml, refused (403) for
+  a display settings.allow_from does not name or a request from another
+  site, and a bad mode is a 400 that writes nothing. /api/listen/about
+  passes about() on.
+- In a real browser: the window sits above the meters, and the P25
+  now-playing line below them, just above the list; it names the station
+  by its RDS name, with the RadioText and the frequency; On plays it;
+  the volume slider sets this display's level and the ducking works on top
+  of it; the level is remembered; a step up tunes the unit once the taps
+  stop, and the map panel's row follows; a memory channel tunes to it.
+
+It fails, rather than skips, when no Chromium or Chrome is on the machine.
+"""
+
+import io
+import json
+import logging
+import shutil
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+from _check import check, finish
+
+import _browser
+from sitrep import config, listen, server, settings
+from sitrep.events import Store
+
+ROOT = Path(__file__).resolve().parent.parent
+TMP = Path(tempfile.mkdtemp())
+
+
+class Lines(logging.Handler):
+    def __init__(self):
+        super().__init__()
+        self.lines = []
+
+    def emit(self, record):
+        self.lines.append((record.levelname, record.getMessage()))
+
+
+lines = Lines()
+log = logging.getLogger("sitrep.listen")
+log.addHandler(lines)
+log.setLevel(logging.INFO)
+log.propagate = False
+
+
+class Stream(io.BytesIO):
+    """RAVEN's /api/audio, a tenth of a second a read, for as long as asked."""
+
+    def read(self, n=-1):
+        time.sleep(0.05)
+        return b"\x00\x01" * (listen.CHUNK // 2)
+
+
+class Busy(urllib.error.HTTPError):
+    def __init__(self):
+        super().__init__("http://raven.test", 409, "busy", {},
+                         io.BytesIO(json.dumps({"reason": "radio is busy with another request"}).encode()))
+
+
+class Raven:
+    """RAVEN's /api/audio, refusing the first `busy` connections after each tune."""
+
+    def __init__(self):
+        self.asked = []
+        self.busy = 0
+
+    def __call__(self, url):
+        self.asked.append(url)
+        if self.busy:
+            self.busy -= 1
+            raise Busy()
+        return Stream()
+
+
+def wait_for(cond, s=5.0):
+    end = time.time() + s
+    while time.time() < end and not cond():
+        time.sleep(0.02)
+    return cond()
+
+
+def refused(fn):
+    try:
+        fn()
+    except listen.Invalid as e:
+        return str(e)
+    return None
+
+
+# -- what a tune may be --
+check("a frequency in MHz and a mode RAVEN has",
+      (listen.tuning(102.7, "wfm"), listen.tuning(162.55, "nfm"), listen.tuning(7, "usb")),
+      ((102.7, "wfm"), (162.55, "nfm"), (7.0, "usb")))
+check("  refused with a sentence: no number, a bool, out of range, an unknown mode",
+      [refused(lambda: listen.tuning("102.7", "wfm")), refused(lambda: listen.tuning(True, "wfm")),
+       refused(lambda: listen.tuning(0, "wfm")), refused(lambda: listen.tuning(102.7, "fm"))],
+      ["give the frequency in MHz", "give the frequency in MHz", "the frequency must be from 0.5 to 6000 MHz",
+       "the mode must be one of am, disc, lsb, nfm, usb, wfm"])
+
+# -- tuning while it plays --
+raven = Raven()
+st = listen.Station("http://raven.test", 102.7, "wfm", volume=0.5, buffer_s=30, folder=TMP / "a",
+                    opener=raven, asker=lambda url: {})
+st.start()
+check("playing 102.7", wait_for(lambda: st.status()["ok"]), True)
+lines.lines.clear()
+raven.busy = 2          # RAVEN has not yet noticed the old connection go
+st.tune(162.55, "nfm")
+check("  tuned: the status says so until RAVEN plays it",
+      (st.status()["ok"], st.status()["reason"], st.status()["freq_mhz"], st.status()["mode"]),
+      (False, "tuning to 162.55 MHz NFM", 162.55, "nfm"))
+check("  the connection open ends and the next asks for the new frequency and mode",
+      (wait_for(lambda: st.status()["ok"]), raven.asked[-1]),
+      (True, "http://raven.test/api/audio?freq=162.55&mode=nfm&agc=1&volume=0.5"))
+check("  RAVEN still busy for a moment was asked again soon, three asks in all",
+      raven.asked[-3:], ["http://raven.test/api/audio?freq=162.55&mode=nfm&agc=1&volume=0.5"] * 3)
+check("  the log: the tune and the station playing again, no warning",
+      [x for x in lines.lines if x[0] == "WARNING"], [])
+check("  the tune is logged", ("INFO", "listen: tuned to 162.55 MHz NFM") in lines.lines, True)
+st.stop()
+
+# -- what RAVEN says about it --
+now = [1000.0]
+heard = {"listening": True, "freq_mhz": 102.7, "mode": "wfm",
+         "rds": {"ps": "The Word", "rt": "O Holy Night", "call": "KTIG", "pty_name": "Religious Talk", "pi": "4302"}}
+mem = {"memories": [{"name": "NOAA WX1", "mhz": 162.55, "mode": "nfm"}, {"name": "Odd", "mhz": 99.0, "mode": "fm"},
+                    {"name": "No number", "mhz": None, "mode": "nfm"}, {"name": "Air guard", "mhz": 121.5, "mode": "am"}]}
+asks = []
+
+
+def asker(url):
+    asks.append(url)
+    if "down" in url:
+        raise urllib.error.URLError(ConnectionRefusedError(111, "Connection refused"))
+    return heard if url.endswith("/api/listen") else mem
+
+
+st = listen.Station("http://raven.test", 102.7, "wfm", folder=TMP / "b", asker=asker, clock=lambda: now[0])
+got = st.about()
+check("the RDS name and RadioText of the station RAVEN is playing",
+      got["rds"], {"ps": "The Word", "rt": "O Holy Night", "call": "KTIG", "pty_name": "Religious Talk"})
+check("  RAVEN's memory channels in the modes SITREP knows", got["presets"],
+      [{"name": "NOAA WX1", "mhz": 162.55, "mode": "nfm"}, {"name": "Air guard", "mhz": 121.5, "mode": "am"}])
+check("  and the modes to choose from", got["modes"], ["am", "disc", "lsb", "nfm", "usb", "wfm"])
+st.about()
+now[0] += listen.RDS_FRESH_S + 0.1
+st.about()
+check("  RAVEN asked no more than its freshness allows: the RDS again after 5 s, the memories not",
+      asks, ["http://raven.test/api/listen", "http://raven.test/api/memories", "http://raven.test/api/listen"])
+heard = dict(heard, freq_mhz=99.5)
+now[0] += listen.RDS_FRESH_S + 0.1
+check("  RAVEN playing another frequency: no RDS name", st.about()["rds"], None)
+heard = dict(heard, freq_mhz=102.7, listening=False)
+now[0] += listen.RDS_FRESH_S + 0.1
+check("  RAVEN not playing: no RDS name", st.about()["rds"], None)
+
+lines.lines.clear()
+down = listen.Station("http://down.test", 102.7, "wfm", folder=TMP / "c", asker=asker, clock=lambda: now[0])
+for _ in range(3):
+    got = down.about()
+    now[0] += listen.PRESETS_FRESH_S + 1
+check("RAVEN not answering: no name, no memories", (got["rds"], got["presets"]), (None, []))
+check("  one log line for each thing asked, not one per ask",
+      [m for lv, m in lines.lines if lv == "WARNING"],
+      ["listen: RAVEN's /api/listen did not answer: [Errno 111] Connection refused",
+       "listen: RAVEN's /api/memories did not answer: [Errno 111] Connection refused"])
+
+
+# -- the server --
+def serve(station, editor=None):
+    port = _browser._free_port()
+    httpd = server.SitrepServer(("127.0.0.1", port), Store(station=(46.6, -94.3)), [], config.load(None),
+                                station=station, editor=editor)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return httpd, "http://127.0.0.1:%d/" % port
+
+
+def post(base, path, body, origin=None):
+    req = urllib.request.Request(base + path, data=json.dumps(body).encode(), method="POST",
+                                 headers={"Content-Type": "application/json"})
+    if origin:
+        req.add_header("Origin", origin)
+    try:
+        r = urllib.request.urlopen(req, timeout=5)
+        return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read())
+
+
+def get(base, path):
+    return json.loads(urllib.request.urlopen(base + path, timeout=5).read())
+
+
+toml = TMP / "sitrep.toml"
+shutil.copy(ROOT / "sitrep.example.toml", toml)
+st = listen.Station("http://raven.test", 102.7, "wfm", folder=TMP / "d", buffer_s=30, opener=Raven(),
+                    asker=lambda url: heard if url.endswith("/api/listen") else mem)
+st.start()
+httpd, base = serve(st)
+check("no Settings editor: this display may not tune", get(base, "api/listen")["can_tune"], False)
+check("  and a tune is refused", post(base, "api/listen", {"freq_mhz": 99.5, "mode": "wfm"})[0], 403)
+httpd.shutdown()
+httpd.server_close()
+
+httpd, base = serve(st, editor=settings.Editor(toml, ROOT / "sitrep.example.toml"))
+check("a display settings.allow_from names may tune", get(base, "api/listen")["can_tune"], True)
+before = toml.read_text()
+code, ans = post(base, "api/listen", {"freq_mhz": 162.55, "mode": "fm"})
+check("  a mode RAVEN does not have: 400, and nothing written",
+      (code, ans.get("error"), toml.read_text() == before),
+      (400, "the mode must be one of am, disc, lsb, nfm, usb, wfm", True))
+check("  from another site: refused",
+      post(base, "api/listen", {"freq_mhz": 162.55, "mode": "nfm"}, origin="http://evil.test")[0], 403)
+code, ans = post(base, "api/listen", {"freq_mhz": 162.55, "mode": "nfm"})
+check("  a tune: the station plays it at once, and it is kept",
+      (code, ans["freq_mhz"], ans["mode"], ans["saved"], st.freq_mhz),
+      (200, 162.55, "nfm", True, 162.55))
+check("  written to [listen] in sitrep.toml", (config.load(toml)["listen"]["freq_mhz"],
+                                               config.load(toml)["listen"]["mode"]), (162.55, "nfm"))
+check("/api/listen/about passes on RAVEN's memory channels", len(get(base, "api/listen/about")["presets"]), 2)
+httpd.shutdown()
+httpd.server_close()
+st.stop()
+
+# -- in a real browser --
+PAGE = """
+new Promise(async resolve => {
+  const nap = (ms = 100) => new Promise(r => setTimeout(r, ms));
+  for (let i = 0; i < 60 && !(settings && document.getElementById("ravenwin") && station.about); i++) await nap();
+  const out = {};
+  const panel = [...document.getElementById("panel").children].map(e => e.id).filter(Boolean);
+  out.order = ["ravenwin", "rxmeter", "nowplaying", "list"].map(id => panel.indexOf(id));
+  const w = document.getElementById("ravenwin");
+  const q = (c) => w.querySelector("." + c);
+  for (let i = 0; i < 30 && !station.status; i++) await nap();
+  ravenDraw();
+  out.off = [w.hidden, q("rw-state").textContent, q("rw-name").textContent, q("rw-rt").textContent,
+             q("rw-freq").textContent, q("rw-power").textContent, q("rw-tune").hidden];
+  q("rw-power").click();
+  for (let i = 0; i < 40 && !(station.el.currentTime > 0.5); i++) await nap();
+  out.on = [station.on, q("rw-state").textContent, q("rw-power").textContent,
+            document.querySelector('input[name="mapctl-station"][value="on"]').checked];
+  const vol = q("rw-vol").querySelector("input");
+  vol.value = 40; vol.dispatchEvent(new Event("input"));
+  await nap(300);
+  out.vol = [Math.round(station.el.volume * 100) / 100, q("rw-pct").textContent,
+             localStorage.getItem("sitrep-station-volume")];
+  audio.on = true;
+  np.shown = { tag: "Law Main 1" };
+  await nap(500);
+  out.ducked = [Math.round(station.el.volume * 1000) / 1000, q("rw-state").textContent];
+  np.shown = null; audio.on = false;
+  q("rw-up").click(); q("rw-up").click();
+  out.stepped = q("rw-mhz").value;
+  for (let i = 0; i < 40 && !(station.status && station.status.freq_mhz === 103.1); i++) await nap();
+  out.tuned = [station.status.freq_mhz, q("rw-freq").textContent, document.getElementById("station-freq").textContent];
+  const sel = q("rw-preset");
+  out.presets = [...sel.options].map(o => o.textContent);
+  sel.value = sel.options[1].value; sel.dispatchEvent(new Event("change"));
+  for (let i = 0; i < 40 && !(station.status && station.status.mode === "nfm"); i++) await nap();
+  out.preset = [station.status.freq_mhz, station.status.mode, q("rw-freq").textContent, q("rw-mode").value,
+                q("rw-mhz").value];
+  resolve(JSON.stringify(out));
+})
+"""
+
+check("chromium is on this machine", bool(_browser.available()), True)
+if _browser.available():
+    toml = TMP / "page.toml"
+    shutil.copy(ROOT / "sitrep.example.toml", toml)
+    heard = dict(heard, freq_mhz=102.7, listening=True)
+    raven = Raven()
+    st = listen.Station("http://raven.test", 102.7, "wfm", folder=TMP / "e", buffer_s=30, opener=raven,
+                        asker=lambda url: heard if url.endswith("/api/listen") else mem)
+    st.start()
+    httpd, base = serve(st, editor=settings.Editor(toml, ROOT / "sitrep.example.toml"))
+    try:
+        got = json.loads(_browser.evaluate(base, PAGE, settle=1.0, gesture=True) or "{}")
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+        st.stop()
+    order = got.get("order") or []
+    check("the window above the meters, the P25 now-playing line below them, above the list",
+          (len(order) == 4 and all(i >= 0 for i in order) and order == sorted(order)), True)
+    check("  named by its RDS name, with the RadioText and the frequency; off; tunable here",
+          got.get("off"), [False, "Off", "The Word", "O Holy Night", "102.7 MHz WFM", "On", False])
+    check("On plays it, and the map panel's switch follows", got.get("on"), [True, "Playing", "Off", True])
+    check("  the volume slider sets this display's level, and it is remembered",
+          got.get("vol"), [0.4, "40%", "0.4"])
+    check("  the ducking works on top of it", got.get("ducked"), [0.048, "Down for P25"])
+    check("two steps up show at once, and tune once", got.get("stepped"), "103.1")
+    check("  the unit tunes, and the window and the map panel's row follow",
+          got.get("tuned"), [103.1, "103.1 MHz WFM", "103.1"])
+    check("  RAVEN was asked for 102.7, 103.1 and 162.55: never 102.9, the step between",
+          sorted(set(u.split("freq=")[1].split("&")[0] for u in raven.asked)), ["102.7", "103.1", "162.55"])
+    check("RAVEN's memory channels to choose from", got.get("presets"),
+          ["Memories", "NOAA WX1: 162.550 NFM", "Air guard: 121.500 AM"])
+    check("  choosing one tunes to it", got.get("preset"), [162.55, "nfm", "162.550 MHz NFM", "nfm", "162.550"])
+    check("  and the last tune is the one kept", (config.load(toml)["listen"]["freq_mhz"],
+                                                   config.load(toml)["listen"]["mode"]), (162.55, "nfm"))
+
+shutil.rmtree(TMP, ignore_errors=True)
+finish()

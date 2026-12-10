@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, awareness, icons, incidents, radar, report, settings, snowice, voice
+from . import __version__, awareness, icons, incidents, listen, radar, report, settings, snowice, voice
 from .events import crawl
 
 log = logging.getLogger("sitrep.server")
@@ -252,7 +252,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(self.server.meters())
         if path == "/api/listen":
             st = self.server.station
-            return self._json(st.status() if st is not None else {"ok": False, "reason": "no station is set up"})
+            if st is None:
+                return self._json({"ok": False, "reason": "no station is set up"})
+            return self._json(dict(st.status(), can_tune=self._can_edit()))
+        if path == "/api/listen/about":
+            st = self.server.station
+            return self._json(st.about()) if st is not None else self.send_error(404)
         if path == "/api/listen.wav":
             return self._listen()
         if path == "/api/say":
@@ -365,6 +370,8 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         if path == "/api/config":
             return self._config_post()
+        if path == "/api/listen":
+            return self._tune()
         if path == "/api/incidents" or path.startswith("/api/incidents/"):
             return self._incident_post(path)
         if path not in ("/api/report", "/api/emergency"):
@@ -447,6 +454,36 @@ class Handler(BaseHTTPRequestHandler):
             # After this answer has gone, so the page hears that it saved.
             threading.Timer(0.5, self.server.request_restart).start()
         return self._json({"changed": changed, "restarting": restarting})
+
+    def _tune(self):
+        """The RAVEN window's Tune: the station to another frequency or
+        mode, at once, and written to [listen] so it stays after a restart.
+        The displays that may change settings may tune it."""
+        st = self.server.station
+        if st is None:
+            return self._json({"error": "no station is set up"}, 404)
+        if not self._can_edit():
+            return self._json({"error": "this display may not tune the station;"
+                                        " settings.allow_from names the ones that may"}, 403)
+        body = self._body()
+        if body is None:
+            return None
+        try:
+            freq, mode = listen.tuning(body.get("freq_mhz"), body.get("mode"))
+        except listen.Invalid as e:
+            return self._json({"error": str(e)}, 400)
+        st.tune(freq, mode)
+        saved, why = True, ""
+        try:
+            self.server.editor.save({"set": {"listen.freq_mhz": freq, "listen.mode": mode}},
+                                    self.client_address[0])
+        except settings.Invalid as e:
+            saved, why = False, str(e)
+        except OSError as e:
+            saved, why = False, "cannot write the settings: %s" % e
+        if not saved:
+            log.warning("listen: tuned to %s MHz %s, but not saved: %s", freq, mode.upper(), why)
+        return self._json(dict(st.status(), saved=saved, why=why))
 
     def _listen(self):
         """The station, from the buffer, for as long as the display plays it."""

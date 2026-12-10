@@ -887,6 +887,10 @@ in the same commit as it does.
 - RAVEN's `/api/audio`, one stream held open for as long as `[listen]` is
   on: the station, recorded into the buffer every display plays from. A
   neighbor on this network, never the internet
+- RAVEN's `/api/listen` at most every 5 s, for the station's RDS name and
+  RadioText, and its `/api/memories` at most once a minute, for the RAVEN
+  window, only while a display shows it, to the RAVEN `[listen]` names. A
+  neighbor on this network, never the internet
 - RAVEN's `/api/scope`, and GHOST's `/api/js8/heard` when `sources.ghost`
   is on too, for the receiver meter (`sitrep/receiver.py` builds these),
   when `sources.raven.meter` is on and only while a display shows it:
@@ -1255,3 +1259,42 @@ the excess at a buffer, and then we can controll it locally."
   (127.0.0.1:7283), and a second RAVEN on 19481419 keeps the NOAA watch
   (7284, its own `RAVEN_STATE`) for `[sources.raven]`.
 
+### The RAVEN window
+
+2026-12-10. Scott: "add a RAVEN window that allows the user to change
+broadcast radio's volume relative to the rest of the system, and change
+frequencies", and with it: "move the 'active' OP25 window down near the
+feeds it refers to, and put the RAVEN window up there, above the meters."
+
+- The panel, from the top: the tabs, the RAVEN window, the meters, the
+  P25 now-playing line, and the list, whose P25 entries the now-playing
+  line is about.
+- The window names the station by its RDS name when RAVEN has one for
+  the frequency and mode it is playing (RAVEN's `/api/listen` while it
+  plays WFM), with the RadioText under it, and the frequency and mode
+  beside. Its lamp is green while it plays, amber while it is turned down
+  for P25, red when RAVEN is not playing, with RAVEN's reason under it.
+- On and Off play it on this display, the same switch as the map panel's
+  row, which follows.
+- The volume is this display's, kept by each display like the switch.
+  The ducking works on top of it, so the P25 audio, the monitor's tone and
+  its voice keep their levels and only the station moves. It can only
+  turn the station down from `[listen] volume`, the level RAVEN plays it
+  at, since a browser plays nothing louder than its source.
+- Tuning is the unit's, not a display's: one RAVEN, one station, heard by
+  every display. So it is for the displays `settings.allow_from` names,
+  the same ones that may change the settings, and the other displays do
+  not see the row. A frequency in MHz and one of RAVEN's modes, the
+  arrows a step either way (0.2 MHz on WFM, the FM broadcast channels;
+  12.5 kHz on NFM; 10 kHz on AM; 1 kHz on the sidebands), or one of
+  RAVEN's memory channels. A run of taps on an arrow is one tune, once
+  they stop.
+- A tune ends SITREP's connection to RAVEN and opens one for the new
+  frequency at once. RAVEN holds the radio until it notices the old
+  connection has gone, so for 5 s a refusal is asked again every half
+  second, without a line in the log. A display playing it hears the rest
+  of the segment it is in, at most 5 s of the old station, then the new.
+- The tune is written to `[listen]` in sitrep.toml, comments kept and the
+  old file beside it as .bak, so it stays after a restart. No restart is
+  needed for it. When the file cannot take it, the station is tuned
+  anyway, and the window says it will not stay.

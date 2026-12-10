@@ -26,7 +26,7 @@ import tomllib
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import catalog, config, incidents, tomledit
+from . import catalog, config, incidents, listen, tomledit
 from .events import Store
 
 log = logging.getLogger("sitrep.settings")
@@ -100,6 +100,13 @@ def _url(v, field):
     return v
 
 
+def _mhz(v, field):
+    try:
+        return listen.tuning(v, "wfm")[0]
+    except listen.Invalid as e:
+        raise Invalid("%s: %s" % (field, e))
+
+
 def _url_or_empty(v, field):
     if isinstance(v, str) and not v.strip():
         return ""
@@ -123,6 +130,9 @@ FIELDS = {
     "sources.raven.enabled": _boolean,
     "sources.raven.url": _url,
     "sources.raven.meter": _boolean,
+    # Written by the RAVEN window's Tune, which retunes the station live.
+    "listen.freq_mhz": _mhz,
+    "listen.mode": _choice(*listen.MODES),
 }
 FIELDS.update({"sources.%s.enabled" % k: _boolean for k in PUBLIC})
 # Not a key in the file: a grid square or "lat, lon", written as

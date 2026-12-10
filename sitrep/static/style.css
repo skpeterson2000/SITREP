@@ -208,6 +208,38 @@ main { flex: 1; display: flex; min-height: 0; }
 #nowplaying.on .np-lamp.hi { opacity: 0.45; }     /* blinked by app.js blink() */
 #nowplaying.on .np-tag { color: var(--np, var(--fg)); font-weight: 700; font-size: 16px; }
 
+/* The RAVEN window: the station SITREP plays under the scanner, above the
+   meters. Its volume here is this display's; Tune is for the displays that
+   may change settings. */
+#ravenwin { padding: 8px 12px 6px; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+#ravenwin[hidden] { display: none; }
+#ravenwin .rw-top { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 2px 8px; }
+#ravenwin .rw-lamp { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+#ravenwin .rw-state { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+#ravenwin .rw-name { color: var(--fg); font-weight: 700; font-size: 16px; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+#ravenwin .rw-freq { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#ravenwin.on .rw-lamp { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+#ravenwin.on.down .rw-lamp { background: var(--warn); box-shadow: 0 0 6px var(--warn); }
+#ravenwin.on.bad .rw-lamp { background: var(--bad); box-shadow: none; }
+#ravenwin .rw-rt { margin: 2px 0 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ravenwin .rw-rt[hidden] { display: none; }
+#ravenwin .rw-row { display: flex; align-items: center; gap: 5px; margin-top: 6px; }
+#ravenwin .rw-row[hidden] { display: none; }
+#ravenwin button, #ravenwin select, #ravenwin input[type="number"] {
+  font: inherit; font-size: 14px; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 4px; padding: 3px 7px; }
+#ravenwin button { cursor: pointer; }
+#ravenwin .rw-power { min-width: 46px; }
+#ravenwin.on .rw-power { border-color: var(--ok); }
+#ravenwin .rw-vol { flex: 1; display: flex; align-items: center; gap: 8px; }
+#ravenwin .rw-vol input { flex: 1; min-width: 0; accent-color: var(--sev1); }
+#ravenwin .rw-pct { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+#ravenwin .rw-mhz { width: 5.4em; font-variant-numeric: tabular-nums; }
+#ravenwin .rw-preset { flex: 1; min-width: 0; }
+#ravenwin .rw-say { margin: 4px 0 0; font-size: 13px; min-height: 0; }
+#ravenwin .rw-say:empty { display: none; }
+
 /* The receiver meters: a row of small needles on scales, above the list.
    A needle's swing overshoots a little and settles, as a moving-coil
    meter's does; the thin mark is the last minute's highest. */

@@ -38,10 +38,27 @@
       <button type="button" data-tier="radio" hidden>Radio <b></b></button>
     </nav>
     <p id="radio-note" hidden></p>
-    <button type="button" id="nowplaying" hidden title="What the P25 audio is playing now">
-      <span class="np-lamp"></span><span class="np-state"></span>
-      <span class="np-tag"></span><span class="np-meta"></span>
-    </button>
+    <section id="ravenwin" hidden aria-label="The station, through RAVEN">
+      <div class="rw-top"><span class="rw-lamp"></span><span class="rw-state"></span>
+        <span class="rw-name"></span><span class="rw-freq"></span></div>
+      <p class="rw-rt" hidden></p>
+      <div class="rw-row">
+        <button type="button" class="rw-power" title="Play the station on this display">On</button>
+        <label class="rw-vol" title="The station's volume on this display, beside the P25 audio, the tone and the voice">Volume
+          <input type="range" min="0" max="100" step="5"></label>
+        <output class="rw-pct"></output>
+      </div>
+      <div class="rw-row rw-tune" hidden>
+        <button type="button" class="rw-down" title="Down a step, and tune">&#9664;</button>
+        <input class="rw-mhz" type="number" step="any" min="0.5" max="6000" inputmode="decimal"
+          aria-label="Frequency in MHz">
+        <button type="button" class="rw-up" title="Up a step, and tune">&#9654;</button>
+        <select class="rw-mode" aria-label="Mode"></select>
+        <button type="button" class="rw-go">Tune</button>
+        <select class="rw-preset" aria-label="RAVEN's memory channels"><option value="">Memories</option></select>
+      </div>
+      <p class="rw-say"></p>
+    </section>
     <div id="rxmeter" hidden>
       <svg class="rx-defs" aria-hidden="true">
         <defs>
@@ -70,6 +87,10 @@
         </div>
       </template>
     </div>
+    <button type="button" id="nowplaying" hidden title="What the P25 audio is playing now">
+      <span class="np-lamp"></span><span class="np-state"></span>
+      <span class="np-tag"></span><span class="np-meta"></span>
+    </button>
     <ol id="list"></ol>
     <p id="empty" hidden>Nothing in this tier right now.</p>
   </aside>

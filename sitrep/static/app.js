@@ -339,7 +339,7 @@ function setupMap() {
           : "") +
         (settings.listen
           ? '<div class="row" title="' + stationName() + ' through RAVEN, turned down under P25 calls">' +
-            '<span>' + settings.listen.freq_mhz.toFixed(1) + '</span>' +
+            '<span id="station-freq">' + fmtMhz(settings.listen.freq_mhz, settings.listen.mode) + '</span>' +
             '<label><input type="radio" name="mapctl-station" value="off"> Off</label>' +
             '<label><input type="radio" name="mapctl-station" value="on"> On</label></div>' +
             '<div id="station-say"></div>'
@@ -519,8 +519,19 @@ function audioStart() {
 // the title once a second, and its lag counts the half second Icecast
 // takes to answer. Each title comes some 16 s before it is heard, so the
 // lead costs nothing (2026-12-09). Off until pressed; ?station=on|off.
+//
+// The RAVEN window above the meters (2026-12-10) plays it or not, sets its
+// volume on this display (vol, kept by each display: the ducking works on
+// top of it, so the P25 audio, the tone and the voice keep their levels),
+// and, on a display that may change settings, tunes it: a frequency and a
+// mode, a step either way, or one of RAVEN's memory channels. A tune is
+// the unit's: every display hears it, and it is written to [listen].
 const station = { el: new Audio(), on: false, level: 1, hold: 0, tick: null, poll: null, retry: null,
-                  lastPos: -1, stuckSince: 0, status: null };
+                  lastPos: -1, stuckSince: 0, status: null, vol: 1, about: null, aboutAt: 0,
+                  tuneTimer: null, editing: false };
+// A step of the window's arrows, in MHz: the FM broadcast channels, the
+// land-mobile and marine channels, the AM broadcast band and the sidebands.
+const STEP_MHZ = { wfm: 0.2, nfm: 0.0125, disc: 0.0125, am: 0.01, usb: 0.001, lsb: 0.001 };
 station.el.preload = "none";
 const DUCK = 0.12;              // about 18 dB down
 const DUCK_DOWN_S = 0.3;
@@ -529,8 +540,22 @@ const DUCK_HOLD_MS = 2500;
 const DUCK_LEAD_MS = 2000;
 let duckUntil = 0;              // set by the monitor's tone
 
+// 102.7 on WFM; 162.550 or 462.5625 on the others: as many places as it has.
+function fmtMhz(f, mode) {
+  const least = mode === "wfm" ? 1 : 3;
+  let t = Number(f).toFixed(4);
+  while (t.endsWith("0") && t.split(".")[1].length > least) t = t.slice(0, -1);
+  return t;
+}
+
+function stationTuned() {
+  const st = station.status;
+  return st && st.freq_mhz ? { freq_mhz: st.freq_mhz, mode: st.mode } : settings.listen;
+}
+
 function stationName() {
-  return settings.listen.freq_mhz.toFixed(1) + " MHz " + String(settings.listen.mode || "").toUpperCase();
+  const t = stationTuned();
+  return fmtMhz(t.freq_mhz, t.mode) + " MHz " + String(t.mode || "").toUpperCase();
 }
 
 function stationBusy() {
@@ -545,7 +570,7 @@ function stationTick() {
   const target = now < station.hold ? DUCK : 1;
   if (station.level > target) station.level = Math.max(target, station.level * Math.pow(DUCK, 0.1 / DUCK_DOWN_S));
   else if (station.level < target) station.level = Math.min(target, station.level / Math.pow(DUCK, 0.1 / DUCK_UP_S));
-  station.el.volume = station.level;
+  station.el.volume = station.level * station.vol;
   stationDraw();
 }
 
@@ -555,13 +580,206 @@ function stationSay(text) {
 }
 
 function stationDraw() {
+  ravenDraw();
   if (!station.on) return;
   const st = station.status;
   if (st && !st.ok) stationSay("Station: " + st.reason);
   else stationSay(stationName() + (station.level < 0.99 ? ", turned down for P25" : ", turned down under P25 calls"));
 }
 
+// --- the RAVEN window ---
+
+function ravenEl(cls) {
+  return document.querySelector("#ravenwin ." + cls);
+}
+
+// Written only when it changes: the window is drawn ten times a second
+// while the station plays, and a kiosk Pi pays for every layout.
+function setText(el, text) {
+  if (el.textContent !== text) el.textContent = text;
+}
+
+// A sticky line stays until the next press: a refusal, or a tune not kept.
+function ravenSay(text, sticky) {
+  const say = ravenEl("rw-say");
+  say.dataset.sticky = sticky ? "1" : "";
+  setText(say, text);
+}
+
+function ravenDraw() {
+  const w = document.getElementById("ravenwin");
+  if (!w || w.hidden) return;
+  const st = station.status;
+  const bad = !!(station.on && st && !st.ok);
+  const down = station.on && station.level < 0.99;
+  w.classList.toggle("on", station.on);
+  w.classList.toggle("bad", bad);
+  w.classList.toggle("down", down && !bad);
+  setText(ravenEl("rw-state"), !station.on ? "Off" : bad ? "Not playing" : down ? "Down for P25" : "Playing");
+  const t = stationTuned();
+  const rds = station.about && station.about.rds;
+  setText(ravenEl("rw-name"), (rds && (rds.ps || rds.call)) || "RAVEN");
+  setText(ravenEl("rw-freq"), stationName());
+  const rt = ravenEl("rw-rt");
+  const rtext = rds && rds.rt ? rds.rt : "";
+  if (rt.hidden !== !rtext) rt.hidden = !rtext;
+  setText(rt, rtext);
+  if (rt.title !== rtext) rt.title = rtext;
+  const power = ravenEl("rw-power");
+  setText(power, station.on ? "Off" : "On");
+  const tune = ravenEl("rw-tune");
+  const can = !!(st && st.can_tune);
+  if (tune.hidden === can) tune.hidden = !can;
+  const mhz = ravenEl("rw-mhz");
+  if (!station.editing && document.activeElement !== mhz) {
+    const want = fmtMhz(t.freq_mhz, t.mode);
+    if (mhz.value !== want) mhz.value = want;
+    if (ravenEl("rw-mode").value !== t.mode) ravenEl("rw-mode").value = t.mode;
+  }
+  const f = document.getElementById("station-freq");
+  if (f) setText(f, fmtMhz(t.freq_mhz, t.mode));
+  if (bad) ravenSay(st.reason);
+  else if (ravenEl("rw-say").dataset.sticky !== "1") ravenSay("");
+}
+
+async function ravenAbout() {
+  try {
+    const r = await fetch("api/listen/about", { cache: "no-store" });
+    if (!r.ok) return;
+    station.about = await r.json();
+    station.aboutAt = Date.now();
+  } catch (e) {
+    return;
+  }
+  const sel = ravenEl("rw-preset");
+  const want = (station.about.presets || []).map((m) => m.name + "|" + m.mhz + "|" + m.mode).join(";");
+  if (sel.dataset.have !== want) {
+    sel.dataset.have = want;
+    sel.length = 1;
+    for (const m of station.about.presets || []) {
+      const o = document.createElement("option");
+      o.value = m.mhz + "|" + m.mode;
+      o.textContent = (m.name ? m.name + ": " : "") + fmtMhz(m.mhz, m.mode) + " " + m.mode.toUpperCase();
+      sel.append(o);
+    }
+  }
+  ravenModes(station.about.modes);
+  ravenDraw();
+}
+
+async function ravenTune(freq, mode) {
+  clearTimeout(station.tuneTimer);
+  station.editing = false;
+  ravenSay("Tuning to " + fmtMhz(freq, mode) + " MHz " + mode.toUpperCase() + "…");
+  let ans;
+  try {
+    const r = await fetch("api/listen", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ freq_mhz: freq, mode: mode }),
+    });
+    ans = await r.json();
+    if (!r.ok) throw new Error(ans.error || "HTTP " + r.status);
+  } catch (e) {
+    ravenSay("Not tuned: " + e.message, true);
+    return;
+  }
+  station.status = Object.assign({}, station.status, ans);
+  station.about = station.about && Object.assign({}, station.about, { rds: null });
+  ravenSay(ans.saved ? "" : "Tuned, but not kept for a restart: " + ans.why, !ans.saved);
+  ravenDraw();
+  // RAVEN has the new station's name a few seconds after it starts.
+  setTimeout(ravenAbout, 4000);
+  setTimeout(ravenAbout, 12000);
+}
+
+// RAVEN's demodulators, as the server names them; the step table's until it answers.
+function ravenModes(list) {
+  const sel = ravenEl("rw-mode");
+  const want = (list && list.length ? list : Object.keys(STEP_MHZ).sort()).join(",");
+  if (sel.dataset.have === want) return;
+  sel.dataset.have = want;
+  sel.length = 0;
+  for (const m of want.split(",")) {
+    const o = document.createElement("option");
+    o.value = m;
+    o.textContent = m.toUpperCase();
+    sel.append(o);
+  }
+}
+
+function ravenWanted() {
+  const f = parseFloat(ravenEl("rw-mhz").value);
+  return { freq: f, mode: ravenEl("rw-mode").value || stationTuned().mode };
+}
+
+function setupRaven() {
+  document.getElementById("ravenwin").hidden = false;
+  ravenModes(null);
+  const saved = parseFloat(localStorage.getItem("sitrep-station-volume"));
+  station.vol = Number.isFinite(saved) ? Math.min(1, Math.max(0, saved)) : 1;
+  const vol = document.querySelector("#ravenwin .rw-vol input");
+  const pct = ravenEl("rw-pct");
+  vol.value = Math.round(station.vol * 100);
+  pct.textContent = vol.value + "%";
+  vol.addEventListener("input", () => {
+    station.vol = vol.value / 100;
+    pct.textContent = vol.value + "%";
+    localStorage.setItem("sitrep-station-volume", String(station.vol));
+    station.el.volume = station.level * station.vol;
+  });
+  ravenEl("rw-power").addEventListener("click", () => {
+    const on = !station.on;
+    ravenSay("");
+    localStorage.setItem("sitrep-station", on ? "on" : "off");
+    for (const r of document.querySelectorAll('input[name="mapctl-station"]')) r.checked = (r.value === "on") === on;
+    stationSet(on);
+    ravenDraw();
+  });
+  const mhz = ravenEl("rw-mhz");
+  mhz.addEventListener("input", () => { station.editing = true; });
+  mhz.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); ravenEl("rw-go").click(); }
+    if (e.key === "Escape") { station.editing = false; mhz.blur(); ravenDraw(); }
+  });
+  ravenEl("rw-mode").addEventListener("change", () => { station.editing = true; });
+  ravenEl("rw-go").addEventListener("click", () => {
+    const w = ravenWanted();
+    if (!Number.isFinite(w.freq)) { ravenSay("Give the frequency in MHz", true); return; }
+    ravenTune(w.freq, w.mode);
+  });
+  // A step changes the frequency at once and tunes once the taps stop, so
+  // five taps are one tune.
+  const step = (dir) => {
+    const w = ravenWanted();
+    const base = Number.isFinite(w.freq) ? w.freq : stationTuned().freq_mhz;
+    const next = Math.round((base + dir * (STEP_MHZ[w.mode] || 0.005)) * 1e4) / 1e4;
+    station.editing = true;
+    mhz.value = fmtMhz(next, w.mode);
+    clearTimeout(station.tuneTimer);
+    station.tuneTimer = setTimeout(() => ravenTune(next, w.mode), 900);
+  };
+  ravenEl("rw-down").addEventListener("click", () => step(-1));
+  ravenEl("rw-up").addEventListener("click", () => step(1));
+  const preset = ravenEl("rw-preset");
+  preset.addEventListener("change", () => {
+    if (!preset.value) return;
+    const [f, m] = preset.value.split("|");
+    preset.value = "";
+    ravenTune(parseFloat(f), m);
+  });
+  // The window says what is tuned even while this display is not playing
+  // it: another display may tune it. The RDS name is asked for while it plays.
+  stationPoll();
+  setInterval(stationPoll, 5000);
+  setInterval(() => {
+    if (document.hidden) return;
+    if (Date.now() - station.aboutAt > (station.on ? 10000 : 60000)) ravenAbout();
+  }, 5000);
+  ravenAbout();
+}
+
 function setupStation(on) {
+  setupRaven();
   for (const r of document.querySelectorAll('input[name="mapctl-station"]')) {
     r.checked = (r.value === "on") === on;
     r.addEventListener("change", () => {
@@ -599,11 +817,11 @@ function stationSet(on) {
     station.el.removeAttribute("src");
     station.el.load();
     stationSay("");
+    ravenDraw();
     return;
   }
   station.level = stationBusy() ? DUCK : 1;
   station.tick = setInterval(stationTick, 100);
-  station.poll = setInterval(stationPoll, 5000);
   stationPoll();
   stationStart();
 }
@@ -619,7 +837,7 @@ async function stationPoll() {
 
 function stationStart() {
   station.el.src = "api/listen.wav?t=" + Date.now();
-  station.el.volume = station.level;
+  station.el.volume = station.level * station.vol;
   station.el.play()
     .then(stationDraw)
     .catch(() => {
@@ -628,6 +846,7 @@ function stationStart() {
       stationSet(false);
       for (const r of document.querySelectorAll('input[name="mapctl-station"]')) r.checked = r.value === "off";
       stationSay("Station: this browser plays only after a press; press On");
+      ravenSay("This browser plays only after a press; press On", true);
     });
 }
 

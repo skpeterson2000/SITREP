@@ -12,8 +12,14 @@ P25 audio it is playing (app.js): the ducking is local to the display.
 The buffer is in RAM where there is one (/dev/shm): 48 kHz 16-bit mono is
 96 kB a second, about 8 GB a day, which an SD card should not be written.
 
-RAVEN is a neighbor on this network, asked for the one stream; nothing
-here goes to the internet.
+The RAVEN window in the panel (2026-12-10) can tune the station to another
+frequency and mode while it plays: tune() changes what the next connection
+asks RAVEN for and ends the one open now. It shows the station's RDS name
+and RadioText and offers RAVEN's memory channels, asked of RAVEN only
+while a display shows the window, and kept a while (about()).
+
+RAVEN is a neighbor on this network, asked for the one stream, its
+/api/listen and its /api/memories; nothing here goes to the internet.
 """
 
 import json
@@ -29,6 +35,7 @@ import urllib.request
 from pathlib import Path
 
 from .fetch import USER_AGENT
+from .receiver import WIDTH_HZ
 
 log = logging.getLogger("sitrep.listen")
 
@@ -39,6 +46,29 @@ SEGMENT_BYTES = SEGMENT_S * BYTES_PER_S
 CHUNK = BYTES_PER_S // 10       # read and write a tenth of a second at a time
 RETRY_S = (5, 10, 30, 60)       # waits between tries when RAVEN will not play
 TIMEOUT_S = 10.0
+RETUNE_S = 5.0                  # after a tune, RAVEN is asked every half second this long
+RDS_FRESH_S = 5.0               # RAVEN's /api/listen, for the RDS name and RadioText
+PRESETS_FRESH_S = 60.0          # RAVEN's memory channels
+ASK_TIMEOUT_S = 3.0
+MODES = tuple(sorted(WIDTH_HZ))     # the demodulators RAVEN has that SITREP knows the width of
+LOWEST_MHZ, HIGHEST_MHZ = 0.5, 6000.0
+RETUNED = "retuned"
+
+
+class Invalid(ValueError):
+    """A frequency or mode the station cannot be tuned to; says why."""
+
+
+def tuning(freq_mhz, mode):
+    """A frequency in MHz and a mode, checked: (float, str), or Invalid."""
+    if isinstance(freq_mhz, bool) or not isinstance(freq_mhz, (int, float)):
+        raise Invalid("give the frequency in MHz")
+    f = round(float(freq_mhz), 4)
+    if not LOWEST_MHZ <= f <= HIGHEST_MHZ:
+        raise Invalid("the frequency must be from %g to %g MHz" % (LOWEST_MHZ, HIGHEST_MHZ))
+    if mode not in MODES:
+        raise Invalid("the mode must be one of %s" % ", ".join(MODES))
+    return f, mode
 
 
 def buffer_dir(configured, port):
@@ -67,11 +97,15 @@ class Station:
     segment files, and plays the buffer to whoever asks."""
 
     def __init__(self, url, freq_mhz, mode="wfm", volume=0.5, buffer_s=120, folder=None,
-                 opener=None, clock=None):
+                 opener=None, clock=None, asker=None):
         self.base = url.rstrip("/")
         self.freq_mhz = float(freq_mhz)
         self.mode = str(mode)
+        self.volume = volume
         self.url = audio_url(self.base, self.freq_mhz, self.mode, volume)
+        self.asker = asker or self._ask
+        self._tuned = 0                 # counts tunes; a connection ends when it moves
+        self._asked = {}                # RAVEN's /api/listen and /api/memories: (at, answer)
         self.keep = max(2, int(buffer_s) // SEGMENT_S)
         self.folder = Path(folder)
         self.opener = opener or self._open
@@ -109,13 +143,36 @@ class Station:
     def segment(self, n):
         return self.folder / ("seg-%06d.pcm" % n)
 
+    def tune(self, freq_mhz, mode):
+        """Play another frequency or mode from now: the connection open
+        now ends, and the next asks RAVEN for this. Raises Invalid."""
+        f, m = tuning(freq_mhz, mode)
+        with self._cond:
+            self.freq_mhz, self.mode = f, m
+            self.url = audio_url(self.base, f, m, self.volume)
+            self._tuned += 1
+            self.ok = False
+            self.reason = "tuning to %s MHz %s" % (f, m.upper())
+            self._said = None
+            self._asked.pop("/api/listen", None)
+        log.info("listen: tuned to %s MHz %s", f, m.upper())
+
     def _run(self):
         tries = 0
+        quick_until = 0.0
         while not self._stop.is_set():
             began = self.clock()
             why = self.record_once()
             if self._stop.is_set():
                 break
+            if why == RETUNED:
+                # RAVEN holds the radio until it notices the old connection
+                # has gone, so for a few seconds a refusal is asked again soon.
+                tries, quick_until = 0, self.clock() + RETUNE_S
+                continue
+            if self.clock() < quick_until:
+                self._stop.wait(0.5)
+                continue
             self._failed(why)
             # A stream that ran a good while is tried again at once; one that
             # would not start, or kept breaking, is given longer each time.
@@ -124,8 +181,10 @@ class Station:
 
     def record_once(self):
         """One connection to RAVEN, recorded until it ends; returns why it ended."""
+        with self._cond:
+            url, tuned = self.url, self._tuned
         try:
-            resp = self.opener(self.url)
+            resp = self.opener(url)
         except urllib.error.HTTPError as e:
             # RAVEN says why in JSON: busy with another listener, no radio...
             try:
@@ -139,6 +198,8 @@ class Station:
         try:
             with resp:
                 while not self._stop.is_set():
+                    if self._tuned != tuned:
+                        return RETUNED
                     try:
                         data = resp.read(CHUNK)
                     except (OSError, ValueError) as e:
@@ -146,7 +207,7 @@ class Station:
                     if not data:
                         return "RAVEN ended the stream"
                     if not self.ok:
-                        self._fine()
+                        self._fine(tuned)
                     out = self._write(out, data)
         finally:
             if out is not None:
@@ -189,15 +250,64 @@ class Station:
             self._said = why
             log.warning("listen: %s", why)
 
-    def _fine(self):
-        self.ok = True
-        self.reason = ""
+    def _fine(self, tuned=None):
+        with self._cond:
+            # A read already under way when the station was tuned is the
+            # old station: it does not say the new one is playing.
+            if tuned is not None and tuned != self._tuned:
+                return
+            self.ok = True
+            self.reason = ""
         if self._said is not None:
-            log.info("listen: RAVEN is playing %.1f MHz %s again", self.freq_mhz, self.mode.upper())
+            log.info("listen: RAVEN is playing %s MHz %s again", self.freq_mhz, self.mode.upper())
         else:
-            log.info("listen: recording %.1f MHz %s from RAVEN into %s, %d s kept",
+            log.info("listen: recording %s MHz %s from RAVEN into %s, %d s kept",
                      self.freq_mhz, self.mode.upper(), self.folder, self.keep * SEGMENT_S)
         self._said = None
+
+    # --- what RAVEN says about it ---
+
+    def _ask(self, url):
+        req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(req, timeout=ASK_TIMEOUT_S) as resp:
+            return json.loads(resp.read().decode("utf-8", "replace"))
+
+    def _asking(self, path, fresh_s):
+        """RAVEN's answer at path, asked at most once in fresh_s; None
+        when it does not answer, which is logged once."""
+        now = self.clock()
+        with self._cond:
+            had = self._asked.get(path)
+        if had is not None and now - had[0] < fresh_s:
+            return had[1]
+        try:
+            got = self.asker(self.base + path)
+            if not isinstance(got, dict):
+                raise ValueError("not a JSON object")
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            if had is None or had[1] is not None:
+                log.warning("listen: RAVEN's %s did not answer: %s", path, getattr(e, "reason", e))
+            got = None
+        with self._cond:
+            self._asked[path] = (now, got)
+        return got
+
+    def about(self):
+        """For the RAVEN window: the station's RDS name and RadioText when
+        RAVEN is playing it on WFM, and RAVEN's memory channels to tune to."""
+        rds = None
+        heard = self._asking("/api/listen", RDS_FRESH_S)
+        if (heard and heard.get("listening") and heard.get("mode") == self.mode
+                and abs(float(heard.get("freq_mhz") or 0) - self.freq_mhz) < 0.0005):
+            r = heard.get("rds") or {}
+            if r.get("ps") or r.get("rt") or r.get("call"):
+                rds = {k: r.get(k) for k in ("ps", "rt", "call", "pty_name")}
+        mem = self._asking("/api/memories", PRESETS_FRESH_S) or {}
+        presets = [{"name": str(m.get("name") or ""), "mhz": float(m["mhz"]), "mode": m["mode"]}
+                   for m in mem.get("memories") or []
+                   if isinstance(m, dict) and isinstance(m.get("mhz"), (int, float))
+                   and m.get("mode") in MODES]
+        return {"rds": rds, "presets": presets, "modes": list(MODES)}
 
     def buffered_s(self):
         with self._cond:

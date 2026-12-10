@@ -159,8 +159,9 @@ model = ""
 # A station to listen to through RAVEN: an FM broadcaster, a weather
 # channel, a repeater. SITREP records it into a rolling buffer on this unit
 # (in RAM where there is one), keeps the last buffer_s seconds, and any
-# display can switch it on from the map panel. Each display turns it down
-# under the P25 audio it is playing. It holds RAVEN's radio while it is on,
+# display can switch it on from the map panel or the RAVEN window. Each
+# display turns it down under the P25 audio it is playing. The RAVEN
+# window's Tune writes freq_mhz and mode here. It holds RAVEN's radio while it is on,
 # so give it a RAVEN of its own, not the one keeping the NOAA watch.
 # mode is one of RAVEN's: wfm, nfm, am, usb, lsb.
 enabled = false

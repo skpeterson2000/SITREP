@@ -321,7 +321,8 @@ check("chromium is on this machine", bool(_browser.available()), True)
 if _browser.available():
     toml = TMP / "sitrep.toml"
     shutil.copy(ROOT / "sitrep.example.toml", toml)
-    live = listen.Station("http://raven.test", 102.7, "wfm", folder=TMP / "d", buffer_s=30, opener=Slow())
+    live = listen.Station("http://raven.test", 102.7, "wfm", folder=TMP / "d", buffer_s=30, opener=Slow(),
+                          asker=lambda url: {})
     live.start()
     httpd, base = serve(live, editor=settings.Editor(toml, ROOT / "sitrep.example.toml"))
     try:
