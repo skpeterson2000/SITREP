@@ -118,6 +118,13 @@ window_minutes = 30
 # a few seconds after it ends. Give an address every display can reach.
 # SITREP never records or transcribes it.
 stream_url = ""
+# Switchboard, the suite's traffic relay, when it runs beside OP25: each
+# call as it ends, with its audio. When set, a display with the P25 audio
+# on plays the calls from it, one after another, and the monitor's alerts
+# take their turn between them, with no lag behind the air but the call's
+# own length; the stream above is then for ?p25=stream. SITREP asks it on
+# a display's behalf, so 127.0.0.1 is right when both run on the OP25 Pi.
+switchboard = ""          # e.g. "http://127.0.0.1:7290"
 # A receiver meter for each of OP25's channels: the MER of the symbols it
 # decodes, beside RAVEN's meter. It needs OP25's multi_rx.py to report it,
 # which boatbod's does not: docs/op25-mer.patch adds it. It asks OP25

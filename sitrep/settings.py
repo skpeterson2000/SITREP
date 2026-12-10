@@ -133,6 +133,7 @@ FIELDS = {
     "sources.op25.enabled": _boolean,
     "sources.op25.url": _url,
     "sources.op25.stream_url": _url_or_empty,
+    "sources.op25.switchboard": _url_or_empty,
     "sources.op25.meter": _boolean,
     "sources.raven.enabled": _boolean,
     "sources.raven.url": _url,

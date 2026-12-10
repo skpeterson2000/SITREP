@@ -2,17 +2,22 @@
 a 16 s burst on connecting and then real-time frames, as OP25's does. The
 burst comes in pieces over 0.7 s, as it does across the network.
 
-The primer, "Public service communications" (Scott, 2026-12-09), is there
-to wake the speakers when the audio is switched on, so the first calls
-are not missed. Proves:
+The opening line (Scott, 2026-12-10, in place of the recorded primer: "I
+would rather have Piper do all the voicing, and we can adapt the
+information to what's actually happening") is there to wake the speakers
+when the audio is switched on, so the first calls are not missed, and to
+say what is happening. Proves, with the unit's voice stood in for in the
+page (its words are test_p25_feed's and test_voice's):
 
-- Switching the audio on plays the primer once, at half volume, from the
-  unit, and the stream connects only when it has ended: it can never walk
-  on a call. A primer the browser will not play does not hold the stream.
-- A reconnect plays no primer; switching off and on again does.
-- Switched off while the primer plays, the stream does not start.
+- Switching the audio on asks the unit for the line once, for the
+  stream, and the stream connects only when it has been said: it can
+  never walk on a call. A line that cannot be had does not hold the
+  stream, and neither does a unit with no voice.
+- A reconnect has no line; switching off and on again does.
+- Switched off while the line is said, the stream does not start.
 - Nothing is played before calls: cued before each call after a quiet
-  minute, the clip walked on their beginnings.
+  minute, the old clip walked on their beginnings.
+- The recorded primer is gone.
 - The listening lag is measured, not guessed from the browser's buffer:
   the page reads the burst from the MP3 frames, and its lag is the burst
   and the player's start, steady while it plays. The browser's buffered
@@ -106,18 +111,36 @@ new Promise(async resolve => {
   out.kbps_noise = mp3Kbps([0xff, 0xfb, 0x90, 0, 1, 2, 3, 0xff, 0xe0, 0, 0, 0]);
   out.no_cue = typeof cueBefore === "undefined" && typeof CUE === "undefined";
 
-  const plays = [];
-  const realPlay = PRIMER.el.play.bind(PRIMER.el);
-  PRIMER.el.play = () => { plays.push(Date.now()); return realPlay(); };
+  // The unit's voice, stood in for: a second and a half of quiet, as Piper's WAV.
+  const plays = [], asked = [];
+  const wav = (secs) => {
+    const n = Math.round(8000 * secs), b = new ArrayBuffer(44 + n * 2), d = new DataView(b);
+    const put = (o, t) => { for (let i = 0; i < t.length; i++) d.setUint8(o + i, t.charCodeAt(i)); };
+    put(0, "RIFF"); d.setUint32(4, 36 + n * 2, true); put(8, "WAVEfmt "); d.setUint32(16, 16, true);
+    d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 16000, true);
+    d.setUint16(32, 2, true); d.setUint16(34, 16, true); put(36, "data"); d.setUint32(40, n * 2, true);
+    return b;
+  };
+  let sayWorks = true;
+  const realFetch = window.fetch;
+  window.fetch = (url, opts) => {
+    if (String(url).startsWith("api/say?what=p25")) {
+      asked.push(String(url));
+      return sayWorks ? Promise.resolve(new Response(wav(1.5), { headers: { "Content-Type": "audio/wav" } }))
+                      : Promise.resolve(new Response("{}", { status: 503 }));
+    }
+    return realFetch(url, opts);
+  };
+  const realOut = voiceOut;
+  voiceOut = (ctx, buf, at) => { plays.push(Date.now()); return realOut(ctx, buf, at); };
+  settings.voice = true;
   out.before = [audio.on, audio.startedAt];
   audioSet(true);
   await until(() => audio.startedAt, 10000);
-  out.primer_plays = plays.length;
-  out.primer_len = PRIMER.el.duration;
-  out.primer_volume = PRIMER.el.volume;
+  out.line_asks = asked.slice();
+  out.line_plays = plays.length;
   out.stream_after_ms = audio.startedAt - plays[0];
-  out.primer_from = performance.getEntriesByType("resource").map(e => e.name)
-    .filter(u => u.endsWith("p25-primer.mp3")).map(u => u.startsWith(location.origin));
+  out.no_primer = typeof PRIMER === "undefined";
 
   await until(() => audio.burstS !== null, 4000);
   out.burst = audio.burstS;
@@ -134,14 +157,14 @@ new Promise(async resolve => {
   nowTitle("[idle]"); await nap(300); nowTitle("[38601] Law Main 1"); await nap(1500);
   out.for_calls = plays.length - 1;
 
-  // A reconnect: no primer.
+  // A reconnect: no line.
   const s1 = audio.startedAt;
   audioStart();
   await until(() => audio.startedAt !== s1, 3000);
   await nap(1000);
   out.after_reconnect = plays.length - 1;
 
-  // Off and on again: the primer again, then the stream.
+  // Off and on again: the line again, then the stream.
   audioSet(false);
   await nap(300);
   const s2 = audio.startedAt;
@@ -149,7 +172,7 @@ new Promise(async resolve => {
   await until(() => audio.startedAt !== s2, 10000);
   out.after_reswitch = plays.length - 1;
 
-  // Off while the primer plays: the stream does not start.
+  // Off while the line is said: the stream does not start.
   audioSet(false);
   await nap(300);
   const s3 = audio.startedAt;
@@ -159,12 +182,20 @@ new Promise(async resolve => {
   await nap(4000);
   out.started_after_off = audio.startedAt !== s3;
 
-  // A primer the browser will not play: the stream starts at once.
-  PRIMER.el.play = () => Promise.reject(new Error("blocked"));
+  // A line that cannot be had: the stream starts at once.
+  sayWorks = false;
   const s4 = audio.startedAt, t4 = Date.now();
   audioSet(true);
   await until(() => audio.startedAt !== s4, 3000);
-  out.blocked_start_ms = audio.startedAt !== s4 ? audio.startedAt - t4 : null;
+  out.unsaid_start_ms = audio.startedAt !== s4 ? audio.startedAt - t4 : null;
+  audioSet(false);
+  await nap(300);
+  // A unit with no voice: nothing asked, the stream at once.
+  settings.voice = false;
+  const n5 = asked.length, s5 = audio.startedAt, t5 = Date.now();
+  audioSet(true);
+  await until(() => audio.startedAt !== s5, 3000);
+  out.voiceless = [asked.length - n5, audio.startedAt !== s5 ? audio.startedAt - t5 : null];
   audioSet(false);
   resolve(JSON.stringify(out));
 })
@@ -190,20 +221,23 @@ if _browser.available():
                 time.sleep(0.2)
         got = json.loads(_browser.evaluate(base, AUDIO, settle=1.0, gesture=True) or "{}")
         check("the audio starts off", got.get("before"), [False, 0])
-        check("switched on: the primer plays once, from the unit, at half volume",
-              (got.get("primer_plays"), got.get("primer_from"), got.get("primer_volume")), (1, [True], 0.5))
-        length = got.get("primer_len") or 0
+        check("switched on: the unit is asked once for the line, for the stream, and it is said",
+              (got.get("line_asks"), got.get("line_plays")), (["api/say?what=p25&via=stream"], 1))
         after = (got.get("stream_after_ms") or 0) / 1000
-        check("  and the stream connects when it has ended (%.2f s after it began, %.2f s long)" % (after, length),
-              length > 2 and length - 0.1 <= after <= length + 1.0, True)
+        check("  and the stream connects when it has been said (%.2f s after it began, 1.5 s long)" % after,
+              1.4 <= after <= 2.5, True)
+        check("the recorded primer is gone", got.get("no_primer"), True)
         check("nothing is played for calls after a quiet spell, and the per-call cue is gone",
               (got.get("for_calls"), got.get("no_cue")), (0, True))
-        check("a reconnect plays no primer", got.get("after_reconnect"), 0)
-        check("switched off and on again: the primer again", got.get("after_reswitch"), 1)
-        check("switched off while the primer plays: the stream does not start", got.get("started_after_off"), False)
-        blocked = got.get("blocked_start_ms")
-        check("a primer the browser will not play does not hold the stream (%s ms)" % blocked,
-              blocked is not None and blocked < 1000, True)
+        check("a reconnect has no line", got.get("after_reconnect"), 0)
+        check("switched off and on again: the line again", got.get("after_reswitch"), 1)
+        check("switched off while the line is said: the stream does not start", got.get("started_after_off"), False)
+        unsaid = got.get("unsaid_start_ms")
+        check("a line that cannot be had does not hold the stream (%s ms)" % unsaid,
+              unsaid is not None and unsaid < 1000, True)
+        voiceless = got.get("voiceless") or [None, None]
+        check("a unit with no voice: nothing asked, the stream at once",
+              (voiceless[0], voiceless[1] is not None and voiceless[1] < 1000), (0, True))
         check("the bitrate read from two MP3 frame headers, and none from noise",
               (got.get("kbps_mpeg1"), got.get("kbps_noise")), (128, None))
         check("the stream plays", (got.get("played_b") or 0) > (got.get("played_a") or 0) > 0, True)

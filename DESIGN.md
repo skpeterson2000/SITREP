@@ -458,7 +458,9 @@ The audio itself can be heard, though, at the operator's choice
 (2026-12-08). With `sources.op25.stream_url` set to OP25's Icecast stream,
 each display gets a P25 audio switch on the map's control, off until it is
 pressed and remembered by each display. The display plays the stream
-itself; SITREP's server never touches the audio, records it or reads it.
+itself; SITREP's server never records the audio or reads it (from
+Switchboard, below, it passes each call on to the display that asked,
+keeping nothing).
 The stream gives each call whole, just after it ends, so the audio runs a
 few seconds behind the activity on the screen. That is chosen: a steady
 delay that keeps calls whole and in order serves a display better than
@@ -469,19 +471,24 @@ says so; a kiosk started with `--autoplay-policy=no-user-gesture-required`
 picks the audio up again by itself after a restart.
 
 When the switch is turned on, and when a display opens with it on, the
-display first plays a primer, "Public service communications"
-(`static/sounds/p25-primer.mp3`, 2.9 s, Scott's clip), and connects the
-stream only when it has ended. It is there to give the speakers
-something to wake on - a TV's HDMI input, an amplifier gone to sleep -
-so the first calls are not missed (Scott, 2026-12-09). Once each time
-the audio is switched on: not on a reconnect, and never before a call.
-It was first played before each call that came after a quiet minute,
-timed into the silence from the listening lag, and it walked on the
-beginnings of calls; Scott had meant it for startup. A primer the
-browser will not play does not hold the stream back. It plays at half
-volume: the clip is recorded louder than the calls (-17 dB mean against
-about -30), and Scott asked for it a bit lower. It is in the display's
-own speaker only, never in the stream.
+display first says what is happening, in Piper's voice, made on the unit
+(`/api/say?what=p25`): "P25 audio on. Listening on 4 channels. The last
+call was Cass County Law Dispatch 1, 2 minutes ago." - from Switchboard's
+status at that moment - or "P25 audio on, but the calls cannot be reached
+right now", or, for a display playing the stream, that each call plays a
+few seconds after it ends. It gives the speakers something to wake on - a
+TV's HDMI input, an amplifier gone to sleep - so the first calls are not
+missed (Scott, 2026-12-09), and it says something true while it does. It
+replaced a recorded primer, "Public service communications" (Scott,
+2026-12-10: "I would rather have Piper do all the voicing, and we can
+adapt the information to what's actually happening, rather than a generic
+'it's working on something!' file"). Once each time the audio is switched
+on: not on a reconnect, and never before a call; a clip cued before each
+call after a quiet minute walked on their beginnings. The stream connects
+once the line has been said; from Switchboard, the feed starts at once and
+its calls wait for the line as they wait for an alert. A line that cannot
+be had in 8 s, or a unit with no voice, holds nothing back. It is in the
+display's own speaker only, never in the stream.
 
 The listening lag is measured. Icecast sends a new listener a burst at
 once (64 KB on the OP25 Pi, 16.5 s at 32 kbps), so the display starts
@@ -864,11 +871,56 @@ the 30 s.
 - Each display sequences its own: it is keyed on what that display is
   playing, as the station's ducking is. A display with the P25 audio off
   has nothing to wait for.
+- That is the stream. Playing from Switchboard (below), a display holds
+  the calls for the alert instead: the alert waits only for the call
+  already playing, and nothing waits two minutes.
 
 On the demo on the dev box (a 40 s window each, 1920 by 1080), the
 browser took 1 to 3% with the switch off and the same with it on and
 nothing arriving; visits back to back, a severe alert every 5 seconds,
 took 7.8% while the map loaded tiles it had not seen and 2.4% once it had.
+
+### The P25 audio from Switchboard
+
+2026-12-10. Scott: "When an alert is playing, we need to hold (cue) OP25
+transmissions." Through the stream a display could not: it heard each
+call 16 s after the unit sent it, so a call it might hold had left long
+before, and one display holding the stream would hold it for every
+listener. Switchboard (the suite's traffic relay, beside OP25 on its Pi)
+files every call as it ends, numbered and described, with its audio. With
+`sources.op25.switchboard` set, a display's P25 audio switch plays from
+it instead of the stream, and so decides for itself what plays when.
+
+- The unit relays the feed, each call's audio and each agency's spoken
+  name (`/api/p25/feed`, `/api/p25/clip/...`, `/api/p25/name/...`), so
+  the page talks only to its own unit, as HallPass's wall does. A
+  display waits up to 8 s on the feed for the next call, short enough
+  that a restart's drain is not held long by one.
+- The page fetches and decodes each call as it arrives and plays them
+  one after another through its own Web Audio, as Switchboard's house
+  player plays them into the stream: the unit's gap when the talkgroup
+  changes (set on the listening page), less the quiet already passed,
+  cut to 0.3 s while more than three calls wait; the agency's spoken name
+  first when this display has not played that agency for its two minutes
+  (op25_names.py's rule, kept by each display for what it has played). A
+  call plays as soon as it has ended and been described, about half a
+  second; there is no lag behind the air but the call's own length, and
+  the now-playing line shows the call that is playing, not an estimate.
+- An alert that is ready (its voice made) while a call plays waits only
+  for that call and a second; the calls that end meanwhile wait for the
+  alert, and start a second after its sound. None is lost. A call that
+  waited more than 30 s says how long in the now-playing line.
+- Switched on, the calls already over are not news. A Switchboard that
+  restarts numbers its calls from 1 again: the display asks for all it
+  holds and plays what ended after the newest it had. One that stops
+  answering is said in the now-playing line, "Not reaching the calls",
+  with the reason, and in the unit's log once; the display keeps asking.
+  A call that can no longer be fetched (older than Switchboard keeps) is
+  skipped and said.
+- The station is turned down while a call plays or waits to, and under
+  the opening line.
+- `?p25=stream` plays the stream instead, where one is set: for a
+  display somewhere the unit's relay is not wanted, or to compare.
 
 ## Touch screens and the launcher
 
@@ -952,6 +1004,11 @@ in the same commit as it does.
   displays ask. Neighbors on this network, never the internet
 - OP25's web terminal, when `sources.op25` is on: a POST of OP25's own
   `update` command every few seconds, to a neighbor on this network
+- Switchboard, `sources.op25.switchboard`, a neighbor on this network
+  (127.0.0.1 on the OP25 Pi), never the internet: its feed of calls, each
+  call's audio and an agency's spoken name, asked on behalf of a display
+  whose P25 audio is on, and its `/api/status` when a display's audio
+  comes on, for the opening line
 - OP25's audio stream, `sources.op25.stream_url`, and that server's
   `/status-json.xsl` once a second for the playing call's title, fetched
   by a display's browser while its P25 audio switch is on, never by the
@@ -1287,7 +1344,7 @@ the excess at a buffer, and then we can controll it locally."
   not wait out the 15 s drain for every display listening.
 - The ducking is local to each display, in the page: the station is
   turned down to 0.12 (about 18 dB) in 0.3 s while the P25 audio is
-  playing a call, the primer or the monitor's tone, held down 2.5 s past
+  playing a call, its opening line or the monitor's tone, held down 2.5 s past
   the call so the gaps in a conversation do not bring it up, and brought
   back in 1.5 s. It is keyed on the call this display is playing (the
   now-playing line's talkgroup, in step with the stream), not on OP25's

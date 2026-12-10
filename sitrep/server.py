@@ -4,6 +4,7 @@ Standard library only. The page polls /api/events every few seconds;
 polling recovers by itself when a display's Wi-Fi drops and returns.
 """
 
+import http.client
 import json
 import logging
 import mimetypes
@@ -11,6 +12,8 @@ import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import urllib.error
+import urllib.request
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -20,6 +23,12 @@ from .events import crawl
 log = logging.getLogger("sitrep.server")
 
 STATIC = Path(__file__).resolve().parent / "static"
+
+# A display's wait for the next call, through this unit to Switchboard:
+# short enough that a restart's drain is not held long by one.
+SWITCHBOARD_WAIT_MAX_S = 8.0
+SWITCHBOARD_TIMEOUT_S = 10.0
+SWITCHBOARD_PATH = re.compile(r"/api/p25/(clip|name)/([A-Za-z0-9._-]+)\.wav")
 
 # How long closing waits for requests already being answered. Longer than
 # a report's post to GHOST (10 s in report.py), so a report that went out
@@ -167,6 +176,36 @@ class SitrepServer(ThreadingHTTPServer):
             return None
         return {"now": self.clock(), "calls": mon.secure()}
 
+    def switchboard_url(self):
+        """Switchboard's address, when OP25 is on and one is set; "" otherwise."""
+        op = self.cfg["sources"]["op25"]
+        return (op.get("switchboard") or "").rstrip("/") if op["enabled"] else ""
+
+    def switchboard_said(self, why):
+        """One line in the log each time Switchboard stops or starts answering."""
+        if why == getattr(self, "_switchboard_why", None):
+            return
+        self._switchboard_why = why
+        if why:
+            log.warning("Switchboard is not answering (%s); displays playing P25 keep asking", why)
+        else:
+            log.info("Switchboard is answering")
+
+    def p25_opening(self, stream=False):
+        """The line a display's P25 audio opens with, from Switchboard's status now."""
+        base = self.switchboard_url()
+        if stream or not base:
+            return voice.p25_opening(stream=True)
+        try:
+            with urllib.request.urlopen(base + "/api/status", timeout=SWITCHBOARD_TIMEOUT_S / 2) as r:
+                st = json.loads(r.read())
+        except (OSError, ValueError, http.client.HTTPException) as e:
+            why = str(getattr(e, "reason", None) or e)
+            self.switchboard_said(why)
+            return voice.p25_opening(failed=why)
+        self.switchboard_said(None)
+        return voice.p25_opening(st)
+
     def _op25_meter(self):
         """The OP25 monitor, when its meters are on; None otherwise."""
         if not self.cfg["sources"]["op25"].get("meter"):
@@ -210,6 +249,9 @@ class SitrepServer(ThreadingHTTPServer):
             # OP25's audio stream, for the P25 audio switch; "" offers none.
             "op25_stream": (self.cfg["sources"]["op25"].get("stream_url") or ""
                             if self.cfg["sources"]["op25"]["enabled"] else ""),
+            # Switchboard's feed of whole calls, relayed by this unit
+            # (/api/p25/feed): the P25 audio switch plays from it instead.
+            "p25_feed": bool(self.switchboard_url()),
             # The receiver meters in the panel, at /api/receiver: each
             # RAVEN's channel, and each of OP25's channels.
             "receiver_meter": bool(self.receivers),
@@ -261,6 +303,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/p25/secure":
             got = self.server.p25_secure()
             return self._json(got) if got is not None else self.send_error(404)
+        if path == "/api/p25/feed" or SWITCHBOARD_PATH.fullmatch(path):
+            return self._switchboard(path)
         if path == "/api/listen":
             st = self.server.station
             if st is None:
@@ -516,17 +560,60 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass        # the display stopped listening
 
+    def _switchboard(self, path):
+        """Switchboard's feed, a call's audio or an agency's spoken name,
+        asked of Switchboard for this display: the page talks only to its
+        own unit, as HallPass's wall reaches the members through /peek."""
+        base = self.server.switchboard_url()
+        if not base:
+            return self._json({"ok": False, "reason": "no Switchboard is set up"}, 404)
+        if path == "/api/p25/feed":
+            q = parse_qs(urlsplit(self.path).query)
+            try:
+                after = int(q.get("after", ["0"])[0])
+                wait = min(max(float(q.get("wait", ["0"])[0]), 0.0), SWITCHBOARD_WAIT_MAX_S)
+            except ValueError:
+                return self._json({"ok": False, "reason": "after is a whole number and wait is seconds"}, 400)
+            url, timeout = "%s/api/feed?after=%d&wait=%g" % (base, after, wait), wait + SWITCHBOARD_TIMEOUT_S
+        else:
+            m = SWITCHBOARD_PATH.fullmatch(path)
+            url, timeout = "%s/api/%s/%s.wav" % (base, m.group(1), m.group(2)), SWITCHBOARD_TIMEOUT_S
+        try:
+            with urllib.request.urlopen(url, timeout=timeout) as r:
+                code, ctype, body = r.status, r.headers.get("Content-Type", "application/octet-stream"), r.read()
+        except urllib.error.HTTPError as e:
+            # Switchboard answered, with a reason: a call older than it keeps.
+            code, ctype, body = e.code, "application/json", e.read()
+        except (OSError, http.client.HTTPException) as e:
+            why = str(getattr(e, "reason", None) or e)
+            self.server.switchboard_said(why)
+            return self._json({"ok": False, "reason": "Switchboard is not answering: %s" % why}, 502)
+        self.server.switchboard_said(None)
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def _say(self):
         """An event's type and place, spoken: a WAV from Piper on this unit."""
         v = self.server.voice
         if v is None:
             return self._json({"ok": False, "reason": "no voice is set up"}, 404)
-        key = parse_qs(urlsplit(self.path).query).get("key", [""])[0]
-        ev = self.server.event(key) if key else None
-        if ev is None:
-            return self._json({"ok": False, "reason": "no such event"}, 404)
+        q = parse_qs(urlsplit(self.path).query)
+        what = q.get("what", [""])[0]
+        if what == "p25":
+            # The P25 audio's opening line: what is happening now.
+            text = self.server.p25_opening(stream=q.get("via", [""])[0] == "stream")
+        else:
+            key = q.get("key", [""])[0]
+            ev = self.server.event(key) if key else None
+            if ev is None:
+                return self._json({"ok": False, "reason": "no such event"}, 404)
+            text = voice.spoken(ev)
         try:
-            body = v.wav(voice.spoken(ev))
+            body = v.wav(text)
         except voice.VoiceError as e:
             return self._json({"ok": False, "reason": str(e)}, 503)
         self.send_response(200)

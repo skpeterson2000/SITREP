@@ -53,6 +53,12 @@ DEFAULTS = {
                  # switch; "" offers no switch. An address every display can
                  # reach, not 127.0.0.1, since each display plays it itself.
                  "stream_url": "",
+                 # Switchboard (the suite's traffic relay) on the OP25 Pi,
+                 # e.g. "http://127.0.0.1:7290": when set, a display plays
+                 # each call from it as it ends, its alerts taking their
+                 # turn between calls, instead of the stream above. Asked by
+                 # this unit for a display, so 127.0.0.1 is right on the Pi.
+                 "switchboard": "",
                  # A receiver meter for each of OP25's channels: the MER of
                  # the symbols it decodes. Needs KC9SP's multi_rx.py, which
                  # reports it; asks OP25 nothing more than the poll does.

@@ -392,7 +392,7 @@ function setupMap() {
   map.on("moveend", radarPlace);
   radarRefresh();
   snowRefresh();
-  if (settings.op25_stream) setupAudio(pick("audio", "sitrep-audio", ["on", "off"], "off") === "on");
+  if (settings.op25_stream || settings.p25_feed) setupAudio(pick("audio", "sitrep-audio", ["on", "off"], "off") === "on");
   if (settings.listen) setupStation(pick("station", "sitrep-station", ["on", "off"], "off") === "on");
 }
 
@@ -405,35 +405,57 @@ function setupMap() {
 const audio = { el: new Audio(), on: false, retry: null, lastPos: -1, stuckSince: 0, startedAt: 0, burstS: null };
 audio.el.preload = "none";
 
-// The primer: "Public service communications" (Scott's clip), played when
-// the audio is switched on, and when a display opens with it on, before
-// the stream connects. It gives the speakers something to wake on - a
-// TV's HDMI input, an amplifier gone to sleep - so the first calls are not
-// missed, which is what it is for (Scott, 2026-12-09). Once each time the
-// audio is switched on: not on a reconnect and never before a call; cued
-// before each call after a quiet minute, it walked on their beginnings.
-// Half volume: it is recorded louder than the calls (-17 dB mean against
-// about -30). A primer that cannot play, or never ends, does not hold the
-// stream back.
-const PRIMER = { el: new Audio("sounds/p25-primer.mp3"), volume: 0.5, holdS: 6, timer: null };
-PRIMER.el.preload = "auto";
-PRIMER.el.volume = PRIMER.volume;
+// The opening line, said when the audio is switched on, and when a display
+// opens with it on: what is actually happening, made by Piper on the unit
+// (/api/say?what=p25): "P25 audio on. Listening on 4 channels. The last
+// call was Cass County Law Dispatch 1, 2 minutes ago." It gives the speakers
+// something to wake on - a TV's HDMI input, an amplifier gone to sleep - so
+// the first calls are not missed, as the recorded primer it replaces did
+// (Scott, 2026-12-10: "I would rather have Piper do all the voicing, and we
+// can adapt the information to what's actually happening, rather than a
+// generic 'it's working on something!' file"). Once each time the audio is
+// switched on, never on a reconnect. The feed starts at once and its calls
+// wait for the line, as they wait for an alert; the stream connects once it
+// has been said. A line that cannot be had, by OPENER.waitMs, or a unit
+// with no voice, holds nothing back.
+const OPENER = { gen: 0, until: 0, src: null, waitMs: 8000 };
 
-function primeThenStart() {
-  let gone = false;
-  const go = () => {
-    if (gone) return;
-    gone = true;
-    clearTimeout(PRIMER.timer);
-    PRIMER.el.onended = null;
-    if (audio.on) audioStart();
+function openThenStart() {
+  const gen = ++OPENER.gen;
+  const feedNow = feedMode();
+  OPENER.until = settings.voice ? Date.now() + OPENER.waitMs : 0;
+  if (feedNow) audioStart();
+  let over = false;
+  const done = () => {
+    if (over || gen !== OPENER.gen) return;
+    over = true;
+    OPENER.until = 0;
+    OPENER.src = null;
+    if (feedNow) feedPump();
+    else if (audio.on) audioStart();
   };
-  PRIMER.el.onended = go;
-  PRIMER.timer = setTimeout(go, PRIMER.holdS * 1000);
-  PRIMER.el.volume = PRIMER.volume;
-  PRIMER.el.currentTime = 0;
+  if (!settings.voice) { done(); return; }
   audioSay("Audio: starting");
-  PRIMER.el.play().catch(go);
+  const stop = setTimeout(done, OPENER.waitMs);
+  (async () => {
+    try {
+      const ctx = monitorCtx();
+      if (!ctx) throw new Error("no Web Audio here");
+      const r = await fetch("api/say?what=p25" + (feedNow ? "" : "&via=stream"), { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const buf = await ctx.decodeAudioData(await r.arrayBuffer());
+      if (over || gen !== OPENER.gen || !audio.on) return;
+      if (ctx.state !== "running") throw new Error("this browser plays only after a press");
+      clearTimeout(stop);
+      OPENER.src = voiceOut(ctx, buf, ctx.currentTime + 0.05);
+      OPENER.until = Date.now() + (buf.duration + 0.05) * 1000;
+      OPENER.src.onended = done;
+      setTimeout(done, (buf.duration + 2) * 1000);
+    } catch (e) {
+      clearTimeout(stop);
+      done();
+    }
+  })();
 }
 
 function setupAudio(on) {
@@ -454,7 +476,7 @@ function setupAudio(on) {
     if (audio.on) { clearTimeout(audio.retry); audio.retry = setTimeout(audioStart, 1000); }
   });
   setInterval(() => {
-    if (!audio.on) { audio.stuckSince = 0; audio.lastPos = -1; return; }
+    if (!audio.on || feedMode()) { audio.stuckSince = 0; audio.lastPos = -1; return; }
     if (audio.el.currentTime !== audio.lastPos) { audio.lastPos = audio.el.currentTime; audio.stuckSince = 0; return; }
     if (!audio.stuckSince) { audio.stuckSince = Date.now(); return; }
     if (Date.now() - audio.stuckSince > 15000) {
@@ -473,11 +495,12 @@ function setupAudio(on) {
 function audioSet(on) {
   audio.on = on;
   clearTimeout(audio.retry);
-  clearTimeout(PRIMER.timer);
-  PRIMER.el.onended = null;
-  if (on) primeThenStart();
+  OPENER.gen += 1;
+  OPENER.until = 0;
+  if (OPENER.src) { try { OPENER.src.stop(); } catch (e) { /* ended */ } OPENER.src = null; }
+  if (on) openThenStart();
   else {
-    PRIMER.el.pause();
+    feedStop();
     audio.el.pause();
     audio.el.removeAttribute("src");
     audio.el.load();
@@ -487,6 +510,7 @@ function audioSet(on) {
 }
 
 function audioStart() {
+  if (feedMode()) return feedStart();
   nowReset();     // a fresh connection starts at a new point behind the live edge
   const sep = settings.op25_stream.includes("?") ? "&" : "?";
   audio.el.src = settings.op25_stream + sep + "t=" + Date.now();
@@ -504,11 +528,210 @@ function audioStart() {
     });
 }
 
+// --- the P25 audio from Switchboard ---
+// When this unit has Switchboard (settings.p25_feed), the P25 audio switch
+// plays each call from it, as it ends, instead of the Icecast stream: the
+// calls one after another through this display's own audio, with no lag
+// behind the air but the call's own length (the stream ran some 16 s
+// behind), and this display deciding what plays when (Scott, 2026-12-10:
+// "When an alert is playing, we need to hold (cue) OP25 transmissions").
+// So an alert's tone and voice take the next turn, between two calls, and
+// the calls that end meanwhile wait for it, none lost. As Switchboard's
+// house player and op25_meta did for the stream: a gap when the talkgroup
+// changes (the unit's, set on the listening page), less the quiet already
+// passed, cut to FEED.catchUpGapMs while calls are waiting; the agency's
+// spoken name first when this display has not played that agency for its
+// name_quiet_s. A call that waited more than FEED.heldS says so in the
+// now-playing line. ?p25=stream plays the stream instead, where one is set.
+const FEED = { waitS: 8, retryMs: 5000, namePauseS: 0.25, catchUpAt: 3, catchUpGapMs: 300, heldS: 30 };
+const feed = { on: false, gen: 0, after: null, boot: null, offset: 0, newest: 0, queue: [], playing: null,
+               srcs: [], gain: null, timer: null, lastEnd: 0, lastTg: null, heard: new Map(),
+               played: 0, named: 0, skipped: 0, failing: null, rebooted: false };
+let seqWant = null;             // the visit whose alert is ready and waiting for the floor
+
+function feedMode() {
+  if (!settings || !settings.p25_feed) return false;
+  return !(settings.op25_stream && new URLSearchParams(location.search).get("p25") === "stream");
+}
+
+function p25Volume(v) {
+  audio.el.volume = v;
+  if (feed.gain) feed.gain.gain.value = v;
+}
+
+async function feedStart() {
+  feedStop();
+  nowReset();
+  const ctx = monitorCtx();
+  if (ctx && ctx.state === "suspended") { try { await ctx.resume(); } catch (e) { /* said below */ } }
+  if (!ctx || ctx.state !== "running") {
+    // Blocked until somebody presses something on this page, as the stream is.
+    audioSet(false);
+    for (const r of document.querySelectorAll('input[name="mapctl-audio"]')) r.checked = r.value === "off";
+    audioSay(ctx ? "Audio: this browser plays only after a press; press On" : "Audio: this browser cannot play the calls");
+    return;
+  }
+  feed.on = true;
+  feed.gen += 1;
+  feed.after = null;
+  feed.gain = ctx.createGain();
+  feed.gain.connect(ctx.destination);
+  audioSay("Audio: P25, each call as it ends");
+  feedLoop(feed.gen);
+}
+
+function feedStop() {
+  feed.on = false;
+  feed.gen += 1;
+  clearTimeout(feed.timer);
+  feed.timer = null;
+  for (const s of feed.srcs) { try { s.onended = null; s.stop(); } catch (e) { /* not started */ } }
+  feed.srcs = [];
+  if (feed.gain) { try { feed.gain.disconnect(); } catch (e) { /* gone */ } }
+  feed.gain = null;
+  feed.queue = [];
+  feed.playing = null;
+}
+
+async function feedLoop(gen) {
+  while (feed.on && gen === feed.gen) {
+    let got;
+    try {
+      const wait = feed.after === null ? 0 : FEED.waitS;
+      const r = await fetch("api/p25/feed?after=" + (feed.after || 0) + "&wait=" + wait, { cache: "no-store" });
+      got = await r.json();
+      if (!r.ok) throw new Error(got.reason || "HTTP " + r.status);
+    } catch (e) {
+      if (gen !== feed.gen) return;
+      feed.failing = String(e.message || e);
+      audioSay("Audio: " + feed.failing + "; asking again");
+      nowDraw();
+      await new Promise((res) => setTimeout(res, FEED.retryMs));
+      continue;
+    }
+    if (gen !== feed.gen) return;
+    if (feed.failing) { feed.failing = null; audioSay("Audio: P25, each call as it ends"); nowDraw(); }
+    feed.offset = Date.now() - got.now * 1000;      // this display's clock less the unit's
+    const clips = got.clips || [];
+    if (feed.after === null) {
+      // Switched on: the calls already over are not news.
+      feed.newest = clips.length ? clips[clips.length - 1].end : 0;
+    } else if (got.boot !== feed.boot) {
+      // A Switchboard that restarted numbers again from 1, so "after N" may
+      // have passed over its new calls: ask again for all it holds, and
+      // take what ended after the newest this display has had.
+      feed.boot = got.boot;
+      feed.after = 0;
+      feed.rebooted = true;
+      continue;
+    } else {
+      // Otherwise in the feed's order, which is the order the calls were
+      // described: two channels ending together may come either way.
+      for (const rec of clips) {
+        if (feed.rebooted && rec.end <= feed.newest) continue;
+        feedQueue(rec);
+        feed.newest = Math.max(feed.newest, rec.end);
+      }
+      feed.rebooted = false;
+    }
+    feed.boot = got.boot;
+    feed.after = got.seq;
+  }
+}
+
+// Each call is fetched and decoded as it comes, so it is ready to play the
+// moment its turn comes; its agency's name with it.
+function feedQueue(rec) {
+  const item = { rec, buf: null, name: null, failed: null, ready: false, endAt: rec.end * 1000 + feed.offset };
+  feed.queue.push(item);
+  const ctx = monitor.ctx;
+  const load = async (url) => {
+    const r = await fetch(url, { cache: "no-store" });
+    if (!r.ok) throw new Error(((await r.json().catch(() => ({}))).reason) || "HTTP " + r.status);
+    return ctx.decodeAudioData(await r.arrayBuffer());
+  };
+  Promise.all([
+    load("api/p25/" + rec.clip.replace(/^api\//, "")),
+    rec.name ? load("api/p25/" + rec.name.replace(/^api\//, "")).catch(() => null) : null,
+  ]).then(([buf, name]) => { item.buf = buf; item.name = name; })
+    .catch((e) => { item.failed = String(e.message || e); })
+    .finally(() => { item.ready = true; feedPump(); });
+  if (!feed.playing) feedPump();
+}
+
+// The alert has the floor: ready and waiting for it, or sounding, and a
+// moment after.
+function alertHolds() {
+  return seqWant !== null || Date.now() < seqUntil + SEQ.gapMs || Date.now() < OPENER.until;
+}
+
+function feedPump() {
+  clearTimeout(feed.timer);
+  feed.timer = null;
+  if (!feed.on || feed.playing) return;
+  while (feed.queue.length && feed.queue[0].ready && feed.queue[0].failed) {
+    const gone = feed.queue.shift();
+    feed.skipped += 1;
+    audioSay("Audio: a call at " + new Date(gone.endAt).toLocaleTimeString() + " could not be played (" +
+             gone.failed + "); " + feed.skipped + " so far");
+  }
+  const next = feed.queue[0];
+  if (!next || !next.ready) return;
+  if (alertHolds()) { feed.timer = setTimeout(feedPump, SEQ.tickMs); return; }
+  const tg = next.rec.tgid || null;
+  let gapMs = 0;
+  if (tg && feed.lastTg && tg !== feed.lastTg) {
+    gapMs = (next.rec.gap === null || next.rec.gap === undefined ? 1.5 : next.rec.gap) * 1000;
+    if (feed.queue.length > FEED.catchUpAt) gapMs = Math.min(gapMs, FEED.catchUpGapMs);
+  }
+  const wait = feed.lastEnd + gapMs - Date.now();
+  if (wait > 0) { feed.timer = setTimeout(feedPump, wait); return; }
+  feedPlay(feed.queue.shift());
+}
+
+function feedPlay(item) {
+  const ctx = monitor.ctx;
+  const rec = item.rec;
+  const quiet = (rec.name_quiet_s || 120) * 1000;
+  const named = item.name && Date.now() - (feed.heard.get(rec.name) || -Infinity) >= quiet;
+  let at = ctx.currentTime + 0.05;
+  const play = (buf, when) => {
+    const s = ctx.createBufferSource();
+    s.buffer = buf;
+    s.connect(feed.gain);
+    s.start(when);
+    feed.srcs.push(s);
+    return s;
+  };
+  feed.srcs = [];
+  if (named) { play(item.name, at); at += item.name.duration + FEED.namePauseS; feed.named += 1; }
+  const src = play(item.buf, at);
+  const length = at - ctx.currentTime + item.buf.duration;
+  feed.playing = item;
+  item.heldS = Math.max(0, (Date.now() - item.endAt) / 1000);
+  np.held = item.heldS >= FEED.heldS ? Math.round(item.heldS) : 0;
+  nowShow(rec.title || (rec.tgid ? "[" + rec.tgid + "] " : "[?] ") + (rec.tag || rec.channel || ""));
+  const done = () => {
+    if (feed.playing !== item) return;
+    feed.playing = null;
+    feed.srcs = [];
+    feed.played += 1;
+    feed.lastEnd = Date.now();
+    if (rec.tgid) feed.lastTg = rec.tgid;
+    if (rec.name) feed.heard.set(rec.name, feed.lastEnd);
+    if (!feed.queue.length) { np.held = 0; nowShow("[idle]"); }
+    feedPump();
+  };
+  src.onended = done;
+  // A context that stops moving (a display asleep) does not stall the line for ever.
+  setTimeout(done, (length + 2) * 1000);
+}
+
 // --- the station: a radio station to listen to, under the scanner ---
 // SITREP records RAVEN's audio for one station into a rolling buffer on
 // the unit (sitrep/listen.py) and this display plays it from
 // api/listen.wav. It is turned down here, on this display, while the P25
-// audio is playing a call, the primer, or the monitor's tone: down to
+// audio is playing a call, its opening line, or the monitor's tone: down to
 // DUCK in DUCK_DOWN_S, held DUCK_HOLD_MS past the call so the gaps in a
 // conversation do not bring it up, then back in DUCK_UP_S. Keyed on the
 // call this display is playing (np.shown), not on OP25's activity, which
@@ -561,7 +784,8 @@ function stationName() {
 function stationBusy() {
   const now = Date.now();
   const due = audio.on && np.pending.some((p) => p.at - now <= DUCK_LEAD_MS && parseStreamTitle(p.raw));
-  return (audio.on && !!np.shown) || due || !PRIMER.el.paused || now < duckUntil;
+  const queued = audio.on && feed.on && feed.queue.length > 0;     // the feed's next call, about to play
+  return (audio.on && !!np.shown) || due || queued || now < OPENER.until || now < duckUntil;
 }
 
 function stationTick() {
@@ -878,7 +1102,7 @@ function stationStart() {
 // display hears the stream some seconds behind that edge, so a title is
 // shown only after that lag: the same way OP25's own listening page does it.
 
-const np = { poll: null, tick: null, last: null, pending: [], shown: null, since: 0, ended: 0,
+const np = { poll: null, tick: null, last: null, pending: [], shown: null, since: 0, ended: 0, held: 0,
              securePoll: null, secure: null, secureSeen: null, secureGone: false };
 
 // Encrypted calls: OP25 skips them, so nothing of them reaches the stream
@@ -900,7 +1124,7 @@ function nowSet(on) {
   const bar = document.getElementById("nowplaying");
   bar.hidden = !on;
   if (!on) { nowReset(); return; }
-  np.poll = setInterval(nowPoll, 1000);
+  if (!feedMode()) np.poll = setInterval(nowPoll, 1000);
   np.tick = setInterval(() => {
     while (np.pending.length && np.pending[0].at <= Date.now()) {
       const p = np.pending.shift();
@@ -910,7 +1134,7 @@ function nowSet(on) {
     nowDraw();
   }, 250);
   if (!np.secureGone) np.securePoll = setInterval(securePoll, 2000);
-  nowPoll();
+  if (!feedMode()) nowPoll();
   securePoll();
   nowDraw();
 }
@@ -992,7 +1216,7 @@ async function nowPoll() {
 // of the audio (2026-12-09). Until
 // the burst is measured, that buffered range is all there is.
 function listenLag() {
-  if (audio.el.paused) return 0;
+  if (feedMode() || audio.el.paused) return 0;      // the feed plays each call as it ends
   if (audio.burstS !== null && audio.startedAt) {
     return Math.max(0, audio.burstS + (Date.now() - audio.startedAt) / 1000 - audio.el.currentTime);
   }
@@ -1111,7 +1335,13 @@ function nowDraw() {
     const s = Math.round((Date.now() - np.since) / 1000);
     q(".np-state").textContent = "On air";
     q(".np-tag").textContent = c.tag;
-    q(".np-meta").textContent = (c.tgid ? "TG " + c.tgid + " · " : "") + (s >= 60 ? Math.floor(s / 60) + "m " : "") + (s % 60) + "s";
+    q(".np-meta").textContent = (c.tgid ? "TG " + c.tgid + " · " : "") + (s >= 60 ? Math.floor(s / 60) + "m " : "") + (s % 60) + "s"
+      + (np.held ? " · held " + (np.held >= 60 ? Math.floor(np.held / 60) + "m " : "") + (np.held % 60) + "s" : "");
+  } else if (feed.on && feed.failing) {
+    // The calls cannot be reached: said where the calls are shown, not hidden.
+    q(".np-state").textContent = "Audio";
+    q(".np-tag").textContent = "Not reaching the calls";
+    q(".np-meta").textContent = feed.failing + "; asking again";
   } else {
     q(".np-state").textContent = "Audio";
     q(".np-tag").textContent = np.last === null && !np.ended ? "Listening…" : "Quiet";
@@ -1997,6 +2227,11 @@ function alertLengthMs(v) {
 function p25Holds(needMs) {
   if (!audio.on) return "";
   const now = Date.now();
+  if (feed.on) {
+    // The feed waits for the alert: only the call already playing holds it.
+    if (feed.playing) return "a call is playing";
+    return feed.lastEnd && now - feed.lastEnd < SEQ.gapMs ? "a call just ended" : "";
+  }
   if (np.shown) return "a call is playing";
   if (np.ended && now - np.ended < SEQ.gapMs) return "a call just ended";
   const due = np.pending.some((p) => !p.secure && parseStreamTitle(p.raw) && p.at - now < needMs + SEQ.marginMs);
@@ -2005,7 +2240,10 @@ function p25Holds(needMs) {
 
 function chimeWhenClear(key, waited) {
   if (key === undefined) key = monitor.visiting;
-  if (key !== monitor.visiting) return;         // the visit ended while its sound waited
+  if (key !== monitor.visiting) {               // the visit ended while its sound waited
+    if (seqWant === key) seqWant = null;
+    return;
+  }
   waited = waited || 0;
   const v = monitor.voice;
   const voicing = v && !v.buf && !v.failed && waited < VOICE.waitMs;
@@ -2013,12 +2251,14 @@ function chimeWhenClear(key, waited) {
   const holds = voicing ? "" : p25Holds(need);
   if (voicing || (holds && waited < SEQ.maxWaitMs)) {
     if (holds) monitorSay("Monitor: the alert's tone waits its turn: " + holds);
+    if (holds && feed.on) seqWant = key;          // the calls after this one wait for it
     setTimeout(() => chimeWhenClear(key, waited + SEQ.tickMs), SEQ.tickMs);
     return;
   }
   if (holds) monitorSay("Monitor: the P25 traffic has not paused in " + Math.round(SEQ.maxWaitMs / 60000) +
                         " min; the alert sounds over it, the calls turned down");
   else if (waited) monitorSay("Monitor: showing a new alert for " + Math.round(monitor.visitMs / 1000) + " s");
+  seqWant = null;
   seqUntil = Date.now() + need;
   seqUnder();
   chime();
@@ -2034,7 +2274,7 @@ function seqUnder() {
   clearInterval(seqTimer);
   const step = () => {
     const sounding = Date.now() < seqUntil;
-    audio.el.volume = sounding && audio.on && np.shown ? SEQ.under : 1;
+    p25Volume(sounding && audio.on && np.shown ? SEQ.under : 1);
     if (!sounding) clearInterval(seqTimer);
   };
   seqTimer = setInterval(step, 100);
@@ -2119,8 +2359,17 @@ function voicePlay(v) {
   const ctx = monitorCtx();
   if (!ctx) return;
   const at = Math.max(ctx.currentTime + 0.05, v.after);
+  v.src = voiceOut(ctx, v.buf, at);
+  v.startsIn = at - ctx.currentTime;
+  monitor.spoken += 1;
+  duckUntil = Math.max(duckUntil, Date.now() + (v.startsIn + v.buf.duration + VOICE.roomS) * 1000);
+  seqUntil = Math.max(seqUntil, Date.now() + (v.startsIn + v.buf.duration + VOICE.roomS) * 1000);
+}
+
+// The voice, dry and through its room, from `at` on the context's clock.
+function voiceOut(ctx, buf, at) {
   const src = ctx.createBufferSource();
-  src.buffer = v.buf;
+  src.buffer = buf;
   const dry = ctx.createGain(), wet = ctx.createGain(), room = ctx.createConvolver();
   dry.gain.value = VOICE.gain;
   wet.gain.value = VOICE.gain * VOICE.wet;
@@ -2128,17 +2377,14 @@ function voicePlay(v) {
   src.connect(dry).connect(ctx.destination);
   src.connect(room).connect(wet).connect(ctx.destination);
   src.start(at);
-  v.src = src;
-  v.startsIn = at - ctx.currentTime;
-  monitor.spoken += 1;
-  duckUntil = Math.max(duckUntil, Date.now() + (v.startsIn + v.buf.duration + VOICE.roomS) * 1000);
-  seqUntil = Math.max(seqUntil, Date.now() + (v.startsIn + v.buf.duration + VOICE.roomS) * 1000);
+  return src;
 }
 
 function voiceStop() {
   const v = monitor.voice;
   monitor.voice = null;
   seqUntil = 0;
+  seqWant = null;
   if (v && v.src) {
     try { v.src.stop(); } catch (e) { /* already ended */ }
   }
@@ -2608,6 +2854,7 @@ const SETUP_INPUTS = {
   "sources.op25.enabled": ["s-op25-on", "bool"],
   "sources.op25.url": ["s-op25-url", "text"],
   "sources.op25.stream_url": ["s-op25-stream", "text"],
+  "sources.op25.switchboard": ["s-op25-switchboard", "text"],
   "sources.op25.meter": ["s-op25-meter", "bool"],
   "sources.raven.enabled": ["s-raven-on", "bool"],
   "sources.raven.url": ["s-raven-url", "text"],

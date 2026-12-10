@@ -80,6 +80,51 @@ def _for_the_ear(text):
     return re.sub(r"\s{2,}", " ", text).strip()
 
 
+def for_the_ear(text):
+    """Abbreviations written out, for any text a voice is to read."""
+    return _for_the_ear(text)
+
+
+def ago(seconds):
+    """How long ago, as said: "just now", "a minute ago", "12 minutes ago"."""
+    s = max(0.0, float(seconds))
+    if s < 45:
+        return "just now"
+    if s < 90:
+        return "a minute ago"
+    if s < 3600:
+        return "%d minutes ago" % round(s / 60)
+    return "over an hour ago"
+
+
+def p25_opening(status=None, failed=None, stream=False):
+    """What a display says as its P25 audio comes on: what is actually
+    happening, in place of the recorded primer (Scott, 2026-12-10: "I would
+    rather have Piper do all the voicing, and we can adapt the information
+    to what's actually happening"). `status` is Switchboard's /api/status;
+    `failed`, why it could not be had; `stream`, the display plays Icecast."""
+    if stream:
+        return "P25 audio on. Each call plays a few seconds after it ends."
+    if failed or not status:
+        return "P25 audio on, but the calls cannot be reached right now."
+    out = ["P25 audio on."]
+    srcs = status.get("sources") or []
+    n = sum(1 for x in srcs if x.get("listening"))
+    if srcs:
+        out.append("Listening on %d channel%s." % (n, "" if n == 1 else "s") if n == len(srcs)
+                   else "%d of %d channels listening." % (n, len(srcs)))
+    last = status.get("last")
+    if last:
+        who = last.get("tag") or (("talkgroup %s" % last["tgid"]) if last.get("tgid") else "an unknown talkgroup")
+        out.append("The last call was %s, %s." % (_for_the_ear(" ".join(str(who).split())),
+                                                  ago((status.get("now") or 0) - (last.get("end") or 0))))
+    else:
+        keep = round(((status.get("feed") or {}).get("keep_s") or 1800) / 60)
+        out.append("No calls in the last %d minutes." % keep)
+    text = " ".join(out)
+    return text if len(text) <= MAX_CHARS else text[:MAX_CHARS].rsplit(" ", 1)[0] + "."
+
+
 def spoken(ev):
     """What the monitor says for an event: its type, then its place."""
     title = str(ev.get("title") or "").strip()
