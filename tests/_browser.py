@@ -250,12 +250,15 @@ class _Browser:
         # A profile of its own, thrown away after: a headless browser sharing
         # the profile of the one the person is using would be a tab in their
         # face on Windows, and a locked profile elsewhere. Made where we can
-        # see it to throw it away (_profile_base).
+        # see it to throw it away (_profile_base). Its passwords are kept in
+        # the profile (--password-store=basic), never the desktop's keyring:
+        # on a Pi with no keyring yet, each test's browser put a "choose a
+        # password for the new keyring" box on the kiosk's screen (2026-12-10).
         self.profile = tempfile.mkdtemp(prefix="sitrep-browser-", dir=_profile_base(chromium))
         self.proc = subprocess.Popen(
             [chromium, "--headless=new", "--disable-gpu", "--no-sandbox",
              "--disable-dev-shm-usage", f"--remote-debugging-port={port}",
-             f"--user-data-dir={self.profile}", "--no-first-run",
+             f"--user-data-dir={self.profile}", "--no-first-run", "--password-store=basic",
              f"--window-size={w},{h}", "about:blank"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.sock = None
