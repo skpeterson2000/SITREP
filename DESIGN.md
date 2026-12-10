@@ -717,7 +717,42 @@ took the browser from 1.2% to 21% pulsing; stepped CSS (`steps()`) still
 took 14%, since the browser runs a CSS animation every frame whatever it
 draws; the timer's blink took 1.6 to 4.2%, and a highlight held still
 1.7%. The blink keeps the meaning of the pulse, "this just arrived",
-for the cost of a highlight.
+for the cost of a highlight. On the Pi, from 15:43 to 17:09 that day,
+with up to seven new markers on the map, the kiosk browser held 10 to 11%:
+what a quiet minute costs.
+
+### The remote monitor
+
+For a display that nobody is watching closely, a switch in the map's
+panel, Monitor, off until a display turns it on and remembered by each
+(Scott, 2026-12-09). On, an alert that arrives off the map is shown: the
+map flies to it, its popup opens and its row is chosen, for 20 seconds,
+with a tone; then the map goes back to where it was left. Several are
+shown one after another, the worst first.
+
+What counts for a visit (Scott's choice): severe and extreme anywhere;
+moderate within the Regional ring; incidents entered by hand and S2's
+incidents, always. Minor and info never: on the Pi's display of about 600
+events, the small craft advisories and gale watches off the coasts would
+keep the map touring all evening. The radio never, since its entries are
+not places and its audio speaks for itself.
+
+- Only what arrives after the page opened. The first picture a page gets
+  is what was already there, so a reload or a reboot never sets off a
+  round of visits.
+- The visited alert is drawn whatever the tab: a severe alert in Texas is
+  not on the Regional map otherwise.
+- A visit is never saved as the display's view, and anyone touching the
+  display (a tap, a scroll, a key) ends it and leaves the map where it is.
+- The tone is made in the page: two soft sine notes a fourth apart, 660
+  and 880 Hz, about a second in all. A tone, not a buzzer. It waits, up
+  to 30 s, for a P25 call being played to end, so it does not cover the
+  traffic.
+
+On the demo on the dev box (a 40 s window each, 1920 by 1080), the
+browser took 1 to 3% with the switch off and the same with it on and
+nothing arriving; visits back to back, a severe alert every 5 seconds,
+took 7.8% while the map loaded tiles it had not seen and 2.4% once it had.
 
 ## What leaves a unit
 

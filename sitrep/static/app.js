@@ -78,6 +78,7 @@ function within(ev, t) {
 // radio and the warnings that are immediately pertinent: those pinned
 // (Scott, 2026-12-08).
 function shown(ev) {
+  if (ev.key === monitor.visiting) return true;     // the monitor's visit, whatever the tab
   if (tier === "radio") return isRadio(ev) || ev.pinned;
   return tier === "all" || within(ev, tier);
 }
@@ -249,6 +250,7 @@ function loadView() {
 }
 
 function saveView() {
+  if (monitor.touring) return;      // the monitor's visit is not where the person left it
   const c = map.getCenter().wrap();
   localStorage.setItem(VIEW_KEY, JSON.stringify({ tier, lat: +c.lat.toFixed(4), lon: +c.lng.toFixed(4),
                                                   zoom: map.getZoom() }));
@@ -326,7 +328,12 @@ function setupMap() {
             '<label><input type="radio" name="mapctl-audio" value="off"> Off</label>' +
             '<label><input type="radio" name="mapctl-audio" value="on"> On</label></div>' +
             '<div id="audio-say"></div>'
-          : "");
+          : "") +
+        '<div class="row" title="Remote monitor: a new alert off the map is shown for 20 seconds, with a tone">' +
+        '<span>Monitor</span>' +
+        '<label><input type="radio" name="mapctl-monitor" value="off"> Off</label>' +
+        '<label><input type="radio" name="mapctl-monitor" value="on"> On</label></div>' +
+        '<div id="monitor-say"></div>';
       L.DomEvent.disableClickPropagation(box);
       L.DomEvent.disableScrollPropagation(box);
       return box;
@@ -355,6 +362,15 @@ function setupMap() {
       snow.on = r.value === "on";
       localStorage.setItem("sitrep-snow", r.value);
       snowRefresh();
+    });
+  }
+  monitor.on = pick("monitor", "sitrep-monitor", ["on", "off"], "off") === "on";
+  for (const r of document.querySelectorAll('input[name="mapctl-monitor"]')) {
+    r.checked = (r.value === "on") === monitor.on;
+    r.addEventListener("change", () => {
+      monitor.on = r.value === "on";
+      localStorage.setItem("sitrep-monitor", r.value);
+      if (!monitor.on) monitorEnd(true);
     });
   }
   setGround();
@@ -1323,6 +1339,154 @@ function select(key, fly, clicked) {
   }
 }
 
+// --- the remote monitor ---
+
+// For a display nobody is watching closely (Scott, 2026-12-09): with the
+// Monitor switch on, an alert that arrives off the map is shown - the map
+// flies to it, its popup opens and its row is chosen - for 20 seconds,
+// with a soft two-note tone, and then the map goes back to where it was
+// left. Several are shown one after another. What counts: severe and
+// extreme anywhere, moderate within the Regional ring, incidents entered
+// by hand and S2's incidents always; minor and info never, and never the
+// radio, whose entries are not places and whose audio says so itself.
+// Only what arrives after the page opened: a reload never sets off a round
+// of visits for what was already there. Anyone touching the display ends
+// the visit and leaves the map where it is; the visit is never saved as
+// the display's view. The tone waits for a P25 call being played to end,
+// so it does not cover the traffic. Off until a display turns it on;
+// ?monitor=on sets it from the address.
+const monitor = {
+  on: false, seen: null, queue: [], visiting: null, touring: false, home: null,
+  timer: null, chimes: 0, visits: 0, visitMs: 20000, ctx: null,
+};
+const MONITOR_ALWAYS = ["manual", "s2_cip"];      // incidents entered by hand, S2's incidents
+
+function monitorCounts(ev) {
+  if (isRadio(ev) || ev.lat === null) return false;
+  if (MONITOR_ALWAYS.includes(ev.source)) return true;
+  return ev.severity >= 3 || (ev.severity === 2 && within(ev, "regional"));
+}
+
+function inView(bounds, ev) {
+  const [lat, lon] = ev.mark || [ev.lat, ev.lon];
+  return [0, -360, 360].some((k) => bounds.contains([lat, lon + k]));     // the world's copies to each side
+}
+
+// Each poll: what is new since the page opened, and worth a visit.
+function monitorCheck() {
+  const keys = picture.events.map((e) => e.key);
+  if (monitor.seen === null) {      // the first picture is what was already there
+    monitor.seen = new Set(keys);
+    return;
+  }
+  const bounds = monitor.home ? monitor.home.bounds : map.getBounds();
+  const arrived = picture.events.filter((e) => !monitor.seen.has(e.key));
+  for (const k of keys) monitor.seen.add(k);
+  if (!monitor.on) return;
+  const go = arrived.filter((e) => monitorCounts(e) && !inView(bounds, e))
+    .sort((a, b) => b.severity - a.severity);
+  for (const e of go) if (!monitor.queue.includes(e.key)) monitor.queue.push(e.key);
+  if (!monitor.visiting) monitorNext();
+}
+
+function monitorNext() {
+  clearTimeout(monitor.timer);
+  let ev = null;
+  while (monitor.queue.length && !ev) {
+    const key = monitor.queue.shift();
+    ev = picture.events.find((e) => e.key === key) || null;     // gone since it came: skipped
+  }
+  if (!ev) {
+    monitorEnd(true);
+    return;
+  }
+  if (!monitor.home) {
+    monitor.home = { center: map.getCenter(), zoom: map.getZoom(), bounds: map.getBounds(), selected };
+    monitor.touring = true;
+  }
+  monitor.visiting = ev.key;
+  monitor.visits += 1;
+  select(ev.key, true);
+  drawList();
+  for (const li of document.querySelectorAll("#list li.sel")) li.scrollIntoView({ block: "nearest" });
+  monitorSay("Monitor: showing a new alert for " + Math.round(monitor.visitMs / 1000) + " s" +
+             (monitor.queue.length ? ", " + monitor.queue.length + " more after it" : ""));
+  chimeWhenClear();
+  monitor.timer = setTimeout(monitorNext, monitor.visitMs);
+}
+
+// `home`: back to where the map was left; otherwise it stays where it is,
+// for the person who touched it.
+function monitorEnd(home) {
+  clearTimeout(monitor.timer);
+  const was = monitor.home;
+  monitor.queue = [];
+  monitor.visiting = null;
+  monitor.home = null;
+  monitorSay("");
+  if (!was) {
+    monitor.touring = false;
+    return;
+  }
+  map.closePopup();
+  selected = was.selected;
+  if (picture) { drawMarkers(); drawList(); }
+  if (!home) {
+    monitor.touring = false;
+    return;
+  }
+  let done = false;
+  const back = () => { if (!done) { done = true; monitor.touring = false; } };
+  map.once("moveend", back);
+  setTimeout(back, 3000);       // a flight that ends where it began may not say so
+  map.flyTo(was.center, was.zoom, { duration: 0.8 });
+}
+
+function monitorTouched() {
+  if (monitor.touring) monitorEnd(false);
+}
+for (const type of ["pointerdown", "wheel", "keydown"]) document.addEventListener(type, monitorTouched, true);
+
+function monitorSay(text) {
+  const say = document.getElementById("monitor-say");
+  if (say) say.textContent = text;
+}
+
+// The tone waits, up to 30 s, for a P25 call being played to end.
+function chimeWhenClear(waited) {
+  waited = waited || 0;
+  if (audio.on && np.shown && waited < 30000) {
+    setTimeout(() => chimeWhenClear(waited + 500), 500);
+    return;
+  }
+  chime();
+}
+
+// Two soft notes, a fourth apart: a tone, not a buzzer.
+function chime() {
+  monitor.chimes += 1;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    monitor.ctx = monitor.ctx || new Ctx();
+    const ctx = monitor.ctx;
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    const t0 = ctx.currentTime + 0.05;
+    for (const [i, hz] of [[0, 660], [1, 880]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.value = hz;
+      const at = t0 + i * 0.28;
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(0.22, at + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, at + 0.6);
+      o.connect(g).connect(ctx.destination);
+      o.start(at);
+      o.stop(at + 0.65);
+    }
+  } catch (e) { /* no sound on this display: the visit still shows it */ }
+}
+
 // --- the crawl ---
 
 // Switched off (Scott, 2026-12-09), kept for a use that may come: the
@@ -1974,6 +2138,7 @@ async function poll() {
     drawList();
     drawCrawl();
     drawNews();
+    monitorCheck();
   } catch (e) {
     const s = document.getElementById("stale");
     const mins = lastOk ? Math.round((Date.now() - lastOk) / 60000) : null;

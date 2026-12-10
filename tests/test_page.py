@@ -54,6 +54,15 @@ Proves, by clicking each tab as a person would (Scott, 2026-12-08):
   its tab framed as a tab frames it; a damaged saved view is ignored, and
   the page opens on All as before. (A frame of the same page stands in for
   the reload: it shares the stored view.)
+- The remote monitor (Scott, 2026-12-09) is off until a display turns it
+  on. On, an alert that arrives off the map, severe and up anywhere or
+  moderate and up within the Regional ring, is shown: the map flies to it
+  whatever the tab, it is chosen, and a tone sounds; then the map goes
+  back to where it was left, and that view is still the one saved. The
+  alerts there when the page opened, a minor one far off, a moderate one
+  beyond the Regional ring and one already in view are not visited.
+  Anyone touching the display ends the visit where it is. (The alerts are
+  made up and slipped into the page's own polls.)
 - The page asks nothing of anywhere but the unit.
 
 It fails, rather than skips, when no Chromium or Chrome is on the machine:
@@ -276,6 +285,81 @@ new Promise(async resolve => {
 })
 """
 
+# The remote monitor, in a context of its own. A made-up alert is slipped
+# into the page's polls; the visit is shortened to 3 s.
+MONITOR = """
+new Promise(async resolve => {
+  const nap = ms => new Promise(r => setTimeout(r, ms || 250));
+  const extra = [];
+  const realFetch = window.fetch;
+  window.fetch = async (u, o) => {
+    const r = await realFetch(u, o);
+    if (!String(u).includes("api/events") || !extra.length) return r;
+    const j = await r.json();
+    j.events = extra.concat(j.events);
+    return new Response(JSON.stringify(j), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  for (let i = 0; i < 60 && !(picture && stationMarker && monitor.seen); i++) await nap();
+  const out = {};
+  const base = picture.events.find(e => e.source === "nws" && e.lat !== null);
+  const make = (key, severity, tier, lat, lon) => Object.assign({}, base, {
+    key, severity, tier, lat, lon, mark: null, counties: [], shape: [], figure: null, icon: "",
+    new: true, pinned: false, time: picture.time, first_seen: picture.time, title: "Made-up " + key });
+  const arrive = async (...evs) => { extra.push(...evs); for (let i = 0; i < 30 && monitor.seen && !evs.every(e => monitor.seen.has(e.key)); i++) await nap(); await nap(300); };
+  const radio = v => document.querySelector('input[name="mapctl-monitor"][value="' + v + '"]');
+  const here = () => { const c = map.getCenter(); return [+c.lat.toFixed(1), +c.lng.toFixed(1), map.getZoom()]; };
+
+  out.off = [radio("off").checked, monitor.visits, monitor.chimes];
+  await arrive(make("t:off", 3, "national", 47.6, -122.3));
+  out.off_after = [monitor.visits, monitor.chimes, monitor.visiting];
+
+  document.querySelector('#tiers button[data-tier="regional"]').click();
+  await nap(1500);
+  radio("on").click();
+  monitor.visitMs = 3000;
+  const home = here();
+  const saved = localStorage.getItem("sitrep-view");
+  out.on = [localStorage.getItem("sitrep-monitor"), monitor.visits];
+
+  // Not worth a visit (the demo's Regional view runs from Arizona to Ohio): minor far off, moderate beyond the Regional ring, severe already in view.
+  const c = map.getCenter();
+  await arrive(make("t:minor", 1, "national", 47.6, -122.3), make("t:moderate", 2, "national", 47.6, -122.3),
+               make("t:inview", 3, "local", c.lat, c.lng));
+  out.skipped = [monitor.visits, monitor.chimes, monitor.visiting];
+
+  // A severe alert near Seattle, off the Regional map: visited.
+  await arrive(make("t:severe", 3, "national", 47.6, -122.3));
+  await nap(1200);
+  const at = map.getCenter();
+  out.visit = [monitor.visiting, selected, monitor.chimes, Math.abs(at.lat - 47.6) < 1 && Math.abs(at.lng + 122.3) < 1,
+               markers.has("t:severe") || areas.has("t:severe"),
+               !!document.querySelector('#list li.sel[data-key="t:severe"]'), tier,
+               document.getElementById("monitor-say").textContent];
+  for (let i = 0; i < 40 && monitor.touring; i++) await nap();
+  await nap(300);
+  out.back = [here(), home, monitor.visiting, selected, localStorage.getItem("sitrep-view") === saved,
+              markers.has("t:severe") || areas.has("t:severe"), document.getElementById("monitor-say").textContent];
+
+  // Touched mid-visit: the visit ends where it is.
+  await arrive(make("t:touch", 4, "national", 25.8, -80.2));
+  await nap(1200);
+  document.getElementById("map").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  await nap(1500);
+  const t = map.getCenter();
+  out.touched = [monitor.visiting, monitor.touring, Math.abs(t.lat - 25.8) < 1 && Math.abs(t.lng + 80.2) < 1];
+
+  // The tone waits while a P25 call is being played, and sounds when it ends.
+  const was = [audio.on, np.shown], n = monitor.chimes;
+  audio.on = true; np.shown = { tgid: "1", tag: "Made-up call" };
+  chimeWhenClear(); await nap(1200);
+  const during = monitor.chimes - n;
+  np.shown = null; await nap(800);
+  out.tone_waits = [during, monitor.chimes - n];
+  [audio.on, np.shown] = was;
+  resolve(JSON.stringify(out));
+})
+"""
+
 check("chromium is on this machine", bool(_browser.available()), True)
 if _browser.available():
     port = _browser._free_port()
@@ -398,6 +482,31 @@ if _browser.available():
               got.get("snow_on"), [True, [1, 2], "Snow and ice: US National Ice Center, Nov 7", True, "on"])
         check("  switched off: all of it gone", got.get("snow_off_again"), [[0, 0], "", 0])
         check("nothing asked of anywhere but the unit, by the page", got.get("away"), [])
+
+        mon = json.loads(_browser.evaluate(base, MONITOR) or "{}")
+        check("the monitor: off at first, and a severe alert off the map is not visited",
+              (mon.get("off"), mon.get("off_after")), ([True, 0, 0], [0, 0, None]))
+        check("  switched on, and remembered", mon.get("on"), ["on", 0])
+        check("  not visited: minor far off, moderate beyond Regional, severe already in view",
+              mon.get("skipped"), [0, 0, None])
+        check("  a severe alert off the map: flown to whatever the tab, chosen, a tone, said",
+              mon.get("visit"), ["t:severe", "t:severe", 1, True, True, True, "regional",
+                                 "Monitor: showing a new alert for 3 s"])
+        back = mon.get("back") or [None, None]
+        check("  then back where the map was left, the saved view untouched, the alert off the tab again",
+              [back[0] == back[1]] + back[2:], [True, None, None, True, False, ""])
+        check("  touched mid-visit: the visit ends, and the map stays where it is",
+              mon.get("touched"), [None, False, True])
+
+        check("  the tone waits for a P25 call being played to end", mon.get("tone_waits"), [0, 1])
+        opened = json.loads(_browser.evaluate(base + "?monitor=on", """
+new Promise(async resolve => {
+  const nap = ms => new Promise(r => setTimeout(r, ms || 250));
+  for (let i = 0; i < 60 && !(picture && monitor.seen); i++) await nap();
+  await nap(6000);
+  resolve(JSON.stringify([monitor.on, monitor.seen.size > 0, monitor.visits, monitor.chimes]));
+})""") or "[]")
+        check("  opened with ?monitor=on: what was already there is not visited", opened, [True, True, 0, 0])
 
         kept = json.loads(_browser.evaluate(base, PERSIST) or "{}")
         check("the view: a first visit opens on All, framed on the station, and saves that",
