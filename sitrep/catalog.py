@@ -9,6 +9,10 @@ from .sources import Source, eonet, ghost, nws, raven, rss, s2, swpc, usgs, volc
 
 NWS_LEVEL = {"unknown": 0, "minor": 1, "moderate": 2, "severe": 3, "extreme": 4}
 GDACS_LEVEL = {"green": 1, "orange": 3, "red": 4}
+# At startup the sources ask one after another, STAGGER_S apart, not all
+# in the same second: a burst of twenty connections over a Pi's wifi got
+# the largest download (S2's feed) reset more often than not.
+STAGGER_S = 2.0
 NAME = re.compile(r"^[a-z0-9_-]{1,32}$")
 BUILTIN = {"usgs", "nws", "swpc", "swpc_kp", "eonet", "gdacs", "ghost", "raven", "usgs_volcano", "gvp",
            "s2_wire", "s2_cip"}
@@ -97,4 +101,7 @@ def build(cfg, store, getter=None, clock=None, watchers=None):
     names = [x.name for x in out]
     if len(names) != len(set(names)):
         raise ValueError("two sources share a name: %s" % names)
+    if getter is None:          # the network's own getter: a demo's starts at once
+        for i, src in enumerate(out):
+            src.first_wait = i * STAGGER_S
     return out

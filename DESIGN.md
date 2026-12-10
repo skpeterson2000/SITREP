@@ -17,6 +17,15 @@ payloads. Each fetch returns that source's whole current set, so the store
 replaces a source's events wholesale on a good fetch and keeps the last
 good set on a bad one.
 
+A failed fetch is tried again after a minute, because one failure is
+most often a dropped connection: on 2026-12-10 S2's feed was reset on
+half of the day's restarts and came back on the next try every time,
+but the next try came twice the interval later, and the chip was red
+for half an hour. Two failures in a row wait twice the interval, and
+three or more four times, so a dead service is not hammered. At startup
+the sources begin two seconds apart rather than all in the same second,
+so twenty connections do not open at once over a Pi's wifi.
+
 ## Tiers
 
 Local, Regional, National and Global are distances from the station
@@ -978,8 +987,7 @@ in the same commit as it does.
 - `www.gdacs.org/xml/rss.xml`
 - `volcanoes.usgs.gov/hans-public/api/volcano/getCapElevated`
 - `volcano.si.edu/news/WeeklyVolcanoRSS.xml`
-- `feeds.buzzsprout.com/868255.rss`, which sends it on to
-  `rss.buzzsprout.com`, when `sources.s2_wire` is on: S2's The Wire,
+- `rss.buzzsprout.com/868255.rss` when `sources.s2_wire` is on: S2's The Wire,
   asked only whether it has changed until it has
 - `raw.githubusercontent.com`, S2's GhostMaps Common Intelligence Picture
   (the 30-day KMZ), when `sources.s2_cip` is on, the same way

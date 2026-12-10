@@ -109,8 +109,48 @@ check("last good picture kept", st.count("flaky"), 1)
 check("marked stale with the reason",
       (src.status()["state"], src.status()["error"]), ("stale", "cannot reach https://example.invalid/: test"))
 check("a parser error does not raise", src.poll(), False)
-check("backs off after failures", src.wait_seconds(), 240)
+check("backs off after repeated failures", src.wait_seconds(), 120)
 check("recovers", (src.poll(), src.status()["state"], src.wait_seconds()), (True, "live", 60))
+
+# One failure is usually a dropped connection: the next try comes after
+# RETRY_S, not twice the interval, so the chip is not red for half an hour.
+slow = Source("slow", "Slow", "https://example.invalid/", parse, 900, st,
+              getter=lambda u, headers=None: (_ for _ in ()).throw(fetch.FetchError("reset")),
+              clock=lambda: NOW)
+waits = []
+for _ in range(4):
+    slow.poll()
+    waits.append(slow.wait_seconds())
+check("one failure retries soon, then backs off to four times the interval",
+      waits, [60.0, 1800, 3600, 3600])
+
+# A source that waits before its first fetch, and stops cleanly while waiting.
+import threading
+asked = threading.Event()
+late = Source("late", "Late", "https://example.invalid/", parse, 900, st,
+              getter=lambda u, headers=None: asked.set() or b"[]", clock=lambda: NOW)
+late.first_wait = 0.3
+late.start()
+check("waits before the first fetch", asked.wait(0.1), False)
+check("then fetches", asked.wait(2.0), True)
+late.stop()
+idle = Source("idle", "Idle", "https://example.invalid/", parse, 900, st,
+              getter=lambda u, headers=None: asked.set() or b"[]", clock=lambda: NOW)
+idle.first_wait = 30
+asked.clear()
+idle.start()
+idle.stop()
+idle._thread.join(2.0)
+check("stopped while waiting: never fetched", (idle._thread.is_alive(), asked.is_set()), (False, False))
+
+from sitrep import catalog, config
+cfg = config.load(None)
+cfg["sources"]["s2_wire"]["enabled"] = True
+real = catalog.build(cfg, Store())
+check("on the network, sources start STAGGER_S apart",
+      [s.first_wait for s in real], [i * catalog.STAGGER_S for i in range(len(real))])
+check("with a getter of its own (a demo), all start at once",
+      {s.first_wait for s in catalog.build(cfg, Store(), getter=lambda u, headers=None: b"")}, {0.0})
 never = Source("never", "Never", "x", lambda b, n: [], 60, st,
                getter=lambda u, headers=None: (_ for _ in ()).throw(fetch.FetchError("down")))
 never.poll()

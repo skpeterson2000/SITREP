@@ -40,7 +40,8 @@ from .. import icons as icon_store
 from .. import timeparse
 from ..events import Event
 
-WIRE_URL = "https://feeds.buzzsprout.com/868255.rss"
+# feeds.buzzsprout.com only redirects here: asking here saves a connection.
+WIRE_URL = "https://rss.buzzsprout.com/868255.rss"
 CIP_PATH = ("ArcGIS Data for ATAK (KMZs)/Common Intelligence Picture/30-Day Pulls/"
             "S2Underground_Common_Intelligence_Picture_Last_30_Days.kmz")
 CIP_URL = "https://raw.githubusercontent.com/s2underground/GhostMaps/main/" + quote(CIP_PATH)

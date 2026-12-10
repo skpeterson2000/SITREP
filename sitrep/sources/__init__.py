@@ -14,6 +14,11 @@ from .. import fetch
 
 log = logging.getLogger("sitrep.sources")
 
+# One failed fetch is usually a dropped connection, not a dead service:
+# the next try comes after RETRY_S, so one bad moment does not leave a
+# red chip for twice the interval. Two or more in a row back off.
+RETRY_S = 60.0
+
 
 class Source:
     def __init__(self, name, label, url, parse, interval, store,
@@ -38,6 +43,7 @@ class Source:
         self.last_try = None
         self.last_error = None
         self.failures = 0
+        self.first_wait = 0.0       # seconds before the first fetch; see catalog.build
         self._stop = threading.Event()
         self._thread = None
 
@@ -92,11 +98,19 @@ class Source:
         return False
 
     def wait_seconds(self):
-        """The next wait: the interval, stretched after failures so a dead
-        service is not hammered, up to four times the interval."""
-        return self.interval * min(4, 2 ** min(self.failures, 2))
+        """The next wait: the interval; RETRY_S after one failure, since
+        that is most often a dropped connection; then stretched after
+        repeated failures so a dead service is not hammered, up to four
+        times the interval."""
+        if not self.failures:
+            return self.interval
+        if self.failures == 1:
+            return min(self.interval, RETRY_S)
+        return self.interval * min(4, 2 ** (self.failures - 1))
 
     def _run(self):
+        if self.first_wait and self._stop.wait(self.first_wait):
+            return
         while not self._stop.is_set():
             self.poll()
             self._stop.wait(self.wait_seconds())

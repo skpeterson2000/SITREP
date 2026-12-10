@@ -241,7 +241,7 @@ cfg["sources"]["s2_wire"]["enabled"] = cfg["sources"]["s2_cip"]["enabled"] = Tru
 built = {s.name: s for s in catalog.build(cfg, Store())}
 check("catalog: on when switched on, over https",
       (built["s2_wire"].url, built["s2_cip"].url.startswith("https://raw.githubusercontent.com/")),
-      ("https://feeds.buzzsprout.com/868255.rss", True))
+      ("https://rss.buzzsprout.com/868255.rss", True))
 check("catalog: both ask whether anything changed",
       (built["s2_wire"].validators, built["s2_cip"].validators), ({}, {}))
 check("catalog: no space in the KMZ's address", " " in built["s2_cip"].url, False)
