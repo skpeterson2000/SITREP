@@ -1231,6 +1231,20 @@ added the two virtual channels and the 4th dongle, we would have 2 rows
 of the gauges", then "Build the two rows of meters with NOAA." So there
 is a needle for each RAVEN and each of OP25's channels, three to a row.
 
+On a wide screen they have a column of their own. 2026-12-10, with OP25
+gaining a third dongle and airband channels to come: "maybe we need to
+put the sensor panel on the opposing side of the screen, as a frame for
+the map view?" On a screen 1400 px wide or more, the kiosk's 1920
+among them, the meters stand one above another in a 180 px column down
+the map's left edge, each at most 160 px wide, and the panel on the
+right keeps the tiers, the station, the now-playing line and the list,
+which no longer starts below two rows of meters. A column of six fits a
+1080 px screen with room to spare, and scrolls if the airband channels
+ever outgrow it. Narrower - a laptop's 1366, a phone - the meters stay
+in the panel above the list, three to a row. With the meters off there
+is no column, and the map has the width back. The map is told when the
+column comes and goes, so Leaflet draws to its new width.
+
 - Each RAVEN gets a needle: the one playing the station (`[listen]`)
   and `[sources.raven]`'s when that is another RAVEN, as it is on the
   Pi, where the NOAA watch has a dongle of its own on port 7284. RAVEN

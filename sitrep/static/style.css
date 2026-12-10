@@ -250,6 +250,17 @@ main { flex: 1; display: flex; min-height: 0; }
    A needle's swing overshoots a little and settles, as a moving-coil
    meter's does; the thin mark is the last minute's highest. */
 #rxmeter { padding: 8px 10px 6px; border-bottom: 1px solid var(--line); }
+/* On a wide screen the meters leave the panel for a column down the map's
+   left edge, one above another, so the map is framed by the meters on one
+   side and the list on the other (rxPlace). */
+#rail {
+  width: 180px; flex: none; overflow-y: auto; background: var(--panel);
+  border-right: 1px solid var(--line);
+}
+#rail[hidden] { display: none; }
+#rail #rxmeter { border-bottom: 0; padding: 10px 10px 6px; }
+#rail #rxmeter .meters { flex-direction: column; align-items: center; gap: 10px; }
+#rail #rxmeter .meter { flex: none; width: 100%; max-width: 160px; }
 #rxmeter[hidden] { display: none; }
 #rxmeter .rx-defs { position: absolute; width: 0; height: 0; }
 #rxmeter .meters { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; }

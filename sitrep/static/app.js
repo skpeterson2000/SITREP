@@ -3173,10 +3173,30 @@ function rxShow(key, spec, v, name, value, title) {
   return el;
 }
 
+// Wide enough for a column of meters left of the map as well as the panel
+// on its right: the kiosk's 1920 px is; a laptop's 1366 is not.
+const RAIL = matchMedia("(min-width: 1400px)");
+
+function rxPlace() {
+  const box = document.getElementById("rxmeter");
+  const rail = document.getElementById("rail");
+  const show = RAIL.matches && !box.hidden;
+  if (show && box.parentElement !== rail) rail.appendChild(box);
+  if (!show && box.parentElement === rail) {
+    document.getElementById("panel").insertBefore(box, document.getElementById("nowplaying"));
+  }
+  if (rail.hidden === show) {
+    rail.hidden = !show;
+    map.invalidateSize();       // the map's width changed under it
+  }
+}
+RAIL.addEventListener("change", rxPlace);
+
 function rxSet(on) {
   clearInterval(RX.timer);
   RX.timer = null;
   document.getElementById("rxmeter").hidden = !on;
+  rxPlace();
   if (!on) return;
   rxPoll();
   RX.timer = setInterval(() => { if (!document.hidden) rxPoll(); }, RX_POLL_MS);

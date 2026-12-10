@@ -113,7 +113,9 @@ anywhere.
   squelch: Auto for FM, or a number of dB over the noise for AM, the
   air band's guard channel for one.
 - **Receiver meters**, when you switch them on: small needles above the
-  list, three to a row, each with the last minute's highest marked. Each
+  list, three to a row, each with the last minute's highest marked; on a
+  screen 1400 px wide or more, in a column of their own down the map's
+  left edge, one above another, so the list keeps the panel. Each
   RAVEN's shows how far the channel it is listening to stands above the
   noise, in dB across the channel's width: the station's, and the NOAA
   watch's when it runs on a RAVEN of its own. With GhostNet on, under

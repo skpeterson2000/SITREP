@@ -43,6 +43,13 @@ Proves:
   an idle channel says so; a reason replaces a reading; a channel no
   longer reported loses its meter; and the demo without its radio
   (--demo=web), the meters off, shows none.
+- On a screen 1400 px wide or more (the kiosk's is 1920), Scott,
+  2026-12-10: "maybe we need to put the sensor panel on the opposing side
+  of the screen, as a frame for the map view". The meters stand in a
+  column down the map's left edge, one above another, each at most 160
+  px wide, the map between them and the panel, the panel's list moved up;
+  narrower, they stay in the panel; with the meters off there is no
+  column.
 
 It fails, rather than skips, when no Chromium or Chrome is on the machine.
 """
@@ -329,6 +336,8 @@ new Promise(async resolve => {
   out.raven = [text("raven", ".m-name"), text("raven", ".m-value")];
   out.noaa = [text("raven:1", ".m-name"), text("raven:1", ".m-value"), card("raven:1").title.startsWith("RAVEN's NOAA weather watch")];
   out.cc = [text(CC, ".m-name"), text(CC, ".m-value")];
+  out.home = box.parentElement.id;
+  out.railShown = !document.getElementById("rail").hidden;
   out.js8 = box.querySelector(".rx-js8").textContent;
   out.numbers = [...card("raven").querySelectorAll(".rx-num")].map(t => t.textContent)
     .concat(["|"], [...card(CC).querySelectorAll(".rx-num")].map(t => t.textContent));
@@ -361,6 +370,33 @@ new Promise(async resolve => {
 })
 """
 
+WIDE = """
+new Promise(async resolve => {
+  try {
+    const nap = ms => new Promise(r => setTimeout(r, ms || 250));
+    const box = document.getElementById("rxmeter");
+    for (let i = 0; i < 60 && !(settings && (box.hidden || box.querySelectorAll(".meter").length >= 6)); i++) await nap();
+    await nap(500);
+    const rail = document.getElementById("rail");
+    const out = {home: box.parentElement.id, railShown: !rail.hidden};
+    if (rail.hidden) { resolve(JSON.stringify(out)); return; }
+    const r = el => el.getBoundingClientRect();
+    const cards = [...box.querySelectorAll(".meter")];
+    out.count = cards.length;
+    out.lefts = [...new Set(cards.map(m => Math.round(r(m).left)))].length;
+    out.tops = [...new Set(cards.map(m => Math.round(r(m).top)))].length;
+    out.widths = cards.map(m => Math.round(r(m).width));
+    const mapEl = document.getElementById("map"), panel = document.getElementById("panel");
+    out.order = [Math.round(r(rail).left), Math.round(r(rail).right), Math.round(r(mapEl).left),
+                 Math.round(r(mapEl).right), Math.round(r(panel).left)];
+    out.leaflet = [map.getSize().x, Math.round(r(mapEl).width)];
+    out.listTop = Math.round(r(document.getElementById("list")).top);
+    out.inPanel = !!panel.querySelector("#rxmeter");
+    resolve(JSON.stringify(out));
+  } catch (e) { resolve(JSON.stringify({error: String(e)})); }
+})
+"""
+
 check("chromium is on this machine", bool(_browser.available()), True)
 if _browser.available():
     empty = Path(tempfile.mkdtemp()) / "sitrep.toml"
@@ -378,12 +414,15 @@ if _browser.available():
                 except OSError:
                     time.sleep(0.2)
             got = json.loads(_browser.evaluate(base, LOOK, 1280, 800) or "{}")
+            wide = json.loads(_browser.evaluate(base, WIDE, 1920, 1080) or "{}")
         finally:
             proc.terminate()
             proc.wait(timeout=10)
         if kind == "radio":
             check("the radio demo shows the meters, and Settings has both switches",
                   (got.get("shown"), got.get("settings")), (True, [True, True]))
+            check("  at 1280 px wide, in the panel, and no column", (got.get("home"), got.get("railShown")),
+                  ("panel", False))
             check("  two rows of three: the HF RAVEN, the NOAA watch and sdr0's channel; then sdr1's, its control channel first",
                   (got.get("row"), got.get("rows")),
                   (["raven", "raven:1", "op25:sdr0:B1", "op25:sdr1:control", "op25:sdr1:A2", "op25:sdr1:A3"], [3, 3]))
@@ -409,7 +448,20 @@ if _browser.available():
             check("  a channel, or a RAVEN, no longer reported loses its meter", got.get("gone"), True)
             check("a reason in place of each reading, the needles down",
                   got.get("down"), [True, "RAVEN is not listening to anything", True, "OP25 has not answered yet", 2])
+            order = wide.get("order") or [0, 0, 0, 0, 0]
+            check("at 1920 px wide the meters leave the panel for a column at the map's left edge",
+                  (wide.get("error"), wide.get("home"), wide.get("railShown"), wide.get("inPanel"), order[0]),
+                  (None, "rail", True, False, 0))
+            check("  one above another: six meters, one column, six rows",
+                  (wide.get("count"), wide.get("lefts"), wide.get("tops")), (6, 1, 6))
+            check("  each at most 160 px wide", all(0 < w <= 160 for w in wide.get("widths") or [0]), True)
+            check("  the map between the column and the panel, edge to edge",
+                  (order[1] == order[2], order[3] == order[4], order[2] - order[1] == 0 and order[1] <= 181), (True, True, True))
+            check("  and the panel's list starts higher than under the meters", 0 < (wide.get("listTop") or 9999) < 200, True)
+            lf = wide.get("leaflet") or [0, 1]
+            check("  and the map knows its new width", lf[0] == lf[1], True)
         else:
             check("the demo without its radio, the meters off, shows none", got.get("shown"), False)
+            check("  and at 1920 px no column either", (wide.get("home"), wide.get("railShown")), ("panel", False))
 
 finish()
