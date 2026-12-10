@@ -104,6 +104,21 @@ st = enc.status()
 check("all encrypted: the chip says so", st["state"], "encrypted")
 check("and the note says what it means", st["note"].startswith("All 6 calls heard in the last 30 min were encrypted"), True)
 
+# encrypted calls, for the now-playing line
+sec = op25.Monitor("http://x", Store(), clock=lambda: now["t"], getter=getter,
+                   talkgroups=[{"tgid": 2001, "label": "Sheriff Dispatch"}])
+for dt, ans in [(0, answer(ch(2001, "Sheriff", enc=1, src=4401))),
+                (3, answer(ch(2001, "Sheriff", enc=1, src=4402), ch(1001, "Fire Disp"))),
+                (6, answer(ch(1001, "Fire Disp")))]:
+    script.append(ans)
+    now["t"] = T + 500 + dt
+    sec.poll()
+check("encrypted calls for the now-playing line: named as the list names them, with the radios",
+      sec.secure(), [{"tgid": 2001, "name": "Sheriff Dispatch", "units": ["4401", "4402"],
+                      "start": T + 500, "end": T + 503, "going": True}])
+check("  over once quiet past the call gap", sec.secure(now=T + 503 + op25.CALL_GAP_S + 1)[0]["going"], False)
+check("  and gone after SECURE_WITHIN_S", sec.secure(now=T + 503 + op25.SECURE_WITHIN_S + 1), [])
+
 # OP25 down
 script.append(OSError("connection refused"))
 before = store.count("op25", now["t"])

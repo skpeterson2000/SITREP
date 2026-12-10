@@ -878,21 +878,84 @@ function stationStart() {
 // display hears the stream some seconds behind that edge, so a title is
 // shown only after that lag: the same way OP25's own listening page does it.
 
-const np = { poll: null, tick: null, last: null, pending: [], shown: null, since: 0, ended: 0 };
+const np = { poll: null, tick: null, last: null, pending: [], shown: null, since: 0, ended: 0,
+             securePoll: null, secure: null, secureSeen: null, secureGone: false };
+
+// Encrypted calls: OP25 skips them, so nothing of them reaches the stream
+// and the line would say "Quiet" through each. SITREP's OP25 monitor sees
+// them (api/p25/secure), and each is put in the line's queue at the time
+// this display would have heard it, as "<talkgroup>: secure communications",
+// so a listener knows a call was there and could not be heard, and that
+// the system is not having a moment (Scott, 2026-12-10). It shows for the
+// call's length and SECURE_HOLD_MS more, and it does not turn the station
+// down: there is no sound to make room for.
+const SECURE_HOLD_MS = 3000;
+const SECURE_MIN_MS = 5000;
 
 
 function nowSet(on) {
   clearInterval(np.poll);
   clearInterval(np.tick);
+  clearInterval(np.securePoll);
   const bar = document.getElementById("nowplaying");
   bar.hidden = !on;
   if (!on) { nowReset(); return; }
   np.poll = setInterval(nowPoll, 1000);
   np.tick = setInterval(() => {
-    while (np.pending.length && np.pending[0].at <= Date.now()) nowShow(np.pending.shift().raw);
+    while (np.pending.length && np.pending[0].at <= Date.now()) {
+      const p = np.pending.shift();
+      if (p.secure) secureShow(p.secure);
+      else nowShow(p.raw);
+    }
     nowDraw();
   }, 250);
+  if (!np.secureGone) np.securePoll = setInterval(securePoll, 2000);
   nowPoll();
+  securePoll();
+  nowDraw();
+}
+
+async function securePoll() {
+  if (document.hidden || np.secureGone) return;
+  let got;
+  try {
+    const r = await fetch("api/p25/secure", { cache: "no-store" });
+    if (r.status === 404) { np.secureGone = true; clearInterval(np.securePoll); return; }
+    got = await r.json();
+  } catch (e) {
+    return;
+  }
+  const offset = Date.now() - got.now * 1000;   // this display's clock less the unit's
+  const lag = listenLag() * 1000;
+  const first = np.secureSeen === null;
+  np.secureSeen = np.secureSeen || new Map();
+  for (const c of got.calls || []) {
+    const key = c.tgid + "@" + c.start;
+    const endAt = c.end * 1000 + offset + lag;
+    const known = np.secureSeen.get(key);
+    if (known) {
+      // Still going: it lasts longer than first thought.
+      known.until = Math.max(known.until, endAt + SECURE_HOLD_MS);
+      known.units = c.units;
+      continue;
+    }
+    // Switched on partway: the calls already over are not news.
+    if (first && !c.going) { np.secureSeen.set(key, { until: 0 }); continue; }
+    const at = c.start * 1000 + offset + lag;
+    const sec = { key, tgid: c.tgid, name: c.name, units: c.units,
+                  until: Math.max(at + SECURE_MIN_MS, endAt + SECURE_HOLD_MS) };
+    np.secureSeen.set(key, sec);
+    const i = np.pending.findIndex((p) => p.at > at);
+    np.pending.splice(i < 0 ? np.pending.length : i, 0, { at, secure: sec });
+  }
+  for (const [key, sec] of np.secureSeen) {
+    if (sec.until < Date.now() - 600000) np.secureSeen.delete(key);
+  }
+}
+
+function secureShow(sec) {
+  np.secure = sec;
+  np.secureSince = Date.now();
   nowDraw();
 }
 
@@ -900,6 +963,8 @@ function nowReset() {
   np.last = null;
   np.pending = [];
   np.shown = null;
+  np.secure = null;
+  np.secureSeen = null;
 }
 
 // Icecast's status, from the stream's own server: a neighbor on this network.
@@ -1003,7 +1068,7 @@ function nowTitle(raw) {
   if (raw === np.last) return;
   np.last = raw;
   const lag = listenLag();
-  if (lag < 0.3) { np.pending = []; nowShow(raw); return; }
+  if (lag < 0.3) { np.pending = np.pending.filter((p) => p.secure); nowShow(raw); return; }
   np.pending.push({ at: Date.now() + lag * 1000, raw });
 }
 
@@ -1030,17 +1095,26 @@ function nowDraw() {
   const q = (s) => bar.querySelector(s);
   const c = np.shown;
   const ev = c && c.tgid && picture ? picture.events.find((e) => e.key === "op25:tg-" + c.tgid) : null;
+  const sec = !c && np.secure && Date.now() < np.secure.until ? np.secure : null;
+  if (np.secure && !sec && !c) { np.ended = Math.max(np.ended, np.secure.until - SECURE_HOLD_MS); np.secure = null; }
   bar.classList.toggle("on", !!c);
+  bar.classList.toggle("secure", !!sec);
   bar.style.setProperty("--np", (ev && ev.color) || "");
   bar.dataset.key = ev ? ev.key : "";
-  if (c) {
+  if (sec) {
+    const s = Math.round((Date.now() - np.secureSince) / 1000);
+    q(".np-state").textContent = "Secure";
+    q(".np-tag").textContent = sec.name + ": secure communications";
+    q(".np-meta").textContent = "TG " + sec.tgid + (sec.units && sec.units.length ? " · radio " + sec.units[sec.units.length - 1] : "")
+      + " · " + (s >= 60 ? Math.floor(s / 60) + "m " : "") + (s % 60) + "s";
+  } else if (c) {
     const s = Math.round((Date.now() - np.since) / 1000);
     q(".np-state").textContent = "On air";
     q(".np-tag").textContent = c.tag;
     q(".np-meta").textContent = (c.tgid ? "TG " + c.tgid + " · " : "") + (s >= 60 ? Math.floor(s / 60) + "m " : "") + (s % 60) + "s";
   } else {
     q(".np-state").textContent = "Audio";
-    q(".np-tag").textContent = np.last === null ? "Listening…" : "Quiet";
+    q(".np-tag").textContent = np.last === null && !np.ended ? "Listening…" : "Quiet";
     q(".np-meta").textContent = np.ended ? "last call " + new Date(np.ended).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
   }
 }

@@ -395,6 +395,31 @@ and the share of calls that were encrypted. When five or more calls in
 the window were all encrypted, the P25 chip turns to "encrypted", the
 Radio tab says so in words, and a suggestion names it.
 
+An encrypted call in the now-playing line (2026-12-10). OP25 on the Pi
+skips encrypted calls (`crypt_behavior` 2), so nothing of them reaches
+the audio stream, and the line said "Quiet" through each. Scott: report
+it as "'[Caller ID]: secure communications.' or something of the sort.
+That demonstrates that it's not just the system having a moment, but
+that the communication is not accessible in this instance."
+
+- The OP25 monitor already sees each call's encrypted flag in its 3 s
+  poll. `/api/p25/secure` gives the encrypted calls of the last two
+  minutes, named as the list names the talkgroup, with the radios heard,
+  when each started and was last heard, and the unit's clock.
+- A display with the P25 audio switch on asks for it every 2 s, and puts
+  each call in the line's queue at the time it would have heard it: the
+  call's start on the unit's clock, moved to the display's, plus how far
+  behind the stream's live edge the display is hearing. So it comes in
+  its place among the calls that do play, not 16 s ahead of them.
+- It shows "North EMS Dispatch: secure communications", the talkgroup
+  number and the last radio heard, in the warning color, for the call's
+  length and 3 s more (5 s at least), then the line is quiet again with
+  it as the last call. A call that plays takes the line over.
+- It does not turn the station down: there is no sound to make room for.
+- A call already over when the switch goes on is not news, and is not
+  shown. A call shorter than the monitor's 3 s poll may not be seen at
+  all; the list's counts have the same limit.
+
 OP25's receiver. A quiet night and a deaf receiver look the same from
 the calls alone: no calls. The same answer also carries a
 `trunk_update`, whose top line counts the control channel messages

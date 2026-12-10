@@ -45,6 +45,7 @@ log = logging.getLogger("sitrep.op25")
 
 UPDATE = [{"command": "update", "arg1": 0, "arg2": 0}]
 CALL_GAP_S = 8          # a talkgroup silent this long has ended its call
+SECURE_WITHIN_S = 120   # how far back the now-playing line is told of encrypted calls
 ALL_ENCRYPTED_MIN = 5   # calls needed before "everything is encrypted" is said
 NO_CONTROL_S = 20       # no new control channel message this long: not decoding
 TUNE_WARN_HZ = 3000     # a receiver this far off is near the edge of locking
@@ -224,6 +225,23 @@ class Monitor:
                 log.exception("talkgroup directory refresh failed")
         self.store.replace("op25", self.events(now), now)
         return True
+
+    def secure(self, now=None, within=SECURE_WITHIN_S):
+        """The encrypted calls that ended in the last `within` seconds, for
+        the now-playing line. OP25 skips them, so nothing of them reaches
+        the audio stream and the line would say "Quiet" through each one:
+        it says "secure communications" instead, so a listener knows the
+        call was there and could not be heard, and that the system is not
+        having a moment (Scott, 2026-12-10). Each: the talkgroup, its name
+        as the list gives it, the radios heard, when it started and last
+        was heard, and whether it is still going."""
+        now = self.clock() if now is None else now
+        with self._lock:
+            calls = [dict(c, units=list(c["units"])) for c in self.calls
+                     if c["encrypted"] and c["end"] >= now - within]
+        return [{"tgid": c["tgid"], "name": self.directory.label(c["tgid"], c["tag"]),
+                 "units": c["units"], "start": c["start"], "end": c["end"],
+                 "going": now - c["end"] <= CALL_GAP_S} for c in calls]
 
     def _track(self, info, now):
         """Keep OP25's receiver picture and time its control channel."""

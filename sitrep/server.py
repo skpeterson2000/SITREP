@@ -159,6 +159,14 @@ class SitrepServer(ThreadingHTTPServer):
         self.restart_requested = True
         self.shutdown()
 
+    def p25_secure(self):
+        """The OP25 monitor's encrypted calls lately, and this unit's clock,
+        so a display can place them on its own; None without OP25."""
+        mon = next((s for s in self.sources if getattr(s, "name", "") == "op25" and hasattr(s, "secure")), None)
+        if mon is None:
+            return None
+        return {"now": self.clock(), "calls": mon.secure()}
+
     def _op25_meter(self):
         """The OP25 monitor, when its meters are on; None otherwise."""
         if not self.cfg["sources"]["op25"].get("meter"):
@@ -250,6 +258,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._snowice(path)
         if path == "/api/receiver":
             return self._json(self.server.meters())
+        if path == "/api/p25/secure":
+            got = self.server.p25_secure()
+            return self._json(got) if got is not None else self.send_error(404)
         if path == "/api/listen":
             st = self.server.station
             if st is None:

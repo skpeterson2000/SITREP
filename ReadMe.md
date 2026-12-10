@@ -134,7 +134,10 @@ anywhere.
   when everything heard is encrypted. With OP25's Icecast stream set
   (`sources.op25.stream_url`), each display also gets a P25 audio switch,
   off until pressed, playing each call just after it ends, with the
-  talkgroup being heard named at the top of the list. Switching it on
+  talkgroup being heard named above the list. An encrypted call, which
+  OP25 cannot play, is named there too, as "North EMS Dispatch: secure
+  communications", so silence on a busy talkgroup is not taken for the
+  system failing. Switching it on
   first plays a short primer, "Public service communications", to wake
   the speakers so the first calls are not missed. The activity
   itself is metadata only: OP25 reports who keyed up, not what was said

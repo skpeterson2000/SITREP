@@ -207,6 +207,11 @@ main { flex: 1; display: flex; min-height: 0; }
 #nowplaying.on .np-lamp { background: var(--np, #3ecf6e); box-shadow: 0 0 8px var(--np, #3ecf6e); }
 #nowplaying.on .np-lamp.hi { opacity: 0.45; }     /* blinked by app.js blink() */
 #nowplaying.on .np-tag { color: var(--np, var(--fg)); font-weight: 700; font-size: 16px; }
+/* An encrypted call OP25 could not play: said so, in the warning color, so
+   silence on a busy talkgroup is not taken for the system failing. */
+#nowplaying.secure { color: var(--fg); border-left-color: var(--warn); }
+#nowplaying.secure .np-lamp { background: var(--warn); box-shadow: 0 0 6px var(--warn); }
+#nowplaying.secure .np-tag { color: var(--warn); font-weight: 700; font-size: 16px; }
 
 /* The RAVEN window: the station SITREP plays under the scanner, above the
    meters. Its volume here is this display's; Tune is for the displays that
