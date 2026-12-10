@@ -98,12 +98,16 @@ anywhere.
     RAVEN keeping a watch on the strongest NOAA channel, when you switch it
     on: warnings with no internet at all, placed by county
 
-- **A receiver meter**, when you switch it on: a needle on a scale above
-  the list showing how far the channel RAVEN is listening to stands above
-  the noise, in dB across the channel's width, with the last minute's
-  highest marked. With GhostNet on, under it is what JS8Call has decoded
-  in the last hour, with JS8Call's own SNR: a JS8 signal decodes well
-  below the noise, so the needle can rest at 0 while stations are heard.
+- **Receiver meters**, when you switch them on: a row of small needles
+  above the list, each with the last minute's highest marked. RAVEN's
+  shows how far the channel it is listening to stands above the noise,
+  in dB across the channel's width. With GhostNet on, under the row is
+  what JS8Call has decoded in the last hour, with JS8Call's own SNR: a
+  JS8 signal decodes well below the noise, so the needle can rest at 0
+  while stations are heard. OP25's, one for each dongle, show the MER of
+  the symbols it decodes: its control channel when it has one, a voice
+  channel during a call, and idle between. That needs a small change to
+  OP25's multi_rx.py, in `docs/op25-mer.patch`.
 
 - **Incidents entered by hand**, witnessed or received: a type, what
   happened, where (click the map, a grid square, or lat, lon), when, and
@@ -140,7 +144,7 @@ anywhere.
 - **Settings from the page.** On this machine's display (or the ones in
   `settings.allow_from`), a Settings dialog sets the station position,
   the display, the public feeds, GhostNet, RAVEN (NOAA Weather Radio and
-  the receiver meter), P25 and your own feeds, and a
+  its receiver meter), P25 (and its meters) and your own feeds, and a
   suggestion can open it at the right place. It edits only those lines of
   sitrep.toml, keeps its comments and a .bak, and SITREP restarts to take
   the change up. Transmitting stays a hand edit.

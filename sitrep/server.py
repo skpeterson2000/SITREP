@@ -130,6 +130,26 @@ class SitrepServer(ThreadingHTTPServer):
         self.restart_requested = True
         self.shutdown()
 
+    def _op25_meter(self):
+        """The OP25 monitor, when its meters are on; None otherwise."""
+        if not self.cfg["sources"]["op25"].get("meter"):
+            return None
+        return next((s for s in self.sources if getattr(s, "name", "") == "op25" and hasattr(s, "meter")), None)
+
+    def meters(self):
+        """The receiver meters: RAVEN's channel above the noise (asked of
+        RAVEN now, at most every 1.5 s), and the MER of each of OP25's
+        dongles (from the answer the OP25 monitor already polls for)."""
+        out = {"on": False}
+        if self.receiver is not None:
+            out["raven"] = self.receiver.reading()
+            out["on"] = True
+        mon = self._op25_meter()
+        if mon is not None:
+            out["op25"] = mon.meter(self.clock())
+            out["on"] = True
+        return out
+
     def event(self, key):
         for ev in self.store.snapshot(self.clock()):
             if ev["key"] == key:
@@ -152,8 +172,10 @@ class SitrepServer(ThreadingHTTPServer):
             # OP25's audio stream, for the P25 audio switch; "" offers none.
             "op25_stream": (self.cfg["sources"]["op25"].get("stream_url") or ""
                             if self.cfg["sources"]["op25"]["enabled"] else ""),
-            # The receiver meter in the panel, reading RAVEN at /api/receiver.
+            # The receiver meters in the panel, at /api/receiver: RAVEN's
+            # channel, and each of OP25's dongles.
             "receiver_meter": self.receiver is not None,
+            "op25_meter": self._op25_meter() is not None,
             "tile_url": m["tile_url"],
             "tile_attribution": m["tile_attribution"],
             "tile_max_zoom": m["tile_max_zoom"],
@@ -192,8 +214,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/api/snowice", "/api/snowice.png"):
             return self._snowice(path)
         if path == "/api/receiver":
-            rx = self.server.receiver
-            return self._json(rx.reading() if rx is not None else {"on": False})
+            return self._json(self.server.meters())
         if path.startswith("/api/icons/"):
             return self._icon(path)
         if path == "/":

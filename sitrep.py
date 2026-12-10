@@ -93,6 +93,8 @@ def main(argv=None):
         log.error("cannot use %s: %s", args.config, e)
         return 2
     p = cfg["sources"]["op25"]
+    if args.demo == "radio":
+        p["meter"] = True
     if args.demo == "radio" or (p["enabled"] and not args.demo):
         ts = cfg["talkgroup_sources"]
         if args.demo == "radio":

@@ -1,9 +1,11 @@
-"""The receiver meter: how far what RAVEN is listening to stands above the noise.
+"""The receiver meters: RAVEN's channel above the noise, and OP25's dongles.
 
 Scott, 2026-12-09, setting the HackRF to hear GhostNet on 14.107 MHz:
 "Let's include a pseudo-analog SNR meter with it - I am nearly positive
 this will have terrible reception with the present antenna in the present
-location."
+location." And then: "I think we should meter the OP25 dongles, as well.
+The meter could possibly be a reduced size to accommodate the additional
+need."
 
 Proves:
 
@@ -19,13 +21,20 @@ Proves:
 - What JS8Call has decoded lately: the signals from the last hour, the
   latest with its age and SNR, and the best; nothing decoded says so; and
   without GHOST there is no JS8Call line.
-- /api/receiver answers with the reading when the meter is on and
-  {"on": false} when it is off, /api/settings says which, the meter is off
-  by default and the Settings dialog can switch it.
-- In a real browser on the radio demo: the meter is shown with its
-  reading, the needle stands at the angle for the SNR, upright at 20 dB
-  and on its peg below 0, RAVEN's reason replaces the reading when it has
-  none, and the demo without its radio (--demo=web), the meter off,
+- OP25: KC9SP's multi_rx.py reports each channel's MER and its dongle;
+  boatbod's reports neither, and then neither is read. Each dongle reads
+  its control channel when it has one, otherwise its first channel with
+  a call, and is idle with none. An OP25 without MER, or not answering,
+  gives its reason.
+- /api/receiver answers with RAVEN's reading and OP25's dongles when each
+  meter is on, and {"on": false} when neither is; /api/settings says
+  which; both are off by default and the Settings dialog can switch them.
+- In a real browser on the radio demo: a row of three small meters, RAVEN
+  and the two dongles, each card at most 170 px wide; each needle stands
+  at the angle for its reading on its own scale (S/N upright at 20 dB,
+  MER upright at 22.5) and on its peg below the scale; an idle dongle
+  says so; a reason replaces a reading; a dongle no longer reported loses
+  its meter; and the demo without its radio (--demo=web), the meters off,
   shows none.
 
 It fails, rather than skips, when no Chromium or Chrome is on the machine.
@@ -44,7 +53,7 @@ from pathlib import Path
 from _check import check, finish
 
 import _browser
-from sitrep import config, demo, receiver, server, settings
+from sitrep import config, demo, op25, receiver, server, settings
 from sitrep.events import Store
 from sitrep.fetch import FetchError
 
@@ -104,9 +113,9 @@ logging.getLogger("sitrep.receiver").propagate = False
 net = Net()
 rx = receiver.Receiver("http://raven.test:7283/", getter=net, clock=lambda: NOW)
 first = rx.reading()
-check("the reading: on, the SNR, the frequency, the mode and its width",
-      [first.get(k) for k in ("on", "ok", "snr_db", "freq_mhz", "mode", "width_hz")],
-      [True, True, -0.5, 14.107, "usb", 2400])
+check("the reading: the SNR, the frequency, the mode and its width",
+      [first.get(k) for k in ("ok", "snr_db", "freq_mhz", "mode", "width_hz")],
+      [True, -0.5, 14.107, "usb", 2400])
 check("  with the floor, the channel, the gains and the converter's peak, for the tooltip",
       [first.get(k) for k in ("floor_db", "signal_db", "lna_db", "vga_db", "peak")], [-57.4, -51.8, 24, 0, 0.492])
 check("  asked of RAVEN's /api/scope, with no gzip offered",
@@ -124,7 +133,7 @@ net.scope = FetchError("HTTP 404 from http://raven.test:7283/api/scope")
 lines.lines.clear()
 got = [rx.reading() for _ in range(3)][-1]
 check("RAVEN up and listening to nothing: its reason, not a raise",
-      (got["on"], got["ok"], got["reason"]), (True, False, "RAVEN is not listening to anything"))
+      (got["ok"], got["reason"]), (False, "RAVEN is not listening to anything"))
 net.scope = FetchError("cannot reach http://raven.test:7283/api/scope: [Errno 111] Connection refused")
 got = rx.reading()
 check("RAVEN unreachable: the fetch's own reason", got["reason"].endswith("Connection refused"), True)
@@ -176,58 +185,145 @@ check("the radio demo's RAVEN: 7.107 MHz USB, fading between about 0 and 16 dB",
       (scope["tuned_hz"], scope["mode"], min(snrs) >= -0.5, max(snrs) <= 16.5, max(snrs) - min(snrs) > 8),
       (7107000, "usb", True, True, True))
 
-# -- the setting, and the server --
+# -- OP25's dongles --
+def chan(name, mhz, device=None, mer="absent", tag=""):
+    c = {"name": name, "freq": int(mhz * 1e6), "tag": tag, "tgid": None, "error": None}
+    if device:
+        c["device"] = device
+    if mer != "absent":
+        c["mer"] = mer
+    return c
+
+
+# The OP25 Pi's own channels, 2026-12-09: sdr1 has the control channel and two
+# voice channels, sdr0 one voice channel.
+PI = [{"json_type": "trunk_update", "0": {"top_line": "P25 ... CC 858.262500  tsbks 238652", "rxchan": 858262500}},
+      {"json_type": "channel_update", "channels": ["0", "1", "2", "3"],
+       "0": chan("A1", 858.2625, "sdr1", 27.4), "1": chan("A2", 856.2625, "sdr1", None),
+       "2": chan("A3", 857.2625, "sdr1", 19.0, tag="LAW MAIN 1"), "3": chan("B1", 853.6875, "sdr0", None)}]
+rx = op25.receiver(PI)
+check("KC9SP's OP25: each channel's MER, None while idle, and its dongle",
+      [(r["name"], r.get("mer_db"), r.get("device")) for r in rx["receivers"]],
+      [("A1", 27.4, "sdr1"), ("A2", None, "sdr1"), ("A3", 19.0, "sdr1"), ("B1", None, "sdr0")])
+plain = op25.receiver([{"json_type": "channel_update", "channels": ["0"], "0": chan("A1", 858.2625)}])
+check("  boatbod's, with neither: neither is read", sorted(plain["receivers"][0]), ["error_hz", "mhz", "name", "on"])
+check("a dongle reads its control channel when it has one, even with a call on another; one with none is idle",
+      op25.dongles(rx["receivers"], 858.2625),
+      [{"device": "sdr0", "channel": "B1", "mhz": 853.6875, "control": False, "mer_db": None, "channels": 1},
+       {"device": "sdr1", "channel": "A1", "mhz": 858.2625, "control": True, "mer_db": 27.4, "channels": 3}])
+busy = op25.receiver([{"json_type": "channel_update", "channels": ["0", "1"], "0": chan("B1", 853.6875, "sdr0", None),
+                       "1": chan("B2", 853.9875, "sdr0", 22.1, tag="FIRE 2")}])["receivers"]
+check("  with no control channel, its first channel carrying a call",
+      [(d["channel"], d["mer_db"]) for d in op25.dongles(busy, 858.2625)], [("B2", 22.1)])
+check("  channels without a dongle's name stand alone",
+      [d["device"] for d in op25.dongles([dict(r, device=None) for r in rx["receivers"]], 858.2625)],
+      ["A1", "A2", "A3", "B1"])
+
+
+class Clock:
+    def __init__(self):
+        self.t = NOW
+
+    def __call__(self):
+        return self.t
+
+
+clock = Clock()
+answer = {"now": PI}
+mon = op25.Monitor("http://op25.test:8080", Store(station=(46.6, -94.3)), interval=3, clock=clock,
+                   getter=lambda url: answer["now"])
+check("an OP25 not yet heard from says so", mon.meter(), {"ok": False, "reason": "OP25 has not answered yet"})
+mon.poll()
+m = mon.meter()
+check("the monitor's meter: each dongle, from the answer it already polls for",
+      (m["ok"], [(d["device"], d["mer_db"]) for d in m["dongles"]]), (True, [("sdr0", None), ("sdr1", 27.4)]))
+answer["now"] = [PI[0], {"json_type": "channel_update", "channels": ["0"], "0": chan("A1", 858.2625)}]
+mon.poll()
+check("  boatbod's OP25 gives the reason: it does not report MER", mon.meter()["reason"],
+      "this OP25 does not report MER (KC9SP's multi_rx.py does)")
+clock.t += 60
+check("  an OP25 that has stopped answering is not read from its last answer", mon.meter()["ok"], False)
+
+# -- the settings, and the server --
 cfg = config.load(None)
-check("the meter is off by default", cfg["sources"]["raven"]["meter"], False)
-check("  and the Settings dialog may switch it", "sources.raven.meter" in settings.FIELDS, True)
+check("both meters are off by default", (cfg["sources"]["raven"]["meter"], cfg["sources"]["op25"]["meter"]),
+      (False, False))
+check("  and the Settings dialog may switch them",
+      ("sources.raven.meter" in settings.FIELDS, "sources.op25.meter" in settings.FIELDS), (True, True))
 
 
-def serve(rx):
+def serve(rx, op25_on=False):
     port = _browser._free_port()
-    httpd = server.SitrepServer(("127.0.0.1", port), Store(station=(46.6, -94.3)), [], config.load(None),
-                                receiver=rx)
+    cfg = config.load(None)
+    cfg["sources"]["op25"]["meter"] = op25_on
+    clock.t = NOW
+    answer["now"] = PI
+    mon.poll()
+    httpd = server.SitrepServer(("127.0.0.1", port), Store(station=(46.6, -94.3)), [mon], cfg,
+                                receiver=rx, clock=clock)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     base = "http://127.0.0.1:%d/" % port
     get = lambda p: json.loads(urllib.request.urlopen(base + p, timeout=5).read())  # noqa: E731
-    out = (get("api/receiver"), get("api/settings")["receiver_meter"])
+    s = get("api/settings")
+    out = (get("api/receiver"), s["receiver_meter"], s["op25_meter"])
     httpd.shutdown()
     httpd.server_close()
     return out
 
 
-reading, said = serve(receiver.Receiver("http://raven.test", getter=Net(), clock=lambda: NOW))
-check("/api/receiver with the meter on: the reading", (reading["on"], reading["snr_db"], said), (True, -0.5, True))
-check("  with it off: {on: false}, and the settings say so", serve(None), ({"on": False}, False))
+reading, said, said25 = serve(receiver.Receiver("http://raven.test", getter=Net(), clock=lambda: NOW))
+check("/api/receiver with RAVEN's meter on: its reading, and no OP25",
+      (reading["on"], reading["raven"]["snr_db"], "op25" in reading, said, said25), (True, -0.5, False, True, False))
+reading, said, said25 = serve(None, op25_on=True)
+check("  with OP25's on: its dongles, and no RAVEN",
+      (reading["on"], [d["device"] for d in reading["op25"]["dongles"]], "raven" in reading, said, said25),
+      (True, ["sdr0", "sdr1"], False, False, True))
+check("  with neither: {on: false}, and the settings say so", serve(None)[0:3], ({"on": False}, False, False))
 
 # -- in a real browser --
 LOOK = """
 new Promise(async resolve => {
   const nap = ms => new Promise(r => setTimeout(r, ms || 250));
   const box = document.getElementById("rxmeter");
-  const tuned = box.querySelector(".rx-tuned");
-  for (let i = 0; i < 60 && !(settings && (box.hidden || tuned.textContent)); i++) await nap();
-  const out = {shown: !box.hidden, setting: !!document.getElementById("s-raven-meter")};
+  const card = key => box.querySelector('.meter[data-key="' + key + '"]');
+  for (let i = 0; i < 60 && !(settings && (box.hidden || (card("raven") && card("op25:sdr1")))); i++) await nap();
+  const out = {shown: !box.hidden, settings: [!!document.getElementById("s-raven-meter"), !!document.getElementById("s-op25-meter")]};
   if (box.hidden) { resolve(JSON.stringify(out)); return; }
   for (let i = 0; i < 40 && !box.querySelector(".rx-js8").textContent; i++) await nap();
-  out.tuned = tuned.textContent;
+  const text = (key, cls) => card(key).querySelector(cls).textContent;
+  out.row = [...box.querySelectorAll(".meter")].map(m => m.dataset.key);
+  out.widths = [...box.querySelectorAll(".meter")].map(m => Math.round(m.getBoundingClientRect().width));
+  out.raven = [text("raven", ".m-name"), text("raven", ".m-value")];
+  out.sdr1 = [text("op25:sdr1", ".m-name"), text("op25:sdr1", ".m-value")];
   out.js8 = box.querySelector(".rx-js8").textContent;
-  out.ticks = box.querySelectorAll(".rx-tick").length;
-  out.numbers = [...box.querySelectorAll(".rx-num")].map(t => t.textContent);
+  out.numbers = [...card("raven").querySelectorAll(".rx-num")].map(t => t.textContent)
+    .concat(["|"], [...card("op25:sdr1").querySelectorAll(".rx-num")].map(t => t.textContent));
+  out.ticks = [card("raven").querySelectorAll(".rx-tick").length, card("op25:sdr1").querySelectorAll(".rx-tick").length];
   clearInterval(RX.timer);
-  const angle = () => {
-    const m = new DOMMatrix(getComputedStyle(box.querySelector(".rx-needle")).transform);
+  const angle = key => {
+    const m = new DOMMatrix(getComputedStyle(card(key).querySelector(".rx-needle")).transform);
     return Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI * 10) / 10;
   };
-  const reading = {on: true, ok: true, snr_db: 20, mode: "usb", freq_mhz: 14.107, width_hz: 2400,
-                   floor_db: -57.4, signal_db: -31.3, lna_db: 24, vga_db: 0, peak: 0.5};
-  rxDraw(reading); await nap(1400);
-  out.at20 = [angle(), tuned.textContent];
-  rxDraw(Object.assign({}, reading, {snr_db: 10})); await nap(1400);
-  out.at10 = angle();
-  rxDraw(Object.assign({}, reading, {snr_db: -3.2})); await nap(1400);
-  out.below = [angle(), tuned.textContent.includes("S/N −3.2 dB")];
-  rxDraw({on: true, ok: false, reason: "RAVEN is not listening to anything"}); await nap(1400);
-  out.down = [box.classList.contains("off"), tuned.textContent, angle() < -46];
+  const raven = {ok: true, snr_db: 20, mode: "usb", freq_mhz: 14.107, width_hz: 2400,
+                 floor_db: -57.4, signal_db: -31.3, lna_db: 24, vga_db: 0, peak: 0.5};
+  const dongle = (device, mer, control) => ({device, channel: control ? "A1" : "B1", mhz: control ? 858.2625 : 853.6875,
+                                            control, mer_db: mer, channels: control ? 3 : 1});
+  rxDraw({on: true, raven, op25: {ok: true, dongles: [dongle("sdr0", null, false), dongle("sdr1", 22.5, true)]}});
+  await nap(1400);
+  out.upright = [angle("raven"), angle("op25:sdr1"), text("raven", ".m-value"), text("op25:sdr1", ".m-name"),
+                 text("op25:sdr1", ".m-value")];
+  out.idle = [card("op25:sdr0").classList.contains("off"), text("op25:sdr0", ".m-value"), angle("op25:sdr0") < -46];
+  rxDraw({on: true, raven: Object.assign({}, raven, {snr_db: 10}),
+          op25: {ok: true, dongles: [dongle("sdr1", 4.0, true)]}});
+  await nap(1400);
+  out.quarter = angle("raven");
+  out.below = [angle("op25:sdr1"), text("op25:sdr1", ".m-value")];
+  out.gone = !card("op25:sdr0");
+  rxDraw({on: true, raven: {ok: false, reason: "RAVEN is not listening to anything"},
+          op25: {ok: false, reason: "OP25 has not answered yet"}});
+  await nap(1400);
+  out.down = [card("raven").classList.contains("off"), text("raven", ".m-value"), angle("raven") < -46,
+              text("op25", ".m-value"), [...box.querySelectorAll(".meter")].length];
   resolve(JSON.stringify(out));
 })
 """
@@ -253,21 +349,29 @@ if _browser.available():
             proc.terminate()
             proc.wait(timeout=10)
         if kind == "radio":
-            check("the radio demo shows the meter, and Settings has its switch", (got.get("shown"), got.get("setting")),
-                  (True, True))
-            check("  its reading: 7.107 MHz USB, the SNR in 2.4 kHz",
-                  (got.get("tuned") or "").startswith("7.107 MHz USB · S/N ") and
-                  (got.get("tuned") or "").endswith(" dB in 2.4 kHz"), True)
+            check("the radio demo shows the meters, and Settings has both switches",
+                  (got.get("shown"), got.get("settings")), (True, [True, True]))
+            check("  a row of three: RAVEN, then each dongle", got.get("row"), ["raven", "op25:sdr0", "op25:sdr1"])
+            check("  each small: at most 170 px wide", all(0 < w <= 170 for w in got.get("widths") or [0]), True)
+            check("  RAVEN's: 7.107 MHz USB, and its S/N",
+                  ((got.get("raven") or ["", ""])[0], (got.get("raven") or ["", ""])[1].startswith("S/N ")),
+                  ("7.107 MHz USB", True))
+            check("  sdr1's: its control channel, and its MER",
+                  ((got.get("sdr1") or ["", ""])[0], (got.get("sdr1") or ["", ""])[1].startswith("MER ")),
+                  ("sdr1 \u00b7 CC 851.0125", True))
             check("  and what JS8Call has decoded, through GHOST", (got.get("js8") or "").startswith("JS8Call: "), True)
-            check("  a scale from 0 to 40 dB, a tick every 5", (got.get("numbers"), got.get("ticks")),
-                  (["0", "10", "20", "30", "40"], 9))
-            check("the needle stands upright at 20 dB", got.get("at20"),
-                  [0, "14.107 MHz USB · S/N +20.0 dB in 2.4 kHz"])
-            check("  at 10 dB a quarter of the way over: 22.5 degrees left", got.get("at10"), -22.5)
-            check("  below 0 it rests on its peg, and the figure says how far below", got.get("below"), [-48.4, True])
-            check("RAVEN with no reading: its reason in place of the reading, the needle down",
-                  got.get("down"), [True, "RAVEN is not listening to anything", True])
+            check("  S/N 0 to 40 dB and MER 10 to 35, a tick every 5", (got.get("numbers"), got.get("ticks")),
+                  (["0", "20", "40", "|", "10", "20", "30"], [9, 6]))
+            check("each needle upright at the middle of its own scale: S/N 20, MER 22.5", got.get("upright"),
+                  [0, 0, "S/N +20.0 dB", "sdr1 \u00b7 CC 858.2625", "MER 22.5 dB"])
+            check("  an idle dongle says so, its needle down", got.get("idle"), [True, "idle", True])
+            check("  S/N 10 dB is a quarter of the way over: 22.5 degrees left", got.get("quarter"), -22.5)
+            check("  below its scale the needle rests on its peg, and the figure says how far below",
+                  got.get("below"), [-48.6, "MER 4.0 dB"])
+            check("  a dongle no longer reported loses its meter", got.get("gone"), True)
+            check("a reason in place of each reading, the needles down",
+                  got.get("down"), [True, "RAVEN is not listening to anything", True, "OP25 has not answered yet", 2])
         else:
-            check("the demo without its radio, the meter off, shows none", got.get("shown"), False)
+            check("the demo without its radio, the meters off, shows none", got.get("shown"), False)
 
 finish()

@@ -1971,6 +1971,7 @@ const SETUP_INPUTS = {
   "sources.op25.enabled": ["s-op25-on", "bool"],
   "sources.op25.url": ["s-op25-url", "text"],
   "sources.op25.stream_url": ["s-op25-stream", "text"],
+  "sources.op25.meter": ["s-op25-meter", "bool"],
   "sources.raven.enabled": ["s-raven-on", "bool"],
   "sources.raven.url": ["s-raven-url", "text"],
   "sources.raven.meter": ["s-raven-meter", "bool"],
@@ -2193,21 +2194,30 @@ async function poll() {
   }
 }
 
-// The receiver meter: how far the channel RAVEN is listening to stands
-// above the noise, as a needle on a scale (sitrep/receiver.py works it
-// out). Shown when sources.raven.meter is on. 0 dB is the noise itself;
-// a JS8 signal decodes far below that, so under the needle is what
-// JS8Call has decoded lately, with its own SNR, when GHOST is on.
-const RX = { timer: null, peaks: [], drawn: false };
+// The receiver meters: a row of small needles above the list. RAVEN's is
+// how far the channel it is listening to stands above the noise (S/N, from
+// sitrep/receiver.py); OP25's, one a dongle, the MER of the symbols it
+// decodes (from KC9SP's multi_rx.py, through sitrep/op25.py). Under the
+// row, with GhostNet on, what JS8Call has decoded lately: a JS8 signal
+// decodes far below the noise the S/N needle shows.
+const RX = { timer: null, cards: new Map(), peaks: new Map() };
 const RX_POLL_MS = 2000;
-const RX_MIN = 0, RX_MAX = 40;          // dB across the scale
 const RX_SWING = 45;                    // degrees either side of upright
 const RX_PEAK_MS = 60000;               // the peak mark holds the last minute's highest
+// Each scale: its ends, a tick every minor, a number every label, its
+// bands. S/N: 0 dB is the noise itself; amber "there", green easy copy on
+// SSB. MER: noise alone reads about 11.8 dB; OP25 lost half the control
+// channel's messages at 17.8 and none above about 21 (the Pi, 2026-12-09).
+const SPEC_SNR = { min: 0, max: 40, minor: 5, label: 20, unit: "S/N dB",
+                   bands: [[0, 3, "rx-band-noise"], [3, 10, "rx-band-fair"], [10, 40, "rx-band-good"]] };
+const SPEC_MER = { min: 10, max: 35, minor: 5, label: 10, unit: "MER dB",
+                   bands: [[10, 15, "rx-band-noise"], [15, 21, "rx-band-fair"], [21, 35, "rx-band-good"]] };
 
-function rxAngle(db) {
-  // Below the scale the needle rests on its peg, a little left of 0.
-  const v = Math.max(RX_MIN - 1.5, Math.min(RX_MAX + 1, db));
-  return -RX_SWING + (v - RX_MIN) / (RX_MAX - RX_MIN) * 2 * RX_SWING;
+function rxAngle(spec, v) {
+  // Below the scale the needle rests on its peg, a little left of the end.
+  const span = spec.max - spec.min;
+  const x = Math.max(spec.min - span * 0.04, Math.min(spec.max + span * 0.025, v));
+  return -RX_SWING + (x - spec.min) / span * 2 * RX_SWING;
 }
 
 function rxPoint(deg, r) {
@@ -2215,39 +2225,71 @@ function rxPoint(deg, r) {
   return [(100 + r * Math.sin(a)).toFixed(1), (112 - r * Math.cos(a)).toFixed(1)];
 }
 
-function rxScale() {
+function rxCard(key, spec) {
+  let card = RX.cards.get(key);
+  if (card && card.spec === spec) return card;
+  if (card) card.el.remove();
+  const el = document.getElementById("meter-card").content.firstElementChild.cloneNode(true);
+  el.dataset.key = key;
+  el.querySelector(".rx-unit").textContent = spec.unit;
   const ns = "http://www.w3.org/2000/svg";
-  const g = document.querySelector("#rxmeter .rx-scale");
+  const g = el.querySelector(".rx-scale");
   const add = (tag, attrs, text) => {
-    const el = document.createElementNS(ns, tag);
-    for (const k in attrs) el.setAttribute(k, attrs[k]);
-    if (text !== undefined) el.textContent = text;
-    g.appendChild(el);
+    const n = document.createElementNS(ns, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (text !== undefined) n.textContent = text;
+    g.appendChild(n);
   };
-  // The bands under the ticks: noise, marginal, and clear for voice.
-  for (const [from, to, cls] of [[0, 3, "rx-band-noise"], [3, 10, "rx-band-fair"], [10, 40, "rx-band-good"]]) {
-    const [x1, y1] = rxPoint(rxAngle(from), 86), [x2, y2] = rxPoint(rxAngle(to), 86);
+  for (const [from, to, cls] of spec.bands) {
+    const [x1, y1] = rxPoint(rxAngle(spec, from), 86), [x2, y2] = rxPoint(rxAngle(spec, to), 86);
     add("path", { d: "M" + x1 + " " + y1 + " A86 86 0 0 1 " + x2 + " " + y2, class: cls });
   }
-  for (let db = RX_MIN; db <= RX_MAX; db += 5) {
-    const major = db % 10 === 0;
-    const [x1, y1] = rxPoint(rxAngle(db), major ? 76 : 80), [x2, y2] = rxPoint(rxAngle(db), 84);
+  for (let v = spec.min; v <= spec.max; v += spec.minor) {
+    const major = (v - spec.min) % spec.label === 0;
+    const [x1, y1] = rxPoint(rxAngle(spec, v), major ? 74 : 79), [x2, y2] = rxPoint(rxAngle(spec, v), 84);
     add("line", { x1, y1, x2, y2, class: major ? "rx-tick major" : "rx-tick" });
     if (major) {
-      const [tx, ty] = rxPoint(rxAngle(db), 68);
-      add("text", { x: tx, y: (+ty + 3).toFixed(1), class: "rx-num" }, String(db));
+      const [tx, ty] = rxPoint(rxAngle(spec, v), 97);
+      add("text", { x: tx, y: (+ty + 5).toFixed(1), class: "rx-num" }, String(v));
     }
   }
-  RX.drawn = true;
+  card = { el, spec };
+  RX.cards.set(key, card);
+  return card;
+}
+
+// One meter: v the reading, or null for none (idle, or a reason in value).
+function rxShow(key, spec, v, name, value, title) {
+  const card = rxCard(key, spec);
+  const el = card.el;
+  const needle = el.querySelector(".rx-needle");
+  const peak = el.querySelector(".rx-peak");
+  const now = Date.now();
+  el.classList.toggle("off", v === null);
+  el.querySelector(".m-name").textContent = name;
+  el.querySelector(".m-value").textContent = value;
+  el.title = title || "";
+  if (v === null) {
+    needle.style.transform = "rotate(" + rxAngle(spec, spec.min - 100) + "deg)";
+    peak.style.visibility = "hidden";
+    RX.peaks.delete(key);
+    return el;
+  }
+  needle.style.transform = "rotate(" + rxAngle(spec, v) + "deg)";
+  const seen = (RX.peaks.get(key) || []).filter((p) => now - p[0] <= RX_PEAK_MS);
+  seen.push([now, v]);
+  RX.peaks.set(key, seen);
+  const high = Math.max(...seen.map((p) => p[1]));
+  peak.style.transform = "rotate(" + rxAngle(spec, high) + "deg)";
+  peak.style.visibility = high > v + 1 ? "visible" : "hidden";
+  return el;
 }
 
 function rxSet(on) {
   clearInterval(RX.timer);
   RX.timer = null;
-  const box = document.getElementById("rxmeter");
-  box.hidden = !on;
+  document.getElementById("rxmeter").hidden = !on;
   if (!on) return;
-  if (!RX.drawn) rxScale();
   rxPoll();
   RX.timer = setInterval(() => { if (!document.hidden) rxPoll(); }, RX_POLL_MS);
 }
@@ -2257,42 +2299,51 @@ async function rxPoll() {
   try {
     r = await (await fetch("api/receiver", { cache: "no-store" })).json();
   } catch (e) {
-    r = { on: true, ok: false, reason: "SITREP's server did not answer" };
+    r = { on: true, error: "SITREP's server did not answer" };
   }
   rxDraw(r);
 }
 
+function rxDb(v, places) {
+  return (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(places) + " dB";
+}
+
 function rxDraw(r) {
   const box = document.getElementById("rxmeter");
-  const needle = box.querySelector(".rx-needle");
-  const peak = box.querySelector(".rx-peak");
-  const tuned = box.querySelector(".rx-tuned");
-  const js8 = box.querySelector(".rx-js8");
-  const now = Date.now();
-  box.classList.toggle("off", !r.ok);
-  if (!r.ok) {
-    needle.style.transform = "rotate(" + rxAngle(RX_MIN - 5) + "deg)";
-    peak.style.visibility = "hidden";
-    RX.peaks = [];
-    tuned.textContent = r.reason || "RAVEN has no reading";
-    tuned.title = "";
-  } else {
-    const snr = r.snr_db;
-    needle.style.transform = "rotate(" + rxAngle(snr) + "deg)";
-    RX.peaks = RX.peaks.filter((p) => now - p[0] <= RX_PEAK_MS);
-    RX.peaks.push([now, snr]);
-    const high = Math.max(...RX.peaks.map((p) => p[1]));
-    peak.style.transform = "rotate(" + rxAngle(high) + "deg)";
-    peak.style.visibility = high > snr + 1 ? "visible" : "hidden";
-    const sign = snr >= 0 ? "+" : "−";
-    tuned.textContent = r.freq_mhz.toFixed(3) + " MHz " + String(r.mode || "").toUpperCase() +
-      " \u00b7 S/N " + sign + Math.abs(snr).toFixed(1) + " dB in " + (r.width_hz / 1000).toFixed(1) + " kHz";
-    tuned.title = "Noise floor " + r.floor_db + " dBFS a bin, channel " + r.signal_db + " dBFS, LNA " +
-      r.lna_db + " dB, VGA " + r.vga_db + " dB, converter peak " + r.peak + " of full scale";
+  const row = box.querySelector(".meters");
+  const shown = [];
+  if (r.error) shown.push(rxShow("server", SPEC_SNR, null, "Meters", r.error));
+  const x = r.raven;
+  if (x) {
+    shown.push(x.ok
+      ? rxShow("raven", SPEC_SNR, x.snr_db, x.freq_mhz.toFixed(3) + " MHz " + String(x.mode || "").toUpperCase(),
+               "S/N " + rxDb(x.snr_db, 1),
+               "RAVEN: S/N in " + (x.width_hz / 1000).toFixed(1) + " kHz. Noise floor " + x.floor_db +
+               " dBFS a bin, channel " + x.signal_db + " dBFS, LNA " + x.lna_db + " dB, VGA " + x.vga_db +
+               " dB, converter peak " + x.peak + " of full scale")
+      : rxShow("raven", SPEC_SNR, null, "RAVEN", x.reason || "no reading"));
   }
-  js8.hidden = !r.js8;
-  if (r.js8) {
-    const j = r.js8;
+  const p = r.op25;
+  if (p && !p.ok) shown.push(rxShow("op25", SPEC_MER, null, "P25", p.reason));
+  for (const d of (p && p.ok ? p.dongles : [])) {
+    const where = (d.control ? "CC " : d.channel + " ") + (d.mhz ? d.mhz.toFixed(4) : "");
+    shown.push(rxShow("op25:" + d.device, SPEC_MER, d.mer_db, d.device + " · " + where,
+                      d.mer_db === null ? "idle" : "MER " + d.mer_db.toFixed(1) + " dB",
+                      "OP25 dongle " + d.device + " (" + d.channels + (d.channels === 1 ? " channel" : " channels") +
+                      "): the MER of the symbols it decodes, " +
+                      (d.control ? "on the control channel" : d.mer_db === null ? "idle between calls" : "on " + d.channel)));
+  }
+  // Keep the row in this order, and drop the meters no longer answered for.
+  const keep = new Set(shown);
+  for (const [key, card] of RX.cards) {
+    if (!keep.has(card.el)) { card.el.remove(); RX.cards.delete(key); RX.peaks.delete(key); }
+  }
+  for (const el of shown) row.appendChild(el);
+
+  const js8 = box.querySelector(".rx-js8");
+  const j = x && x.js8;
+  js8.hidden = !j;
+  if (j) {
     const db = (v) => (v >= 0 ? "+" : "−") + Math.abs(v) + " dB";
     if (!j.ok) js8.textContent = "JS8Call: " + j.reason;
     else if (!j.signals) js8.textContent = "JS8Call: nothing decoded in the last hour";
@@ -2315,7 +2366,7 @@ async function start() {
   if (settings.demo) document.getElementById("brand").textContent = "SITREP · DEMO";
   document.getElementById("station").textContent = settings.station_name;
   document.getElementById("rxonly").hidden = !settings.receive_only;
-  rxSet(!!settings.receiver_meter);
+  rxSet(!!(settings.receiver_meter || settings.op25_meter));
   const params = new URLSearchParams(location.search);
   const saved = loadView();
   if (TIERS.includes(params.get("tier"))) {

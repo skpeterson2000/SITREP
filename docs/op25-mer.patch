@@ -1,0 +1,90 @@
+diff --git a/op25/gr-op25_repeater/apps/multi_rx.py b/op25/gr-op25_repeater/apps/multi_rx.py
+index 06d1c159..3c6fa57c 100755
+--- a/op25/gr-op25_repeater/apps/multi_rx.py
++++ b/op25/gr-op25_repeater/apps/multi_rx.py
+@@ -75,6 +75,7 @@ from gr_gnuplot import fll_sink_c
+ 
+ sys.path.append('tdma')
+ import lfsr
++import numpy
+ 
+ os.environ['IMBE'] = 'soft'
+ 
+@@ -170,6 +171,43 @@ class device(object):
+     def set_debug(self, dbglvl):
+         pass
+ 
++class mer_probe(gr.sync_block):
++    # KC9SP 2026-12-09, for SITREP's receiver meters: the modulation error
++    # ratio of a channel's decoded symbols. Where the symbol plot taps the
++    # demodulator (connect_float), a symbol sits ideally at -3, -1, +1 or
++    # +3. MER is the power of those ideal values over the power of each
++    # symbol's distance from the nearest one, in dB, over half a second of
++    # symbols. Noise alone, spread evenly over -4..+4, reads about 11.8 dB.
++    WINDOW = 2400
++
++    def __init__(self):
++        gr.sync_block.__init__(self, name="mer_probe", in_sig=[numpy.float32], out_sig=None)
++        self.sum_err = 0.0
++        self.sum_ideal = 0.0
++        self.count = 0
++        self.mer = None
++        self.at = 0.0
++
++    def work(self, input_items, output_items):
++        x = input_items[0]
++        ideal = numpy.clip(2.0 * numpy.floor(x / 2.0) + 1.0, -3.0, 3.0)
++        err = x - ideal
++        self.sum_err += float(numpy.dot(err, err))
++        self.sum_ideal += float(numpy.dot(ideal, ideal))
++        self.count += len(x)
++        if self.count >= self.WINDOW:
++            self.mer = float(10.0 * numpy.log10(self.sum_ideal / max(self.sum_err, 1e-9)))
++            self.at = time.time()
++            self.sum_err = self.sum_ideal = 0.0
++            self.count = 0
++        return len(x)
++
++    def reading(self, stale_s=2.0):
++        # None when no symbols have come for stale_s: an idle voice channel.
++        if self.mer is None or time.time() - self.at > stale_s:
++            return None
++        return round(self.mer, 1)
++
+ class channel(object):
+     def __init__(self, config, dev, verbosity, msgq_id, rx_q, tb):
+         sys.stderr.write('channel (dev %s): %s\n' % (dev.name, config))
+@@ -273,6 +311,12 @@ class channel(object):
+             else:
+                 self.nbfm = None
+ 
++        # KC9SP 2026-12-09: the MER probe, on the symbol plot's tap.
++        self.mer = mer_probe()
++        self.tb.lock()
++        self.demod.connect_float(self.mer)
++        self.tb.unlock()
++
+         if ('plot' not in list(config.keys())) or (config['plot'] == ""):
+             return
+ 
+@@ -547,6 +591,11 @@ class channel(object):
+     def get_error(self):
+         return self.error
+ 
++    def get_mer(self):
++        # KC9SP 2026-12-09: the MER probe's reading in dB, or None while idle.
++        mer = getattr(self, "mer", None)
++        return mer.reading() if mer is not None else None
++
+ class rx_block (gr.top_block):
+ 
+     # Initialize the receiver
+@@ -932,6 +981,8 @@ class rx_block (gr.top_block):
+             params[rx_id]['ppm'] = self.find_channel(int(rx_id)).device.get_ppm()
+             params[rx_id]['capture'] = False if self.find_channel(int(rx_id)).raw_sink is None else True
+             params[rx_id]['error'] = self.find_channel(int(rx_id)).get_error()
++            params[rx_id]['mer'] = self.find_channel(int(rx_id)).get_mer()
++            params[rx_id]['device'] = self.find_channel(int(rx_id)).device.name    # KC9SP 2026-12-09: which dongle
+             s_name = params[rx_id]['stream']
+             if s_name not in self.meta_streams:
+                 continue

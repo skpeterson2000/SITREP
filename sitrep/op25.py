@@ -114,11 +114,43 @@ def receiver(messages):
                 if not isinstance(c, dict):
                     continue
                 err = c.get("error")
-                rx.append({"name": str(c.get("name") or cid),
-                           "mhz": round(float(c["freq"]) / 1e6, 5) if c.get("freq") else None,
-                           "on": str(c.get("tag") or "").strip(),
-                           "error_hz": int(err) if isinstance(err, (int, float)) else None})
+                r = {"name": str(c.get("name") or cid),
+                     "mhz": round(float(c["freq"]) / 1e6, 5) if c.get("freq") else None,
+                     "on": str(c.get("tag") or "").strip(),
+                     "error_hz": int(err) if isinstance(err, (int, float)) else None}
+                # KC9SP's multi_rx.py adds the symbols' MER and the dongle's
+                # name; boatbod's sends neither, and then neither is here.
+                if "mer" in c:
+                    mer = c.get("mer")
+                    r["mer_db"] = round(float(mer), 1) if isinstance(mer, (int, float)) else None
+                if c.get("device"):
+                    r["device"] = str(c["device"])
+                rx.append(r)
             out["receivers"] = rx
+    return out
+
+
+def is_control(r, cc_mhz):
+    """Whether a receiver from receiver() is on the control channel."""
+    return r["on"].lower() == "control channel" or bool(cc_mhz and r["mhz"] == cc_mhz)
+
+
+def dongles(receivers, cc_mhz):
+    """Each dongle's reading for the receiver meters: its control channel
+    when it has one, since that never stops sending; otherwise its first
+    channel carrying a call. A dongle with nothing to read is idle
+    (mer_db None). Receivers without a dongle's name stand alone."""
+    groups = {}
+    for r in receivers:
+        groups.setdefault(r.get("device") or r["name"], []).append(r)
+    out = []
+    for dev in sorted(groups):
+        rs = groups[dev]
+        pick = (next((r for r in rs if is_control(r, cc_mhz)), None)
+                or next((r for r in rs if r.get("mer_db") is not None), None) or rs[0])
+        out.append({"device": dev, "channel": pick["name"], "mhz": pick["mhz"],
+                    "control": is_control(pick, cc_mhz), "mer_db": pick.get("mer_db"),
+                    "channels": len(rs)})
     return out
 
 
@@ -238,7 +270,7 @@ class Monitor:
             control = "decoding"
         cc = None
         for r in rx.get("receivers") or []:
-            if r["on"].lower() == "control channel" or (rx.get("cc_mhz") and r["mhz"] == rx["cc_mhz"]):
+            if is_control(r, rx.get("cc_mhz")):
                 cc = r
                 break
         err = cc["error_hz"] if cc else None
@@ -259,6 +291,18 @@ class Monitor:
         return {"calls": len(calls), "encrypted": sum(c["encrypted"] for c in calls),
                 "emergencies": sum(c["emergency"] for c in calls),
                 "minutes": int(self.window // 60)}
+
+    def meter(self, now=None):
+        """The receiver meters' P25 part: each dongle's MER, from the
+        answer this monitor already polls for, or the reason there is none."""
+        now = self.clock() if now is None else now
+        if self.last_ok is None or now - self.last_ok > 10 * self.interval:
+            return {"ok": False, "reason": self.last_error or "OP25 has not answered yet"}
+        rx = self.receiver_status(now) or {}
+        recs = rx.get("receivers") or []
+        if not any("mer_db" in r for r in recs):
+            return {"ok": False, "reason": "this OP25 does not report MER (KC9SP's multi_rx.py does)"}
+        return {"ok": True, "dongles": dongles(recs, rx.get("cc_mhz"))}
 
     def all_encrypted(self):
         h = self.heard()

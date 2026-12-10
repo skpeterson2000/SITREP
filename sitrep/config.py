@@ -52,7 +52,11 @@ DEFAULTS = {
                  # OP25's audio as an Icecast stream, for a display's P25 audio
                  # switch; "" offers no switch. An address every display can
                  # reach, not 127.0.0.1, since each display plays it itself.
-                 "stream_url": ""},
+                 "stream_url": "",
+                 # A receiver meter for each of OP25's dongles: the MER of
+                 # the symbols it decodes. Needs KC9SP's multi_rx.py, which
+                 # reports it; asks OP25 nothing more than the poll does.
+                 "meter": False},
         # GHOST, on this network, for GhostNet traffic heard over JS8Call.
         # Off until set: it needs GHOST and JS8Call running.
         "ghost": {"enabled": False, "url": "http://127.0.0.1:5200", "interval": 60},

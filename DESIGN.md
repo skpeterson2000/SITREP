@@ -1035,13 +1035,17 @@ GHOST, and never talks to the radio itself.
   are left as two events, from two sources: which one arrived, and when,
   is the point of having both.
 
-## The receiver meter
+## The receiver meters
 
 2026-12-09. The HackRF on the OP25 Pi went onto 14.107 MHz upper
 sideband for GhostNet's 20 m frequency, feeding JS8Call through RAVEN,
 on an antenna and in a place Scott expected to hear badly: "Let's include
 a pseudo-analog SNR meter with it." `sources.raven.meter` puts a needle on
-a scale above the list, on every tab.
+a scale above the list, on every tab. The same evening: "I think we should
+meter the OP25 dongles, as well. The meter could possibly be a reduced
+size", so the meters became a row of small cards, at most 170 px wide,
+RAVEN's first and then one for each of OP25's dongles
+(`sources.op25.meter`).
 
 - The reading is RAVEN's: `/api/scope` gives the mean power in the
   channel being demodulated (`signal_db`) and the median power of one FFT
@@ -1078,5 +1082,45 @@ a scale above the list, on every tab.
 - The tooltip on the reading has the floor, the channel's power, RAVEN's
   gains and the converter's peak, for whoever is setting the gains up.
 - The radio demo has a made-up receiver on 7.107 MHz USB, fading between
-  about 0 and 16 dB.
+  about 0 and 16 dB, and a made-up OP25 with two dongles.
+
+### OP25's dongles: MER
+
+OP25 reports no signal level. Its update gives each channel's frequency,
+tuning error and the device's ppm, and the control channel's message
+count. Two figures were tried on the OP25 Pi, 2026-12-09, by changing
+OP25's `multi_rx.py` there:
+
+- The symbol clock's lock detector (Gardner, after Linn), which OP25's
+  demodulator compares with 0.28 for `locked()`. On ARMER it read -0.02
+  to +0.03 while the control channel decoded 38 to 41 messages a second,
+  and -0.006 mid-call on a voice channel. It measures how much more energy
+  a symbol has on time than between symbols, and the simulcast signal OP25
+  decodes as CQPSK has nearly the same energy throughout, so it cannot
+  tell a good signal from a bad one here. Dropped.
+- The modulation error ratio (MER) of the decoded symbols: at the point
+  OP25's symbol plot taps (`connect_float`), a symbol sits ideally at -3,
+  -1, +1 or +3, and MER is the power of those ideal values over the power
+  of each symbol's distance from the nearest, in dB, over half a second.
+  On the control channel it read 24 to 29 dB while every message decoded,
+  and 17.8 dB in the same moment the message rate halved to 17.7 a second.
+  Noise alone, spread evenly over -4..+4, reads about 11.8 dB. A small
+  numpy block per channel, 4,800 symbols a second each; multi_rx.py stayed
+  at about 16 % of a core.
+
+So the dongles' meters read MER, 10 to 35 dB: gray to 15, amber to 21,
+green above. Those bands come from that one evening's readings and may
+move as more is seen. `docs/op25-mer.patch` is the change to boatbod's
+`multi_rx.py`: the MER probe, `get_mer()`, and `mer` and `device` (the
+dongle's name) in each channel of the update. Without it `sitrep/op25.py`
+reads neither and the meter says this OP25 does not report MER.
+
+- One meter a dongle, not a channel: a voice channel is idle most of the
+  time, and the question is whether the dongle and its antenna are
+  hearing. A dongle reads its control channel when it has one, which
+  never stops sending; otherwise its first channel carrying a call; and
+  says "idle" with its needle down when nothing is on it.
+- No new fetch: the OP25 monitor already posts OP25's `update` every 3 s,
+  and the meter reads its last answer. An OP25 that has stopped answering
+  is not read from an old one.
 

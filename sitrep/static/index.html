@@ -43,24 +43,32 @@
       <span class="np-tag"></span><span class="np-meta"></span>
     </button>
     <div id="rxmeter" hidden>
-      <svg viewBox="0 0 200 90" aria-hidden="true">
+      <svg class="rx-defs" aria-hidden="true">
         <defs>
           <linearGradient id="rx-face" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stop-color="#1d2a40"/><stop offset="1" stop-color="#0e1626"/>
           </linearGradient>
           <clipPath id="rx-clip"><rect x="2" y="2" width="196" height="86" rx="5"/></clipPath>
         </defs>
-        <rect class="rx-face" x="1" y="1" width="198" height="88" rx="6"/>
-        <g class="rx-scale"></g>
-        <text class="rx-unit" x="100" y="66">S/N dB</text>
-        <g clip-path="url(#rx-clip)">
-          <line class="rx-peak" x1="100" y1="78" x2="100" y2="26"/>
-          <g class="rx-needle"><line x1="100" y1="78" x2="100" y2="24"/></g>
-          <rect class="rx-bezel" x="0" y="74" width="200" height="16"/>
-        </g>
       </svg>
-      <p class="rx-line rx-tuned"></p>
-      <p class="rx-line rx-js8"></p>
+      <div class="meters"></div>
+      <p class="rx-line rx-js8" hidden></p>
+      <template id="meter-card">
+        <div class="meter">
+          <svg viewBox="0 0 200 90" aria-hidden="true">
+            <rect class="rx-face" x="1" y="1" width="198" height="88" rx="6"/>
+            <g class="rx-scale"></g>
+            <text class="rx-unit" x="100" y="64"></text>
+            <g clip-path="url(#rx-clip)">
+              <line class="rx-peak" x1="100" y1="78" x2="100" y2="26"/>
+              <g class="rx-needle"><line x1="100" y1="78" x2="100" y2="24"/></g>
+              <rect class="rx-bezel" x="0" y="74" width="200" height="16"/>
+            </g>
+          </svg>
+          <p class="m-name"></p>
+          <p class="m-value"></p>
+        </div>
+      </template>
     </div>
     <ol id="list"></ol>
     <p id="empty" hidden>Nothing in this tier right now.</p>
@@ -144,6 +152,7 @@
     </fieldset>
     <fieldset id="s-op25"><legend>P25</legend>
       <label class="check"><input type="checkbox" id="s-op25-on"> Show P25 activity from OP25</label>
+      <label class="check"><input type="checkbox" id="s-op25-meter"> A receiver meter for each dongle: the MER of what it decodes (KC9SP's OP25)</label>
       <label>OP25's web terminal <input id="s-op25-url" placeholder="http://127.0.0.1:8080"></label>
       <label>OP25's audio stream, for the P25 audio switch <input id="s-op25-stream"
         placeholder="http://&lt;OP25 host&gt;:8000/op25_stream_0"></label>

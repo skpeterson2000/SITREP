@@ -97,7 +97,6 @@ class Receiver:
                 if mono - self._js8[0] >= GHOST_FRESH_S:
                     self._js8 = (mono, self._ask_ghost())
                 out["js8"] = self._js8[1]
-        out["on"] = True
         return out
 
     def _get(self, url):

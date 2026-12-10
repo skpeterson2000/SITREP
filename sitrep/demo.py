@@ -123,18 +123,26 @@ P25_TALKGROUPS = [
 
 def p25_update(now, started=SAVED_AT):
     s = int(now - started)
-    chans = {}
+    # Two made-up dongles, as KC9SP's OP25 names them: sdr1 with the control
+    # channel and two voice channels, sdr0 with one. A channel carrying
+    # nothing has no talkgroup and no MER, as OP25 reports an idle one.
+    idle = {"tgid": None, "tag": "", "system": "Demo P25", "srcaddr": 0, "srctag": "", "encrypted": 0,
+            "emergency": 0, "mer": None}
+    chans = {"0": dict(idle, name="A2", freq=851262500, device="sdr1"),
+             "1": dict(idle, name="A3", freq=851512500, device="sdr1"),
+             "2": dict(idle, name="B1", freq=852037500, device="sdr0")}
+    voice = round(21 + 3 * math.sin(now / 11.0), 1)
     if s % 90 < 25:
-        chans["0"] = {"tgid": 1001, "tag": "Demo Co Fire Disp", "system": "Demo P25",
-                      "srcaddr": 7001234, "srctag": "", "encrypted": 0, "emergency": 0}
+        chans["0"].update({"tgid": 1001, "tag": "Demo Co Fire Disp", "srcaddr": 7001234, "mer": voice})
     if s % 60 < 30:
-        chans["1"] = {"tgid": 2001, "tag": "Demo Sheriff Main", "system": "Demo P25",
-                      "srcaddr": 7005555, "srctag": "", "encrypted": 1, "emergency": 0}
+        chans["1"].update({"tgid": 2001, "tag": "Demo Sheriff Main", "srcaddr": 7005555, "encrypted": 1,
+                           "mer": voice})
     if 120 <= s < 150:
-        chans["2"] = {"tgid": 1005, "tag": "Demo Fire Ops 2", "system": "Demo P25",
-                      "srcaddr": 7004521, "srctag": "E-12", "encrypted": 0, "emergency": 1}
+        chans["2"].update({"tgid": 1005, "tag": "Demo Fire Ops 2", "srcaddr": 7004521, "srctag": "E-12",
+                           "emergency": 1, "mer": round(17 + 2 * math.sin(now / 5.0), 1)})
     chans["9"] = {"name": "control", "freq": 851012500, "tgid": None, "tag": "Control Channel",
-                  "system": "Demo P25", "srcaddr": 0, "encrypted": 0, "emergency": 0, "error": -640}
+                  "system": "Demo P25", "srcaddr": 0, "encrypted": 0, "emergency": 0, "error": -640,
+                  "device": "sdr1", "mer": round(26 + 2.5 * math.sin(now / 23.0), 1)}
     upd = {"json_type": "channel_update", "channels": list(chans)}
     upd.update(chans)
     trunk = {"system": "Demo P25", "rfid": 1, "stid": 7, "nac": 0x293, "rxchan": 851012500,
