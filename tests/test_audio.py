@@ -1,5 +1,6 @@
 """The P25 audio, in a real browser, against a stand-in Icecast that sends
-a 16 s burst on connecting and then real-time frames, as OP25's does.
+a 16 s burst on connecting and then real-time frames, as OP25's does. The
+burst comes in pieces over 0.7 s, as it does across the network.
 
 The primer, "Public service communications" (Scott, 2026-12-09), is there
 to wake the speakers when the audio is switched on, so the first calls
@@ -16,7 +17,10 @@ are not missed. Proves:
   the page reads the burst from the MP3 frames, and its lag is the burst
   and the player's start, steady while it plays. The browser's buffered
   range had shown 2.3 s against 16 heard on the kiosk, so the now-playing
-  line ran 14 s ahead of the audio.
+  line ran 14 s ahead of the audio. A burst that trickles in is counted
+  whole: across the network it took 0.5-0.7 s, a 400 ms window counted 6 s
+  of 15.5, and a display elsewhere turned its station down as each call
+  was received rather than as it played (2026-12-09).
 
 It fails, rather than skips, when no Chromium or Chrome is on the machine.
 """
@@ -42,11 +46,14 @@ ROOT = Path(__file__).resolve().parent.parent
 FRAME = bytes([0xFF, 0xF3, 0x40, 0xC4]) + bytes(100)
 FRAME_S = 576 / 22050
 BURST_S = 16
+BURST_PIECES, BURST_GAP_S = 8, 0.1     # 0.7 s from the first piece to the last
 
 
 class FakeIcecast(threading.Thread):
-    """A stream like Icecast's: on connecting, BURST_S seconds of frames at
-    once, then frames in real time; and a status page naming it idle."""
+    """A stream like Icecast's: on connecting, BURST_S seconds of frames in
+    BURST_PIECES pieces BURST_GAP_S apart, then frames in real time, the
+    live edge moving on while the burst goes out; and a status page naming
+    it idle."""
 
     def __init__(self):
         super().__init__(daemon=True)
@@ -70,8 +77,12 @@ class FakeIcecast(threading.Thread):
                 return
             conn.sendall(b"HTTP/1.0 200 OK\r\nContent-Type: audio/mpeg\r\nCache-Control: no-cache\r\n"
                          b"Access-Control-Allow-Origin: *\r\n\r\n")
-            conn.sendall(FRAME * int(BURST_S / FRAME_S))
             start, sent = time.time(), 0
+            burst = FRAME * int(BURST_S / FRAME_S)
+            piece = -(-len(burst) // BURST_PIECES)
+            for i in range(0, len(burst), piece):
+                conn.sendall(burst[i:i + piece])
+                time.sleep(BURST_GAP_S)
             while True:
                 due = int((time.time() - start) / FRAME_S) - sent
                 if due > 0:

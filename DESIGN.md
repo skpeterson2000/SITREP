@@ -462,13 +462,17 @@ The listening lag is measured. Icecast sends a new listener a burst at
 once (64 KB on the OP25 Pi, 16.5 s at 32 kbps), so the display starts
 that far behind the live edge, and further by however long the player
 takes to start or stalls. As the player connects, the page opens the
-stream a second time for under half a second, counts what arrives at
-once and reads the bitrate from the MP3 frames (Icecast lets any page
-read the stream); the lag is then that burst, plus the time since
-connecting, less what has been played. The browser's own buffered range
-shows only what it has read ahead, 2.3 s on the kiosk against 16 s heard:
-measured that way, the now-playing line changed some 14 s before the
-audio did (2026-12-09).
+stream a second time for a second and a half, counts what arrives, less
+that long of real-time trickle, and reads the bitrate from the MP3 frames
+(Icecast lets any page read the stream); the lag is then that burst, plus
+the time since connecting, less what has been played. The browser's own
+buffered range shows only what it has read ahead, 2.3 s on the kiosk
+against 16 s heard: measured that way, the now-playing line changed some
+14 s before the audio did (2026-12-09). The window was 400 ms at first.
+On the unit itself the burst arrives at once, but across the network it
+came in over 0.5 to 0.7 s, so a display elsewhere counted 6 s of a 15.5 s
+burst. It showed each call, and turned its station down for it, some
+10 s early, as the call was received rather than as it played.
 
 While the switch is on, the top of the list names the call being heard:
 its talkgroup in OP25's Smart Color, its number and how long it has

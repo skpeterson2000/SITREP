@@ -686,21 +686,26 @@ function listenLag() {
   return Math.max(0, b.end(b.length - 1) - audio.el.currentTime);
 }
 
-// The burst, measured: the stream opened a second time for half a second
-// at most, as the player connects (Icecast allows any page to read it).
-// What comes in the first 400 ms after the first byte, less 400 ms of
+// The burst, measured: the stream opened a second time for a moment, as
+// the player connects (Icecast allows any page to read it). What comes in
+// the first BURST_WINDOW_MS after the first byte, less that long of
 // real-time trickle, at the bitrate the MP3 frames give, is the burst in
-// seconds of audio. The player's own connection gets the same burst.
+// seconds of audio. The player's own connection gets the same burst. On
+// the unit itself the burst comes at once; across the network it came in
+// over 0.5-0.7 s (2026-12-09), so a 400 ms window counted 6 s of a 15.5 s
+// burst, and a display elsewhere showed each call, and turned the station
+// down for it, some 10 s early: as it was received, not as it played.
+const BURST_WINDOW_MS = 1500;
 async function measureBurst(started) {
   const ctl = new AbortController();
-  const stop = setTimeout(() => ctl.abort(), 3000);
+  const stop = setTimeout(() => ctl.abort(), 5000);
   try {
     const sep = settings.op25_stream.includes("?") ? "&" : "?";
     const r = await fetch(settings.op25_stream + sep + "burst=" + Date.now(), { cache: "no-store", signal: ctl.signal });
     const reader = r.body.getReader();
     let n = 0, first = 0;
     const head = [];
-    while (!first || Date.now() - first < 400) {
+    while (!first || Date.now() - first < BURST_WINDOW_MS) {
       const { value, done } = await reader.read();
       if (done) break;
       if (!first) first = Date.now();
