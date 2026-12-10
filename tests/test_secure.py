@@ -89,12 +89,25 @@ got = json.loads(urllib.request.urlopen(base + "api/p25/secure", timeout=5).read
 check("/api/p25/secure: the encrypted calls lately, and the unit's clock",
       ([c["tgid"] for c in got["calls"]], abs(got["now"] - time.time()) < 2), ([2002], True))
 
-# An encrypted call going on while the page watches, for about 4 s.
+# An encrypted call going on while the page watches, for about 4 s. It
+# starts once the page is asking: a page slow to load (Chromium on the Pi)
+# joins a call partway through, and rightly shows only what is left of it.
 stop = threading.Event()
+asking = threading.Event()
+real_secure = httpd.p25_secure
+
+
+def secure_asked():
+    asking.set()
+    return real_secure()
+
+
+httpd.p25_secure = secure_asked
 
 
 def on_air():
-    time.sleep(2.0)
+    asking.wait(60)
+    time.sleep(0.5)
     for _ in range(5):
         poll(answer(ch(2001, "North EMS", enc=1, src=4401)))
         time.sleep(0.8)
