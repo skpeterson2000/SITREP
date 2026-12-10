@@ -63,6 +63,13 @@ Proves, by clicking each tab as a person would (Scott, 2026-12-08):
   beyond the Regional ring and one already in view are not visited.
   Anyone touching the display ends the visit where it is. (The alerts are
   made up and slipped into the page's own polls.)
+- The alert's sound is sequenced with the P25 audio (Scott, 2026-12-10:
+  "As it is, the system plays both simultaneously"): it waits while a call
+  plays, for SEQ.gapMs after one ends, and while a call is due before it
+  would be over; the visit's time runs from the sound, so waiting does not
+  use it up; a visit that ends while its sound waits makes none; after
+  SEQ.maxWaitMs without a gap it sounds, with the call turned down under
+  it and back up after.
 - The page asks nothing of anywhere but the unit.
 
 It fails, rather than skips, when no Chromium or Chrome is on the machine:
@@ -355,6 +362,63 @@ new Promise(async resolve => {
   const during = monitor.chimes - n;
   np.shown = null; await nap(800);
   out.tone_waits = [during, monitor.chimes - n];
+
+  // Sequenced: a call due to play holds it; so does the call, and the gap after it.
+  let m = monitor.chimes;
+  np.shown = null; np.ended = 0;
+  np.pending = [{ at: Date.now() + 1500, raw: "[38601] Law Main 1" }];
+  chimeWhenClear(); await nap(500);
+  const due = monitor.chimes - m;
+  np.pending = []; np.shown = { tgid: "38601", tag: "Law Main 1" }; await nap(500);
+  const playing = monitor.chimes - m;
+  np.shown = null; np.ended = Date.now(); await nap(500);
+  const gap = monitor.chimes - m;
+  await nap(1000);
+  out.seq_waits = [due, playing, gap, monitor.chimes - m];
+
+  // An idle title due is no call: it does not hold the tone.
+  m = monitor.chimes; np.ended = 0;
+  np.pending = [{ at: Date.now() + 1000, raw: "[idle]" }];
+  chimeWhenClear(); await nap(500);
+  out.seq_idle = monitor.chimes - m;
+  np.pending = [];
+
+  // A visit whose sound waits: its time runs from the sound, and the line says why it waits.
+  m = monitor.chimes;
+  np.shown = { tgid: "38601", tag: "Law Main 1" };
+  await arrive(make("t:seq", 4, "national", 47.6, -122.3));     // the map was left at Miami
+  await nap(3500);      // longer than the visit's 3 s
+  out.seq_visit = [monitor.visiting, monitor.chimes - m, document.getElementById("monitor-say").textContent];
+  np.shown = null; np.ended = Date.now() - 5000;
+  await nap(600);
+  const sounded = monitor.chimes - m;
+  await nap(1500);
+  out.seq_visit_after = [sounded, monitor.visiting];
+  document.getElementById("map").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  await nap(300);
+
+  // A visit ended while its sound waited makes none.
+  m = monitor.chimes;
+  np.shown = { tgid: "38601", tag: "Law Main 1" };
+  await arrive(make("t:seq2", 4, "national", 25.8, -80.2));    // and is now at Seattle
+  await nap(600);
+  const began = monitor.visiting;
+  document.getElementById("map").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  np.shown = null; np.ended = 0;
+  await nap(800);
+  out.seq_gone = [began, monitor.visiting, monitor.chimes - m];
+
+  // Traffic without a gap: after SEQ.maxWaitMs it sounds, the call turned down under it, then back.
+  const maxWas = SEQ.maxWaitMs;
+  SEQ.maxWaitMs = 600;
+  m = monitor.chimes;
+  np.shown = { tgid: "38601", tag: "Law Main 1" };
+  chimeWhenClear(); await nap(1000);
+  const under = [monitor.chimes - m, audio.el.volume];
+  await nap(1500);
+  out.seq_forced = under.concat([audio.el.volume]);
+  SEQ.maxWaitMs = maxWas;
+  np.shown = null;
   [audio.on, np.shown] = was;
   resolve(JSON.stringify(out));
 })
@@ -540,6 +604,15 @@ if _browser.available():
               mon.get("touched"), [None, False, True])
 
         check("  the tone waits for a P25 call being played to end", mon.get("tone_waits"), [0, 1])
+        check("  sequenced: held by a call due, by the call, by the gap after, then sounds",
+              mon.get("seq_waits"), [0, 0, 0, 1])
+        check("  an idle title due does not hold it", mon.get("seq_idle"), 1)
+        check("  a visit whose sound waits stays, and says why",
+              mon.get("seq_visit"), ["t:seq", 0, "Monitor: the alert's tone waits its turn: a call is playing"])
+        check("  its time runs from the sound", mon.get("seq_visit_after"), [1, "t:seq"])
+        check("  a visit ended while its sound waited makes none", mon.get("seq_gone"), ["t:seq2", None, 0])
+        check("  no gap in SEQ.maxWaitMs: it sounds, the call turned down under it, then back up",
+              mon.get("seq_forced"), [1, 0.3, 1])
         opened = json.loads(_browser.evaluate(base + "?monitor=on", """
 new Promise(async resolve => {
   const nap = ms => new Promise(r => setTimeout(r, ms || 250));

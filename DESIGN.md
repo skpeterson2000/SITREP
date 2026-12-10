@@ -801,9 +801,8 @@ not places and its audio speaks for itself.
 - A visit is never saved as the display's view, and anyone touching the
   display (a tap, a scroll, a key) ends it and leaves the map where it is.
 - The tone is made in the page: two soft sine notes a fourth apart, 660
-  and 880 Hz, about a second in all. A tone, not a buzzer. It waits, up
-  to 30 s, for a P25 call being played to end, so it does not cover the
-  traffic.
+  and 880 Hz, about a second in all. A tone, not a buzzer. It waits its
+  turn behind the P25 traffic; see "Sequenced with the P25 audio" below.
 
 ### The monitor's voice
 
@@ -835,6 +834,36 @@ OP25's agency names already use on the same Pi.
   the visit stops the voice too.
 - The station is turned down for as long as the voice speaks and its
   room rings, as it is for the tone.
+
+### Sequenced with the P25 audio
+
+2026-12-10. Scott: "we need to sequence alerts that arrive when a
+transmission is happening from OP25. As it is, the system plays both
+simultaneously." The tone had waited only for the call on the line, and
+only up to 30 s: a call that began in the gap after it, or the reply to
+the call it waited for, ran under the voice, and a long exchange ran past
+the 30 s.
+
+- A display hears OP25's stream some 16 s behind its live edge, and each
+  call's title reaches it that far ahead of the sound (the now-playing
+  line's queue). So the alert's sound, the tone and the voice, waits
+  until no call is playing, none ended in the last second, and none is
+  due before the sound would be over. Its length is known once the voice
+  is made, which it waits for first, up to 5 s: the tone and the voice's
+  start a second after it, the clip, and its room's 1.4 s, with 1.5 s to
+  spare. An idle title, or an encrypted call's "secure communications",
+  is no sound and holds nothing.
+- The visit stays on the map while its sound waits, the line under the
+  map panel's Monitor switch saying why, and its 20 s run from the sound,
+  so waiting does not use them up. A visit ended while its sound waits (a
+  touch) makes none.
+- Traffic without a gap for two minutes: the alert sounds anyway, and
+  the line says so. A call playing while the alert sounds, that one or a
+  call no display could see coming (one hearing the stream with almost no
+  lag), is turned down to 0.3 under it and back up after.
+- Each display sequences its own: it is keyed on what that display is
+  playing, as the station's ducking is. A display with the P25 audio off
+  has nothing to wait for.
 
 On the demo on the dev box (a 40 s window each, 1920 by 1080), the
 browser took 1 to 3% with the switch off and the same with it on and

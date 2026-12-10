@@ -1856,8 +1856,8 @@ function showTip(text) {
 // scan-back: one taken in then whose own time is after SITREP started
 // arrived since, and is shown. Anyone touching the display ends
 // the visit and leaves the map where it is; the visit is never saved as
-// the display's view. The tone waits for a P25 call being played to end,
-// so it does not cover the traffic. Off until a display turns it on;
+// the display's view. The tone and the voice wait their turn behind the
+// P25 traffic (chimeWhenClear). Off until a display turns it on;
 // ?monitor=on sets it from the address.
 const monitor = {
   on: false, seen: null, queue: [], visiting: null, touring: false, home: null,
@@ -1927,8 +1927,9 @@ function monitorNext() {
   for (const li of document.querySelectorAll("#list li.sel")) li.scrollIntoView({ block: "nearest" });
   monitorSay("Monitor: showing a new alert for " + Math.round(monitor.visitMs / 1000) + " s" +
              (monitor.queue.length ? ", " + monitor.queue.length + " more after it" : ""));
-  chimeWhenClear();
-  monitor.timer = setTimeout(monitorNext, monitor.visitMs);
+  // The visit's time runs from its sound, which may wait its turn behind
+  // the P25 traffic (chimeWhenClear sets the timer).
+  chimeWhenClear(ev.key);
 }
 
 // `home`: back to where the map was left; otherwise it stays where it is,
@@ -1969,18 +1970,75 @@ function monitorSay(text) {
   if (say) say.textContent = text;
 }
 
-// The tone waits, up to 30 s, for a P25 call being played to end; and up
-// to VOICE.waitMs for the visit's voice, so the two come together: Piper
-// takes 2 to 4 s on the Pi to make one (2026-12-10).
-function chimeWhenClear(waited) {
+// The alert's sound - the tone and the voice - is sequenced with the P25
+// audio, not played over it (Scott, 2026-12-10: "we need to sequence
+// alerts that arrive when a transmission is happening from OP25. As it
+// is, the system plays both simultaneously"). It had waited only for the
+// call on the line, up to 30 s, so a call that began in the gap, or a
+// reply, ran under the voice. A display hears the stream some 16 s
+// behind its live edge, and each call's title reaches it that far ahead
+// (np.pending), so the sound waits until no call is playing, none ended
+// in the last SEQ.gapMs, and none is due before the sound would be over:
+// its length is known once the voice is made, which it waits for, up to
+// VOICE.waitMs (Piper takes 2 to 4 s on the Pi). After SEQ.maxWaitMs of
+// traffic without a gap it plays anyway, with the P25 audio turned down
+// under it; so is a call nobody could see coming (a display hearing the
+// stream with almost no lag) that starts while it plays. The visit's
+// time runs from the sound, so waiting does not use it up.
+const SEQ = { gapMs: 1000, marginMs: 1500, maxWaitMs: 120000, under: 0.3, tickMs: 250 };
+let seqUntil = 0;               // the alert's sound is playing until then
+let seqTimer = null;
+
+function alertLengthMs(v) {
+  return (VOICE.afterTone + (v && v.buf ? v.buf.duration + VOICE.roomS : 0)) * 1000 + 100;
+}
+
+// Why the P25 audio has the floor now, or "" when the alert may sound.
+function p25Holds(needMs) {
+  if (!audio.on) return "";
+  const now = Date.now();
+  if (np.shown) return "a call is playing";
+  if (np.ended && now - np.ended < SEQ.gapMs) return "a call just ended";
+  const due = np.pending.some((p) => !p.secure && parseStreamTitle(p.raw) && p.at - now < needMs + SEQ.marginMs);
+  return due ? "a call is about to play" : "";
+}
+
+function chimeWhenClear(key, waited) {
+  if (key === undefined) key = monitor.visiting;
+  if (key !== monitor.visiting) return;         // the visit ended while its sound waited
   waited = waited || 0;
   const v = monitor.voice;
   const voicing = v && !v.buf && !v.failed && waited < VOICE.waitMs;
-  if ((audio.on && np.shown && waited < 30000) || voicing) {
-    setTimeout(() => chimeWhenClear(waited + 250), 250);
+  const need = alertLengthMs(voicing ? null : v);
+  const holds = voicing ? "" : p25Holds(need);
+  if (voicing || (holds && waited < SEQ.maxWaitMs)) {
+    if (holds) monitorSay("Monitor: the alert's tone waits its turn: " + holds);
+    setTimeout(() => chimeWhenClear(key, waited + SEQ.tickMs), SEQ.tickMs);
     return;
   }
+  if (holds) monitorSay("Monitor: the P25 traffic has not paused in " + Math.round(SEQ.maxWaitMs / 60000) +
+                        " min; the alert sounds over it, the calls turned down");
+  else if (waited) monitorSay("Monitor: showing a new alert for " + Math.round(monitor.visitMs / 1000) + " s");
+  seqUntil = Date.now() + need;
+  seqUnder();
   chime();
+  if (monitor.visiting === key && key !== null) {
+    clearTimeout(monitor.timer);
+    monitor.timer = setTimeout(monitorNext, Math.max(monitor.visitMs, need + 2000));
+  }
+}
+
+// While the alert sounds, a call playing on this display is turned down
+// under it, and back up once it is over.
+function seqUnder() {
+  clearInterval(seqTimer);
+  const step = () => {
+    const sounding = Date.now() < seqUntil;
+    audio.el.volume = sounding && audio.on && np.shown ? SEQ.under : 1;
+    if (!sounding) clearInterval(seqTimer);
+  };
+  seqTimer = setInterval(step, 100);
+  step();
 }
 
 function monitorCtx() {
@@ -2074,11 +2132,13 @@ function voicePlay(v) {
   v.startsIn = at - ctx.currentTime;
   monitor.spoken += 1;
   duckUntil = Math.max(duckUntil, Date.now() + (v.startsIn + v.buf.duration + VOICE.roomS) * 1000);
+  seqUntil = Math.max(seqUntil, Date.now() + (v.startsIn + v.buf.duration + VOICE.roomS) * 1000);
 }
 
 function voiceStop() {
   const v = monitor.voice;
   monitor.voice = null;
+  seqUntil = 0;
   if (v && v.src) {
     try { v.src.stop(); } catch (e) { /* already ended */ }
   }
