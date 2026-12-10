@@ -1,0 +1,129 @@
+"""launch.sh: SITREP's menu entry, its icon, and the browser it opens.
+
+Proves, in a scratch home so nothing of the machine's own is touched
+(Scott, 2026-12-09: "a launch script and icon for SITREP that can make it
+functional on touch screens"):
+
+- --install writes a menu entry that runs launch.sh from where SITREP is,
+  with its icon at every size the icon themes use, and a desktop shortcut
+  when there is a Desktop folder; an address given to --install goes into
+  the entry. --uninstall takes them all away again.
+- The icons are what tools/make_icon.py drew: PNGs of their stated sizes.
+- What it runs (--dry-run, with a stand-in Chromium on the PATH): full
+  screen with kiosk=1 added to the address, the display's own profile,
+  touch on, no swipe back, no pinch zoom of the page, sound without a tap
+  first, and under Wayland the on-screen keyboard; --windowed opens an
+  app window instead, without kiosk=1. For this machine's address it says
+  it would start SITREP; for another unit's it does not.
+- A bad address and a machine with no Chromium are refused with a reason.
+
+Runs nothing but launch.sh itself, and touches no network.
+"""
+
+import os
+import shutil
+import struct
+import subprocess
+import tempfile
+from pathlib import Path
+
+from _check import check, finish
+
+ROOT = Path(__file__).resolve().parent.parent
+LAUNCH = ROOT / "launch.sh"
+SIZES = (48, 64, 128, 192, 256, 512)
+BASH = shutil.which("bash")
+
+home = Path(tempfile.mkdtemp())
+(home / "Desktop").mkdir()
+bin_dir = home / "bin"
+bin_dir.mkdir()
+fake = bin_dir / "chromium"
+fake.write_text("#!/bin/sh\nexit 0\n")
+fake.chmod(0o755)
+
+
+def run(*args, path=None, wayland=False):
+    env = {"HOME": str(home), "PATH": path or (str(bin_dir) + os.pathsep + os.environ["PATH"]),
+           "LANG": "C.UTF-8"}
+    if wayland:
+        env["WAYLAND_DISPLAY"] = "wayland-0"
+    p = subprocess.run([BASH, str(LAUNCH), *args], capture_output=True, text=True, env=env, timeout=30)
+    return p.returncode, p.stdout + p.stderr
+
+
+def png_size(path):
+    data = path.read_bytes()[:24]
+    return struct.unpack(">II", data[16:24]) if data[:8] == b"\x89PNG\r\n\x1a\n" else None
+
+
+# --- the icons ---
+check("the icons: a PNG of each size", [png_size(ROOT / "sitrep/static/icons" / f"sitrep-{s}.png") for s in SIZES],
+      [(s, s) for s in SIZES])
+
+# --- install ---
+share = home / ".local/share"
+code, said = run("--install")
+entry = share / "applications/sitrep.desktop"
+text = entry.read_text() if entry.exists() else ""
+check("--install: done, and says so", (code, "SITREP is in the menu" in said), (0, True))
+check("  the menu entry runs launch.sh from where SITREP is, full screen",
+      ('Exec="%s"\n' % LAUNCH in text, "Name=SITREP" in text, "Icon=sitrep" in text, "Path=%s" % ROOT in text),
+      (True, True, True, True))
+check("  and offers it in a window too", 'Exec="%s" --windowed' % LAUNCH in text, True)
+check("  the icon at every size", [(share / f"icons/hicolor/{s}x{s}/apps/sitrep.png").exists() for s in SIZES],
+      [True] * len(SIZES))
+shortcut = home / "Desktop/sitrep.desktop"
+check("  a desktop shortcut, a link to the menu entry",
+      shortcut.exists() and "Type=Link" in shortcut.read_text() and "URL=%s" % entry in shortcut.read_text(), True)
+
+code, said = run("--install", "--url", "http://192.168.1.139:8095/?radar=on")
+text = entry.read_text()
+check("--install --url: the address goes into the entry",
+      (code, 'Exec="%s" --url http://192.168.1.139:8095/?radar=on\n' % LAUNCH in text), (0, True))
+
+code, said = run("--uninstall")
+check("--uninstall: the entry, the icons and the shortcut gone",
+      (code, entry.exists(), shortcut.exists(),
+       any((share / f"icons/hicolor/{s}x{s}/apps/sitrep.png").exists() for s in SIZES)),
+      (0, False, False, False))
+
+# --- what it runs ---
+code, said = run("--dry-run")
+check("--dry-run: this machine's SITREP, started if nothing answers",
+      (code, "would start %s/sitrep.py --port 8095" % ROOT in said), (0, True))
+check("  full screen, with kiosk=1 on the address",
+      ("--kiosk" in said, "http://localhost:8095/\\?kiosk=1" in said or "http://localhost:8095/?kiosk=1" in said),
+      (True, True))
+check("  its own profile", "--user-data-dir=%s/sitrep/browser" % share in said, True)
+check("  set for a finger: touch on, no swipe back, no pinch zoom of the page, sound without a tap",
+      [f in said for f in ("--touch-events=enabled", "--overscroll-history-navigation=0", "--disable-pinch",
+                            "--autoplay-policy=no-user-gesture-required", "--password-store=basic")],
+      [True] * 5)
+check("  no on-screen keyboard flags off Wayland", "--enable-wayland-ime" in said, False)
+code, said = run("--dry-run", wayland=True)
+check("  under Wayland, the on-screen keyboard", ("--enable-wayland-ime" in said, "--ozone-platform=wayland" in said),
+      (True, True))
+
+code, said = run("--dry-run", "--url", "http://192.168.1.139:8095/?radar=on&snow=on")
+check("another unit's address: nothing started here, kiosk=1 added after its own settings",
+      (code, "would start" in said, "radar=on\\&snow=on\\&kiosk=1" in said or "radar=on&snow=on&kiosk=1" in said),
+      (0, False, True))
+code, said = run("--dry-run", "--windowed")
+check("--windowed: an app window, without kiosk=1",
+      ("--app=http://localhost:8095/" in said, "--kiosk" in said, "kiosk=1" in said), (True, False, False))
+
+# --- refused ---
+code, said = run("--url", "192.168.1.139:8095")
+check("an address without http:// is refused, with the reason", (code, "wants an http://" in said), (2, True))
+bare = home / "bare"
+bare.mkdir()
+for tool in ("dirname", "sed", "cat", "python3"):
+    found = shutil.which(tool)
+    if found:
+        (bare / tool).symlink_to(found)
+code, said = run("--dry-run", path=str(bare))
+check("no Chromium on the machine: refused, and told how to get it", (code, "apt install chromium" in said), (1, True))
+
+shutil.rmtree(home, ignore_errors=True)
+finish()

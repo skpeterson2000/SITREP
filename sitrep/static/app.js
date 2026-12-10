@@ -21,6 +21,14 @@ let crawlKey = "";
 let reportStatus = { can_send: false };
 let reporting = null;           // the event the dialog is open for
 
+// Opened by launch.sh full screen (kiosk=1 in the address): an Exit
+// button, since a touch screen has no keyboard to leave by, and no links
+// out - a page opened from one would fill the screen with no way back.
+const KIOSK = new URLSearchParams(location.search).get("kiosk") === "1";
+// A screen worked by a finger: no hover, so what a mouse reads in a
+// tooltip is shown on a tap instead (the source chips).
+const TOUCH = matchMedia("(hover: none)").matches;
+
 const map = L.map("map", { worldCopyJump: true, zoomControl: true }).setView([20, 0], 2);
 
 function el(tag, cls, text) {
@@ -1014,7 +1022,7 @@ function popup(ev) {
   box.append(meta);
   if (ev.place) box.append(el("div", "", ev.place.length > 200 ? ev.place.slice(0, 199) + "…" : ev.place));
   if (ev.summary) box.append(el("div", "", ev.summary));
-  if (ev.url && /^https?:\/\//.test(ev.url)) {
+  if (ev.url && /^https?:\/\//.test(ev.url) && !KIOSK) {
     const a = el("a", "", "Source");
     a.href = ev.url;
     a.target = "_blank";
@@ -1339,6 +1347,42 @@ function select(key, fly, clicked) {
   }
 }
 
+// --- touch screens and the kiosk ---
+
+function wireTouch() {
+  if (KIOSK) {
+    const exit = document.getElementById("exit");
+    exit.hidden = false;
+    exit.addEventListener("click", () => {
+      window.close();
+      // Still here: a window the launcher did not open cannot close itself.
+      setTimeout(() => showTip("This window was not opened by launch.sh, so it cannot close itself."), 400);
+    });
+    // A long press on a touch screen opens the browser's menu, which has
+    // nothing in it for a display.
+    document.addEventListener("contextmenu", (e) => e.preventDefault());
+  }
+  if (TOUCH) {
+    // A tap on a source chip says what a mouse would read in its tooltip:
+    // live or not, the error, its events. A radio chip still opens the
+    // Radio tab, where its receiver is shown.
+    document.getElementById("sources").addEventListener("click", (e) => {
+      const chip = e.target.closest(".src");
+      if (chip && !chip.classList.contains("radio") && chip.title) showTip(chip.textContent + ": " + chip.title);
+    });
+  }
+  document.getElementById("tip").addEventListener("click", () => { document.getElementById("tip").hidden = true; });
+}
+
+let tipTimer = null;
+function showTip(text) {
+  const tip = document.getElementById("tip");
+  tip.textContent = text;
+  tip.hidden = false;
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => { tip.hidden = true; }, 8000);
+}
+
 // --- the remote monitor ---
 
 // For a display nobody is watching closely (Scott, 2026-12-09): with the
@@ -1583,7 +1627,7 @@ function openNews() {
     const li = el("li");
     li.append(el("div", "nmeta", newsLabel(ev) + " · " + ago(ev.time)), el("div", "ntitle", ev.title));
     if (ev.summary) li.append(el("div", "nsum", ev.summary));
-    if (ev.url && /^https?:\/\//.test(ev.url)) {
+    if (ev.url && /^https?:\/\//.test(ev.url) && !KIOSK) {
       const a = el("a", "", "The story");
       a.href = ev.url;
       a.target = "_blank";
@@ -2176,6 +2220,7 @@ async function start() {
     });
   }
   document.getElementById("news-now").addEventListener("click", openNews);
+  wireTouch();
   wireReport();
   wireIncidents();
   wireSetup();

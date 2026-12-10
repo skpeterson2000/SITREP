@@ -163,6 +163,25 @@ Then open `http://<this machine>:8095/`. Add `?tier=local` to a display's
 address to start it on one tier (otherwise it opens on the tab and view
 it was left on), and `?theme=light` for a light page.
 
+### Full screen, and on a touch screen
+
+    ./launch.sh                   # this machine's SITREP, full screen; started if not running
+    ./launch.sh --url http://192.168.1.139:8095/?radar=on   # another unit's
+    ./launch.sh --windowed        # in a window with a close button
+    ./launch.sh --install         # SITREP in the menu, with its icon, and on the desktop
+    ./launch.sh --uninstall       # and gone again
+
+`launch.sh` opens Chromium (or Chrome) full screen, with a profile of its
+own, set for a finger: no pinch zoom of the page (the map keeps its own),
+no swipe back, no menu on a long press, and under Wayland the on-screen
+keyboard. The page gets an Exit button and no links out, since a window
+opened from one would have no way back on a screen with no keyboard. On
+any touch screen, launched or not, the switches and buttons are
+fingertip-sized and a tap on a source chip says what its tooltip would.
+When the launcher started SITREP, it stops it again when the window
+closes. An address given to `--install` goes into the menu entry. The
+icon is drawn by `tools/make_icon.py`.
+
 ## Tests
 
     for t in tests/test_*.py; do python3 "$t" >/dev/null || echo "FAIL $t"; done

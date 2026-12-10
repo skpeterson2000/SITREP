@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1220">
+<link rel="icon" type="image/png" sizes="64x64" href="icons/sitrep-64.png">
+<link rel="apple-touch-icon" href="icons/sitrep-192.png">
 <title>SITREP</title>
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="style.css">
@@ -18,8 +20,10 @@
   <span id="webonly" hidden title="No radio source is working: public web feeds only">WEB ONLY</span>
   <button type="button" id="add-incident" hidden>+ Incident</button>
   <button type="button" id="open-setup" hidden>Settings</button>
+  <button type="button" id="exit" hidden title="Close SITREP's full-screen window">Exit</button>
   <span id="sources"></span>
 </header>
+<div id="tip" hidden></div>
 <div id="stale" hidden></div>
 <div id="emergency" hidden>EMERGENCY OPERATION: SITREP's reporting limits are lifted. Every report is still sent by hand.</div>
 <main>

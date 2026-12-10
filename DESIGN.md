@@ -754,6 +754,46 @@ browser took 1 to 3% with the switch off and the same with it on and
 nothing arriving; visits back to back, a severe alert every 5 seconds,
 took 7.8% while the map loaded tiles it had not seen and 2.4% once it had.
 
+## Touch screens and the launcher
+
+A display may be a 7-inch Pi touch screen at 1024 by 600, with no
+keyboard and no mouse (Scott, 2026-12-09). Measured on the demo at that
+size with touch emulated, the page was made for a mouse: the map panel's
+switches were 13 px buttons on 20 px rows, the zoom buttons 30 px, the
+bar's buttons 26 px, the source chips 22 px, and what a chip says about
+its source (down, why, its receiver) was a tooltip, which a finger never
+sees. A fingertip wants about 40 px.
+
+On a coarse pointer (CSS `pointer: coarse`) the panel's rows are 40 px
+with 20 px buttons, the zoom buttons 44, the bar's buttons 40 and the
+chips 32, keeping their 13 px text so the bar still takes two rows, not
+three; and a tap on a chip shows its tooltip under the bar for 8 s (a
+radio chip still opens the Radio tab). The page's chrome does not select
+as text on a long press. With a mouse nothing changes.
+
+`launch.sh` opens SITREP full screen. It starts this machine's SITREP
+when nothing answers (and stops it when the window closes), or opens
+another unit's with `--url`. Chromium gets a profile of its own under
+~/.local/share/sitrep/browser, so the display's choices (tab, view,
+switches) are its own and an open Chromium does not swallow the launch;
+touch events on, no swipe back, no pinch zoom of the whole page (Leaflet's
+pinch still zooms the map), sound without a tap first, and under Wayland
+the on-screen keyboard (`--enable-wayland-ime`, text-input v3, which
+squeekboard speaks). It adds kiosk=1 to the address, and with it the page
+shows an Exit button, which closes the window (a window the browser
+opened from the command line, with one page in its history, may close
+itself), blocks the long-press menu, and leaves out the links to a
+source's own page and a news story: in a kiosk each would open a
+full-screen window with no Exit and no keyboard to leave by.
+
+`--install` writes a menu entry, the icon at six sizes, and a desktop
+shortcut that is a link to the entry (ELMER's way: the file manager opens
+it without asking whether to run a program). The icon is a radar scope
+in the display's colors, the rings round the station, a sweep in the
+snow line's blue, and an amber and a red-orange arrival; it is also the
+page's own icon. `tools/make_icon.py` draws it, with Pillow, which SITREP
+itself does not need.
+
 ## What leaves a unit
 
 Every fetch is an HTTPS GET with the User-Agent `SITREP/<version>
