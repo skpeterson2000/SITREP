@@ -25,6 +25,9 @@ STATIC = Path(__file__).resolve().parent / "static"
 # a report's post to GHOST (10 s in report.py), so a report that went out
 # is always written to the report log before SITREP exits or restarts.
 DRAIN_SECONDS = 15.0
+# The longest SITREP counts as cataloging its sources after it starts: a
+# source whose first fetch hangs does not hold the monitor back past this.
+CATALOG_MAX_S = 120.0
 
 
 class SitrepServer(ThreadingHTTPServer):
@@ -75,6 +78,19 @@ class SitrepServer(ThreadingHTTPServer):
         # When this server started, on the real clock: a page that sees it
         # change knows SITREP started again and reloads for its settings.
         self.started = time.time()
+        # And on the events' clock (the demo's runs on a saved day), for the
+        # monitor's scan-back: what it takes in while SITREP catalogs its
+        # sources is not news, unless its own time is after this.
+        self.started_at = self.clock()
+
+    def cataloging(self, statuses):
+        """Whether SITREP is still taking in what its sources hold, after a
+        start or a reboot: until every source has answered once, or failed,
+        and never longer than CATALOG_MAX_S. What arrives meanwhile is what
+        was already there, not news for the monitor (Scott, 2026-12-10)."""
+        if time.time() - self.started > CATALOG_MAX_S:
+            return False
+        return any(s.get("state") == "waiting" for s in statuses)
 
     def picture(self):
         now = self.clock()
@@ -92,6 +108,8 @@ class SitrepServer(ThreadingHTTPServer):
             "emergency": bool(self.reporter and self.reporter.emergency(now)),
             "awareness": awareness.picture(self.cfg, statuses, st),
             "started": self.started,
+            "cataloging": self.cataloging(statuses),
+            "started_at": self.started_at,
         }
 
     def process_request(self, request, client_address):

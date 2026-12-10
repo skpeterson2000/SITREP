@@ -2,7 +2,9 @@
 and out of the web server, with no network.
 
 Proves that the saved feeds reach /api/events with tiers set from the
-station, that every source reports its state, that the page and its files
+station, that every source reports its state, that SITREP says when it
+is still cataloging its sources after starting (until each has answered
+once, or failed, for CATALOG_MAX_S at most), that the page and its files
 are served, that a path outside the static folder is refused, and that a
 config naming a bad feed is refused at start rather than failing later.
 """
@@ -55,6 +57,17 @@ pic = json.loads(body)
 check("events served as JSON", (code, ctype), (200, "application/json"))
 check("every source live", {s["name"]: s["state"] for s in pic["sources"]},
       {n: "live" for n in ("usgs", "nws", "swpc_kp", "swpc", "eonet", "gdacs", "usgs_volcano", "gvp")})
+check("  so SITREP is done cataloging them, and says when it started on the events' clock",
+      (pic["cataloging"], abs(pic["started_at"] - httpd.started_at) < 1e-6, pic["started_at"] <= pic["time"]),
+      (False, True, True))
+waiting = [{"state": "live"}, {"state": "waiting"}]
+check("  still cataloging while a source has not answered once; an answer or a failure ends it",
+      [httpd.cataloging(waiting), httpd.cataloging([{"state": "live"}, {"state": "down"}])], [True, False])
+saved_started = httpd.started
+httpd.started -= server.CATALOG_MAX_S + 1
+check("  never longer than CATALOG_MAX_S, whatever a source's first fetch is doing",
+      httpd.cataloging(waiting), False)
+httpd.started = saved_started
 tiers = {e["tier"] for e in pic["events"]}
 check("all four tiers present", tiers, {"local", "regional", "national", "global"})
 local = [e["title"] for e in pic["events"] if e["tier"] == "local"]

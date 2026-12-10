@@ -360,6 +360,47 @@ new Promise(async resolve => {
 })
 """
 
+# SITREP just started (Scott, 2026-12-10: "only new ones received after it
+# is done cataloging them"): the page's polls say it is still cataloging
+# until told otherwise, with alerts arriving meanwhile.
+CATALOG = """
+new Promise(async resolve => {
+  const nap = ms => new Promise(r => setTimeout(r, ms || 250));
+  const extra = [];
+  let catalog = true;
+  const realFetch = window.fetch;
+  window.fetch = async (u, o) => {
+    const r = await realFetch(u, o);
+    if (!String(u).includes("api/events")) return r;
+    const j = await r.json();
+    j.events = extra.concat(j.events);
+    j.cataloging = catalog;
+    j.started_at = j.time - 30;
+    return new Response(JSON.stringify(j), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  for (let i = 0; i < 60 && !(picture && stationMarker && monitor.seen); i++) await nap();
+  monitor.visitMs = 1500;
+  document.querySelector('#tiers button[data-tier="regional"]').click();     // Seattle off the map
+  await nap(1500);
+  const out = {};
+  const base = picture.events.find(e => e.source === "nws" && e.lat !== null);
+  const make = (key, age) => Object.assign({}, base, {
+    key, severity: 4, tier: "national", lat: 47.6, lon: -122.3, mark: null, counties: [], shape: [], figure: null,
+    icon: "", new: true, pinned: false, time: picture.time - age, first_seen: picture.time, title: "Made-up " + key });
+  const arrive = async (...evs) => { extra.push(...evs); for (let i = 0; i < 30 && !evs.every(e => monitor.seen.has(e.key)); i++) await nap(); await nap(400); };
+  await arrive(make("c:old1", 3600), make("c:old2", 600));
+  out.during = [monitor.visits, monitor.chimes, document.getElementById("monitor-say").textContent];
+  await arrive(make("c:since", 5));
+  out.scanback = [monitor.visits, monitor.visiting];
+  for (let i = 0; i < 40 && monitor.visiting; i++) await nap();
+  catalog = false;
+  await nap(1500);
+  await arrive(make("c:new", 7200));
+  out.after = [monitor.visits, monitor.visiting];
+  resolve(JSON.stringify(out));
+})
+"""
+
 check("chromium is on this machine", bool(_browser.available()), True)
 if _browser.available():
     port = _browser._free_port()
@@ -507,6 +548,13 @@ new Promise(async resolve => {
   resolve(JSON.stringify([monitor.on, monitor.seen.size > 0, monitor.visits, monitor.chimes]));
 })""") or "[]")
         check("  opened with ?monitor=on: what was already there is not visited", opened, [True, True, 0, 0])
+        cat = json.loads(_browser.evaluate(base + "?monitor=on", CATALOG) or "{}")
+        check("SITREP just started, cataloging its sources: what comes in is not visited, and the line says why",
+              cat.get("during"), [0, 0, "Monitor: SITREP is taking in what its sources hold after starting; "
+                                     "new alerts are shown once it has"])
+        check("  the scan-back: one taken in then whose own time is after SITREP started is visited",
+              cat.get("scanback"), [1, "c:since"])
+        check("  and once it has cataloged them, a new one arriving is visited", cat.get("after"), [2, "c:new"])
 
         kept = json.loads(_browser.evaluate(base, PERSIST) or "{}")
         check("the view: a first visit opens on All, framed on the station, and saves that",

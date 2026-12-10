@@ -755,8 +755,22 @@ keep the map touring all evening. The radio never, since its entries are
 not places and its audio speaks for itself.
 
 - Only what arrives after the page opened. The first picture a page gets
-  is what was already there, so a reload or a reboot never sets off a
-  round of visits.
+  is what was already there, so a reload never sets off a round of
+  visits.
+- Nor does SITREP starting again, or the unit rebooting. The kiosk's page
+  reloads the moment SITREP answers, before its sources have, so its
+  first picture was nearly empty and everything the feeds then brought
+  in looked new: after one restart the monitor queued 38 visits for
+  alerts hours old (2026-12-10). Scott: "There is no need to go through
+  every alert that the system learns of at startup or reboot - only new
+  ones received after it is done cataloging them." So SITREP says it is
+  cataloging (`cataloging` in `/api/events`) until every source has
+  answered once, or failed, and never longer than two minutes, and what
+  a page takes in meanwhile is not visited. The monitor's line says so.
+- The scan-back, for what might be overlooked: one taken in while SITREP
+  catalogs whose own time is after SITREP started (`started_at`, on the
+  events' clock) arrived since, and is visited. Everything else then
+  taken in is older than the restart, and was already there.
 - The visited alert is drawn whatever the tab: a severe alert in Texas is
   not on the Regional map otherwise.
 - A visit is never saved as the display's view, and anyone touching the

@@ -60,8 +60,10 @@ anywhere.
 - A remote monitor, off until a display turns it on: an alert that
   arrives off the map (severe and up anywhere, moderate within the
   Regional ring, any incident) is shown for 20 seconds with a soft tone,
-  and then the map goes back to where it was left. `?monitor=on` sets it
-  from the address.
+  and then the map goes back to where it was left. What SITREP takes in
+  as it starts, after a restart or a reboot, is not shown: only what
+  arrives once it has cataloged its sources, and anything timed after it
+  started. `?monitor=on` sets it from the address.
 - A crawl along the bottom of the events at minor and above, the nearest
   ring first: switched off for now (2026-12-09), since the list beside the
   map says more and the scroll kept a Pi's browser busy; DESIGN.md says

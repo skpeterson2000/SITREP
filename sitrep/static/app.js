@@ -1534,7 +1534,12 @@ function showTip(text) {
 // by hand and S2's incidents always; minor and info never, and never the
 // radio, whose entries are not places and whose audio says so itself.
 // Only what arrives after the page opened: a reload never sets off a round
-// of visits for what was already there. Anyone touching the display ends
+// of visits for what was already there. Nor does SITREP starting again, or
+// the unit rebooting: while SITREP is still cataloging what its sources
+// hold (picture.cataloging), what comes in is taken in without a visit,
+// and only what arrives after that is news (Scott, 2026-12-10). The
+// scan-back: one taken in then whose own time is after SITREP started
+// arrived since, and is shown. Anyone touching the display ends
 // the visit and leaves the map where it is; the visit is never saved as
 // the display's view. The tone waits for a P25 call being played to end,
 // so it does not cover the traffic. Off until a display turns it on;
@@ -1559,18 +1564,25 @@ function inView(bounds, ev) {
 // Each poll: what is new since the page opened, and worth a visit.
 function monitorCheck() {
   const keys = picture.events.map((e) => e.key);
-  if (monitor.seen === null) {      // the first picture is what was already there
+  const cataloging = !!picture.cataloging;
+  if (monitor.seen === null && !cataloging) {     // the first picture is what was already there
     monitor.seen = new Set(keys);
     return;
   }
+  monitor.seen = monitor.seen || new Set();
   const bounds = monitor.home ? monitor.home.bounds : map.getBounds();
-  const arrived = picture.events.filter((e) => !monitor.seen.has(e.key));
+  let arrived = picture.events.filter((e) => !monitor.seen.has(e.key));
+  if (cataloging) arrived = arrived.filter((e) => e.time >= picture.started_at);
   for (const k of keys) monitor.seen.add(k);
   if (!monitor.on) return;
   const go = arrived.filter((e) => monitorCounts(e) && !inView(bounds, e))
     .sort((a, b) => b.severity - a.severity);
   for (const e of go) if (!monitor.queue.includes(e.key)) monitor.queue.push(e.key);
   if (!monitor.visiting) monitorNext();
+  if (!monitor.visiting) {
+    monitorSay(cataloging ? "Monitor: SITREP is taking in what its sources hold after starting; " +
+                            "new alerts are shown once it has" : "");
+  }
 }
 
 function monitorNext() {
