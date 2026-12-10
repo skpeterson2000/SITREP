@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, awareness, icons, incidents, radar, report, settings, snowice
+from . import __version__, awareness, icons, incidents, radar, report, settings, snowice, voice
 from .events import crawl
 
 log = logging.getLogger("sitrep.server")
@@ -38,7 +38,7 @@ class SitrepServer(ThreadingHTTPServer):
 
     def __init__(self, address, store, sources, cfg, clock=None, demo=False, reporter=None,
                  relay=None, incidents=None, editor=None, restart=False, radar=None, snow=None,
-                 receiver=None, station=None):
+                 receiver=None, station=None, voice=None):
         super().__init__(address, Handler)
         # The weather radar, a radar.Radar, or None (the demo, which fetches
         # nothing). It asks outside only when a page asks it.
@@ -54,6 +54,8 @@ class SitrepServer(ThreadingHTTPServer):
         self.receivers = list(receiver) if isinstance(receiver, (list, tuple)) else [receiver]
         # The station to listen to, a listen.Station, or None when it is off.
         self.station = station
+        # The monitor's voice, a voice.Voice, or None when there is none.
+        self.voice = voice
         # Set as the server closes, so a station being played to a display
         # ends at once instead of holding the close for drain_seconds.
         self.stopping = threading.Event()
@@ -203,6 +205,8 @@ class SitrepServer(ThreadingHTTPServer):
             # The receiver meters in the panel, at /api/receiver: each
             # RAVEN's channel, and each of OP25's channels.
             "receiver_meter": bool(self.receivers),
+            # The monitor reads each alert it shows aloud (/api/say).
+            "voice": self.voice is not None,
             "op25_meter": self._op25_meter() is not None,
             # The station a display can listen to, turned down under P25.
             "listen": ({"freq_mhz": self.station.freq_mhz, "mode": self.station.mode}
@@ -251,6 +255,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(st.status() if st is not None else {"ok": False, "reason": "no station is set up"})
         if path == "/api/listen.wav":
             return self._listen()
+        if path == "/api/say":
+            return self._say()
         if path.startswith("/api/icons/"):
             return self._icon(path)
         if path == "/":
@@ -459,6 +465,26 @@ class Handler(BaseHTTPRequestHandler):
             st.play(write, self.server.stopping)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass        # the display stopped listening
+
+    def _say(self):
+        """An event's type and place, spoken: a WAV from Piper on this unit."""
+        v = self.server.voice
+        if v is None:
+            return self._json({"ok": False, "reason": "no voice is set up"}, 404)
+        key = parse_qs(urlsplit(self.path).query).get("key", [""])[0]
+        ev = self.server.event(key) if key else None
+        if ev is None:
+            return self._json({"ok": False, "reason": "no such event"}, 404)
+        try:
+            body = v.wav(voice.spoken(ev))
+        except voice.VoiceError as e:
+            return self._json({"ok": False, "reason": str(e)}, 503)
+        self.send_response(200)
+        self.send_header("Content-Type", "audio/wav")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def _json(self, obj, code=200):
         body = json.dumps(obj, separators=(",", ":")).encode()

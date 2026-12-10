@@ -1,0 +1,266 @@
+"""The monitor's voice: each alert it shows, its type and place, read aloud.
+
+Scott, 2026-12-10: "have the alert type and location name read by the
+system voice. Is it possible to add a bit of reverb to her voice?"
+
+Proves:
+
+- What is said: the title, then the place, written out for the ear. An
+  earthquake is its magnitude and "earthquake", then where; a state's two
+  letters are its name; compass points and kilometers are words; a list
+  of forecast zones is its first three and how many more; a place already
+  in the title is not said twice; and nothing runs past MAX_CHARS.
+- Piper is run as a program on this unit with the text on its standard
+  input (a stand-in Piper here), and its WAV comes back; a Piper that
+  fails gives its reason, logged once, not once a visit. A clip is made
+  once and kept, so the displays showing one alert make it once, and at
+  most CACHE_CLIPS are kept. A Piper or a model that is not there says so.
+- /api/say?key= answers with the clip for that event, as audio/wav; with
+  no voice set up, or no such event, a 404 with the reason. /api/settings
+  says whether there is one.
+- In a real browser on the demo, with the stand-in Piper: a visit asks
+  for its alert's voice as it starts; the tone waits for it, so the two
+  come together; it plays after the tone, turns the station down for as
+  long as it speaks, and stops when the visit is touched.
+
+It fails, rather than skips, when no Chromium or Chrome is on the machine.
+"""
+
+import json
+import logging
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+from _check import check, finish
+
+import _browser
+from sitrep import voice
+
+ROOT = Path(__file__).resolve().parent.parent
+TMP = Path(tempfile.mkdtemp(prefix="sitrep-voice-test-"))
+
+# -- what is said --
+say = voice.spoken
+check("an NWS alert: its type, then its counties, the state's letters said as its name",
+      say({"title": "Flood Warning", "place": "Attala, MS; Holmes, MS"}),
+      "Flood Warning. Attala, Mississippi; Holmes, Mississippi")
+check("  a long list of zones: the first three, and how many more",
+      say({"title": "Wind Advisory", "place": "A; B; C; D; E"}), "Wind Advisory. A; B; C; and 2 more areas")
+check("  and one more is one more area", say({"title": "Wind Advisory", "place": "A; B; C; D"}),
+      "Wind Advisory. A; B; C; and 1 more area")
+check("  slashes are pauses", say({"title": "Wind Advisory", "place": "Shoreline / Lynnwood / South Everett Area"}),
+      "Wind Advisory. Shoreline, Lynnwood, South Everett Area")
+check("an earthquake: its magnitude, then where, in words",
+      say({"title": "M 5.1 - 121 km WNW of Hihifo, Tonga", "place": "121 km WNW of Hihifo, Tonga"}),
+      "Magnitude 5.1 earthquake. 121 kilometers west-northwest of Hihifo, Tonga")
+check("  where from the title when the place is empty",
+      say({"title": "M 4.6 - 30 km S of Kimbe, Papua New Guinea", "place": ""}),
+      "Magnitude 4.6 earthquake. 30 kilometers south of Kimbe, Papua New Guinea")
+check("a place already in the title is not said twice",
+      say({"title": "Ukraine war strike: Cherkasy Bridge", "place": "Cherkasy Bridge"}),
+      "Ukraine war strike: Cherkasy Bridge")
+check("no place: the title alone", say({"title": "Tropical Cyclone Kaani", "place": ""}), "Tropical Cyclone Kaani")
+check("street words written out", say({"title": "Road closed", "place": "Demo Rd at 3rd Ave, Cass Co."}),
+      "Road closed. Demo Road at 3rd Avenue, Cass County")
+check("two capitals that are not a state stay as they are",
+      say({"title": "Volcano: Watch / Orange", "place": "Mount X, ZZ"}), "Volcano: Watch, Orange. Mount X, ZZ")
+check("never longer than MAX_CHARS, cut at a word",
+      len(say({"title": "Special Weather Statement", "place": "; ".join(["Area number %d" % i for i in range(3)]) + " " +
+               "word " * 80})) <= voice.MAX_CHARS, True)
+
+
+# -- Piper, and the clips --
+class Lines(logging.Handler):
+    def __init__(self):
+        super().__init__()
+        self.lines = []
+
+    def emit(self, record):
+        self.lines.append((record.levelname, record.getMessage()))
+
+
+lines = Lines()
+logging.getLogger("sitrep.voice").addHandler(lines)
+logging.getLogger("sitrep.voice").setLevel(logging.INFO)
+logging.getLogger("sitrep.voice").propagate = False
+
+# A stand-in Piper: reads the text, takes 0.8 s, as the Pi's takes 2 to 4,
+# and writes a WAV of a 440 Hz tone, 0.6 s (longer for a longer text), to
+# --output_file; "fail" in the text fails.
+PIPER = TMP / "piper"
+PIPER.write_text("""#!%s
+import math, struct, sys, time, wave
+text = sys.stdin.read()
+time.sleep(0.8)
+if "fail" in text:
+    sys.stderr.write("[error] the model would not load\\n")
+    sys.exit(1)
+out = sys.argv[sys.argv.index("--output_file") + 1]
+n = int(22050 * (0.6 + 0.01 * len(text)))
+with wave.open(out, "wb") as w:
+    w.setnchannels(1); w.setsampwidth(2); w.setframerate(22050)
+    w.writeframes(b"".join(struct.pack("<h", int(8000 * math.sin(i * 2 * math.pi * 440 / 22050))) for i in range(n)))
+""" % sys.executable)
+PIPER.chmod(PIPER.stat().st_mode | stat.S_IEXEC)
+MODEL = TMP / "en_US-lessac-medium.onnx"
+MODEL.write_bytes(b"not really a model")
+
+v = voice.Voice(PIPER, MODEL)
+check("Piper and its model both there: nothing in the way", v.problem(), "")
+check("  missing Piper, or missing model, says which",
+      (voice.Voice(TMP / "nope", MODEL).problem().startswith("no Piper at"),
+       voice.Voice(PIPER, TMP / "nope.onnx").problem().startswith("no voice model at")), (True, True))
+clip = v.wav("Flood Warning. Attala, Mississippi")
+check("Piper run with the text: a WAV back", clip[:4] + clip[8:12], b"RIFFWAVE")
+runs = []
+counted = voice.Voice(PIPER, MODEL, runner=lambda p, m, t: runs.append(t) or b"RIFF" + t.encode())
+counted.wav("one")
+counted.wav("one")
+check("a clip is made once and kept", runs, ["one"])
+saved = voice.CACHE_CLIPS
+voice.CACHE_CLIPS = 3
+for t in ("two", "three", "four"):
+    counted.wav(t)
+counted.wav("one")
+check("  at most CACHE_CLIPS kept, the oldest let go first", runs, ["one", "two", "three", "four", "one"])
+voice.CACHE_CLIPS = saved
+lines.lines.clear()
+errors = []
+for _ in range(3):
+    try:
+        v.wav("please fail %d" % _)
+    except voice.VoiceError as e:
+        errors.append(str(e))
+check("a Piper that fails: its reason, not a raise of anything else",
+      (len(errors), errors[0] if errors else ""), (3, "Piper could not say it: [error] the model would not load"))
+check("  logged once, not once a visit; and once when it speaks again",
+      ([lvl for lvl, _ in lines.lines], v.wav("fine now")[:4], [lvl for lvl, _ in lines.lines]),
+      (["WARNING"], b"RIFF", ["WARNING", "INFO"]))
+
+# -- the server --
+cfg_file = TMP / "sitrep.toml"
+cfg_file.write_text('[voice]\npiper = "%s"\nmodel = "%s"\n' % (PIPER.as_posix(), MODEL.as_posix()))
+
+
+def start(conf):
+    port = _browser._free_port()
+    proc = subprocess.Popen([sys.executable, str(ROOT / "sitrep.py"), "--demo=web", "--port", str(port),
+                             "--config", str(conf)], cwd=str(ROOT), stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL)
+    base = "http://127.0.0.1:%d/" % port
+    for _ in range(100):
+        try:
+            urllib.request.urlopen(base + "api/events", timeout=1).read()
+            break
+        except OSError:
+            time.sleep(0.2)
+    return proc, base
+
+
+def fetch(url):
+    try:
+        with urllib.request.urlopen(url, timeout=30) as r:
+            return r.status, r.headers.get("Content-Type"), r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers.get("Content-Type"), e.read()
+
+
+proc, base = start(cfg_file)
+try:
+    settings = json.loads(fetch(base + "api/settings")[2])
+    events = json.loads(fetch(base + "api/events")[2])["events"]
+    key = next(e["key"] for e in events if e["source"] == "nws")
+    code, ctype, body = fetch(base + "api/say?key=" + urllib.request.quote(key))
+    check("/api/settings says there is a voice", settings.get("voice"), True)
+    check("/api/say: the event's clip, as audio/wav", (code, ctype, body[:4]), (200, "audio/wav", b"RIFF"))
+    code, _, body = fetch(base + "api/say?key=nws:no-such-thing")
+    check("  no such event: a 404 with the reason", (code, json.loads(body)["reason"]), (404, "no such event"))
+finally:
+    proc.terminate()
+    proc.wait(timeout=10)
+empty = TMP / "empty.toml"
+empty.write_text("")
+proc2, base2 = start(empty)
+try:
+    code, _, body = fetch(base2 + "api/say?key=x")
+    check("no voice set up: none in the settings, and /api/say says so",
+          (json.loads(fetch(base2 + "api/settings")[2]).get("voice"), code, json.loads(body)["reason"]),
+          (False, 404, "no voice is set up"))
+finally:
+    proc2.terminate()
+    proc2.wait(timeout=10)
+
+# -- in a real browser --
+VISIT = """
+new Promise(async resolve => {
+  const nap = ms => new Promise(r => setTimeout(r, ms || 250));
+  const extra = [];
+  const asked = [];
+  const realFetch = window.fetch;
+  window.fetch = async (u, o) => {
+    if (String(u).includes("api/say")) asked.push(String(u));
+    const r = await realFetch(u, o);
+    if (!String(u).includes("api/events") || !extra.length) return r;
+    const j = await r.json();
+    j.events = extra.concat(j.events);
+    return new Response(JSON.stringify(j), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  for (let i = 0; i < 60 && !(picture && stationMarker && monitor.seen && settings); i++) await nap();
+  const realChime = chime;
+  let toneAt = null, readyAtTone = null;
+  chime = () => { toneAt = Date.now(); readyAtTone = !!(monitor.voice && monitor.voice.buf); realChime(); };
+  document.querySelector('#tiers button[data-tier="regional"]').click();     // Seattle off the map
+  await nap(1500);
+  monitor.visitMs = 6000;
+  const base = picture.events.find(e => e.source === "nws" && e.lat !== null);
+  extra.push(Object.assign({}, base, {
+    key: base.key, severity: 4, tier: "national", lat: 47.6, lon: -122.3, mark: null, counties: [], shape: [],
+    figure: null, icon: "", new: true, pinned: false, time: picture.time, first_seen: picture.time }));
+  // The demo's own copy of that alert is shown as it is: a key the server knows.
+  monitor.seen.delete(base.key);
+  for (let i = 0; i < 40 && !monitor.visiting; i++) await nap();
+  const out = { voice: settings.voice, visiting: monitor.visiting === base.key };
+  const visitAt = Date.now();
+  for (let i = 0; i < 40 && !(monitor.voice && monitor.voice.src); i++) await nap();
+  const v = monitor.voice || {};
+  out.asked = asked.map(u => decodeURIComponent(u.split("key=")[1] || ""));
+  out.played = [!!v.src, monitor.spoken, monitor.chimes, v.failed];
+  out.after_tone = v.after !== null && v.after !== undefined;
+  out.tone_waited = [readyAtTone, toneAt !== null && toneAt - visitAt > 500];
+  out.length = v.buf ? Math.round(v.buf.duration * 10) / 10 : null;
+  out.ducked = duckUntil - Date.now() > 1600;
+  document.getElementById("map").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  await nap(300);
+  out.touched = [monitor.voice, monitor.visiting];
+  out.key = base.key;
+  resolve(JSON.stringify(out));
+})
+"""
+
+check("chromium is on this machine", bool(_browser.available()), True)
+if _browser.available():
+    proc, base = start(cfg_file)
+    try:
+        got = json.loads(_browser.evaluate(base + "?monitor=on", VISIT, gesture=True) or "{}")
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+    check("a visit asks this unit for its alert's voice as it starts",
+          (got.get("voice"), got.get("visiting"), got.get("asked")), (True, True, [got.get("key")]))
+    check("  the tone waits for it, so the two come together", got.get("tone_waited"), [True, True])
+    check("  and plays it once, after the tone", (got.get("played"), got.get("after_tone")), ([True, 1, 1, None], True))
+    check("  the clip whole (%s s)" % got.get("length"), (got.get("length") or 0) > 0.6, True)
+    check("  the station turned down for as long as it speaks", got.get("ducked"), True)
+    check("  touched mid-visit: the voice stops with the visit", got.get("touched"), [None, None])
+
+if os.name == "posix":
+    import shutil
+    shutil.rmtree(TMP, ignore_errors=True)
+finish()

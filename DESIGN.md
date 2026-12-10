@@ -780,6 +780,37 @@ not places and its audio speaks for itself.
   to 30 s, for a P25 call being played to end, so it does not cover the
   traffic.
 
+### The monitor's voice
+
+2026-12-10. Scott: "One thing I think would improve that is to have the
+alert type and location name read by the system voice. Is it possible to
+add a bit of reverb to her voice?" The voice is Piper's lessac, the one
+OP25's agency names already use on the same Pi.
+
+- This unit makes the speech: `[voice]` names Piper (a program here) and
+  a voice model, and `/api/say?key=` runs Piper with the alert's text on
+  its standard input at a lower priority and answers with the WAV.
+  Nothing leaves the unit. The last 40 clips are kept in memory, so the
+  displays showing one alert make it once, and Piper runs once at a
+  time. A Piper or model that is not there is said at start, and the
+  monitor shows its visits with the tone alone.
+- What is said is the title and then the place, written for the ear
+  (`sitrep/voice.py`): an earthquake's "M 5.1 - 121 km WNW of Hihifo,
+  Tonga" is "Magnitude 5.1 earthquake. 121 kilometers west-northwest of
+  Hihifo, Tonga"; a state's two letters are its name, "Rd" is "Road"; a
+  list of forecast zones is its first three and how many more; a place
+  already in the title is not said again; at most 240 characters.
+- The page asks for the voice as a visit starts, and the tone waits for
+  it, up to 5 s, so the two come together: Piper took 2 to 4 s on the Pi
+  to make 4 to 10 s of speech. It plays after the tone.
+- The reverb is the page's: the voice dry, and beside it the same
+  through a convolver whose impulse is 1.4 s of noise dying away (the
+  cube of the time left), at a quarter of the level. A small room, made
+  by the browser, so the unit does nothing but Piper. A touch that ends
+  the visit stops the voice too.
+- The station is turned down for as long as the voice speaks and its
+  room rings, as it is for the tone.
+
 On the demo on the dev box (a 40 s window each, 1920 by 1080), the
 browser took 1 to 3% with the switch off and the same with it on and
 nothing arriving; visits back to back, a severe alert every 5 seconds,

@@ -1546,7 +1546,7 @@ function showTip(text) {
 // ?monitor=on sets it from the address.
 const monitor = {
   on: false, seen: null, queue: [], visiting: null, touring: false, home: null,
-  timer: null, chimes: 0, visits: 0, visitMs: 20000, ctx: null,
+  timer: null, chimes: 0, visits: 0, visitMs: 20000, ctx: null, voice: null, spoken: 0,
 };
 const MONITOR_ALWAYS = ["manual", "s2_cip"];      // incidents entered by hand, S2's incidents
 
@@ -1602,6 +1602,11 @@ function monitorNext() {
   }
   monitor.visiting = ev.key;
   monitor.visits += 1;
+  voiceStop();
+  if (settings && settings.voice) {
+    monitor.voice = { key: ev.key, buf: null, after: null, src: null, failed: null };
+    voiceFetch(monitor.voice);
+  }
   select(ev.key, true);
   drawList();
   for (const li of document.querySelectorAll("#list li.sel")) li.scrollIntoView({ block: "nearest" });
@@ -1615,6 +1620,7 @@ function monitorNext() {
 // for the person who touched it.
 function monitorEnd(home) {
   clearTimeout(monitor.timer);
+  voiceStop();
   const was = monitor.home;
   monitor.queue = [];
   monitor.visiting = null;
@@ -1648,27 +1654,39 @@ function monitorSay(text) {
   if (say) say.textContent = text;
 }
 
-// The tone waits, up to 30 s, for a P25 call being played to end.
+// The tone waits, up to 30 s, for a P25 call being played to end; and up
+// to VOICE.waitMs for the visit's voice, so the two come together: Piper
+// takes 2 to 4 s on the Pi to make one (2026-12-10).
 function chimeWhenClear(waited) {
   waited = waited || 0;
-  if (audio.on && np.shown && waited < 30000) {
-    setTimeout(() => chimeWhenClear(waited + 500), 500);
+  const v = monitor.voice;
+  const voicing = v && !v.buf && !v.failed && waited < VOICE.waitMs;
+  if ((audio.on && np.shown && waited < 30000) || voicing) {
+    setTimeout(() => chimeWhenClear(waited + 250), 250);
     return;
   }
   chime();
 }
 
-// Two soft notes, a fourth apart: a tone, not a buzzer.
+function monitorCtx() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return null;
+  monitor.ctx = monitor.ctx || new Ctx();
+  if (monitor.ctx.state === "suspended") monitor.ctx.resume().catch(() => {});
+  return monitor.ctx;
+}
+
+// Two soft notes, a fourth apart: a tone, not a buzzer. The visit's voice,
+// when this unit has one, follows it.
 function chime() {
   monitor.chimes += 1;
   duckUntil = Date.now() + 1500;
   try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    monitor.ctx = monitor.ctx || new Ctx();
-    const ctx = monitor.ctx;
-    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    const ctx = monitorCtx();
+    if (!ctx) return;
     const t0 = ctx.currentTime + 0.05;
+    const v = monitor.voice;
+    if (v && v.after === null) { v.after = t0 + VOICE.afterTone; voicePlay(v); }
     for (const [i, hz] of [[0, 660], [1, 880]]) {
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.type = "sine";
@@ -1682,6 +1700,73 @@ function chime() {
       o.stop(at + 0.65);
     }
   } catch (e) { /* no sound on this display: the visit still shows it */ }
+}
+
+// --- the monitor's voice ---
+// Scott, 2026-12-10: "have the alert type and location name read by the
+// system voice. Is it possible to add a bit of reverb to her voice?" This
+// unit makes the speech (Piper's lessac voice, sitrep/voice.py) at
+// /api/say, asked for as each visit starts so it is ready by the end of
+// the tone; it plays after the tone through a short room of its own: the
+// voice dry, and beside it the same through a convolver whose impulse is
+// 1.4 s of noise dying away, at a quarter of the level. The station is
+// turned down for it as for the tone. A display that cannot decode it, or
+// a unit without a voice, shows the visit silently but for the tone.
+const VOICE = { afterTone: 0.95, gain: 0.85, wet: 0.25, roomS: 1.4, waitMs: 5000, ir: null };
+
+function voiceRoom(ctx) {
+  if (VOICE.ir && VOICE.ir.ctx === ctx) return VOICE.ir.buf;
+  const n = Math.round(ctx.sampleRate * VOICE.roomS);
+  const buf = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+  }
+  VOICE.ir = { ctx, buf };
+  return buf;
+}
+
+async function voiceFetch(v) {
+  try {
+    const r = await fetch("api/say?key=" + encodeURIComponent(v.key), { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const data = await r.arrayBuffer();
+    const ctx = monitorCtx();
+    if (!ctx) return;
+    v.buf = await ctx.decodeAudioData(data);
+    voicePlay(v);
+  } catch (e) {
+    v.failed = String(e.message || e);
+  }
+}
+
+// Plays the visit's voice once both it and the tone are there.
+function voicePlay(v) {
+  if (v !== monitor.voice || !v.buf || v.after === null || v.src) return;
+  const ctx = monitorCtx();
+  if (!ctx) return;
+  const at = Math.max(ctx.currentTime + 0.05, v.after);
+  const src = ctx.createBufferSource();
+  src.buffer = v.buf;
+  const dry = ctx.createGain(), wet = ctx.createGain(), room = ctx.createConvolver();
+  dry.gain.value = VOICE.gain;
+  wet.gain.value = VOICE.gain * VOICE.wet;
+  room.buffer = voiceRoom(ctx);
+  src.connect(dry).connect(ctx.destination);
+  src.connect(room).connect(wet).connect(ctx.destination);
+  src.start(at);
+  v.src = src;
+  v.startsIn = at - ctx.currentTime;
+  monitor.spoken += 1;
+  duckUntil = Math.max(duckUntil, Date.now() + (v.startsIn + v.buf.duration + VOICE.roomS) * 1000);
+}
+
+function voiceStop() {
+  const v = monitor.voice;
+  monitor.voice = null;
+  if (v && v.src) {
+    try { v.src.stop(); } catch (e) { /* already ended */ }
+  }
 }
 
 // --- the crawl ---

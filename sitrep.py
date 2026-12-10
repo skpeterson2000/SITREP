@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 from sitrep import (catalog, config, demo, incidents, listen, op25, radar, receiver, relay, report, server,
-                    settings, snowice, talkgroups)
+                    settings, snowice, talkgroups, voice)
 from sitrep.events import Store
 
 HERE = Path(__file__).resolve().parent
@@ -154,13 +154,23 @@ def main(argv=None):
             ghost = gh["url"] if gh["enabled"] and url == rv["url"] else None
             meters.append(receiver.Receiver(url, ghost, getter=getter, clock=clock))
             log.info("receiver meter: RAVEN at %s%s", url, ", JS8Call's decodes through GHOST" if ghost else "")
+    # The monitor's voice: Piper on this unit, when [voice] names it and a model.
+    vc, speaker = cfg["voice"], None
+    if vc.get("piper") and vc.get("model"):
+        speaker = voice.Voice(vc["piper"], vc["model"])
+        why = speaker.problem()
+        if why:
+            log.warning("voice: %s: the monitor will not speak", why)
+            speaker = None
+        else:
+            log.info("voice: the monitor reads its alerts aloud with %s", speaker.model.name)
     httpd = server.SitrepServer((host, port), store, sources, cfg, clock=clock,
                                 demo=bool(args.demo), reporter=reporter, relay=flash,
                                 incidents=book, editor=editor, restart=editor is not None,
                                 radar=None if args.demo else radar.Radar(),
                                 # The demo's from a saved day, the rest from NSIDC.
                                 snow=snowice.SnowIce(getter=getter if args.demo else None, clock=clock),
-                                receiver=meters, station=station)
+                                receiver=meters, station=station, voice=speaker)
     log.info("display at http://%s:%d/", "localhost" if host == "0.0.0.0" else host, port)
     try:
         httpd.serve_forever()

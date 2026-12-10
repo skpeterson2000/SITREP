@@ -145,6 +145,16 @@ system = ""               # one TowerWitch system id, e.g. "3508"; "" is all
 # lat = 46.36
 # lon = -94.20
 
+[voice]
+# The monitor reads each alert it shows aloud, its type and place, after
+# the tone: Piper, a program on this unit, with a voice model (the lessac
+# voice is the one OP25's agency names use). Nothing leaves the unit. Both
+# empty is no voice; a path that is not there is said in the log.
+# piper = "~/piper/piper/piper"
+# model = "~/piper/voices/en_US-lessac-medium.onnx"
+piper = ""
+model = ""
+
 [listen]
 # A station to listen to through RAVEN: an FM broadcaster, a weather
 # channel, a repeater. SITREP records it into a rolling buffer on this unit

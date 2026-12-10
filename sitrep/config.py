@@ -67,6 +67,10 @@ DEFAULTS = {
         # reads RAVEN at url whether or not the alerts are on.
         "raven": {"enabled": False, "url": "http://127.0.0.1:7283", "interval": 60, "meter": False},
     },
+    # The monitor's voice: each alert it shows, its type and place, read
+    # aloud by Piper (a program on this unit) with a voice model; the page
+    # adds a little reverb. Both paths empty is no voice.
+    "voice": {"piper": "", "model": ""},
     # A station to listen to, through RAVEN: recorded into a rolling buffer
     # on the unit (sitrep/listen.py) and played by any display that switches
     # it on, turned down under the P25 audio. Off until set; freq_mhz 0 is

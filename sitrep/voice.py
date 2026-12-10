@@ -1,0 +1,162 @@
+"""The monitor's voice: an alert's type and place, read aloud.
+
+Scott, 2026-12-10, of the remote monitor's visits: "One thing I think would
+improve that is to have the alert type and location name read by the
+system voice. Is it possible to add a bit of reverb to her voice?" The
+voice is Piper's lessac, the one OP25's agency names use on the same Pi
+(his choice, 2026-12-09).
+
+This unit makes the speech: Piper is a program here, run with the text on
+its standard input, and nothing leaves the unit. The last CACHE_CLIPS
+clips are kept in memory, so the displays showing one alert make it once.
+The page plays it after the monitor's tone, through a small reverb of its
+own (Web Audio), so the unit does no audio work beyond Piper.
+
+spoken() turns an event into what is said: its title, then its place,
+written out for the ear. An earthquake's "M 5.1 - 121 km WNW of Hihifo,
+Tonga" is said "Magnitude 5.1 earthquake. 121 kilometers west-northwest
+of Hihifo, Tonga"; a state's two letters are its name; a long list of
+forecast zones is its first three and how many more.
+"""
+
+import collections
+import logging
+import os
+import re
+import subprocess
+import tempfile
+import threading
+from pathlib import Path
+
+log = logging.getLogger("sitrep.voice")
+
+CACHE_CLIPS = 40        # about 150 kB each
+TIMEOUT_S = 60.0        # Piper makes a few seconds of speech in one or two on a Pi 5
+MAX_CHARS = 240         # what is said, at most: a visit is 20 s
+MAX_PLACES = 3
+
+STATES = {
+    "AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California",
+    "CO": "Colorado", "CT": "Connecticut", "DE": "Delaware", "FL": "Florida", "GA": "Georgia",
+    "HI": "Hawaii", "ID": "Idaho", "IL": "Illinois", "IN": "Indiana", "IA": "Iowa", "KS": "Kansas",
+    "KY": "Kentucky", "LA": "Louisiana", "ME": "Maine", "MD": "Maryland", "MA": "Massachusetts",
+    "MI": "Michigan", "MN": "Minnesota", "MS": "Mississippi", "MO": "Missouri", "MT": "Montana",
+    "NE": "Nebraska", "NV": "Nevada", "NH": "New Hampshire", "NJ": "New Jersey", "NM": "New Mexico",
+    "NY": "New York", "NC": "North Carolina", "ND": "North Dakota", "OH": "Ohio", "OK": "Oklahoma",
+    "OR": "Oregon", "PA": "Pennsylvania", "RI": "Rhode Island", "SC": "South Carolina",
+    "SD": "South Dakota", "TN": "Tennessee", "TX": "Texas", "UT": "Utah", "VT": "Vermont",
+    "VA": "Virginia", "WA": "Washington", "WV": "West Virginia", "WI": "Wisconsin", "WY": "Wyoming",
+    "DC": "the District of Columbia", "PR": "Puerto Rico", "GU": "Guam", "VI": "the Virgin Islands",
+    "AS": "American Samoa", "MP": "the Northern Mariana Islands",
+}
+COMPASS = {
+    "N": "north", "NNE": "north-northeast", "NE": "northeast", "ENE": "east-northeast",
+    "E": "east", "ESE": "east-southeast", "SE": "southeast", "SSE": "south-southeast",
+    "S": "south", "SSW": "south-southwest", "SW": "southwest", "WSW": "west-southwest",
+    "W": "west", "WNW": "west-northwest", "NW": "northwest", "NNW": "north-northwest",
+}
+STREETS = {"Rd": "Road", "Ave": "Avenue", "Hwy": "Highway", "Blvd": "Boulevard", "Dr": "Drive",
+           "Ln": "Lane", "Pkwy": "Parkway", "Twp": "Township", "Cty": "County"}
+QUAKE = re.compile(r"^M\s*(\d+(?:\.\d+)?)\s*-\s*(.+)$")
+
+
+class VoiceError(Exception):
+    pass
+
+
+def _for_the_ear(text):
+    """Abbreviations a voice would read letter by letter, written out."""
+    text = re.sub(r"\s*/\s*", ", ", text)
+    text = re.sub(r"\s+-\s+", ", ", text)
+    text = re.sub(r"(\d)\s*km\b", r"\1 kilometers", text)
+    text = re.sub(r"(\d)\s*mi\b", r"\1 miles", text)
+    text = re.sub(r"\b(%s) of\b" % "|".join(sorted(COMPASS, key=len, reverse=True)),
+                  lambda m: COMPASS[m.group(1)] + " of", text)
+    text = re.sub(r",\s*([A-Z]{2})\b(?![a-z])",
+                  lambda m: ", " + STATES[m.group(1)] if m.group(1) in STATES else m.group(0), text)
+    text = re.sub(r"\b(%s)\b\.?(?=\s|$|,|;)" % "|".join(STREETS), lambda m: STREETS[m.group(1)], text)
+    text = re.sub(r"\bCo\.(?=\s|$|,)", "County", text)
+    text = re.sub(r"\bMt\.(?=\s)", "Mount", text)
+    return re.sub(r"\s{2,}", " ", text).strip()
+
+
+def spoken(ev):
+    """What the monitor says for an event: its type, then its place."""
+    title = str(ev.get("title") or "").strip()
+    place = str(ev.get("place") or "").strip()
+    m = QUAKE.match(title)
+    if m:
+        title = "Magnitude %s earthquake" % m.group(1)
+        place = place or m.group(2)
+    parts = [p.strip() for p in place.split(";") if p.strip()]
+    if len(parts) > MAX_PLACES:
+        more = len(parts) - MAX_PLACES
+        parts = parts[:MAX_PLACES] + ["and %d more area%s" % (more, "" if more == 1 else "s")]
+    place = "; ".join(parts)
+    if place and place.lower() in title.lower():
+        place = ""
+    text = _for_the_ear(title) + (". " + _for_the_ear(place) if place else "")
+    if len(text) > MAX_CHARS:
+        text = text[:MAX_CHARS].rsplit(" ", 1)[0]
+    return text
+
+
+def _piper(piper, model, text):
+    """Piper's speech for text, as WAV bytes; raises VoiceError."""
+    def lower():
+        if hasattr(os, "nice"):
+            os.nice(10)     # the receivers and the decoders on this unit come first
+    with tempfile.TemporaryDirectory(prefix="sitrep-voice-") as tmp:
+        out = Path(tmp) / "say.wav"
+        try:
+            run = subprocess.run([str(piper), "--model", str(model), "--output_file", str(out)],
+                                 input=text.encode(), capture_output=True, timeout=TIMEOUT_S,
+                                 preexec_fn=lower if os.name == "posix" else None)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            raise VoiceError("Piper did not run: %s" % e) from None
+        if run.returncode != 0 or not out.is_file():
+            tail = run.stderr.decode(errors="replace").strip().splitlines()[-1:] or ["no output"]
+            raise VoiceError("Piper could not say it: %s" % tail[0][:200])
+        return out.read_bytes()
+
+
+class Voice:
+    """Piper and a voice model, and the clips made lately."""
+
+    def __init__(self, piper, model, runner=None):
+        self.piper = Path(os.path.expanduser(str(piper)))
+        self.model = Path(os.path.expanduser(str(model)))
+        self.runner = runner or _piper
+        self._clips = collections.OrderedDict()
+        self._lock = threading.Lock()
+        self._said = None
+
+    def problem(self):
+        """Why this voice cannot speak, or "" when it can."""
+        if not self.piper.is_file():
+            return "no Piper at %s" % self.piper
+        if not self.model.is_file():
+            return "no voice model at %s" % self.model
+        return ""
+
+    def wav(self, text):
+        """The clip for text, made now or kept from before; raises VoiceError."""
+        with self._lock:        # one Piper at a time; a second display asking waits for the first
+            clip = self._clips.get(text)
+            if clip is not None:
+                self._clips.move_to_end(text)
+                return clip
+            try:
+                clip = self.runner(self.piper, self.model, text)
+            except VoiceError as e:
+                if self._said != str(e):
+                    self._said = str(e)
+                    log.warning("voice: %s", e)
+                raise
+            if self._said is not None:
+                self._said = None
+                log.info("voice: Piper speaks again")
+            self._clips[text] = clip
+            while len(self._clips) > CACHE_CLIPS:
+                self._clips.popitem(last=False)
+            return clip
