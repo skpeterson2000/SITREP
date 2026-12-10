@@ -98,6 +98,13 @@ anywhere.
     RAVEN keeping a watch on the strongest NOAA channel, when you switch it
     on: warnings with no internet at all, placed by county
 
+- **A receiver meter**, when you switch it on: a needle on a scale above
+  the list showing how far the channel RAVEN is listening to stands above
+  the noise, in dB across the channel's width, with the last minute's
+  highest marked. With GhostNet on, under it is what JS8Call has decoded
+  in the last hour, with JS8Call's own SNR: a JS8 signal decodes well
+  below the noise, so the needle can rest at 0 while stations are heard.
+
 - **Incidents entered by hand**, witnessed or received: a type, what
   happened, where (click the map, a grid square, or lat, lon), when, and
   how it is known. Kept on the unit, edited with a history, closed when
@@ -132,8 +139,8 @@ anywhere.
   what is missing, each with its reason and dismissed with a press.
 - **Settings from the page.** On this machine's display (or the ones in
   `settings.allow_from`), a Settings dialog sets the station position,
-  the display, the public feeds, GhostNet, NOAA Weather Radio, P25 and
-  your own feeds, and a
+  the display, the public feeds, GhostNet, RAVEN (NOAA Weather Radio and
+  the receiver meter), P25 and your own feeds, and a
   suggestion can open it at the right place. It edits only those lines of
   sitrep.toml, keeps its comments and a .bak, and SITREP restarts to take
   the change up. Transmitting stays a hand edit.

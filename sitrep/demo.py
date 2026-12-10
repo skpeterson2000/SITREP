@@ -8,6 +8,7 @@ sent; the tests read the same files.
 
 import json
 import logging
+import math
 import time
 from pathlib import Path
 
@@ -95,6 +96,19 @@ def raven_alerts(now, started=SAVED_AT):
                        "watch": {"on": True, "state": "listening", "freq_mhz": 162.55}}).encode()
 
 
+def raven_scope(now):
+    """The demo's RAVEN listening to 7.107 MHz upper sideband, the demo's
+    GhostNet frequency: RAVEN's /api/scope, made up. The channel fades
+    slowly between about 0 and 16 dB above the noise, as a path does."""
+    snr = 8 + 5 * math.sin(now / 47.0) + 3 * math.sin(now / 7.3)
+    floor = -60.0
+    signal = floor + 10 * math.log10(2400 / 585.9375) + snr
+    return json.dumps({"ok": True, "mode": "usb", "tuned_hz": 7107000, "bin_hz": 585.9375,
+                       "noise_floor_db": floor, "signal_db": round(signal, 1), "peak": 0.31,
+                       "gains": {"lna_db": 24, "vga_db": 20}, "load": 0.12, "dropped_blocks": 0,
+                       "squelch_open": True, "at": now}).encode()
+
+
 # Made-up P25 traffic, as OP25's web terminal would answer: a clear fire
 # dispatch talkgroup busy now and then, an encrypted sheriff talkgroup, and
 # an emergency button press on a fire talkgroup two minutes in. Talkgroup
@@ -177,6 +191,8 @@ def make_getter(clock):
     def get(url, headers=None, **_):
         if url.startswith(GHOST_URL):
             return ghost_heard(clock())
+        if url.startswith(RAVEN_URL + "/api/scope"):
+            return raven_scope(clock())
         if url.startswith(RAVEN_URL):
             return raven_alerts(clock())
         if url.startswith(NEWS_URL):

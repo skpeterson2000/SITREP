@@ -121,6 +121,7 @@ FIELDS = {
     "sources.op25.stream_url": _url_or_empty,
     "sources.raven.enabled": _boolean,
     "sources.raven.url": _url,
+    "sources.raven.meter": _boolean,
 }
 FIELDS.update({"sources.%s.enabled" % k: _boolean for k in PUBLIC})
 # Not a key in the file: a grid square or "lat, lon", written as

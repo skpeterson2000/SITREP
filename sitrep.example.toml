@@ -95,6 +95,11 @@ interval = 60
 enabled = false
 url = "http://127.0.0.1:7283"
 interval = 60
+# The receiver meter: a needle above the list showing how far whatever RAVEN
+# is listening to stands above the noise, with what JS8Call has decoded
+# lately under it when [sources.ghost] is on. It reads RAVEN at url whether
+# or not the alerts are on, and only while a display shows it.
+meter = false
 
 [sources.op25]
 # P25 activity from OP25's web terminal: busy talkgroups, emergency button

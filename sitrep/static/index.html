@@ -42,6 +42,26 @@
       <span class="np-lamp"></span><span class="np-state"></span>
       <span class="np-tag"></span><span class="np-meta"></span>
     </button>
+    <div id="rxmeter" hidden>
+      <svg viewBox="0 0 200 90" aria-hidden="true">
+        <defs>
+          <linearGradient id="rx-face" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#1d2a40"/><stop offset="1" stop-color="#0e1626"/>
+          </linearGradient>
+          <clipPath id="rx-clip"><rect x="2" y="2" width="196" height="86" rx="5"/></clipPath>
+        </defs>
+        <rect class="rx-face" x="1" y="1" width="198" height="88" rx="6"/>
+        <g class="rx-scale"></g>
+        <text class="rx-unit" x="100" y="66">S/N dB</text>
+        <g clip-path="url(#rx-clip)">
+          <line class="rx-peak" x1="100" y1="78" x2="100" y2="26"/>
+          <g class="rx-needle"><line x1="100" y1="78" x2="100" y2="24"/></g>
+          <rect class="rx-bezel" x="0" y="74" width="200" height="16"/>
+        </g>
+      </svg>
+      <p class="rx-line rx-tuned"></p>
+      <p class="rx-line rx-js8"></p>
+    </div>
     <ol id="list"></ol>
     <p id="empty" hidden>Nothing in this tier right now.</p>
   </aside>
@@ -117,8 +137,9 @@
       <label class="check"><input type="checkbox" id="s-ghost-on"> Hear GhostNet through GHOST and JS8Call</label>
       <label>GHOST's address <input id="s-ghost-url" placeholder="http://127.0.0.1:5200"></label>
     </fieldset>
-    <fieldset id="s-raven"><legend>NOAA Weather Radio</legend>
-      <label class="check"><input type="checkbox" id="s-raven-on"> Hear NOAA's alerts over the air through RAVEN</label>
+    <fieldset id="s-raven"><legend>RAVEN</legend>
+      <label class="check"><input type="checkbox" id="s-raven-on"> Hear NOAA Weather Radio's alerts over the air through RAVEN</label>
+      <label class="check"><input type="checkbox" id="s-raven-meter"> Show the receiver meter: how far what RAVEN is listening to stands above the noise</label>
       <label>RAVEN's address <input id="s-raven-url" placeholder="http://127.0.0.1:7283"></label>
     </fieldset>
     <fieldset id="s-op25"><legend>P25</legend>

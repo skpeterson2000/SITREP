@@ -12,8 +12,8 @@ import os
 import sys
 from pathlib import Path
 
-from sitrep import (catalog, config, demo, incidents, op25, radar, relay, report, server, snowice,
-                    settings, talkgroups)
+from sitrep import (catalog, config, demo, incidents, op25, radar, receiver, relay, report, server,
+                    settings, snowice, talkgroups)
 from sitrep.events import Store
 
 HERE = Path(__file__).resolve().parent
@@ -49,7 +49,7 @@ def main(argv=None):
         getter = demo.make_getter(clock)
         if args.demo == "radio":
             cfg["sources"]["ghost"].update(enabled=True, url=demo.GHOST_URL, interval=60)
-            cfg["sources"]["raven"].update(enabled=True, url=demo.RAVEN_URL, interval=60)
+            cfg["sources"]["raven"].update(enabled=True, url=demo.RAVEN_URL, interval=60, meter=True)
         log.info("demo: saved feeds from 2026-11-08, no network")
     if station is None:
         log.warning("no station position in %s: everything shows as Global", args.config)
@@ -119,12 +119,22 @@ def main(argv=None):
     # The Settings dialog writes sitrep.toml (or --config), and SITREP then
     # starts again to take it up. The demo writes nothing.
     editor = None if args.demo else settings.Editor(args.config, HERE / "sitrep.example.toml")
+    # The receiver meter: RAVEN's channel above the noise, and what JS8Call
+    # has decoded when GHOST is on. Asked only while a page shows it.
+    rv, gh = cfg["sources"]["raven"], cfg["sources"]["ghost"]
+    meter = None
+    if rv.get("meter"):
+        meter = receiver.Receiver(rv["url"], gh["url"] if gh["enabled"] else None,
+                                  getter=getter, clock=clock)
+        log.info("receiver meter: RAVEN at %s%s", rv["url"],
+                 ", JS8Call's decodes through GHOST" if gh["enabled"] else "")
     httpd = server.SitrepServer((host, port), store, sources, cfg, clock=clock,
                                 demo=bool(args.demo), reporter=reporter, relay=flash,
                                 incidents=book, editor=editor, restart=editor is not None,
                                 radar=None if args.demo else radar.Radar(),
                                 # The demo's from a saved day, the rest from NSIDC.
-                                snow=snowice.SnowIce(getter=getter if args.demo else None, clock=clock))
+                                snow=snowice.SnowIce(getter=getter if args.demo else None, clock=clock),
+                                receiver=meter)
     log.info("display at http://%s:%d/", "localhost" if host == "0.0.0.0" else host, port)
     try:
         httpd.serve_forever()

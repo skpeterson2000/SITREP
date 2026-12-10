@@ -34,7 +34,8 @@ class SitrepServer(ThreadingHTTPServer):
     drain_seconds = DRAIN_SECONDS
 
     def __init__(self, address, store, sources, cfg, clock=None, demo=False, reporter=None,
-                 relay=None, incidents=None, editor=None, restart=False, radar=None, snow=None):
+                 relay=None, incidents=None, editor=None, restart=False, radar=None, snow=None,
+                 receiver=None):
         super().__init__(address, Handler)
         # The weather radar, a radar.Radar, or None (the demo, which fetches
         # nothing). It asks outside only when a page asks it.
@@ -42,6 +43,9 @@ class SitrepServer(ThreadingHTTPServer):
         # Snow cover and sea ice, a snowice.SnowIce, or None: asked for
         # outside only when a page with Snow/ice on asks for it.
         self.snow = snow
+        # The receiver meter, a receiver.Receiver, or None when it is off.
+        # It asks RAVEN only when a page showing the meter asks it.
+        self.receiver = receiver
         self._busy = threading.Condition()
         self._in_flight = 0
         # The Settings dialog: an Editor for sitrep.toml, or None (the demo).
@@ -148,6 +152,8 @@ class SitrepServer(ThreadingHTTPServer):
             # OP25's audio stream, for the P25 audio switch; "" offers none.
             "op25_stream": (self.cfg["sources"]["op25"].get("stream_url") or ""
                             if self.cfg["sources"]["op25"]["enabled"] else ""),
+            # The receiver meter in the panel, reading RAVEN at /api/receiver.
+            "receiver_meter": self.receiver is not None,
             "tile_url": m["tile_url"],
             "tile_attribution": m["tile_attribution"],
             "tile_max_zoom": m["tile_max_zoom"],
@@ -185,6 +191,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._radar(path)
         if path in ("/api/snowice", "/api/snowice.png"):
             return self._snowice(path)
+        if path == "/api/receiver":
+            rx = self.server.receiver
+            return self._json(rx.reading() if rx is not None else {"on": False})
         if path.startswith("/api/icons/"):
             return self._icon(path)
         if path == "/":

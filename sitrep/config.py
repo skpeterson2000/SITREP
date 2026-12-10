@@ -58,7 +58,10 @@ DEFAULTS = {
         "ghost": {"enabled": False, "url": "http://127.0.0.1:5200", "interval": 60},
         # RAVEN, on this network, for NOAA Weather Radio alerts heard over the
         # air. Off until set: it needs RAVEN running with --watch noaa.
-        "raven": {"enabled": False, "url": "http://127.0.0.1:7283", "interval": 60},
+        # meter shows the receiver meter in the panel: how far whatever RAVEN
+        # is listening to stands above the noise (sitrep/receiver.py). It
+        # reads RAVEN at url whether or not the alerts are on.
+        "raven": {"enabled": False, "url": "http://127.0.0.1:7283", "interval": 60, "meter": False},
     },
     # Reporting an event on GhostNet through GHOST. Always a person pressing
     # send; see sitrep/report.py. Off until set.

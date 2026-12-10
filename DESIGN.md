@@ -822,6 +822,11 @@ in the same commit as it does.
 - RAVEN's `/api/alerts`, when `sources.raven` is on: a neighbor on this
   network (127.0.0.1 by default), never the internet. The alerts in it
   came over the air from NOAA Weather Radio
+- RAVEN's `/api/scope`, and GHOST's `/api/js8/heard` when `sources.ghost`
+  is on too, for the receiver meter (`sitrep/receiver.py` builds these),
+  when `sources.raven.meter` is on and only while a display shows it:
+  RAVEN at most every 1.5 s and GHOST once a JS8 cycle, however many
+  displays ask. Neighbors on this network, never the internet
 - OP25's web terminal, when `sources.op25` is on: a POST of OP25's own
   `update` command every few seconds, to a neighbor on this network
 - OP25's audio stream, `sources.op25.stream_url`, and that server's
@@ -1029,4 +1034,49 @@ GHOST, and never talks to the radio itself.
 - The same warning can arrive from both the NWS feed and the radio. They
   are left as two events, from two sources: which one arrived, and when,
   is the point of having both.
+
+## The receiver meter
+
+2026-12-09. The HackRF on the OP25 Pi went onto 14.107 MHz upper
+sideband for GhostNet's 20 m frequency, feeding JS8Call through RAVEN,
+on an antenna and in a place Scott expected to hear badly: "Let's include
+a pseudo-analog SNR meter with it." `sources.raven.meter` puts a needle on
+a scale above the list, on every tab.
+
+- The reading is RAVEN's: `/api/scope` gives the mean power in the
+  channel being demodulated (`signal_db`) and the median power of one FFT
+  bin across the 1.2 MHz around it (`noise_floor_db`). The median is the
+  noise, since a few signals in the span do not move it. The floor is
+  raised to the channel's width before the two are compared:
+  SNR = signal - (floor + 10 log10(width / bin width)). The width follows
+  RAVEN's mode: 2.4 kHz for SSB, 10 for AM, 16 for NFM, 200 for WFM. On
+  an empty 14.107 MHz it read -0.7 to +0.8 dB over 30 s, which is the
+  check that the arithmetic is right: nothing there reads 0.
+- It is the channel's SNR over its whole width, the figure that matters
+  for voice. JS8 decodes down to about -24 dB in 2.5 kHz, so the needle
+  can rest at 0 while JS8Call hears stations. With GhostNet on, the line
+  under the needle says what JS8Call has decoded in the last hour, with
+  JS8Call's own SNR for the latest and the best: that is the test of the
+  antenna for JS8, and the needle is the test for voice. JS8Call's band
+  activity keeps the latest decode at each audio offset, so the count is
+  of signals, not of every frame heard.
+- 0 to 40 dB across 90 degrees, a tick every 5, with gray to 3 dB, amber
+  to 10 and green above: rough bands for "noise", "there", and "easy
+  copy" on SSB. Below 0 the needle rests on a peg and the figure says how
+  far below. The needle swings in 0.9 s with a small overshoot, as a
+  moving-coil meter does, and a faint mark holds the last minute's
+  highest, so a fade is visible after it has passed.
+- The page asks SITREP every 2 s while it is shown and not while the
+  page is hidden. SITREP asks RAVEN at most every 1.5 s and GHOST once a
+  15 s JS8 cycle, however many displays ask, and offers them no gzip: a
+  neighbor's few kilobytes, and a timeout is not then tried twice. RAVEN
+  is not asked at all while no display shows the meter.
+- RAVEN listening to nothing (its 404), RAVEN unreachable, and JS8Call
+  down each put the reason where the reading was, and the needle down.
+  The log gets one line when a neighbor's reason changes and one when it
+  answers again, never one a poll.
+- The tooltip on the reading has the floor, the channel's power, RAVEN's
+  gains and the converter's peak, for whoever is setting the gains up.
+- The radio demo has a made-up receiver on 7.107 MHz USB, fading between
+  about 0 and 16 dB.
 

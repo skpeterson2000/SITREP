@@ -208,6 +208,38 @@ main { flex: 1; display: flex; min-height: 0; }
 #nowplaying.on .np-lamp.hi { opacity: 0.45; }     /* blinked by app.js blink() */
 #nowplaying.on .np-tag { color: var(--np, var(--fg)); font-weight: 700; font-size: 16px; }
 
+/* The receiver meter: a needle on a scale, above the list while it is on.
+   The needle's swing overshoots a little and settles, as a moving-coil
+   meter's does; the thin mark is the last minute's highest. */
+#rxmeter { padding: 8px 12px 6px; border-bottom: 1px solid var(--line); }
+#rxmeter[hidden] { display: none; }
+#rxmeter svg { display: block; width: 100%; max-width: 260px; margin: 0 auto; }
+#rxmeter .rx-face { fill: url(#rx-face); stroke: #3a4a66; stroke-width: 1.5; }
+#rxmeter .rx-bezel { fill: #0a101c; }
+#rxmeter .rx-tick { stroke: #c9d3e3; stroke-width: 1; }
+#rxmeter .rx-tick.major { stroke-width: 1.8; }
+#rxmeter .rx-num { fill: #c9d3e3; font-size: 10px; text-anchor: middle; font-variant-numeric: tabular-nums; }
+#rxmeter .rx-unit { fill: var(--muted); font-size: 8px; text-anchor: middle; letter-spacing: 0.08em; }
+#rxmeter path { fill: none; stroke-width: 3; }
+#rxmeter .rx-band-noise { stroke: #5b6474; }
+#rxmeter .rx-band-fair { stroke: var(--warn); }
+#rxmeter .rx-band-good { stroke: var(--ok); }
+#rxmeter .rx-needle, #rxmeter .rx-peak {
+  transform-box: view-box; transform-origin: 100px 112px; transform: rotate(-47deg);
+}
+#rxmeter .rx-needle { transition: transform 0.9s cubic-bezier(0.3, 1.45, 0.55, 1); }
+#rxmeter .rx-needle line { stroke: #ff7a45; stroke-width: 1.8; stroke-linecap: round;
+  filter: drop-shadow(1px 1px 1px rgba(0, 0, 0, 0.6)); }
+#rxmeter .rx-peak { stroke: #ff7a45; stroke-width: 1; opacity: 0.45; stroke-dasharray: 3 3;
+  transition: transform 0.9s ease-out; }
+#rxmeter.off .rx-face { fill: #111827; }
+#rxmeter.off .rx-scale { opacity: 0.4; }
+#rxmeter .rx-line { margin: 4px 0 0; font-size: 13px; color: var(--muted); text-align: center;
+  font-variant-numeric: tabular-nums; }
+#rxmeter .rx-tuned { color: var(--fg); }
+#rxmeter.off .rx-tuned { color: var(--muted); }
+#rxmeter .rx-line[hidden] { display: none; }
+
 #list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; }
 #list li {
   display: grid; grid-template-columns: 6px 1fr; gap: 0 10px;

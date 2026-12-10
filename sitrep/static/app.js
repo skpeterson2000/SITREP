@@ -1973,6 +1973,7 @@ const SETUP_INPUTS = {
   "sources.op25.stream_url": ["s-op25-stream", "text"],
   "sources.raven.enabled": ["s-raven-on", "bool"],
   "sources.raven.url": ["s-raven-url", "text"],
+  "sources.raven.meter": ["s-raven-meter", "bool"],
 };
 
 function setupInputs() {
@@ -2192,6 +2193,121 @@ async function poll() {
   }
 }
 
+// The receiver meter: how far the channel RAVEN is listening to stands
+// above the noise, as a needle on a scale (sitrep/receiver.py works it
+// out). Shown when sources.raven.meter is on. 0 dB is the noise itself;
+// a JS8 signal decodes far below that, so under the needle is what
+// JS8Call has decoded lately, with its own SNR, when GHOST is on.
+const RX = { timer: null, peaks: [], drawn: false };
+const RX_POLL_MS = 2000;
+const RX_MIN = 0, RX_MAX = 40;          // dB across the scale
+const RX_SWING = 45;                    // degrees either side of upright
+const RX_PEAK_MS = 60000;               // the peak mark holds the last minute's highest
+
+function rxAngle(db) {
+  // Below the scale the needle rests on its peg, a little left of 0.
+  const v = Math.max(RX_MIN - 1.5, Math.min(RX_MAX + 1, db));
+  return -RX_SWING + (v - RX_MIN) / (RX_MAX - RX_MIN) * 2 * RX_SWING;
+}
+
+function rxPoint(deg, r) {
+  const a = deg * Math.PI / 180;
+  return [(100 + r * Math.sin(a)).toFixed(1), (112 - r * Math.cos(a)).toFixed(1)];
+}
+
+function rxScale() {
+  const ns = "http://www.w3.org/2000/svg";
+  const g = document.querySelector("#rxmeter .rx-scale");
+  const add = (tag, attrs, text) => {
+    const el = document.createElementNS(ns, tag);
+    for (const k in attrs) el.setAttribute(k, attrs[k]);
+    if (text !== undefined) el.textContent = text;
+    g.appendChild(el);
+  };
+  // The bands under the ticks: noise, marginal, and clear for voice.
+  for (const [from, to, cls] of [[0, 3, "rx-band-noise"], [3, 10, "rx-band-fair"], [10, 40, "rx-band-good"]]) {
+    const [x1, y1] = rxPoint(rxAngle(from), 86), [x2, y2] = rxPoint(rxAngle(to), 86);
+    add("path", { d: "M" + x1 + " " + y1 + " A86 86 0 0 1 " + x2 + " " + y2, class: cls });
+  }
+  for (let db = RX_MIN; db <= RX_MAX; db += 5) {
+    const major = db % 10 === 0;
+    const [x1, y1] = rxPoint(rxAngle(db), major ? 76 : 80), [x2, y2] = rxPoint(rxAngle(db), 84);
+    add("line", { x1, y1, x2, y2, class: major ? "rx-tick major" : "rx-tick" });
+    if (major) {
+      const [tx, ty] = rxPoint(rxAngle(db), 68);
+      add("text", { x: tx, y: (+ty + 3).toFixed(1), class: "rx-num" }, String(db));
+    }
+  }
+  RX.drawn = true;
+}
+
+function rxSet(on) {
+  clearInterval(RX.timer);
+  RX.timer = null;
+  const box = document.getElementById("rxmeter");
+  box.hidden = !on;
+  if (!on) return;
+  if (!RX.drawn) rxScale();
+  rxPoll();
+  RX.timer = setInterval(() => { if (!document.hidden) rxPoll(); }, RX_POLL_MS);
+}
+
+async function rxPoll() {
+  let r;
+  try {
+    r = await (await fetch("api/receiver", { cache: "no-store" })).json();
+  } catch (e) {
+    r = { on: true, ok: false, reason: "SITREP's server did not answer" };
+  }
+  rxDraw(r);
+}
+
+function rxDraw(r) {
+  const box = document.getElementById("rxmeter");
+  const needle = box.querySelector(".rx-needle");
+  const peak = box.querySelector(".rx-peak");
+  const tuned = box.querySelector(".rx-tuned");
+  const js8 = box.querySelector(".rx-js8");
+  const now = Date.now();
+  box.classList.toggle("off", !r.ok);
+  if (!r.ok) {
+    needle.style.transform = "rotate(" + rxAngle(RX_MIN - 5) + "deg)";
+    peak.style.visibility = "hidden";
+    RX.peaks = [];
+    tuned.textContent = r.reason || "RAVEN has no reading";
+    tuned.title = "";
+  } else {
+    const snr = r.snr_db;
+    needle.style.transform = "rotate(" + rxAngle(snr) + "deg)";
+    RX.peaks = RX.peaks.filter((p) => now - p[0] <= RX_PEAK_MS);
+    RX.peaks.push([now, snr]);
+    const high = Math.max(...RX.peaks.map((p) => p[1]));
+    peak.style.transform = "rotate(" + rxAngle(high) + "deg)";
+    peak.style.visibility = high > snr + 1 ? "visible" : "hidden";
+    const sign = snr >= 0 ? "+" : "−";
+    tuned.textContent = r.freq_mhz.toFixed(3) + " MHz " + String(r.mode || "").toUpperCase() +
+      " \u00b7 S/N " + sign + Math.abs(snr).toFixed(1) + " dB in " + (r.width_hz / 1000).toFixed(1) + " kHz";
+    tuned.title = "Noise floor " + r.floor_db + " dBFS a bin, channel " + r.signal_db + " dBFS, LNA " +
+      r.lna_db + " dB, VGA " + r.vga_db + " dB, converter peak " + r.peak + " of full scale";
+  }
+  js8.hidden = !r.js8;
+  if (r.js8) {
+    const j = r.js8;
+    const db = (v) => (v >= 0 ? "+" : "−") + Math.abs(v) + " dB";
+    if (!j.ok) js8.textContent = "JS8Call: " + j.reason;
+    else if (!j.signals) js8.textContent = "JS8Call: nothing decoded in the last hour";
+    else js8.textContent = "JS8Call: " + j.signals + (j.signals === 1 ? " signal" : " signals") +
+      " in the last hour, latest " + db(j.latest_snr) + " " + rxAgo(j.latest_age_s) +
+      (j.signals > 1 ? ", best " + db(j.best_snr) : "");
+  }
+}
+
+function rxAgo(s) {
+  if (s < 90) return "just now";
+  if (s < 5400) return Math.round(s / 60) + " min ago";
+  return Math.round(s / 3600) + " h ago";
+}
+
 async function start() {
   const r = await fetch("api/settings", { cache: "no-store" });
   settings = await r.json();
@@ -2199,6 +2315,7 @@ async function start() {
   if (settings.demo) document.getElementById("brand").textContent = "SITREP · DEMO";
   document.getElementById("station").textContent = settings.station_name;
   document.getElementById("rxonly").hidden = !settings.receive_only;
+  rxSet(!!settings.receiver_meter);
   const params = new URLSearchParams(location.search);
   const saved = loadView();
   if (TIERS.includes(params.get("tier"))) {
