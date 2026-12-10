@@ -17,6 +17,12 @@ It is the SNR of the channel's whole width. A JS8 or FT8 signal far below
 hears stations. Where GHOST is on, the meter shows what JS8Call has
 decoded beside it, with JS8Call's own SNR for each.
 
+RAVEN keeping its standing NOAA watch, with nobody listening, answers
+/api/scope for the watch's channel ("watch": true), worked out only while
+something asks; its first answer after a quiet spell is a 404 while it
+starts. A unit with a station on one RAVEN and the watch on another
+meters both, a Receiver each (sitrep.py).
+
 Both are neighbors on this network, asked only while a page shows the
 meter: RAVEN at most every RAVEN_FRESH_S however many displays ask, GHOST
 at most once a JS8 cycle. Nothing here goes to the internet.
@@ -86,6 +92,7 @@ class Receiver:
         self._scope = (-1e9, None)      # (monotonic time asked, reading)
         self._js8 = (-1e9, None)
         self._said = {}                 # the last reason logged, per neighbor
+        self._watch = False             # the last reading was RAVEN's NOAA watch
 
     def reading(self):
         with self._lock:
@@ -106,17 +113,22 @@ class Receiver:
         try:
             scope = self._get(self.raven_url)
         except fetch.FetchError as e:
-            # RAVEN answers 404 when it is up and listening to nothing.
-            why = "RAVEN is not listening to anything" if "HTTP 404" in str(e) else str(e)
-            return self._failed("raven", why)
+            # RAVEN answers 404 when it is up and listening to nothing, and
+            # for the first second its watch is asked after a quiet spell.
+            if "HTTP 404" in str(e):
+                why = ("the NOAA watch's reading is starting" if self._watch
+                       else "RAVEN is not listening to anything")
+                return self._failed("raven", why, quiet=self._watch)
+            return self._failed("raven", str(e))
         except ValueError:
             return self._failed("raven", "RAVEN's scope is not JSON")
         snr = snr_db(scope)
         if not scope.get("ok") or snr is None:
             return self._failed("raven", scope.get("reason") or "RAVEN's scope has no reading")
         self._fine("raven")
+        self._watch = bool(scope.get("watch"))
         gains = scope.get("gains") or {}
-        return {"ok": True, "snr_db": snr, "mode": scope.get("mode"),
+        return {"ok": True, "snr_db": snr, "mode": scope.get("mode"), "watch": self._watch,
                 "freq_mhz": round(float(scope.get("tuned_hz") or 0) / 1e6, 4),
                 "width_hz": WIDTH_HZ.get(scope.get("mode"), 2400),
                 "signal_db": scope.get("signal_db"), "floor_db": scope.get("noise_floor_db"),
@@ -134,8 +146,8 @@ class Receiver:
         self._fine("ghost")
         return decodes(heard, self.clock())
 
-    def _failed(self, who, why):
-        if self._said.get(who) != why:
+    def _failed(self, who, why, quiet=False):
+        if not quiet and self._said.get(who) != why:
             self._said[who] = why
             log.warning("receiver meter: %s", why)
         return {"ok": False, "reason": why}

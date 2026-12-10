@@ -135,22 +135,15 @@ def is_control(r, cc_mhz):
     return r["on"].lower() == "control channel" or bool(cc_mhz and r["mhz"] == cc_mhz)
 
 
-def dongles(receivers, cc_mhz):
-    """Each dongle's reading for the receiver meters: its control channel
-    when it has one, since that never stops sending; otherwise its first
-    channel carrying a call. A dongle with nothing to read is idle
-    (mer_db None). Receivers without a dongle's name stand alone."""
-    groups = {}
-    for r in receivers:
-        groups.setdefault(r.get("device") or r["name"], []).append(r)
-    out = []
-    for dev in sorted(groups):
-        rs = groups[dev]
-        pick = (next((r for r in rs if is_control(r, cc_mhz)), None)
-                or next((r for r in rs if r.get("mer_db") is not None), None) or rs[0])
-        out.append({"device": dev, "channel": pick["name"], "mhz": pick["mhz"],
-                    "control": is_control(pick, cc_mhz), "mer_db": pick.get("mer_db"),
-                    "channels": len(rs)})
+def meter_channels(receivers, cc_mhz):
+    """Each channel's reading for the receiver meters, a needle apiece:
+    in order of its dongle, its control channel first and then the rest
+    by name, so a dongle's channels stand side by side. A channel carrying
+    no call is idle (mer_db None); the control channel never is. Scott, 2026-12-09: with the virtual channels
+    and the fourth dongle, "we would have 2 rows of the gauges"."""
+    out = [{"device": r.get("device") or "", "channel": r["name"], "mhz": r["mhz"],
+            "control": is_control(r, cc_mhz), "mer_db": r.get("mer_db")} for r in receivers]
+    out.sort(key=lambda c: (c["device"], not c["control"], c["channel"]))
     return out
 
 
@@ -293,7 +286,7 @@ class Monitor:
                 "minutes": int(self.window // 60)}
 
     def meter(self, now=None):
-        """The receiver meters' P25 part: each dongle's MER, from the
+        """The receiver meters' P25 part: each channel's MER, from the
         answer this monitor already polls for, or the reason there is none."""
         now = self.clock() if now is None else now
         if self.last_ok is None or now - self.last_ok > 10 * self.interval:
@@ -302,7 +295,7 @@ class Monitor:
         recs = rx.get("receivers") or []
         if not any("mer_db" in r for r in recs):
             return {"ok": False, "reason": "this OP25 does not report MER (KC9SP's multi_rx.py does)"}
-        return {"ok": True, "dongles": dongles(recs, rx.get("cc_mhz"))}
+        return {"ok": True, "channels": meter_channels(recs, rx.get("cc_mhz"))}
 
     def all_encrypted(self):
         h = self.heard()

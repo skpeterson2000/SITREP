@@ -214,8 +214,8 @@ main { flex: 1; display: flex; min-height: 0; }
 #rxmeter { padding: 8px 10px 6px; border-bottom: 1px solid var(--line); }
 #rxmeter[hidden] { display: none; }
 #rxmeter .rx-defs { position: absolute; width: 0; height: 0; }
-#rxmeter .meters { display: flex; justify-content: center; gap: 8px; }
-#rxmeter .meter { flex: 1 1 0; min-width: 0; max-width: 170px; }
+#rxmeter .meters { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; }
+#rxmeter .meter { flex: 0 1 calc((100% - 16px) / 3); min-width: 0; max-width: 170px; }
 #rxmeter .meter svg { display: block; width: 100%; }
 #rxmeter .m-name, #rxmeter .m-value { margin: 2px 0 0; text-align: center; font-size: 12px; line-height: 1.25;
   font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }

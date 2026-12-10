@@ -2361,12 +2361,14 @@ async function poll() {
   }
 }
 
-// The receiver meters: a row of small needles above the list. RAVEN's is
-// how far the channel it is listening to stands above the noise (S/N, from
-// sitrep/receiver.py); OP25's, one a dongle, the MER of the symbols it
-// decodes (from KC9SP's multi_rx.py, through sitrep/op25.py). Under the
-// row, with GhostNet on, what JS8Call has decoded lately: a JS8 signal
-// decodes far below the noise the S/N needle shows.
+// The receiver meters: small needles above the list, three to a row.
+// Each RAVEN's is how far the channel it is listening to stands above the
+// noise (S/N, from sitrep/receiver.py): the station's, and the NOAA
+// watch's on a dongle of its own. OP25's, one a channel, the MER of the
+// symbols it decodes (from KC9SP's multi_rx.py, through sitrep/op25.py),
+// a dongle's channels side by side. Under them, with GhostNet on, what
+// JS8Call has decoded lately: a JS8 signal decodes far below the noise
+// the S/N needle shows.
 const RX = { timer: null, cards: new Map(), peaks: new Map() };
 const RX_POLL_MS = 2000;
 const RX_SWING = 45;                    // degrees either side of upright
@@ -2480,25 +2482,29 @@ function rxDraw(r) {
   const row = box.querySelector(".meters");
   const shown = [];
   if (r.error) shown.push(rxShow("server", SPEC_SNR, null, "Meters", r.error));
-  const x = r.raven;
-  if (x) {
-    shown.push(x.ok
-      ? rxShow("raven", SPEC_SNR, x.snr_db, x.freq_mhz.toFixed(3) + " MHz " + String(x.mode || "").toUpperCase(),
-               "S/N " + rxDb(x.snr_db, 1),
-               "RAVEN: S/N in " + (x.width_hz / 1000).toFixed(1) + " kHz. Noise floor " + x.floor_db +
-               " dBFS a bin, channel " + x.signal_db + " dBFS, LNA " + x.lna_db + " dB, VGA " + x.vga_db +
-               " dB, converter peak " + x.peak + " of full scale")
-      : rxShow("raven", SPEC_SNR, null, "RAVEN", x.reason || "no reading"));
-  }
+  const ravens = r.raven || [];
+  ravens.forEach((x, i) => {
+    const key = i ? "raven:" + i : "raven";
+    if (!x.ok) { shown.push(rxShow(key, SPEC_SNR, null, "RAVEN", x.reason || "no reading")); return; }
+    const mhz = x.freq_mhz.toFixed(3) + " MHz";
+    const gains = x.lna_db === null || x.lna_db === undefined ? "" : ", LNA " + x.lna_db + " dB, VGA " + x.vga_db + " dB";
+    shown.push(rxShow(key, SPEC_SNR, x.snr_db,
+                      x.watch ? "NOAA " + mhz : mhz + " " + String(x.mode || "").toUpperCase(),
+                      "S/N " + rxDb(x.snr_db, 1),
+                      (x.watch ? "RAVEN's NOAA weather watch" : "RAVEN") + ": S/N in " +
+                      (x.width_hz / 1000).toFixed(1) + " kHz. Noise floor " + x.floor_db + " dBFS a bin, channel " +
+                      x.signal_db + " dBFS" + gains + ", converter peak " + x.peak + " of full scale"));
+  });
   const p = r.op25;
   if (p && !p.ok) shown.push(rxShow("op25", SPEC_MER, null, "P25", p.reason));
-  for (const d of (p && p.ok ? p.dongles : [])) {
-    const where = (d.control ? "CC " : d.channel + " ") + (d.mhz ? d.mhz.toFixed(4) : "");
-    shown.push(rxShow("op25:" + d.device, SPEC_MER, d.mer_db, d.device + " · " + where,
-                      d.mer_db === null ? "idle" : "MER " + d.mer_db.toFixed(1) + " dB",
-                      "OP25 dongle " + d.device + " (" + d.channels + (d.channels === 1 ? " channel" : " channels") +
-                      "): the MER of the symbols it decodes, " +
-                      (d.control ? "on the control channel" : d.mer_db === null ? "idle between calls" : "on " + d.channel)));
+  for (const c of (p && p.ok ? p.channels : [])) {
+    const where = (c.control ? "CC " : c.channel + " ") + (c.mhz ? c.mhz.toFixed(4) : "");
+    shown.push(rxShow("op25:" + c.device + ":" + c.channel, SPEC_MER, c.mer_db,
+                      (c.device ? c.device + " · " : "") + where,
+                      c.mer_db === null ? "idle" : "MER " + c.mer_db.toFixed(1) + " dB",
+                      "OP25 channel " + c.channel + (c.device ? " on dongle " + c.device : "") +
+                      ": the MER of the symbols it decodes, " +
+                      (c.control ? "on the control channel" : c.mer_db === null ? "idle between calls" : "on a call")));
   }
   // Keep the row in this order, and drop the meters no longer answered for.
   const keep = new Set(shown);
@@ -2508,7 +2514,7 @@ function rxDraw(r) {
   for (const el of shown) row.appendChild(el);
 
   const js8 = box.querySelector(".rx-js8");
-  const j = x && x.js8;
+  const j = (ravens.find((x) => x.js8) || {}).js8;
   js8.hidden = !j;
   if (j) {
     const db = (v) => (v >= 0 ? "+" : "−") + Math.abs(v) + " dB";

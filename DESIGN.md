@@ -1065,7 +1065,23 @@ a scale above the list, on every tab. The same evening: "I think we should
 meter the OP25 dongles, as well. The meter could possibly be a reduced
 size", so the meters became a row of small cards, at most 170 px wide,
 RAVEN's first and then one for each of OP25's dongles
-(`sources.op25.meter`).
+(`sources.op25.meter`). The next evening, with the two virtual voice
+channels on one dongle and a fourth dongle on the NOAA watch: "If we
+added the two virtual channels and the 4th dongle, we would have 2 rows
+of the gauges", then "Build the two rows of meters with NOAA." So there
+is a needle for each RAVEN and each of OP25's channels, three to a row.
+
+- Each RAVEN gets a needle: the one playing the station (`[listen]`)
+  and `[sources.raven]`'s when that is another RAVEN, as it is on the
+  Pi, where the NOAA watch has a dongle of its own on port 7284. RAVEN
+  keeping its watch, with nobody listening, answers `/api/scope` for the
+  watch's channel with `"watch": true`, and SITREP names that needle
+  NOAA. The watch keeps no spectrum of its own, so a Pi watching all day
+  spends nothing on one; RAVEN works one out once a second for ten
+  seconds after each ask, and answers 404 for the first second after a
+  quiet spell, which SITREP says is the watch's reading starting, not a
+  RAVEN listening to nothing, and does not log. JS8Call's line goes with
+  `[sources.raven]`'s RAVEN.
 
 - The reading is RAVEN's: `/api/scope` gives the mean power in the
   channel being demodulated (`signal_db`) and the median power of one FFT
@@ -1102,7 +1118,9 @@ RAVEN's first and then one for each of OP25's dongles
 - The tooltip on the reading has the floor, the channel's power, RAVEN's
   gains and the converter's peak, for whoever is setting the gains up.
 - The radio demo has a made-up receiver on 7.107 MHz USB, fading between
-  about 0 and 16 dB, and a made-up OP25 with two dongles.
+  about 0 and 16 dB, a second on a NOAA watch at 162.475 MHz, about 13 dB
+  over the noise, and a made-up OP25 with two dongles and four channels:
+  two rows of three.
 
 ### OP25's dongles: MER
 
@@ -1135,11 +1153,13 @@ move as more is seen. `docs/op25-mer.patch` is the change to boatbod's
 dongle's name) in each channel of the update. Without it `sitrep/op25.py`
 reads neither and the meter says this OP25 does not report MER.
 
-- One meter a dongle, not a channel: a voice channel is idle most of the
-  time, and the question is whether the dongle and its antenna are
-  hearing. A dongle reads its control channel when it has one, which
-  never stops sending; otherwise its first channel carrying a call; and
-  says "idle" with its needle down when nothing is on it.
+- One meter a channel, a dongle's side by side with its control channel
+  first. It was one a dongle at first, reading its control channel or
+  else its first channel with a call, since a voice channel is idle most
+  of the time; with the virtual channels Scott wanted each one seen. A
+  channel with no call says "idle" with its needle down; the control
+  channel never stops sending, so its needle is the dongle and antenna's
+  steady test.
 - No new fetch: the OP25 monitor already posts OP25's `update` every 3 s,
   and the meter reads its last answer. An OP25 that has stopped answering
   is not read from an old one.

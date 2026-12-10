@@ -53,7 +53,7 @@ DEFAULTS = {
                  # switch; "" offers no switch. An address every display can
                  # reach, not 127.0.0.1, since each display plays it itself.
                  "stream_url": "",
-                 # A receiver meter for each of OP25's dongles: the MER of
+                 # A receiver meter for each of OP25's channels: the MER of
                  # the symbols it decodes. Needs KC9SP's multi_rx.py, which
                  # reports it; asks OP25 nothing more than the poll does.
                  "meter": False},

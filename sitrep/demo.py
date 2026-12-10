@@ -76,6 +76,7 @@ NOAA = [
     (3, "SVR", "Severe Thunderstorm Warning", "warning", ["019153", "019049"], 45),
 ]
 RAVEN_URL = "http://demo-raven"
+WATCH_URL = "http://demo-raven-watch"   # a second RAVEN, keeping the NOAA watch
 
 
 def raven_alerts(now, started=SAVED_AT):
@@ -106,6 +107,19 @@ def raven_scope(now):
     return json.dumps({"ok": True, "mode": "usb", "tuned_hz": 7107000, "bin_hz": 585.9375,
                        "noise_floor_db": floor, "signal_db": round(signal, 1), "peak": 0.31,
                        "gains": {"lna_db": 24, "vga_db": 20}, "load": 0.12, "dropped_blocks": 0,
+                       "squelch_open": True, "at": now}).encode()
+
+
+def watch_scope(now):
+    """The demo's second RAVEN on its standing NOAA watch, 162.475 MHz NFM,
+    a steady local transmitter some 13 dB over the noise: RAVEN's
+    /api/scope for the watch, made up."""
+    snr = 13 + 0.8 * math.sin(now / 13.0)
+    floor = -72.0
+    signal = floor + 10 * math.log10(16000 / 58.59375) + snr
+    return json.dumps({"ok": True, "watch": True, "mode": "nfm", "tuned_hz": 162475000, "bin_hz": 58.59375,
+                       "noise_floor_db": floor, "signal_db": round(signal, 1), "peak": 0.08,
+                       "gains": {"lna_db": None, "vga_db": None}, "load": 0.14, "dropped_blocks": 0,
                        "squelch_open": True, "at": now}).encode()
 
 
@@ -199,6 +213,8 @@ def make_getter(clock):
     def get(url, headers=None, **_):
         if url.startswith(GHOST_URL):
             return ghost_heard(clock())
+        if url.startswith(WATCH_URL + "/api/scope"):
+            return watch_scope(clock())
         if url.startswith(RAVEN_URL + "/api/scope"):
             return raven_scope(clock())
         if url.startswith(RAVEN_URL):

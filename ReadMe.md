@@ -103,16 +103,18 @@ anywhere.
   rolling buffer on the unit, which any display can switch on from the map
   panel. Each display turns it down while it is playing a P25 call, and
   brings it back after.
-- **Receiver meters**, when you switch them on: a row of small needles
-  above the list, each with the last minute's highest marked. RAVEN's
-  shows how far the channel it is listening to stands above the noise,
-  in dB across the channel's width. With GhostNet on, under the row is
-  what JS8Call has decoded in the last hour, with JS8Call's own SNR: a
-  JS8 signal decodes well below the noise, so the needle can rest at 0
-  while stations are heard. OP25's, one for each dongle, show the MER of
-  the symbols it decodes: its control channel when it has one, a voice
-  channel during a call, and idle between. That needs a small change to
-  OP25's multi_rx.py, in `docs/op25-mer.patch`.
+- **Receiver meters**, when you switch them on: small needles above the
+  list, three to a row, each with the last minute's highest marked. Each
+  RAVEN's shows how far the channel it is listening to stands above the
+  noise, in dB across the channel's width: the station's, and the NOAA
+  watch's when it runs on a RAVEN of its own. With GhostNet on, under
+  them is what JS8Call has decoded in the last hour, with JS8Call's own
+  SNR: a JS8 signal decodes well below the noise, so the needle can rest
+  at 0 while stations are heard. OP25's, one for each channel, show the
+  MER of the symbols it decodes: steady on the control channel, a voice
+  channel's during a call, and idle between. That needs a small change
+  to OP25's multi_rx.py, in `docs/op25-mer.patch`, and the NOAA needle
+  needs a RAVEN from 2026-12-10 or later.
 
 - **Incidents entered by hand**, witnessed or received: a type, what
   happened, where (click the map, a grid square, or lat, lon), when, and

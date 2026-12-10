@@ -138,24 +138,29 @@ def main(argv=None):
         station = listen.Station(ls["url"], ls["freq_mhz"], ls["mode"], volume=ls["volume"],
                                  buffer_s=ls["buffer_s"], folder=listen.buffer_dir(ls.get("folder"), port))
         station.start()
-    # The receiver meter: the RAVEN playing the station when there is one,
-    # since it is the one listening, otherwise [sources.raven]'s; and what
-    # JS8Call has decoded when GHOST is on. Asked only while a page shows it.
+    # The RAVEN meters: the RAVEN playing the station when there is one, and
+    # [sources.raven]'s when it is another (the NOAA watch on a dongle of
+    # its own), a needle each; with what JS8Call has decoded, when GHOST is
+    # on, beside [sources.raven]'s. Asked only while a page shows them.
     rv, gh = cfg["sources"]["raven"], cfg["sources"]["ghost"]
-    meter = None
+    meters = []
     if rv.get("meter"):
-        meter_url = ls["url"] if station is not None else rv["url"]
-        meter = receiver.Receiver(meter_url, gh["url"] if gh["enabled"] else None,
-                                  getter=getter, clock=clock)
-        log.info("receiver meter: RAVEN at %s%s", meter_url,
-                 ", JS8Call's decodes through GHOST" if gh["enabled"] else "")
+        urls = [ls["url"]] if station is not None else []
+        if rv["url"].rstrip("/") not in [u.rstrip("/") for u in urls]:
+            urls.append(rv["url"])
+        if args.demo == "radio":
+            urls.append(demo.WATCH_URL)     # the made-up NOAA watch, a second RAVEN
+        for url in urls:
+            ghost = gh["url"] if gh["enabled"] and url == rv["url"] else None
+            meters.append(receiver.Receiver(url, ghost, getter=getter, clock=clock))
+            log.info("receiver meter: RAVEN at %s%s", url, ", JS8Call's decodes through GHOST" if ghost else "")
     httpd = server.SitrepServer((host, port), store, sources, cfg, clock=clock,
                                 demo=bool(args.demo), reporter=reporter, relay=flash,
                                 incidents=book, editor=editor, restart=editor is not None,
                                 radar=None if args.demo else radar.Radar(),
                                 # The demo's from a saved day, the rest from NSIDC.
                                 snow=snowice.SnowIce(getter=getter if args.demo else None, clock=clock),
-                                receiver=meter, station=station)
+                                receiver=meters, station=station)
     log.info("display at http://%s:%d/", "localhost" if host == "0.0.0.0" else host, port)
     try:
         httpd.serve_forever()

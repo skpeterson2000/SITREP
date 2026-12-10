@@ -43,9 +43,12 @@ class SitrepServer(ThreadingHTTPServer):
         # Snow cover and sea ice, a snowice.SnowIce, or None: asked for
         # outside only when a page with Snow/ice on asks for it.
         self.snow = snow
-        # The receiver meter, a receiver.Receiver, or None when it is off.
-        # It asks RAVEN only when a page showing the meter asks it.
-        self.receiver = receiver
+        # The RAVEN meters: a receiver.Receiver, a list of them (the station's
+        # RAVEN and the NOAA watch's), or None when they are off. Each asks
+        # its RAVEN only when a page showing the meters asks it.
+        if receiver is None:
+            receiver = []
+        self.receivers = list(receiver) if isinstance(receiver, (list, tuple)) else [receiver]
         # The station to listen to, a listen.Station, or None when it is off.
         self.station = station
         # Set as the server closes, so a station being played to a display
@@ -143,12 +146,13 @@ class SitrepServer(ThreadingHTTPServer):
         return next((s for s in self.sources if getattr(s, "name", "") == "op25" and hasattr(s, "meter")), None)
 
     def meters(self):
-        """The receiver meters: RAVEN's channel above the noise (asked of
-        RAVEN now, at most every 1.5 s), and the MER of each of OP25's
-        dongles (from the answer the OP25 monitor already polls for)."""
+        """The receiver meters: each RAVEN's channel above the noise (asked
+        of RAVEN now, at most every 1.5 s), a list in the order given, and
+        the MER of each of OP25's channels (from the answer the OP25
+        monitor already polls for)."""
         out = {"on": False}
-        if self.receiver is not None:
-            out["raven"] = self.receiver.reading()
+        if self.receivers:
+            out["raven"] = [r.reading() for r in self.receivers]
             out["on"] = True
         mon = self._op25_meter()
         if mon is not None:
@@ -178,9 +182,9 @@ class SitrepServer(ThreadingHTTPServer):
             # OP25's audio stream, for the P25 audio switch; "" offers none.
             "op25_stream": (self.cfg["sources"]["op25"].get("stream_url") or ""
                             if self.cfg["sources"]["op25"]["enabled"] else ""),
-            # The receiver meters in the panel, at /api/receiver: RAVEN's
-            # channel, and each of OP25's dongles.
-            "receiver_meter": self.receiver is not None,
+            # The receiver meters in the panel, at /api/receiver: each
+            # RAVEN's channel, and each of OP25's channels.
+            "receiver_meter": bool(self.receivers),
             "op25_meter": self._op25_meter() is not None,
             # The station a display can listen to, turned down under P25.
             "listen": ({"freq_mhz": self.station.freq_mhz, "mode": self.station.mode}
