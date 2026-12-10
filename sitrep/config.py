@@ -67,6 +67,12 @@ DEFAULTS = {
         # reads RAVEN at url whether or not the alerts are on.
         "raven": {"enabled": False, "url": "http://127.0.0.1:7283", "interval": 60, "meter": False},
     },
+    # A station to listen to, through RAVEN: recorded into a rolling buffer
+    # on the unit (sitrep/listen.py) and played by any display that switches
+    # it on, turned down under the P25 audio. Off until set; freq_mhz 0 is
+    # none. It holds RAVEN's radio while it is on.
+    "listen": {"enabled": False, "url": "http://127.0.0.1:7283", "freq_mhz": 0.0, "mode": "wfm",
+               "volume": 0.5, "buffer_s": 120, "folder": ""},
     # Reporting an event on GhostNet through GHOST. Always a person pressing
     # send; see sitrep/report.py. Off until set.
     "report": {

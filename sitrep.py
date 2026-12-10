@@ -12,7 +12,7 @@ import os
 import sys
 from pathlib import Path
 
-from sitrep import (catalog, config, demo, incidents, op25, radar, receiver, relay, report, server,
+from sitrep import (catalog, config, demo, incidents, listen, op25, radar, receiver, relay, report, server,
                     settings, snowice, talkgroups)
 from sitrep.events import Store
 
@@ -87,6 +87,13 @@ def main(argv=None):
     flash = relay.Relay()
     watchers = {"ghost": lambda evs, now: flash.observe(
         evs, now, own_sent=[x["text"] for x in reporter.sent])}
+    ls = cfg["listen"]
+    if ls.get("enabled") and not args.demo and (
+            not isinstance(ls.get("freq_mhz"), (int, float)) or not ls["freq_mhz"] > 0
+            or ls.get("mode") not in receiver.WIDTH_HZ):
+        log.error("cannot use %s: [listen] needs freq_mhz and a mode RAVEN has (%s)",
+                  args.config, ", ".join(sorted(receiver.WIDTH_HZ)))
+        return 2
     try:
         sources = catalog.build(cfg, store, getter=getter, clock=clock, watchers=watchers)
     except ValueError as e:
@@ -123,12 +130,24 @@ def main(argv=None):
     editor = None if args.demo else settings.Editor(args.config, HERE / "sitrep.example.toml")
     # The receiver meter: RAVEN's channel above the noise, and what JS8Call
     # has decoded when GHOST is on. Asked only while a page shows it.
+    # A station to listen to, recorded from RAVEN into a rolling buffer on
+    # this unit (sitrep/listen.py). Never in the demo, which fetches nothing.
+    ls = cfg["listen"]
+    station = None
+    if ls.get("enabled") and not args.demo:
+        station = listen.Station(ls["url"], ls["freq_mhz"], ls["mode"], volume=ls["volume"],
+                                 buffer_s=ls["buffer_s"], folder=listen.buffer_dir(ls.get("folder"), port))
+        station.start()
+    # The receiver meter: the RAVEN playing the station when there is one,
+    # since it is the one listening, otherwise [sources.raven]'s; and what
+    # JS8Call has decoded when GHOST is on. Asked only while a page shows it.
     rv, gh = cfg["sources"]["raven"], cfg["sources"]["ghost"]
     meter = None
     if rv.get("meter"):
-        meter = receiver.Receiver(rv["url"], gh["url"] if gh["enabled"] else None,
+        meter_url = ls["url"] if station is not None else rv["url"]
+        meter = receiver.Receiver(meter_url, gh["url"] if gh["enabled"] else None,
                                   getter=getter, clock=clock)
-        log.info("receiver meter: RAVEN at %s%s", rv["url"],
+        log.info("receiver meter: RAVEN at %s%s", meter_url,
                  ", JS8Call's decodes through GHOST" if gh["enabled"] else "")
     httpd = server.SitrepServer((host, port), store, sources, cfg, clock=clock,
                                 demo=bool(args.demo), reporter=reporter, relay=flash,
@@ -136,7 +155,7 @@ def main(argv=None):
                                 radar=None if args.demo else radar.Radar(),
                                 # The demo's from a saved day, the rest from NSIDC.
                                 snow=snowice.SnowIce(getter=getter if args.demo else None, clock=clock),
-                                receiver=meter)
+                                receiver=meter, station=station)
     log.info("display at http://%s:%d/", "localhost" if host == "0.0.0.0" else host, port)
     try:
         httpd.serve_forever()
@@ -146,6 +165,8 @@ def main(argv=None):
         for s in sources:
             s.stop()
         httpd.server_close()        # waits for requests still being answered
+        if station is not None:
+            station.stop()
     if httpd.restart_requested:
         # The same program, arguments and process id, so a service manager
         # sees nothing stop. The new settings are read as at any start.

@@ -98,6 +98,11 @@ anywhere.
     RAVEN keeping a watch on the strongest NOAA channel, when you switch it
     on: warnings with no internet at all, placed by county
 
+- **A station to listen to**, when you set one up: an FM broadcaster, a
+  weather channel or a repeater through RAVEN, recorded into a short
+  rolling buffer on the unit, which any display can switch on from the map
+  panel. Each display turns it down while it is playing a P25 call, and
+  brings it back after.
 - **Receiver meters**, when you switch them on: a row of small needles
   above the list, each with the last minute's highest marked. RAVEN's
   shows how far the channel it is listening to stands above the noise,
@@ -147,7 +152,9 @@ anywhere.
   its receiver meter), P25 (and its meters) and your own feeds, and a
   suggestion can open it at the right place. It edits only those lines of
   sitrep.toml, keeps its comments and a .bak, and SITREP restarts to take
-  the change up. Transmitting stays a hand edit.
+  the change up. Opened from a suggestion, only that part can change and
+  the map sets nothing, until you show all settings. Transmitting stays a
+  hand edit.
 - **Receive-only by default.** A receive-only unit never transmits: no
   Report button, no emergency switch, and RX ONLY on the bar. With an SDR
   dongle feeding JS8Call, it is a GhostNet listening post for anyone who

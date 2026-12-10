@@ -35,7 +35,7 @@ class SitrepServer(ThreadingHTTPServer):
 
     def __init__(self, address, store, sources, cfg, clock=None, demo=False, reporter=None,
                  relay=None, incidents=None, editor=None, restart=False, radar=None, snow=None,
-                 receiver=None):
+                 receiver=None, station=None):
         super().__init__(address, Handler)
         # The weather radar, a radar.Radar, or None (the demo, which fetches
         # nothing). It asks outside only when a page asks it.
@@ -46,6 +46,11 @@ class SitrepServer(ThreadingHTTPServer):
         # The receiver meter, a receiver.Receiver, or None when it is off.
         # It asks RAVEN only when a page showing the meter asks it.
         self.receiver = receiver
+        # The station to listen to, a listen.Station, or None when it is off.
+        self.station = station
+        # Set as the server closes, so a station being played to a display
+        # ends at once instead of holding the close for drain_seconds.
+        self.stopping = threading.Event()
         self._busy = threading.Condition()
         self._in_flight = 0
         # The Settings dialog: an Editor for sitrep.toml, or None (the demo).
@@ -113,6 +118,7 @@ class SitrepServer(ThreadingHTTPServer):
         answered (an incident being saved, a report going to GHOST and into
         its log) before SITREP exits or starts again. A client that stalls
         is not waited on past drain_seconds; the log says so."""
+        self.stopping.set()
         super().server_close()
         deadline = time.monotonic() + self.drain_seconds
         with self._busy:
@@ -176,6 +182,9 @@ class SitrepServer(ThreadingHTTPServer):
             # channel, and each of OP25's dongles.
             "receiver_meter": self.receiver is not None,
             "op25_meter": self._op25_meter() is not None,
+            # The station a display can listen to, turned down under P25.
+            "listen": ({"freq_mhz": self.station.freq_mhz, "mode": self.station.mode}
+                       if self.station is not None else None),
             "tile_url": m["tile_url"],
             "tile_attribution": m["tile_attribution"],
             "tile_max_zoom": m["tile_max_zoom"],
@@ -215,6 +224,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._snowice(path)
         if path == "/api/receiver":
             return self._json(self.server.meters())
+        if path == "/api/listen":
+            st = self.server.station
+            return self._json(st.status() if st is not None else {"ok": False, "reason": "no station is set up"})
+        if path == "/api/listen.wav":
+            return self._listen()
         if path.startswith("/api/icons/"):
             return self._icon(path)
         if path == "/":
@@ -405,6 +419,24 @@ class Handler(BaseHTTPRequestHandler):
             # After this answer has gone, so the page hears that it saved.
             threading.Timer(0.5, self.server.request_restart).start()
         return self._json({"changed": changed, "restarting": restarting})
+
+    def _listen(self):
+        """The station, from the buffer, for as long as the display plays it."""
+        st = self.server.station
+        if st is None:
+            return self.send_error(404)
+        self.send_response(200)
+        self.send_header("Content-Type", "audio/wav")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+
+        def write(data):
+            self.wfile.write(data)
+            self.wfile.flush()
+        try:
+            st.play(write, self.server.stopping)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass        # the display stopped listening
 
     def _json(self, obj, code=200):
         body = json.dumps(obj, separators=(",", ":")).encode()

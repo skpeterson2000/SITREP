@@ -369,7 +369,8 @@ path.pulse.hi { stroke-width: 9; stroke-opacity: 0.35; }
 #radar-key i { display: inline-block; width: 9px; height: 9px; }
 #snow-say { color: var(--muted); font-size: 12px; max-width: 220px; margin-top: 2px; }
 #monitor-say { color: var(--muted); font-size: 12px; max-width: 220px; margin-top: 2px; }
-#radar-say:empty, #audio-say:empty, #snow-say:empty, #monitor-say:empty { display: none; }
+#radar-say:empty, #audio-say:empty, #snow-say:empty, #monitor-say:empty, #station-say:empty { display: none; }
+#station-say { color: var(--muted); font-size: 12px; max-width: 220px; margin-top: 2px; }
 #audio-say { color: var(--muted); font-size: 12px; max-width: 220px; margin-top: 2px; }
 #map.dark { background: #0b1622; }
 #map.dark .leaflet-control-attribution { background: rgba(11,22,34,.75); color: #9fb3c8; }
@@ -405,3 +406,8 @@ path.pulse.hi { stroke-width: 9; stroke-opacity: 0.35; }
   #bar, #tiers, .mapctl, #map, #newsline { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   #list { overscroll-behavior: contain; }
 }
+
+/* Settings opened from a suggestion: the other parts locked (app.js setupLock). */
+#setup fieldset:disabled { opacity: 0.4; }
+#s-focus { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#s-focus[hidden] { display: none; }

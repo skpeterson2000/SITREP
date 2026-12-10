@@ -562,6 +562,19 @@ which can change live. Every display notices that the server started
 again and reloads, so a wall display takes up new units and distances
 too. The demo writes nothing and shows no Settings button.
 
+### Opened from a suggestion: locked to that part
+
+2026-12-09. Scott set RAVEN up from a suggestion's "Set it here", and two
+stray taps on the map while the dialog was open moved the station's
+position 400 km into North Dakota and switched on a source he had not
+meant to: the dialog is not modal, so the map can set the position. "Perhaps
+we should lock the other fields when accessing through a prompted button?"
+Now, opened from a suggestion, every other part of the dialog is locked
+(a disabled fieldset, dimmed), a line says so, and a click on the map moves
+nothing unless the suggestion is about the station's position. "Show all
+settings" unlocks the rest. Opened from the bar, all of it is open, as
+before.
+
 ## Breaking news from the stations
 
 A local TV or radio station is often first with what is happening nearby:
@@ -822,6 +835,9 @@ in the same commit as it does.
 - RAVEN's `/api/alerts`, when `sources.raven` is on: a neighbor on this
   network (127.0.0.1 by default), never the internet. The alerts in it
   came over the air from NOAA Weather Radio
+- RAVEN's `/api/audio`, one stream held open for as long as `[listen]` is
+  on: the station, recorded into the buffer every display plays from. A
+  neighbor on this network, never the internet
 - RAVEN's `/api/scope`, and GHOST's `/api/js8/heard` when `sources.ghost`
   is on too, for the receiver meter (`sitrep/receiver.py` builds these),
   when `sources.raven.meter` is on and only while a display shows it:
@@ -1123,4 +1139,42 @@ reads neither and the meter says this OP25 does not report MER.
 - No new fetch: the OP25 monitor already posts OP25's `update` every 3 s,
   and the meter reads its last answer. An OP25 that has stopped answering
   is not read from an old one.
+
+## A station to listen to, under the scanner
+
+2026-12-09. With 102.7 FM playing on the Pi's speakers straight from RAVEN,
+it talked over the P25 calls. Scott: "record to a file that we can discard
+the excess at a buffer, and then we can controll it locally."
+
+- `[listen]` names a station, RAVEN's address, its mode and a buffer
+  length. SITREP holds one connection to RAVEN's `/api/audio` (RAVEN
+  serves one listener at a time) and writes what comes into 5 s segment
+  files, deleting those past `buffer_s`: the excess is discarded as it
+  goes. 48 kHz 16-bit mono is 96 kB a second, about 8 GB a day, so the
+  segments are in RAM (`/dev/shm`) where there is one, never on an SD
+  card unless `folder` says so.
+- Any number of displays play the buffer from `/api/listen.wav`: a WAV
+  stream that starts at the segment being written, at most 5 s behind
+  live, and follows it. A display that falls behind the buffer is moved
+  up to live. A stream ends at once when SITREP stops, so a restart does
+  not wait out the 15 s drain for every display listening.
+- The ducking is local to each display, in the page: the station is
+  turned down to 0.12 (about 18 dB) in 0.3 s while the P25 audio is
+  playing a call, the primer or the monitor's tone, held down 2.5 s past
+  the call so the gaps in a conversation do not bring it up, and brought
+  back in 1.5 s. It is keyed on the call this display is playing (the
+  now-playing line's talkgroup, in step with the stream), not on OP25's
+  activity, which runs ahead of what the display hears. Mixing it into
+  OP25's Icecast stream instead was weighed and left: every listener of
+  that stream would hear the station, and the stream would no longer be
+  silent between calls.
+- A row in the map panel, named by the frequency, off until pressed and
+  remembered by each display, like the P25 audio. Its line says what it
+  is and when it is turned down, or why RAVEN is not playing.
+- The receiver meter reads the RAVEN playing the station when there is
+  one, since that one is listening; a RAVEN keeping the NOAA watch listens
+  through the watch, which its scope does not show.
+- On the OP25 Pi: RAVEN on the scouting dongle 00000110 plays the station
+  (127.0.0.1:7283), and a second RAVEN on 19481419 keeps the NOAA watch
+  (7284, its own `RAVEN_STATE`) for `[sources.raven]`.
 

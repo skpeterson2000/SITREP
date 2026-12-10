@@ -337,6 +337,13 @@ function setupMap() {
             '<label><input type="radio" name="mapctl-audio" value="on"> On</label></div>' +
             '<div id="audio-say"></div>'
           : "") +
+        (settings.listen
+          ? '<div class="row" title="' + stationName() + ' through RAVEN, turned down under P25 calls">' +
+            '<span>' + settings.listen.freq_mhz.toFixed(1) + '</span>' +
+            '<label><input type="radio" name="mapctl-station" value="off"> Off</label>' +
+            '<label><input type="radio" name="mapctl-station" value="on"> On</label></div>' +
+            '<div id="station-say"></div>'
+          : "") +
         '<div class="row" title="Remote monitor: a new alert off the map is shown for 20 seconds, with a tone">' +
         '<span>Monitor</span>' +
         '<label><input type="radio" name="mapctl-monitor" value="off"> Off</label>' +
@@ -386,6 +393,7 @@ function setupMap() {
   radarRefresh();
   snowRefresh();
   if (settings.op25_stream) setupAudio(pick("audio", "sitrep-audio", ["on", "off"], "off") === "on");
+  if (settings.listen) setupStation(pick("station", "sitrep-station", ["on", "off"], "off") === "on");
 }
 
 // P25 audio: OP25's Icecast stream, played by this display. Off until a
@@ -493,6 +501,121 @@ function audioStart() {
       audioSet(false);
       for (const r of document.querySelectorAll('input[name="mapctl-audio"]')) r.checked = r.value === "off";
       audioSay("Audio: this browser plays only after a press; press On");
+    });
+}
+
+// --- the station: a radio station to listen to, under the scanner ---
+// SITREP records RAVEN's audio for one station into a rolling buffer on
+// the unit (sitrep/listen.py) and this display plays it from
+// api/listen.wav. It is turned down here, on this display, while the P25
+// audio is playing a call, the primer, or the monitor's tone: down to
+// DUCK in DUCK_DOWN_S, held DUCK_HOLD_MS past the call so the gaps in a
+// conversation do not bring it up, then back in DUCK_UP_S. Keyed on the
+// call this display is playing (np.shown), not on OP25's activity, which
+// runs ahead of the stream. Off until pressed; ?station=on|off.
+const station = { el: new Audio(), on: false, level: 1, hold: 0, tick: null, poll: null, retry: null,
+                  lastPos: -1, stuckSince: 0, status: null };
+station.el.preload = "none";
+const DUCK = 0.12;              // about 18 dB down
+const DUCK_DOWN_S = 0.3;
+const DUCK_UP_S = 1.5;
+const DUCK_HOLD_MS = 2500;
+let duckUntil = 0;              // set by the monitor's tone
+
+function stationName() {
+  return settings.listen.freq_mhz.toFixed(1) + " MHz " + String(settings.listen.mode || "").toUpperCase();
+}
+
+function stationBusy() {
+  return (audio.on && !!np.shown) || !PRIMER.el.paused || Date.now() < duckUntil;
+}
+
+function stationTick() {
+  const now = Date.now();
+  if (stationBusy()) station.hold = now + DUCK_HOLD_MS;
+  const target = now < station.hold ? DUCK : 1;
+  if (station.level > target) station.level = Math.max(target, station.level * Math.pow(DUCK, 0.1 / DUCK_DOWN_S));
+  else if (station.level < target) station.level = Math.min(target, station.level / Math.pow(DUCK, 0.1 / DUCK_UP_S));
+  station.el.volume = station.level;
+  stationDraw();
+}
+
+function stationSay(text) {
+  const s = document.getElementById("station-say");
+  if (s) s.textContent = text;
+}
+
+function stationDraw() {
+  if (!station.on) return;
+  const st = station.status;
+  if (st && !st.ok) stationSay("Station: " + st.reason);
+  else stationSay(stationName() + (station.level < 0.99 ? ", turned down for P25" : ", turned down under P25 calls"));
+}
+
+function setupStation(on) {
+  for (const r of document.querySelectorAll('input[name="mapctl-station"]')) {
+    r.checked = (r.value === "on") === on;
+    r.addEventListener("change", () => {
+      localStorage.setItem("sitrep-station", r.value);
+      stationSet(r.value === "on");
+    });
+  }
+  station.el.addEventListener("error", () => {
+    if (!station.on) return;
+    clearTimeout(station.retry);
+    station.retry = setTimeout(stationStart, 3000);
+  });
+  setInterval(() => {
+    if (!station.on) { station.stuckSince = 0; station.lastPos = -1; return; }
+    if (station.el.currentTime !== station.lastPos) { station.lastPos = station.el.currentTime; station.stuckSince = 0; return; }
+    if (!station.stuckSince) { station.stuckSince = Date.now(); return; }
+    if (Date.now() - station.stuckSince > 15000) {
+      station.stuckSince = 0; station.lastPos = -1;
+      stationStart();
+    }
+  }, 5000);
+  stationSet(on);
+}
+
+function stationSet(on) {
+  station.on = on;
+  clearTimeout(station.retry);
+  clearInterval(station.tick);
+  clearInterval(station.poll);
+  if (!on) {
+    station.el.pause();
+    station.el.removeAttribute("src");
+    station.el.load();
+    stationSay("");
+    return;
+  }
+  station.level = stationBusy() ? DUCK : 1;
+  station.tick = setInterval(stationTick, 100);
+  station.poll = setInterval(stationPoll, 5000);
+  stationPoll();
+  stationStart();
+}
+
+async function stationPoll() {
+  try {
+    station.status = await (await fetch("api/listen", { cache: "no-store" })).json();
+  } catch (e) {
+    station.status = { ok: false, reason: "SITREP's server did not answer" };
+  }
+  stationDraw();
+}
+
+function stationStart() {
+  station.el.src = "api/listen.wav?t=" + Date.now();
+  station.el.volume = station.level;
+  station.el.play()
+    .then(stationDraw)
+    .catch(() => {
+      // Blocked until somebody presses something on this page: back to
+      // Off, so pressing On is that press.
+      stationSet(false);
+      for (const r of document.querySelectorAll('input[name="mapctl-station"]')) r.checked = r.value === "off";
+      stationSay("Station: this browser plays only after a press; press On");
     });
 }
 
@@ -1509,6 +1632,7 @@ function chimeWhenClear(waited) {
 // Two soft notes, a fourth apart: a tone, not a buzzer.
 function chime() {
   monitor.chimes += 1;
+  duckUntil = Date.now() + 1500;
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
@@ -1925,6 +2049,9 @@ function wireIncidents() {
     // the place clicked.
     const inc = document.getElementById("incident").open;
     if (!inc && !document.getElementById("setup").open) return;
+    // Opened by a suggestion for something else, the dialog moves nothing:
+    // a tap on the map meant for the map set a station's position once.
+    if (!inc && setupFocus && setupFocus !== "station") return;
     const lat = e.latlng.lat.toFixed(5);
     const lon = L.Util.wrapNum(e.latlng.lng, [-180, 180], true).toFixed(5);
     document.getElementById(inc ? "i-where" : "s-where").value = lat + ", " + lon;
@@ -1947,6 +2074,27 @@ function wireIncidents() {
 
 let setup = { can_edit: false };
 let setupFeeds = [];
+// Opened from a suggestion's "Set it here", the dialog is for that one
+// part: the others are locked and a click on the map moves nothing, until
+// "Show all settings" (Scott, 2026-12-09, after setting up RAVEN this way
+// moved the station 400 km with a stray tap). Opened from the bar, all of
+// it is open.
+let setupFocus = null;
+
+function setupLock(field) {
+  const part = field && document.getElementById("s-" + field);
+  setupFocus = part && part.tagName === "FIELDSET" ? field : null;
+  for (const fs of document.querySelectorAll("#setup-form fieldset")) {
+    fs.disabled = !!setupFocus && fs !== part;
+  }
+  const note = document.getElementById("s-focus");
+  note.hidden = !setupFocus;
+  if (setupFocus) {
+    note.querySelector("#s-focus-text").textContent = "Opened for " + part.querySelector("legend").textContent +
+      ": the other settings are locked" + (setupFocus === "station" ? "." : ", and a click on the map moves nothing.");
+  }
+  document.body.classList.toggle("picking", !setupFocus || setupFocus === "station");
+}
 
 async function refreshSetup() {
   try {
@@ -2085,7 +2233,7 @@ async function openSetup(field) {
   save.disabled = false;
   save.textContent = setup.restart ? "Save and restart" : "Save";
   if (picture && picture.station) setPick(picture.station.lat, picture.station.lon);
-  document.body.classList.add("picking");
+  setupLock(field);
   document.getElementById("setup").show();     // not modal: the map stays clickable
   const part = field && document.getElementById("s-" + field);
   if (part) {
@@ -2098,6 +2246,7 @@ async function openSetup(field) {
 function closeSetup() {
   document.getElementById("setup").close();
   document.body.classList.remove("picking");
+  setupLock(null);
   if (pickMarker) pickMarker.remove();
   pickMarker = null;
 }
@@ -2155,6 +2304,7 @@ function wireSetup() {
   document.getElementById("s-cancel").addEventListener("click", closeSetup);
   document.getElementById("s-save").addEventListener("click", saveSetup);
   document.getElementById("s-feed-add").addEventListener("click", addSetupFeed);
+  document.getElementById("s-unlock").addEventListener("click", () => setupLock(null));
 }
 
 // --- polling ---
