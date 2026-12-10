@@ -512,7 +512,13 @@ function audioStart() {
 // DUCK in DUCK_DOWN_S, held DUCK_HOLD_MS past the call so the gaps in a
 // conversation do not bring it up, then back in DUCK_UP_S. Keyed on the
 // call this display is playing (np.shown), not on OP25's activity, which
-// runs ahead of the stream. Off until pressed; ?station=on|off.
+// runs ahead of the stream; and from DUCK_LEAD_MS before a call's title
+// is due to show, so the agency's spoken name that opens a call is under
+// it too. Icecast's title changes 0.1-0.7 s before the call's sound, the
+// name first, but this display shows it up to 1.5 s after: it asks for
+// the title once a second, and its lag counts the half second Icecast
+// takes to answer. Each title comes some 16 s before it is heard, so the
+// lead costs nothing (2026-12-09). Off until pressed; ?station=on|off.
 const station = { el: new Audio(), on: false, level: 1, hold: 0, tick: null, poll: null, retry: null,
                   lastPos: -1, stuckSince: 0, status: null };
 station.el.preload = "none";
@@ -520,6 +526,7 @@ const DUCK = 0.12;              // about 18 dB down
 const DUCK_DOWN_S = 0.3;
 const DUCK_UP_S = 1.5;
 const DUCK_HOLD_MS = 2500;
+const DUCK_LEAD_MS = 2000;
 let duckUntil = 0;              // set by the monitor's tone
 
 function stationName() {
@@ -527,7 +534,9 @@ function stationName() {
 }
 
 function stationBusy() {
-  return (audio.on && !!np.shown) || !PRIMER.el.paused || Date.now() < duckUntil;
+  const now = Date.now();
+  const due = audio.on && np.pending.some((p) => p.at - now <= DUCK_LEAD_MS && parseStreamTitle(p.raw));
+  return (audio.on && !!np.shown) || due || !PRIMER.el.paused || now < duckUntil;
 }
 
 function stationTick() {

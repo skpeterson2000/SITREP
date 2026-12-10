@@ -27,7 +27,8 @@ Proves:
 - In a real browser: the station's row in the map panel, named by its
   frequency; switched on, it plays; while a P25 call plays it is turned
   down to DUCK within half a second, and it comes back after the hold;
-  the monitor's tone turns it down too.
+  it goes down DUCK_LEAD_MS before a call's title is due, so the spoken
+  name before the call is under it too; the monitor's tone turns it down.
 - Settings opened from a suggestion's "Set it here": the other parts are
   locked, a click on the map moves nothing, and "Show all settings"
   unlocks them; opened for the station, or from the bar, the map sets the
@@ -276,6 +277,16 @@ new Promise(async resolve => {
   out.held = Math.round(station.el.volume * 100) / 100;
   await nap(3000);
   out.back = Math.round(station.el.volume * 100) / 100;
+  // A call's title waiting to show, 3.5 s off: the station goes down
+  // DUCK_LEAD_MS before it is due, for the spoken name; an idle title
+  // waiting does nothing.
+  np.pending = [{ at: Date.now() + 1000, raw: "[idle]" }, { at: Date.now() + 3500, raw: "[38601] Law Main 1" }];
+  await nap(1200);
+  out.lead_before = Math.round(station.el.volume * 100) / 100;
+  await nap(800);
+  out.lead = [Math.round(station.el.volume * 100) / 100, np.shown];
+  np.pending = [];
+  await nap(5000);
   audio.on = false;
   chime(); await nap(500);
   out.chime = Math.round(station.el.volume * 100) / 100;
@@ -327,6 +338,10 @@ if _browser.available():
           got.get("ducked"), [0.12, "102.7 MHz WFM, turned down for P25"])
     check("  held down through the gap after the call", got.get("held"), 0.12)
     check("  and back up after", got.get("back"), 1)
+    check("a call's title waiting to show: not turned down 2.3 s ahead of it, nor for an idle one",
+          got.get("lead_before"), 1)
+    check("  turned down 1.5 s ahead, for the spoken name, before the title shows",
+          got.get("lead"), [0.12, None])
     check("the monitor's tone turns it down too", (got.get("chime") or 1) < 0.5, True)
     check("Settings from a suggestion for RAVEN: everything but RAVEN locked",
           (got.get("open"), len(got.get("locked") or [])), (["s-raven"], 6))

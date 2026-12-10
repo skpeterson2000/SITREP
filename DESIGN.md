@@ -1168,8 +1168,16 @@ the excess at a buffer, and then we can controll it locally."
   the call so the gaps in a conversation do not bring it up, and brought
   back in 1.5 s. It is keyed on the call this display is playing (the
   now-playing line's talkgroup, in step with the stream), not on OP25's
-  activity, which runs ahead of what the display hears. Mixing it into
-  OP25's Icecast stream instead was weighed and left: every listener of
+  activity, which runs ahead of what the display hears. It goes down 2 s
+  before a call's title is due to show, so the agency's name that OP25
+  speaks before a call is under it too. At Icecast the title changes
+  0.1 to 0.7 s before the call's sound, the name first, but a display
+  shows it up to 1.5 s later, since it asks for the title once a second
+  and its lag counts the half second Icecast takes to answer. The first
+  of the name had played at full volume (2026-12-09). Each title reaches
+  the display some 16 s before it is heard, so the lead is free. Mixing
+  it into OP25's Icecast stream instead was weighed and left: every
+  listener of
   that stream would hear the station, and the stream would no longer be
   silent between calls.
 - A row in the map panel, named by the frequency, off until pressed and
