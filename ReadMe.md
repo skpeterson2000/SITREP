@@ -127,7 +127,9 @@ anywhere.
   frequencies low on the left and high on the right, and the site named
   once at the bar's left. A frequency with a call on it lights up; one a
   running dongle reaches is shown unlit, its needle resting,
-  "monitoring"; one no dongle reaches is dimmed, "no dongle" (read from
+  "monitoring"; an alternate control channel is in "standby", drawn
+  switched off and looking a little more worn the longer it goes unused;
+  one no dongle reaches is dimmed, "no dongle" (read from
   OP25's config when SITREP runs beside OP25). Each
   RAVEN's shows how far the channel it is listening to stands above the
   noise, in dB across the channel's width: the station's (under the RAVEN

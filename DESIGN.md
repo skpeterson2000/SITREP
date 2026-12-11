@@ -1436,19 +1436,38 @@ use."
     on the call's decode quality.
   - Monitoring: a running dongle's window takes the frequency in, so a
     call there would be heard. Shown at full strength but unlit, the
-    needle resting on its peg, "monitoring" under it ("standby" for an
-    alternate control channel).
+    needle resting on its peg, "monitoring" under it.
+  - Standby: an alternate control channel a dongle reaches, not in use
+    while the site keeps its control channel. Scott, 2026-12-11: "switch
+    it to 'Standby' mode, and click the light off ... a lighter
+    background so the meter appears to be there, but switched off", and
+    "demonstrating age at stand-by visually - but 'less obviously' - like
+    an apparent physical aging of the meter's appearance (older looking,
+    more worn appearing, as though it's disused)". A lighter, flat grey
+    face, the bands' color gone, no glow; and, the longer it has stood
+    unused, a little worn: the face yellowing, dust and fine scratches on
+    the glass, the needle sagging up to 2 degrees below its stop. How
+    worn is `--wear`, 0 to 1 on a log scale of the time unused (an hour
+    0.11, a day 0.49, a week 0.78, a month or more 1); the tooltip gives
+    the time. The time comes from the server: when each frequency last
+    carried the control channel or a call, kept in
+    `state/p25-frequencies.json` (written at most every 10 minutes), so
+    it carries across restarts; one never seen used counts from when
+    this unit first looked. All of it still: nothing animates.
   - Not reached: no running dongle's window takes it in. Dimmed to 38%,
-    "no dongle" under it. At Jenkins that is 851.375, which no dongle
-    covers; a dongle that stops shows all its frequencies so.
+    "no dongle" under it. On 2026-12-11 that was 851.375, until sdr0 was
+    retuned to reach it; a dongle that stops shows all its frequencies so.
   - Which frequencies a dongle reaches comes from OP25's own config:
     the config in OP25's apps folder (`talkgroup_sources.op25_apps`)
     whose channels are the receivers OP25 reports, each on its dongle,
     the most recently changed if more than one; read again every minute.
-    Each dongle's window is its center frequency, plus and minus half
-    its sample rate less a channel's 12.5 kHz. A dongle is running when
-    OP25 reports a receiver on it. On the Pi: sdr0 851.506 to 853.881
-    MHz, sdr1 856.025 to 858.400.
+    Each dongle's window is as far as OP25 will tune a channel from its
+    center: half the usable part of the sample rate (`usable_bw_pct`)
+    less half the rate out of its first decimator, as OP25's
+    p25_demodulator.py has it. A dongle is running when OP25 reports a
+    receiver on it. On the Pi since 2026-12-11: sdr0 at 852.53125 MHz,
+    2.56 Msps, 97%, 851.354 to 853.709 MHz; sdr1 at 2.4 Msps, 95%,
+    856.121 to 858.305.
   - Where the windows cannot be known (SITREP on another machine than
     OP25, or boatbod's OP25, which names no dongles), a frequency with
     no call is idle and dimmed, as before. The log says once that the

@@ -122,7 +122,8 @@ def main(argv=None):
         mon = op25.Monitor(p["url"], store, interval=p["interval"], window_min=p["window_minutes"],
                            clock=clock, directory=tgdir, sites=named,
                            apps="" if args.demo == "radio" else ts["op25_apps"],
-                           devices=demo.P25_DEVICES if args.demo == "radio" else None)
+                           devices=demo.P25_DEVICES if args.demo == "radio" else None,
+                           used_path=None if args.demo else state / "p25-frequencies.json")
         if args.demo == "radio":
             mon.getter = lambda url: demo.p25_update(clock())
             mon.url = "demo P25 (made up)"

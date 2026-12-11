@@ -56,7 +56,8 @@ Proves:
   needles at its right. Three states (Scott, 2026-12-11): a frequency on
   a call lit and glowing; one a running dongle's window reaches,
   "monitoring", unlit at full strength; one none reaches, "no dongle",
-  dimmed. The windows come from OP25's config: the one in its apps folder
+  dimmed. And a fourth: an alternate control channel a dongle reaches,
+  "standby", drawn switched off, and worn a little with its time unused. The windows come from OP25's config: the one in its apps folder
   whose channels are OP25's receivers on their dongles, though another
   changed later; a dongle with no receiver hears nothing; with no
   windows known, ready is None. The news has a column
@@ -551,6 +552,20 @@ new Promise(async resolve => {
     out.leaflet = [map.getSize().x, Math.round(r(mapEl).width), map.getSize().y, Math.round(r(mapEl).height)];
     out.listTop = Math.round(r(document.getElementById("list")).top);
     out.inPanel = !!panel.querySelector("#rxmeter");
+    // Standby: the demo's alternate control channel, as if a dongle reached it, unused a day
+    const reading = await (await fetch("api/receiver", { cache: "no-store" })).json();
+    const alt = reading.op25.frequencies.find(f => f.role === "alternate");
+    Object.assign(alt, { ready: true, mer_db: null, idle_s: 86400 });
+    rxDraw(reading);
+    const altCard = RX.cards.get("op25:" + alt.mhz.toFixed(4)).el;
+    const mon = RX.cards.get("op25:852.0375").el;
+    out.standby = [altCard.classList.contains("standby"), altCard.querySelector(".m-value").textContent,
+                   altCard.style.getPropertyValue("--wear"), / In standby 24 hours that this unit has seen\.$/.test(altCard.title),
+                   Number(getComputedStyle(altCard).opacity), getComputedStyle(altCard.querySelector("svg")).filter !== "none",
+                   getComputedStyle(altCard.querySelector(".rx-face")).fill !== getComputedStyle(mon.querySelector(".rx-face")).fill,
+                   mon.classList.contains("standby")];
+    out.wear = [0, 3600, 86400, 7 * 86400, 30 * 86400, 90 * 86400].map(s => Number(rxWear(s).toFixed(2))).concat([rxWear(null)]);
+    out.sag = getComputedStyle(altCard.querySelector(".rx-needle")).rotate;
     resolve(JSON.stringify(out));
   } catch (e) { resolve(JSON.stringify({error: String(e)})); }
 })
@@ -630,6 +645,12 @@ if _browser.available():
                   (st.get("op25:851.0125"), st.get("op25:852.0375"), st.get("op25:852.2875"), st.get("op25:852.5125")),
                   ("lit", "monitoring", "dark", "dark"))
             check("  only the dark dimmed; only the lit glowing", (wide.get("dim"), wide.get("glow")), (True, True))
+            check("standby: an alternate control channel a dongle reaches, at full strength but switched off, "
+                  "its face its own, its age in the tooltip; a voice channel is not",
+                  wide.get("standby"), [True, "standby", "0.49", True, 1, True, True, False])
+            check("  worn with its time unused, on a log scale: an hour a touch, a day about half, a month all",
+                  wide.get("wear"), [0, 0.11, 0.49, 0.78, 1, 1, 0])
+            check("  its needle sagging a hair below its stop", wide.get("sag"), "-0.98deg")
             check("  the site named once, at the bar's left, not on each needle", wide.get("site"),
                   [False, "Demo Tower", "CC 851.0125"])
             check("  the RAVEN and the NOAA watch at the bar's right", wide.get("extra"), ["raven", "raven:1"])
@@ -648,5 +669,34 @@ if _browser.available():
         else:
             check("the demo without its radio, the meters off, shows none", got.get("shown"), False)
             check("  and at 1920 px no meter bar either", (wide.get("home"), wide.get("railShown")), ("panel", False))
+
+# --- standby's age: when each frequency last carried something, kept across restarts
+with tempfile.TemporaryDirectory() as d:
+    kept = Path(d) / "state" / "p25-frequencies.json"
+    m = op25.Monitor("http://op25", Store(), used_path=kept)
+    T0 = 1796900000.0
+    fr = [{"mhz": 858.2625, "mer_db": 27.0}, {"mhz": 852.975, "mer_db": None}]
+    m._note_used(fr, T0)
+    check("standby's age: the control channel on it now has none; one never seen used counts from the first look",
+          [f["idle_s"] for f in fr], [None, 0])
+    check("  kept in the state folder", sorted(json.loads(kept.read_text())["used"]), ["858.2625"])
+    fr = [{"mhz": 858.2625, "mer_db": None}, {"mhz": 852.975, "mer_db": None}]
+    m._note_used(fr, T0 + 3600)
+    check("  an hour on, both idle: an hour each", [f["idle_s"] for f in fr], [3600, 3600])
+    m._note_used([{"mhz": 852.975, "mer_db": 20.0}], T0 + 3700)
+    check("  a call on 852.975: written", json.loads(kept.read_text())["used"].get("852.9750"), T0 + 3700)
+    m._note_used([{"mhz": 852.975, "mer_db": 20.0}], T0 + 3800)
+    check("  another 100 s on: not written again, at most every 10 minutes",
+          json.loads(kept.read_text())["used"].get("852.9750"), T0 + 3700)
+    m2 = op25.Monitor("http://op25", Store(), used_path=kept)
+    fr = [{"mhz": 858.2625, "mer_db": None}, {"mhz": 852.975, "mer_db": None}]
+    m2._note_used(fr, T0 + 86400)
+    check("  after a restart the ages carry on, from what was written: the control channel's, the call's",
+          [f["idle_s"] for f in fr], [86400, 86400 - 3700])
+    kept.write_text("not json")
+    m3 = op25.Monitor("http://op25", Store(), used_path=kept)
+    fr = [{"mhz": 852.975, "mer_db": None}]
+    m3._note_used(fr, T0)
+    check("  a file it cannot read: the ages start again, no raise", fr[0]["idle_s"], 0)
 
 finish()

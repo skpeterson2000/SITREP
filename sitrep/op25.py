@@ -51,6 +51,7 @@ ALL_ENCRYPTED_MIN = 5   # calls needed before "everything is encrypted" is said
 NO_CONTROL_S = 20       # no new control channel message this long: not decoding
 TUNE_WARN_HZ = 3000     # a receiver this far off is near the edge of locking
 CONFIG_CHECK_S = 60     # OP25's config is read again this often, for its dongles' windows
+USED_WRITE_S = 600      # when each frequency was last used is written at most this often
 
 
 def post_update(url, timeout=3.0):
@@ -283,7 +284,7 @@ class Monitor:
     label = "P25"
 
     def __init__(self, url, store, talkgroups=None, interval=3.0, window_min=30,
-                 clock=None, getter=None, directory=None, sites=None, apps="", devices=None):
+                 clock=None, getter=None, directory=None, sites=None, apps="", devices=None, used_path=None):
         self.url = url.rstrip("/") + "/"
         self.sites = sites          # sites.Sites: the site OP25 is on, by name
         self.apps = apps            # OP25's apps folder, for its config's dongles
@@ -304,6 +305,18 @@ class Monitor:
         self.rx = {}                # OP25's receiver, as receiver() reads it, plus the rate
         self.last_call = None       # when a call was last heard, past the window too
         self.busy = None            # busy.Busy: an incident's line in the list, when one is watched for
+        # When each of the site's frequencies last carried something (the
+        # control channel, a call), kept in used_path across restarts, so a
+        # meter in standby can show its age (Scott, 2026-12-11).
+        self.used_path = Path(used_path) if used_path else None
+        self.used, self.used_since, self._used_written, self._used_dirty = {}, None, 0.0, False
+        if self.used_path and self.used_path.exists():
+            try:
+                kept = json.loads(self.used_path.read_text())
+                self.used = {str(k): float(v) for k, v in kept.get("used", {}).items()}
+                self.used_since = float(kept["since"]) if kept.get("since") else None
+            except (OSError, ValueError, TypeError, AttributeError) as e:
+                log.warning("cannot read %s (%s): the meters' ages start again", self.used_path, e)
         self._stop = threading.Event()
         self._lock = threading.Lock()
 
@@ -451,9 +464,38 @@ class Monitor:
                 "name": (known or {}).get("name") or None, "county": (known or {}).get("county") or None}
         devices = self.devices if self.devices is not None else self.running_devices(now, recs)
         windows = device_windows(devices, recs) if devices is not None else None
-        return {"ok": True, "site": site,
-                "frequencies": meter_frequencies(recs, rx.get("cc_mhz"), known, seen, windows),
+        freqs = meter_frequencies(recs, rx.get("cc_mhz"), known, seen, windows)
+        self._note_used(freqs, now)
+        return {"ok": True, "site": site, "frequencies": freqs,
                 "channels": meter_channels(recs, rx.get("cc_mhz"))}
+
+    def _note_used(self, freqs, now):
+        """Each frequency's idle_s: how long since it last carried the
+        control channel or a call, or since this unit began to look, for one
+        it has never seen used. Kept in used_path, written at most every
+        USED_WRITE_S: an age in hours and days needs no more."""
+        with self._lock:
+            if self.used_since is None:
+                self.used_since, self._used_dirty = now, True
+            for f in freqs:
+                k = "%.4f" % f["mhz"]
+                if f["mer_db"] is not None:
+                    self.used[k] = now
+                    self._used_dirty = True
+                    f["idle_s"] = None
+                else:
+                    f["idle_s"] = max(0, round(now - self.used.get(k, self.used_since)))
+            if not (self.used_path and self._used_dirty and now - self._used_written >= USED_WRITE_S):
+                return
+            self._used_written, self._used_dirty = now, False
+            data = {"since": self.used_since, "used": dict(self.used)}
+        try:
+            self.used_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.used_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(data))
+            tmp.replace(self.used_path)
+        except OSError as e:
+            log.warning("cannot write %s: %s", self.used_path, e)
 
     def running_devices(self, now, receivers):
         """OP25's config's dongles (running_devices), read again every

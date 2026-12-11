@@ -3435,6 +3435,19 @@ function rxCard(key, spec) {
 }
 
 // One meter: v the reading, or null for none (idle, or a reason in value).
+// How worn a meter in standby looks: 0 new, 1 at a month or more unused,
+// on a log scale, so an hour shows a touch (0.1), a day about half, a week
+// most of it. Not obviously: it reads as an old meter, not as a number.
+function rxWear(idleS) {
+  if (idleS === undefined || idleS === null) return 0;
+  return Math.max(0, Math.min(1, Math.log1p(idleS / 3600) / Math.log1p(24 * 30)));
+}
+
+function rxAge(s) {
+  return s >= 2 * 86400 ? Math.floor(s / 86400) + " days" : s >= 2 * 3600 ? Math.floor(s / 3600) + " hours" :
+    s >= 120 ? Math.floor(s / 60) + " minutes" : "under 2 minutes";
+}
+
 function rxShow(key, spec, v, name, value, title) {
   const card = rxCard(key, spec);
   const el = card.el;
@@ -3557,6 +3570,9 @@ function rxDraw(r) {
     // the windows are not known (ready null), idle as before.
     const ready = f.mer_db === null && f.ready === true;
     const idle = f.ready === false ? "no dongle" : f.role === "alternate" ? "standby" : ready ? "monitoring" : "idle";
+    // A fourth: an alternate control channel a dongle reaches, standing by,
+    // drawn switched off, and worn a little with its time unused (rxWear).
+    const standby = f.role === "alternate" && f.mer_db === null && f.ready !== false;
     const fc = rxShow("op25:" + f.mhz.toFixed(4), SPEC_MER, f.mer_db,
                       (site && !bar ? site + " · " : "") + role + f.mhz.toFixed(4),
                       f.mer_db === null ? idle : "Quality " + f.mer_db.toFixed(1) + " dB",
@@ -3567,12 +3583,20 @@ function rxDraw(r) {
                         (f.ready === false ? "No running dongle's window reaches it, so a call there is not heard." :
                           (f.role === "alternate" ? "Not in use while the site keeps its control channel."
                             : "No call on it now.") +
-                          (ready ? " A running dongle's window takes it in: ready for a call." : "")) :
+                          (ready ? " A running dongle's window takes it in: ready for a call." : "") +
+                          (standby && f.idle_s !== undefined && f.idle_s !== null ?
+                            " In standby " + rxAge(f.idle_s) + " that this unit has seen." : "")) :
                         "Decode quality: the MER (modulation error ratio) of the symbols OP25 decodes there, " +
                         "by channel " + f.channel + (f.device ? " on dongle " + f.device : "") +
                         "; above about 20 dB is clean."));
     fc.classList.toggle("cc", f.role === "control");
     fc.classList.toggle("ready", ready);
+    fc.classList.toggle("standby", standby);
+    const wear = standby ? rxWear(f.idle_s) : 0;
+    if (fc.dataset.wear !== wear.toFixed(2)) {
+      fc.dataset.wear = wear.toFixed(2);
+      fc.style.setProperty("--wear", fc.dataset.wear);
+    }
     freqs.set(fc, [f.mhz, f.role === "control"]);
     shown.push(fc);
   }
