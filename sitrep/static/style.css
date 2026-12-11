@@ -260,7 +260,9 @@ main { flex: 1; display: flex; min-height: 0; }
    side, low on the left and high on the right (rxPlace, rxDraw). A
    frequency with no call on it sits dimmed and comes up when one starts.
    The site's name is at the bar's left; a RAVEN or NOAA needle, at its
-   right. */
+   right. Three states: a frequency with a call on it is lit and its needle
+   live; one a running dongle reaches, waiting for a call, is shown unlit,
+   its needle resting ("monitoring"); one no dongle reaches is dimmed. */
 #rail { flex: none; background: var(--panel); border-top: 1px solid var(--line); }
 #rail[hidden] { display: none; }
 #rail #rxmeter {
@@ -276,8 +278,9 @@ main { flex: 1; display: flex; min-height: 0; }
 #rail #rxmeter .meter { flex: none; width: 136px; max-width: none; transition: opacity 0.6s; }
 #rail #rxmeter .meter.cc { width: 160px; }
 #rail #rxmeter .meter.spacer { visibility: hidden; }
-#rail #rxmeter .meter.off { opacity: 0.38; }
-#rail #rxmeter .meter:not(.off) .rx-face { stroke: #6f8bb8; }
+#rail #rxmeter .meter.off:not(.ready) { opacity: 0.38; }
+#rail #rxmeter .meter:not(.off) .rx-face { stroke: #8fb0e8; stroke-width: 2; }
+#rail #rxmeter .meter:not(.off) svg { filter: drop-shadow(0 0 5px rgba(120, 160, 230, 0.55)); }
 .rx-site[hidden] { display: none; }
 
 /* On a wide screen the news feeds' headlines have a column of their own on
@@ -337,6 +340,9 @@ main { flex: 1; display: flex; min-height: 0; }
 :is(#rxmeter, #ravenwin) .meter.vu .rx-needle { transition: transform 0.12s linear; }
 :is(#rxmeter, #ravenwin) .meter.off .rx-face { fill: #111827; }
 :is(#rxmeter, #ravenwin) .meter.off .rx-scale { opacity: 0.4; }
+/* Ready for a call: unlit, but not faded like a channel nothing can hear. */
+#rxmeter .meter.off.ready .rx-face { fill: url(#rx-face); }
+#rxmeter .meter.off.ready .rx-scale { opacity: 0.85; }
 #rxmeter .rx-line { margin: 6px 0 0; font-size: 13px; color: var(--muted); text-align: center;
   font-variant-numeric: tabular-nums; }
 #rxmeter .rx-line[hidden] { display: none; }

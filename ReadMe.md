@@ -124,8 +124,11 @@ anywhere.
   list, three to a row, each with the last minute's highest marked; on a
   screen 1400 px wide or more, in a bar under the map, so the list keeps
   the panel: the site's control channel in the middle, its other
-  frequencies low on the left and high on the right, each dimmed until a
-  call comes up on it, and the site named once at the bar's left. Each
+  frequencies low on the left and high on the right, and the site named
+  once at the bar's left. A frequency with a call on it lights up; one a
+  running dongle reaches is shown unlit, its needle resting,
+  "monitoring"; one no dongle reaches is dimmed, "no dongle" (read from
+  OP25's config when SITREP runs beside OP25). Each
   RAVEN's shows how far the channel it is listening to stands above the
   noise, in dB across the channel's width: the station's (under the RAVEN
   window's controls, when the window is there), and the NOAA watch's when

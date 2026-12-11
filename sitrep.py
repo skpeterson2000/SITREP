@@ -119,7 +119,9 @@ def main(argv=None):
         named = (sites.Sites(table=demo.P25_SITES) if args.demo == "radio"
                  else sites.Sites(ts["towerwitch_sites"]))
         mon = op25.Monitor(p["url"], store, interval=p["interval"], window_min=p["window_minutes"],
-                           clock=clock, directory=tgdir, sites=named)
+                           clock=clock, directory=tgdir, sites=named,
+                           apps="" if args.demo == "radio" else ts["op25_apps"],
+                           devices=demo.P25_DEVICES if args.demo == "radio" else None)
         if args.demo == "radio":
             mon.getter = lambda url: demo.p25_update(clock())
             mon.url = "demo P25 (made up)"

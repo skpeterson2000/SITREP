@@ -1297,9 +1297,38 @@ use."
   857.2625 on the right. When they do not split evenly, an empty slot on
   the short side keeps the control channel at the middle of the screen,
   so a unit moved to another site still reads from the middle out.
-- A frequency with no call on it is dimmed to 38% and comes up to full
-  as a call starts on it, a 0.6 s fade that runs once at each change,
-  not every frame ("New", on what a running animation cost the Pi).
+- Three states, so the bar shows every dongle up and ready, not only
+  the frequencies with traffic. Scott, 2026-12-11: "the 'waiting'
+  channels can sit in the 'next' stage - shown, but unlit, with the
+  needle resting on the 'null' position. When the channel is receiving
+  traffic; it would, then, light up and the needle would come to life
+  for the duration of the call. After which, it would return to the
+  'monitoring' position. This arrangement can demonstrate to the user
+  that all dongles are up, and functioning properly, ready to receive
+  information."
+  - On a call: lit, its edge brighter and a soft glow, the needle live
+    on the call's decode quality.
+  - Monitoring: a running dongle's window takes the frequency in, so a
+    call there would be heard. Shown at full strength but unlit, the
+    needle resting on its peg, "monitoring" under it ("standby" for an
+    alternate control channel).
+  - Not reached: no running dongle's window takes it in. Dimmed to 38%,
+    "no dongle" under it. At Jenkins that is 851.375, which no dongle
+    covers; a dongle that stops shows all its frequencies so.
+  - Which frequencies a dongle reaches comes from OP25's own config:
+    the config in OP25's apps folder (`talkgroup_sources.op25_apps`)
+    whose channels are the receivers OP25 reports, each on its dongle,
+    the most recently changed if more than one; read again every minute.
+    Each dongle's window is its center frequency, plus and minus half
+    its sample rate less a channel's 12.5 kHz. A dongle is running when
+    OP25 reports a receiver on it. On the Pi: sdr0 851.506 to 853.881
+    MHz, sdr1 856.025 to 858.400.
+  - Where the windows cannot be known (SITREP on another machine than
+    OP25, or boatbod's OP25, which names no dongles), a frequency with
+    no call is idle and dimmed, as before. The log says once that the
+    config was not found.
+  - A change of state fades over 0.6 s, once; nothing runs between
+    changes ("New", on what a running animation cost the Pi).
 - The site is named once, at the bar's left, with its system and
   number, instead of on each needle; the needle names the frequency
   ("CC 858.2625"). JS8Call's line is under it.

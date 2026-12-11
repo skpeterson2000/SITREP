@@ -144,6 +144,13 @@ P25_SITES = {(1, 7): {"rfss": 1, "site": 7, "name": "Demo Tower", "county": "Dem
                                 (852.2875, False), (852.5125, True)]}}
 
 
+# The made-up dongles' windows, as OP25's config would give them: sdr1's
+# takes in the control channel and its two voice channels, sdr0's its one,
+# and neither reaches 852.2875 or the alternate control channel.
+P25_DEVICES = [{"name": "sdr1", "frequency": 851262500, "rate": 1000000},
+               {"name": "sdr0", "frequency": 852050000, "rate": 300000}]
+
+
 def p25_update(now, started=SAVED_AT):
     s = int(now - started)
     # Two made-up dongles, as KC9SP's OP25 names them: sdr1 with the control

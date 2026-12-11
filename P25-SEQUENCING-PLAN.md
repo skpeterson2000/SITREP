@@ -59,12 +59,15 @@ of it says whether the level means anything on this system. If every call
 is the same level, stage 3 ranks only by the emergency flag and the
 operator's own order.
 
-### 1. Pass emergency and priority to the display (Switchboard)
+### 1. Pass emergency and priority to the display (done 2026-12-11, Switchboard)
 
 op25_meta's `/call` answer (house.py `call()`) gains `emergency` and
 `priority`; Switchboard's feed record (clips.py `add`) carries them. The
 grant is seen while the call is on the air, so they are known by the time
-the call is filed. Small change; no new fetch.
+the call is filed. Small change; no new fetch. SITREP's relay passes the
+feed through as it is, so a display has them; nothing uses them until
+stage 3. Both are null when not known, and from an op25_meta older than
+this.
 
 ### 2. Play conversations whole (SITREP display)
 

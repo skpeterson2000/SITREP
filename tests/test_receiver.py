@@ -53,7 +53,13 @@ Proves:
   the middle of the bar, its other frequencies low on the left and high
   on the right, an empty slot keeping it centered when they do not split
   evenly; the site named once, at the bar's left; the RAVEN and NOAA
-  needles at its right; an idle frequency dimmed. The news has a column
+  needles at its right. Three states (Scott, 2026-12-11): a frequency on
+  a call lit and glowing; one a running dongle's window reaches,
+  "monitoring", unlit at full strength; one none reaches, "no dongle",
+  dimmed. The windows come from OP25's config: the one in its apps folder
+  whose channels are OP25's receivers on their dongles, though another
+  changed later; a dongle with no receiver hears nothing; with no
+  windows known, ready is None. The news has a column
   at the map's left, the panel's width, each station's name hanging out
   beside its headline, and no news line. Narrower, the meters stay in the
   panel; with the meters off there is no bar.
@@ -321,6 +327,41 @@ check("  no export: the frequencies OP25 has seen the site use, and any a receiv
       [(c["mhz"], c["role"]) for c in op25.meter_frequencies(WIDE_PI, 858.2625, None, seen)],
       [(858.2625, "control"), (851.7, "voice"), (853.6875, "voice"), (856.2625, "voice"), (857.2625, "voice"),
        (852.975, "alternate")])
+# Which frequencies a running dongle reaches: the Pi's armer.json, sdr0 at
+# 852.69375 MHz and sdr1 at 857.2125, each 2.4 Msps.
+PI_DEVICES = [{"name": "sdr0", "args": "rtl=00000120", "frequency": 852693750, "rate": 2400000},
+              {"name": "sdr1", "args": "rtl=00000200", "frequency": 857212500, "rate": 2400000}]
+win = op25.device_windows(PI_DEVICES, WIDE_PI)
+check("each running dongle's window, a channel's width in from its edges",
+      win, {"sdr0": (851.50625, 853.88125), "sdr1": (856.025, 858.4)})
+check("  each frequency ready when one reaches it: all but 851.375, which neither does",
+      [(c["mhz"], c["ready"]) for c in op25.meter_frequencies(WIDE_PI, 858.2625, j, None, win)],
+      [(858.2625, True), (851.375, False), (851.7, True), (853.6875, True), (856.2625, True), (857.2625, True),
+       (852.975, True)])
+only_sdr1 = [r for r in WIDE_PI if r["device"] == "sdr1"]
+check("  a dongle OP25 reports no receiver on hears nothing: sdr0's frequencies not ready",
+      [(c["mhz"], c["ready"]) for c in op25.meter_frequencies(only_sdr1, 858.2625, j, None,
+                                                              op25.device_windows(PI_DEVICES, only_sdr1))
+       if c["mhz"] < 856],
+      [(851.375, False), (851.7, False), (853.6875, False), (852.975, False)])
+check("  windows not known: ready None, but a frequency on a call is ready",
+      [c["ready"] for c in op25.meter_frequencies(WIDE_PI, 858.2625, j)][:3], [True, None, True])
+with tempfile.TemporaryDirectory() as d:
+    chans = [{"name": n, "device": dv} for n, dv in (("A1", "sdr1"), ("A2", "sdr1"), ("A3", "sdr1"),
+                                                    ("B1", "sdr0"), ("C1", "sdr0"))]
+    (Path(d) / "armer.json").write_text(json.dumps({"devices": PI_DEVICES, "channels": chans}))
+    os.utime(Path(d) / "armer.json", (NOW - 100, NOW - 100))
+    (Path(d) / "armer_single.json").write_text(json.dumps({"devices": PI_DEVICES[:1],
+                                                           "channels": [{"name": "A1", "device": "sdr0"}]}))
+    (Path(d) / "meta.json").write_text(json.dumps({"gap": 1.5}))
+    (Path(d) / "broken.json").write_text("{")
+    check("the running config: the one whose channels are OP25's receivers, each on its dongle, "
+          "though another changed later", op25.running_devices(d, WIDE_PI), PI_DEVICES)
+    check("  receivers no config there has: None", op25.running_devices(d, [dict(WIDE_PI[0], name="Z9")]), None)
+    check("  an OP25 that names no dongles (boatbod's): None",
+          op25.running_devices(d, [{k: v for k, v in r.items() if k != "device"} for r in WIDE_PI]), None)
+    check("  no folder set: None", op25.running_devices("", WIDE_PI), None)
+
 trunk = {"json_type": "trunk_update", "0": {
     "top_line": "P25 WQPR647  System BEE07.40F  Site 5.18  NAC 406  CC 858.262500  tsbks 231458",
     "system": "MN ARMER", "rfid": 5, "stid": 18, "rxchan": 858262500, "secondary": [852975000],
@@ -419,6 +460,8 @@ new Promise(async resolve => {
   out.cc = [text(CC, ".m-name"), text(CC, ".m-value")];
   out.spare = [text("op25:852.2875", ".m-name"), text("op25:852.2875", ".m-value"),
                text("op25:852.5125", ".m-name"), text("op25:852.5125", ".m-value")];
+  out.waiting = [text("op25:852.0375", ".m-value"), card("op25:852.0375").classList.contains("ready"),
+                 card("op25:852.2875").classList.contains("ready"), card(CC).classList.contains("ready")];
   out.home = box.parentElement.id;
   out.railShown = !document.getElementById("rail").hidden;
   out.js8 = box.querySelector(".rx-js8").textContent;
@@ -473,9 +516,12 @@ new Promise(async resolve => {
     const cc = box.querySelector(".meter.cc");
     out.ccMiddle = Math.round((r(cc).left + r(cc).right) / 2 - (r(rail).left + r(rail).right) / 2);
     out.ccWider = real.filter(m => m !== cc).every(m => r(m).width < r(cc).width);
-    out.dim = real.map(m => [m.classList.contains("off"), Number(getComputedStyle(m).opacity)])
-                  .every(([off, o]) => off ? o < 0.5 : o === 1);
-    out.anyOff = real.some(m => m.classList.contains("off"));
+    const state = m => !m.classList.contains("off") ? "lit" : m.classList.contains("ready") ? "monitoring" : "dark";
+    out.states = Object.fromEntries(real.map(m => [keyOf.get(m), state(m)]));
+    out.dim = real.every(m => state(m) === "dark" ? Number(getComputedStyle(m).opacity) < 0.5
+                                                   : Number(getComputedStyle(m).opacity) === 1);
+    out.glow = real.map(m => [state(m), getComputedStyle(m.querySelector("svg")).filter !== "none"])
+                   .every(([st, g]) => g === (st === "lit"));
     out.site = [box.querySelector(".rx-site").hidden, box.querySelector(".rx-site b").textContent,
                 cc.querySelector(".m-name").textContent];
     const mapEl = document.getElementById("map"), panel = document.getElementById("panel");
@@ -539,9 +585,11 @@ if _browser.available():
             check("  the control channel, named for the site, and its decode quality",
                   ((got.get("cc") or ["", ""])[0], (got.get("cc") or ["", ""])[1].startswith("Quality ")),
                   ("Demo Tower \u00b7 CC 851.0125", True))
-            check("  a frequency no channel reaches is idle; the alternate control channel stands by",
-                  got.get("spare"), ["Demo Tower \u00b7 852.2875", "idle", "Demo Tower \u00b7 alt CC 852.5125",
-                                     "standby"])
+            check("  a frequency no running dongle's window reaches says so, the alternate control channel too",
+                  got.get("spare"), ["Demo Tower \u00b7 852.2875", "no dongle", "Demo Tower \u00b7 alt CC 852.5125",
+                                     "no dongle"])
+            check("  one a dongle reaches, with no call, is monitoring: ready; the control channel, on, is not",
+                  got.get("waiting"), ["monitoring", True, False, False])
             check("  and what JS8Call has decoded, through GHOST", (got.get("js8") or "").startswith("JS8Call: "), True)
             check("  S/N 0 to 40 dB and MER 10 to 35, a tick every 5", (got.get("numbers"), got.get("ticks")),
                   (["0", "20", "40", "|", "10", "20", "30"], [9, 6]))
@@ -564,7 +612,12 @@ if _browser.available():
                     "op25:852.5125"], 1))
             check("  the control channel centered in the bar, and the largest",
                   (abs(wide.get("ccMiddle") if wide.get("ccMiddle") is not None else 99) <= 1, wide.get("ccWider")), (True, True))
-            check("  an idle frequency dimmed, one in use at full strength", (wide.get("anyOff"), wide.get("dim")), (True, True))
+            st = wide.get("states") or {}
+            check("  three states: the control channel lit, a frequency a dongle reaches monitoring, "
+                  "the two no dongle reaches dark",
+                  (st.get("op25:851.0125"), st.get("op25:852.0375"), st.get("op25:852.2875"), st.get("op25:852.5125")),
+                  ("lit", "monitoring", "dark", "dark"))
+            check("  only the dark dimmed; only the lit glowing", (wide.get("dim"), wide.get("glow")), (True, True))
             check("  the site named once, at the bar's left, not on each needle", wide.get("site"),
                   [False, "Demo Tower", "CC 851.0125"])
             check("  the RAVEN and the NOAA watch at the bar's right", wide.get("extra"), ["raven", "raven:1"])

@@ -3389,7 +3389,12 @@ function rxDraw(r) {
     (p.site.name ? ", " + p.site.name + (p.site.county ? " (" + p.site.county + " County)" : "") : "") : "";
   for (const f of (p && p.ok && p.frequencies ? p.frequencies : [])) {
     const role = f.role === "control" ? "CC " : f.role === "alternate" ? "alt CC " : "";
-    const idle = f.role === "alternate" ? "standby" : "idle";
+    // Three states (Scott, 2026-12-11): a call on it, lit, its needle live;
+    // a running dongle's window taking it in, ready, shown unlit with the
+    // needle resting ("monitoring"); no dongle reaching it, dimmed. Where
+    // the windows are not known (ready null), idle as before.
+    const ready = f.mer_db === null && f.ready === true;
+    const idle = f.ready === false ? "no dongle" : f.role === "alternate" ? "standby" : ready ? "monitoring" : "idle";
     const fc = rxShow("op25:" + f.mhz.toFixed(4), SPEC_MER, f.mer_db,
                       (site && !bar ? site + " · " : "") + role + f.mhz.toFixed(4),
                       f.mer_db === null ? idle : "Quality " + f.mer_db.toFixed(1) + " dB",
@@ -3397,12 +3402,15 @@ function rxDraw(r) {
                       (f.role === "control" ? "the control channel" : f.role === "alternate" ?
                         "an alternate control channel" : "a voice channel") + ". " +
                       (f.mer_db === null ?
-                        (f.role === "alternate" ? "Not in use while the site keeps its control channel."
-                          : "No call on it now.") :
+                        (f.ready === false ? "No running dongle's window reaches it, so a call there is not heard." :
+                          (f.role === "alternate" ? "Not in use while the site keeps its control channel."
+                            : "No call on it now.") +
+                          (ready ? " A running dongle's window takes it in: ready for a call." : "")) :
                         "Decode quality: the MER (modulation error ratio) of the symbols OP25 decodes there, " +
                         "by channel " + f.channel + (f.device ? " on dongle " + f.device : "") +
                         "; above about 20 dB is clean."));
     fc.classList.toggle("cc", f.role === "control");
+    fc.classList.toggle("ready", ready);
     freqs.set(fc, [f.mhz, f.role === "control"]);
     shown.push(fc);
   }

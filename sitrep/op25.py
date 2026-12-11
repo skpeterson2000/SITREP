@@ -36,6 +36,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 from .events import Event
 from .fetch import USER_AGENT
@@ -49,6 +50,8 @@ SECURE_WITHIN_S = 120   # how far back the now-playing line is told of encrypted
 ALL_ENCRYPTED_MIN = 5   # calls needed before "everything is encrypted" is said
 NO_CONTROL_S = 20       # no new control channel message this long: not decoding
 TUNE_WARN_HZ = 3000     # a receiver this far off is near the edge of locking
+CONFIG_CHECK_S = 60     # OP25's config is read again this often, for its dongles' windows
+EDGE_MHZ = 0.0125       # a channel this near a dongle's edge is not counted as in its window
 
 
 def post_update(url, timeout=3.0):
@@ -166,7 +169,48 @@ def meter_channels(receivers, cc_mhz):
     return out
 
 
-def meter_frequencies(receivers, cc_mhz, site=None, seen=None):
+def running_devices(apps_dir, receivers):
+    """The devices section of the OP25 config that is running: in OP25's
+    apps folder, the most recently changed config whose channels include
+    every receiver OP25 reports, each on the same dongle. None when no
+    config there matches, or OP25 names no dongles (boatbod's does not)."""
+    want = {(r["name"], r["device"]) for r in receivers if r.get("device")}
+    if not apps_dir or not want:
+        return None
+    best = None
+    for p in Path(apps_dir).expanduser().glob("*.json"):
+        try:
+            cfg = json.loads(p.read_text())
+            changed = p.stat().st_mtime
+        except (OSError, ValueError):
+            continue
+        if not (isinstance(cfg, dict) and isinstance(cfg.get("devices"), list)
+                and isinstance(cfg.get("channels"), list)):
+            continue
+        have = {(str(c.get("name")), str(c.get("device") or "")) for c in cfg["channels"] if isinstance(c, dict)}
+        if want <= have and (best is None or changed > best[0]):
+            best = (changed, cfg["devices"])
+    return best[1] if best else None
+
+
+def device_windows(devices, receivers):
+    """{dongle: (lowest MHz, highest MHz)} it can hear, from the config's
+    devices (each its center frequency and sample rate), for each dongle
+    OP25 reports a receiver on: one that is not running hears nothing."""
+    up = {r["device"] for r in receivers if r.get("device")}
+    out = {}
+    for d in devices or []:
+        try:
+            name, mhz, rate = str(d["name"]), float(d["frequency"]) / 1e6, float(d["rate"]) / 1e6
+        except (KeyError, TypeError, ValueError):
+            continue
+        if name in up:
+            half = max(0.0, rate / 2 - EDGE_MHZ)
+            out[name] = (round(mhz - half, 6), round(mhz + half, 6))
+    return out
+
+
+def meter_frequencies(receivers, cc_mhz, site=None, seen=None, windows=None):
     """A needle for each of the site's frequencies, rather than each of
     OP25's receivers: Scott, 2026-12-10, a dial "for each monitored channel
     or frequency". The frequencies are the site's own when the site export
@@ -176,7 +220,13 @@ def meter_frequencies(receivers, cc_mhz, site=None, seen=None):
     channels. Each reads the MER of whichever receiver is decoding it: the
     control channel always, a voice channel while it carries a call, and
     otherwise None (idle). A receiver on the active control channel decodes
-    it; one on a voice channel without a call is not counted."""
+    it; one on a voice channel without a call is not counted.
+
+    Each is `ready` when a running dongle's window (device_windows) takes
+    it in, so a call there would be heard; False when none does; None when
+    the windows are not known. Scott, 2026-12-11: the waiting channels
+    shown "unlit, with the needle resting", to "demonstrate to the user
+    that all dongles are up, and functioning properly, ready to receive"."""
     freqs = {}
     for f, control in (site or {}).get("freqs") or []:
         freqs[round(f, 4)] = "alternate" if control else "voice"
@@ -197,8 +247,11 @@ def meter_frequencies(receivers, cc_mhz, site=None, seen=None):
         else:
             dec = [r for r in on if r.get("mer_db") is not None and not is_control(r, cc_mhz)]
         r = dec[0] if dec else None
+        ready = True if r and r.get("mer_db") is not None else (
+            None if windows is None else any(lo <= f <= hi for lo, hi in windows.values()))
         out.append({"mhz": f, "role": role, "mer_db": r.get("mer_db") if r else None,
-                    "channel": r["name"] if r else None, "device": (r.get("device") or None) if r else None})
+                    "channel": r["name"] if r else None, "device": (r.get("device") or None) if r else None,
+                    "ready": ready})
     rank = {"control": 0, "voice": 1, "alternate": 2}
     out.sort(key=lambda c: (rank[c["role"]], c["mhz"]))
     return out
@@ -213,9 +266,12 @@ class Monitor:
     label = "P25"
 
     def __init__(self, url, store, talkgroups=None, interval=3.0, window_min=30,
-                 clock=None, getter=None, directory=None, sites=None):
+                 clock=None, getter=None, directory=None, sites=None, apps="", devices=None):
         self.url = url.rstrip("/") + "/"
         self.sites = sites          # sites.Sites: the site OP25 is on, by name
+        self.apps = apps            # OP25's apps folder, for its config's dongles
+        self.devices = devices      # or the dongles themselves (the demo's)
+        self._devices = (None, None)    # (when read, the running config's devices)
         self.store = store
         self.directory = directory or Directory(manual=talkgroups)
         self._next_refresh = 0.0
@@ -375,9 +431,23 @@ class Monitor:
         known = self.sites.get(*ids) if self.sites and ids else None
         site = {"id": rx.get("site", ""), "system": rx.get("system", ""),
                 "name": (known or {}).get("name") or None, "county": (known or {}).get("county") or None}
+        devices = self.devices if self.devices is not None else self.running_devices(now, recs)
+        windows = device_windows(devices, recs) if devices is not None else None
         return {"ok": True, "site": site,
-                "frequencies": meter_frequencies(recs, rx.get("cc_mhz"), known, seen),
+                "frequencies": meter_frequencies(recs, rx.get("cc_mhz"), known, seen, windows),
                 "channels": meter_channels(recs, rx.get("cc_mhz"))}
+
+    def running_devices(self, now, receivers):
+        """OP25's config's dongles (running_devices), read again every
+        CONFIG_CHECK_S; a config that cannot be found is said once in the log."""
+        when, devices = self._devices
+        if when is None or now - when >= CONFIG_CHECK_S:
+            devices = running_devices(self.apps, receivers)
+            if devices is None and self.apps and when is None:
+                log.info("no config in %s matches OP25's receivers; the meters cannot say which "
+                         "frequencies its dongles reach", self.apps)
+            self._devices = (now, devices)
+        return devices
 
     def all_encrypted(self):
         h = self.heard()
