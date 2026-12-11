@@ -11,6 +11,14 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <svg class="rx-defs" aria-hidden="true">
+    <defs>
+      <linearGradient id="rx-face" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#1d2a40"/><stop offset="1" stop-color="#0e1626"/>
+      </linearGradient>
+      <clipPath id="rx-clip"><rect x="2" y="2" width="196" height="86" rx="5"/></clipPath>
+    </defs>
+  </svg>
 <header id="bar">
   <span id="brand">SITREP</span>
   <span id="station"></span>
@@ -67,17 +75,10 @@
           </select></label>
         <select class="rw-preset" aria-label="RAVEN's memory channels"><option value="">Memories</option></select>
       </div>
+      <div class="rw-meters" hidden></div>
       <p class="rw-say"></p>
     </section>
     <div id="rxmeter" hidden>
-      <svg class="rx-defs" aria-hidden="true">
-        <defs>
-          <linearGradient id="rx-face" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#1d2a40"/><stop offset="1" stop-color="#0e1626"/>
-          </linearGradient>
-          <clipPath id="rx-clip"><rect x="2" y="2" width="196" height="86" rx="5"/></clipPath>
-        </defs>
-      </svg>
       <div class="meters"></div>
       <p class="rx-line rx-js8" hidden></p>
       <template id="meter-card">

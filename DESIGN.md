@@ -1468,6 +1468,34 @@ feeds it refers to, and put the RAVEN window up there, above the meters."
   old file beside it as .bak, so it stays after a restart. No restart is
   needed for it. When the file cannot take it, the station is tuned
   anyway, and the window says it will not stay.
+- Under the controls, two needles (Scott, 2026-12-10, after the evening's
+  antenna tests: "move the RAVEN meter under the RAVEN control, and we
+  could add a VU meter right beside it, so one can see the signal and the
+  product"):
+  - the station's S/N needle, moved there from the meters when the
+    meters are on. The NOAA watch's stays with the others, and when the
+    station's was the only one, the meters' box and the column beside
+    the map go away;
+  - a VU needle, on every display that shows the window, for the
+    station's audio. The page reads the audio it plays itself: once the
+    station has been allowed to play, its audio element is routed
+    through Web Audio with an analyser beside the speaker. It reads the
+    level here rather than on the server because a display plays the
+    buffer up to 5 s behind live, and a server's needle would lead the
+    sound by that much.
+  - 0 VU is a sine at -18 dBFS RMS, the usual broadcast reference.
+    Above it the scale is red. The needle integrates over 0.3 s, as a
+    VU meter does, and moves in 0.12 s steps, where the S/N needle
+    swings and settles.
+  - Chromium applies the element's volume before the analyser, measured
+    on 2026-12-10 (a quarter of the volume read 12 dB lower), so the
+    reading is divided by it. The needle shows the station's own level,
+    not this display's slider or its turn-down under P25. At volume 0
+    there is nothing to read, and it says so.
+  - No audio graph is made until the element has played, since a
+    context that may not run would silence the station. In a browser
+    where the graph cannot be made, the station plays straight out and
+    the needle says it has no level.
 
 ### The squelch
 

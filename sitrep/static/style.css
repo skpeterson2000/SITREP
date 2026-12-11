@@ -242,6 +242,11 @@ main { flex: 1; display: flex; min-height: 0; }
 #ravenwin .rw-pct { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
 #ravenwin .rw-mhz { width: 5.4em; font-variant-numeric: tabular-nums; }
 #ravenwin .rw-preset { flex: 1; min-width: 0; }
+/* Under the controls: the signal RAVEN hears (its S/N needle, moved here
+   from the meters) beside the audio it makes of it (the VU needle). */
+#ravenwin .rw-meters { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
+#ravenwin .rw-meters[hidden] { display: none; }
+#ravenwin .rw-meters .meter { flex: 0 1 50%; min-width: 0; max-width: 170px; }
 #ravenwin .rw-sq { display: flex; align-items: center; gap: 6px; }
 #ravenwin .rw-say { margin: 4px 0 0; font-size: 13px; min-height: 0; }
 #ravenwin .rw-say:empty { display: none; }
@@ -261,36 +266,38 @@ main { flex: 1; display: flex; min-height: 0; }
 #rail #rxmeter { border-bottom: 0; padding: 6px 10px 4px; }
 #rail #rxmeter .meters { flex-direction: column; align-items: center; gap: 5px; }
 #rail #rxmeter .meter { flex: none; width: 100%; max-width: 176px; }
-#rxmeter[hidden] { display: none; }
-#rxmeter .rx-defs { position: absolute; width: 0; height: 0; }
+#rxmeter[hidden], #rxmeter.empty { display: none; }
+.rx-defs { position: absolute; width: 0; height: 0; }
 #rxmeter .meters { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; }
 #rxmeter .meter { flex: 0 1 calc((100% - 16px) / 3); min-width: 0; max-width: 170px; }
-#rxmeter .meter svg { display: block; width: 100%; }
-#rxmeter .m-name, #rxmeter .m-value { margin: 2px 0 0; text-align: center; font-size: 12px; line-height: 1.25;
+:is(#rxmeter, #ravenwin) .meter svg { display: block; width: 100%; }
+:is(#rxmeter, #ravenwin) .m-name, :is(#rxmeter, #ravenwin) .m-value { margin: 2px 0 0; text-align: center; font-size: 12px; line-height: 1.25;
   font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-#rxmeter .m-name { color: var(--muted); }
-#rxmeter .m-value { color: var(--fg); font-size: 13px; }
-#rxmeter .meter.off .m-value { color: var(--muted); font-size: 12px; }
-#rxmeter .rx-face { fill: url(#rx-face); stroke: #3a4a66; stroke-width: 1.5; }
-#rxmeter .rx-bezel { fill: #0a101c; }
-#rxmeter .rx-tick { stroke: #c9d3e3; stroke-width: 1.5; }
-#rxmeter .rx-tick.major { stroke-width: 2.5; }
-#rxmeter .rx-num { fill: #c9d3e3; font-size: 16px; text-anchor: middle; font-variant-numeric: tabular-nums; }
-#rxmeter .rx-unit { fill: var(--muted); font-size: 12px; text-anchor: middle; letter-spacing: 0.06em; }
-#rxmeter path { fill: none; stroke-width: 4; }
-#rxmeter .rx-band-noise { stroke: #5b6474; }
-#rxmeter .rx-band-fair { stroke: var(--warn); }
-#rxmeter .rx-band-good { stroke: var(--ok); }
-#rxmeter .rx-needle, #rxmeter .rx-peak {
+:is(#rxmeter, #ravenwin) .m-name { color: var(--muted); }
+:is(#rxmeter, #ravenwin) .m-value { color: var(--fg); font-size: 13px; }
+:is(#rxmeter, #ravenwin) .meter.off .m-value { color: var(--muted); font-size: 12px; }
+:is(#rxmeter, #ravenwin) .rx-face { fill: url(#rx-face); stroke: #3a4a66; stroke-width: 1.5; }
+:is(#rxmeter, #ravenwin) .rx-bezel { fill: #0a101c; }
+:is(#rxmeter, #ravenwin) .rx-tick { stroke: #c9d3e3; stroke-width: 1.5; }
+:is(#rxmeter, #ravenwin) .rx-tick.major { stroke-width: 2.5; }
+:is(#rxmeter, #ravenwin) .rx-num { fill: #c9d3e3; font-size: 16px; text-anchor: middle; font-variant-numeric: tabular-nums; }
+:is(#rxmeter, #ravenwin) .rx-unit { fill: var(--muted); font-size: 12px; text-anchor: middle; letter-spacing: 0.06em; }
+:is(#rxmeter, #ravenwin) path { fill: none; stroke-width: 4; }
+:is(#rxmeter, #ravenwin) .rx-band-noise { stroke: #5b6474; }
+:is(#rxmeter, #ravenwin) .rx-band-fair { stroke: var(--warn); }
+:is(#rxmeter, #ravenwin) .rx-band-good { stroke: var(--ok); }
+:is(#rxmeter, #ravenwin) .rx-band-over { stroke: var(--bad); }
+:is(#rxmeter, #ravenwin) .rx-needle, :is(#rxmeter, #ravenwin) .rx-peak {
   transform-box: view-box; transform-origin: 100px 112px; transform: rotate(-47deg);
 }
-#rxmeter .rx-needle { transition: transform 0.9s cubic-bezier(0.3, 1.45, 0.55, 1); }
-#rxmeter .rx-needle line { stroke: #ff7a45; stroke-width: 2.5; stroke-linecap: round;
+:is(#rxmeter, #ravenwin) .rx-needle { transition: transform 0.9s cubic-bezier(0.3, 1.45, 0.55, 1); }
+:is(#rxmeter, #ravenwin) .rx-needle line { stroke: #ff7a45; stroke-width: 2.5; stroke-linecap: round;
   filter: drop-shadow(1px 1px 1px rgba(0, 0, 0, 0.6)); }
-#rxmeter .rx-peak { stroke: #ff7a45; stroke-width: 1.5; opacity: 0.45; stroke-dasharray: 4 4;
+:is(#rxmeter, #ravenwin) .rx-peak { stroke: #ff7a45; stroke-width: 1.5; opacity: 0.45; stroke-dasharray: 4 4;
   transition: transform 0.9s ease-out; }
-#rxmeter .meter.off .rx-face { fill: #111827; }
-#rxmeter .meter.off .rx-scale { opacity: 0.4; }
+:is(#rxmeter, #ravenwin) .meter.vu .rx-needle { transition: transform 0.12s linear; }
+:is(#rxmeter, #ravenwin) .meter.off .rx-face { fill: #111827; }
+:is(#rxmeter, #ravenwin) .meter.off .rx-scale { opacity: 0.4; }
 #rxmeter .rx-line { margin: 6px 0 0; font-size: 13px; color: var(--muted); text-align: center;
   font-variant-numeric: tabular-nums; }
 #rxmeter .rx-line[hidden] { display: none; }

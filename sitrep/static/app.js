@@ -811,6 +811,68 @@ function stationDraw() {
   else stationSay(stationName() + (station.level < 0.99 ? ", turned down for P25" : ", turned down under P25 calls"));
 }
 
+// --- the station's VU needle ---
+// The page listens to what it plays: the station's audio element is routed
+// through Web Audio, an analyser beside the speaker, once the element has
+// been allowed to play (a context that may not run would silence it, so
+// none is made until one can). Chromium applies the element's volume
+// before the analyser, so the reading is divided by it: the needle shows
+// the station's own level, not this display's volume or its turn-down
+// under P25 (Scott, 2026-12-10).
+const VU = { ctx: null, an: null, buf: null, p: 0, at: 0, broken: false };
+
+async function vuTap() {
+  if (VU.an || VU.broken || !window.AudioContext) return;
+  let ctx = null;
+  try {
+    ctx = new AudioContext();
+    if (ctx.state !== "running") {
+      await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 500))]);
+    }
+    if (ctx.state !== "running") { ctx.close(); return; }      // asked again at the next start
+    const src = ctx.createMediaElementSource(station.el);
+    const an = ctx.createAnalyser();
+    an.fftSize = 2048;
+    src.connect(an);
+    an.connect(ctx.destination);
+    VU.ctx = ctx; VU.an = an; VU.buf = new Float32Array(an.fftSize);
+  } catch (e) {
+    VU.broken = true;               // the station still plays, straight out
+    if (ctx) ctx.close().catch(() => {});
+  }
+}
+
+function vuDraw() {
+  const box = ravenEl("rw-meters");
+  if (!box) return;
+  let v = null, text;
+  const now = Date.now();
+  if (!station.on) { text = "off"; VU.p = 0; }
+  else if (!VU.an) text = VU.broken ? "no level in this browser" : "no level yet";
+  else if (station.el.volume < 0.01) text = "volume at 0";
+  else {
+    if (VU.ctx.state === "suspended") VU.ctx.resume().catch(() => {});
+    VU.an.getFloatTimeDomainData(VU.buf);
+    let sum = 0;
+    for (const s of VU.buf) sum += s * s;
+    const g = station.el.volume;
+    const p = sum / VU.buf.length / (g * g);
+    const dt = Math.min(1, Math.max(0.02, (now - VU.at) / 1000));
+    VU.p += (p - VU.p) * (1 - Math.exp(-dt / VU_TAU_S));
+    v = 10 * Math.log10(VU.p + 1e-12) - VU_REF_DBFS;
+    text = v < SPEC_VU.min ? "below " + "\u2212" + Math.abs(SPEC_VU.min) + " VU"
+      : (v >= 0 ? "+" : "\u2212") + Math.abs(v).toFixed(0) + " VU";
+  }
+  VU.at = now;
+  const el = rxShow("vu", SPEC_VU, v, "Station audio", text,
+                    "The level of the station's audio as it reaches this display, before this display's " +
+                    "volume and its turn-down under P25. 0 VU is " + VU_REF_DBFS + " dBFS. Beside it, the " +
+                    "S/N needle is the signal RAVEN makes it from.");
+  el.classList.add("vu");
+  if (box.lastElementChild !== el) box.appendChild(el);
+  if (box.hidden) box.hidden = false;
+}
+
 // --- the RAVEN window ---
 
 function ravenEl(cls) {
@@ -833,6 +895,7 @@ function ravenSay(text, sticky) {
 function ravenDraw() {
   const w = document.getElementById("ravenwin");
   if (!w || w.hidden) return;
+  vuDraw();
   const st = station.status;
   const bad = !!(station.on && st && !st.ok);
   const down = station.on && station.level < 0.99;
@@ -1085,7 +1148,7 @@ function stationStart() {
   station.el.src = "api/listen.wav?t=" + Date.now();
   station.el.volume = station.level * station.vol;
   station.el.play()
-    .then(stationDraw)
+    .then(() => { vuTap(); stationDraw(); })
     .catch(() => {
       // Blocked until somebody presses something on this page: back to
       // Off, so pressing On is that press.
@@ -3103,6 +3166,14 @@ const SPEC_SNR = { min: 0, max: 40, minor: 5, label: 20, unit: "S/N dB",
 // as the system's name cut short (Scott, 2026-12-10).
 const SPEC_MER = { min: 10, max: 35, minor: 5, label: 10, unit: "QUALITY dB",
                    bands: [[10, 15, "rx-band-noise"], [15, 21, "rx-band-fair"], [21, 35, "rx-band-good"]] };
+// VU: the level of the station's audio, beside the S/N of the signal it is
+// made from, under the RAVEN window's controls (Scott, 2026-12-10: "so one
+// can see the signal and the product"). 0 VU is a sine at -18 dBFS RMS,
+// the usual broadcast reference; red above it.
+const SPEC_VU = { min: -20, max: 3, minor: 5, label: 10, unit: "VU",
+                  bands: [[-20, -10, "rx-band-noise"], [-10, 0, "rx-band-good"], [0, 3, "rx-band-over"]] };
+const VU_REF_DBFS = -18;
+const VU_TAU_S = 0.3;                   // a VU meter's integration time
 
 function rxAngle(spec, v) {
   // Below the scale the needle rests on its peg, a little left of the end.
@@ -3183,7 +3254,7 @@ const RAIL = matchMedia("(min-width: 1400px)");
 function rxPlace() {
   const box = document.getElementById("rxmeter");
   const rail = document.getElementById("rail");
-  const show = RAIL.matches && !box.hidden;
+  const show = RAIL.matches && !box.hidden && !box.classList.contains("empty");
   if (show && box.parentElement !== rail) rail.appendChild(box);
   if (!show && box.parentElement === rail) {
     document.getElementById("panel").insertBefore(box, document.getElementById("nowplaying"));
@@ -3223,14 +3294,21 @@ function rxDraw(r) {
   const box = document.getElementById("rxmeter");
   const row = box.querySelector(".meters");
   const shown = [];
+  // The station's own S/N needle stands under the RAVEN window's controls,
+  // beside its VU needle, when the window is there; the NOAA watch's stays
+  // with the other meters.
+  const win = document.getElementById("ravenwin");
+  const here = win && !win.hidden ? ravenEl("rw-meters") : null;
+  const mine = [];
   if (r.error) shown.push(rxShow("server", SPEC_SNR, null, "Meters", r.error));
   const ravens = r.raven || [];
   ravens.forEach((x, i) => {
     const key = i ? "raven:" + i : "raven";
-    if (!x.ok) { shown.push(rxShow(key, SPEC_SNR, null, "RAVEN", x.reason || "no reading")); return; }
+    const into = here && !x.watch ? mine : shown;
+    if (!x.ok) { into.push(rxShow(key, SPEC_SNR, null, "RAVEN", x.reason || "no reading")); return; }
     const mhz = x.freq_mhz.toFixed(3) + " MHz";
     const gains = x.lna_db === null || x.lna_db === undefined ? "" : ", LNA " + x.lna_db + " dB, VGA " + x.vga_db + " dB";
-    shown.push(rxShow(key, SPEC_SNR, x.snr_db,
+    into.push(rxShow(key, SPEC_SNR, x.snr_db,
                       x.watch ? "NOAA " + mhz : mhz + " " + String(x.mode || "").toUpperCase(),
                       "S/N " + rxDb(x.snr_db, 1),
                       (x.watch ? "RAVEN's NOAA weather watch" : "RAVEN") + ": S/N in " +
@@ -3271,11 +3349,13 @@ function rxDraw(r) {
                       (c.control ? "on the control channel" : c.mer_db === null ? "idle between calls" : "on a call")));
   }
   // Keep the row in this order, and drop the meters no longer answered for.
-  const keep = new Set(shown);
+  // The VU needle is the page's own, drawn by vuDraw.
+  const keep = new Set(shown.concat(mine));
   for (const [key, card] of RX.cards) {
-    if (!keep.has(card.el)) { card.el.remove(); RX.cards.delete(key); RX.peaks.delete(key); }
+    if (key !== "vu" && !keep.has(card.el)) { card.el.remove(); RX.cards.delete(key); RX.peaks.delete(key); }
   }
   for (const el of shown) row.appendChild(el);
+  for (const el of mine.slice().reverse()) if (here.firstElementChild !== el) here.prepend(el);
 
   const js8 = box.querySelector(".rx-js8");
   const j = (ravens.find((x) => x.js8) || {}).js8;
@@ -3287,6 +3367,12 @@ function rxDraw(r) {
     else js8.textContent = "JS8Call: " + j.signals + (j.signals === 1 ? " signal" : " signals") +
       " in the last hour, latest " + db(j.latest_snr) + " " + rxAgo(j.latest_age_s) +
       (j.signals > 1 ? ", best " + db(j.best_snr) : "");
+  }
+  // Every needle moved into the RAVEN window: no empty column left beside the map.
+  const empty = !row.children.length && js8.hidden;
+  if (box.classList.contains("empty") !== empty) {
+    box.classList.toggle("empty", empty);
+    rxPlace();
   }
 }
 

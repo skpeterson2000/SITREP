@@ -111,14 +111,18 @@ anywhere.
   on the displays that may change settings, tunes it: a frequency and a
   mode, a step either way, or one of RAVEN's memory channels, with a
   squelch: Auto for FM, or a number of dB over the noise for AM, the
-  air band's guard channel for one.
+  air band's guard channel for one. Under the controls, the signal
+  beside the sound: the station's S/N needle (with the receiver meters
+  on) and a VU needle on its audio, which reads the station's own level
+  whatever this display's volume.
 - **Receiver meters**, when you switch them on: small needles above the
   list, three to a row, each with the last minute's highest marked; on a
   screen 1400 px wide or more, in a column of their own down the map's
   left edge, one above another, so the list keeps the panel. Each
   RAVEN's shows how far the channel it is listening to stands above the
-  noise, in dB across the channel's width: the station's, and the NOAA
-  watch's when it runs on a RAVEN of its own. With GhostNet on, under
+  noise, in dB across the channel's width: the station's (under the RAVEN
+  window's controls, when the window is there), and the NOAA watch's when
+  it runs on a RAVEN of its own. With GhostNet on, under
   them is what JS8Call has decoded in the last hour, with JS8Call's own
   SNR: a JS8 signal decodes well below the noise, so the needle can rest
   at 0 while stations are heard. OP25's, one for each of the site's

@@ -32,6 +32,12 @@ Proves:
   of it; the level is remembered; a step up tunes the unit once the taps
   stop, and the map panel's row follows; a memory channel tunes to it;
   the squelch asks RAVEN for it at once, and is kept.
+- Under the controls (Scott, 2026-12-10: "so one can see the signal and
+  the product"): the station's S/N needle, moved there from the meters,
+  beside a VU needle on the audio the page plays. A tone at -18 dBFS
+  reads 0 VU at full volume, at 40%, and turned down under P25, since the
+  needle reads the station, not the slider. With the station's needle
+  gone, no empty meter box is left beside the map.
 
 It fails, rather than skips, when no Chromium or Chrome is on the machine.
 """
@@ -39,7 +45,9 @@ It fails, rather than skips, when no Chromium or Chrome is on the machine.
 import io
 import json
 import logging
+import math
 import shutil
+import struct
 import tempfile
 import threading
 import time
@@ -81,6 +89,20 @@ class Stream(io.BytesIO):
         return b"\x00\x01" * (listen.CHUNK // 2)
 
 
+# A 1 kHz tone at -18 dBFS RMS, the VU needle's 0 VU: a tenth of a second
+# is a hundred whole cycles, so the reads join without a click.
+TONE = b"".join(struct.pack("<h", round(10 ** (-18 / 20) * math.sqrt(2) * 32767 *
+                                        math.sin(2 * math.pi * 1000 * i / listen.RATE)))
+                for i in range(listen.RATE // 10))
+
+
+class Tone(io.BytesIO):
+    """RAVEN playing a steady tone at 0 VU."""
+    def read(self, n=-1):
+        time.sleep(0.05)
+        return TONE
+
+
 class Busy(urllib.error.HTTPError):
     def __init__(self):
         super().__init__("http://raven.test", 409, "busy", {},
@@ -90,16 +112,17 @@ class Busy(urllib.error.HTTPError):
 class Raven:
     """RAVEN's /api/audio, refusing the first `busy` connections after each tune."""
 
-    def __init__(self):
+    def __init__(self, stream=None):
         self.asked = []
         self.busy = 0
+        self.stream = stream or Stream
 
     def __call__(self, url):
         self.asked.append(url)
         if self.busy:
             self.busy -= 1
             raise Busy()
-        return Stream()
+        return self.stream()
 
 
 def wait_for(cond, s=5.0):
@@ -217,10 +240,18 @@ check("  one log line for each thing asked, not one per ask",
 
 
 # -- the server --
-def serve(station, editor=None):
+class Meter:
+    """The station's RAVEN meter (receiver.Receiver), its reading made up."""
+    def reading(self):
+        return {"ok": True, "freq_mhz": 102.7, "mode": "wfm", "snr_db": 31.5, "width_hz": 200000,
+                "floor_db": -98.0, "signal_db": -66.5, "lna_db": None, "vga_db": None, "peak": 0.2,
+                "watch": False}
+
+
+def serve(station, editor=None, receiver=None):
     port = _browser._free_port()
     httpd = server.SitrepServer(("127.0.0.1", port), Store(station=(46.6, -94.3)), [], config.load(None),
-                                station=station, editor=editor)
+                                station=station, editor=editor, receiver=receiver)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return httpd, "http://127.0.0.1:%d/" % port
 
@@ -297,15 +328,25 @@ new Promise(async resolve => {
   for (let i = 0; i < 40 && !(station.el.currentTime > 0.5); i++) await nap();
   out.on = [station.on, q("rw-state").textContent, q("rw-power").textContent,
             document.querySelector('input[name="mapctl-station"][value="on"]').checked];
+  const vu = () => { const m = q("rw-meters").querySelector(".meter.vu"); return m ? m.querySelector(".m-value").textContent : null; };
+  for (let i = 0; i < 30 && !(vu() || "").endsWith(" VU"); i++) await nap();
+  await nap(1200);
+  out.vu_on = vu();
+  out.meters = [q("rw-meters").hidden, [...q("rw-meters").children].map(m => m.querySelector(".m-name").textContent),
+                [...q("rw-meters").children].map(m => m.querySelector(".m-value").textContent.split(" ")[0])];
+  out.rail = [document.getElementById("rxmeter").classList.contains("empty"),
+              document.querySelectorAll("#rxmeter .meter").length];
   const vol = q("rw-vol").querySelector("input");
   vol.value = 40; vol.dispatchEvent(new Event("input"));
-  await nap(300);
+  await nap(1200);
   out.vol = [Math.round(station.el.volume * 100) / 100, q("rw-pct").textContent,
              localStorage.getItem("sitrep-station-volume")];
+  out.vu_vol = vu();
   audio.on = true;
   np.shown = { tag: "Law Main 1" };
-  await nap(500);
+  await nap(1500);
   out.ducked = [Math.round(station.el.volume * 1000) / 1000, q("rw-state").textContent];
+  out.vu_duck = vu();
   np.shown = null; audio.on = false;
   q("rw-up").click(); q("rw-up").click();
   out.stepped = q("rw-mhz").value;
@@ -332,11 +373,11 @@ if _browser.available():
     toml = TMP / "page.toml"
     shutil.copy(ROOT / "sitrep.example.toml", toml)
     heard = dict(heard, freq_mhz=102.7, listening=True)
-    raven = Raven()
+    raven = Raven(stream=Tone)
     st = listen.Station("http://raven.test", 102.7, "wfm", folder=TMP / "e", buffer_s=30, opener=raven,
                         asker=lambda url: heard if url.endswith("/api/listen") else mem)
     st.start()
-    httpd, base = serve(st, editor=settings.Editor(toml, ROOT / "sitrep.example.toml"))
+    httpd, base = serve(st, editor=settings.Editor(toml, ROOT / "sitrep.example.toml"), receiver=Meter())
     try:
         got = json.loads(_browser.evaluate(base, PAGE, settle=1.0, gesture=True) or "{}")
     finally:
@@ -349,9 +390,16 @@ if _browser.available():
     check("  named by its RDS name, with the RadioText and the frequency; off; tunable here",
           got.get("off"), [False, "Off", "The Word", "O Holy Night", "102.7 MHz WFM", "On", False])
     check("On plays it, and the map panel's switch follows", got.get("on"), [True, "Playing", "Off", True])
+    check("under the controls: the station's S/N needle, moved from the meters, beside its VU needle",
+          got.get("meters"), [False, ["102.700 MHz WFM", "Station audio"], ["S/N", got.get("vu_on", "").split(" ")[0]]])
+    check("  with the station's needle gone, no empty meter box is left beside the map", got.get("rail"), [True, 0])
+    check("  a tone at -18 dBFS reads 0 VU", got.get("vu_on") in ("+0 VU", "\u22120 VU"), True)
     check("  the volume slider sets this display's level, and it is remembered",
           got.get("vol"), [0.4, "40%", "0.4"])
+    check("    and the VU needle still reads the station, not the slider", got.get("vu_vol") in ("+0 VU", "\u22120 VU"), True)
     check("  the ducking works on top of it", got.get("ducked"), [0.048, "Down for P25"])
+    check("    and the VU needle still reads the station, not the turn-down",
+          got.get("vu_duck") in ("+0 VU", "\u22120 VU", "\u22121 VU", "+1 VU"), True)
     check("two steps up show at once, and tune once", got.get("stepped"), "103.1")
     check("  the unit tunes, and the window and the map panel's row follow",
           got.get("tuned"), [103.1, "103.1 MHz WFM", "103.1"])
