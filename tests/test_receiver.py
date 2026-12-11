@@ -328,16 +328,28 @@ check("  no export: the frequencies OP25 has seen the site use, and any a receiv
       [(858.2625, "control"), (851.7, "voice"), (853.6875, "voice"), (856.2625, "voice"), (857.2625, "voice"),
        (852.975, "alternate")])
 # Which frequencies a running dongle reaches: the Pi's armer.json, sdr0 at
-# 852.69375 MHz and sdr1 at 857.2125, each 2.4 Msps.
-PI_DEVICES = [{"name": "sdr0", "args": "rtl=00000120", "frequency": 852693750, "rate": 2400000},
-              {"name": "sdr1", "args": "rtl=00000200", "frequency": 857212500, "rate": 2400000}]
+# 852.69375 MHz and sdr1 at 857.2125, each 2.4 Msps, 95% of it usable.
+PI_DEVICES = [{"name": "sdr0", "args": "rtl=00000120", "frequency": 852693750, "rate": 2400000,
+               "usable_bw_pct": 0.95},
+              {"name": "sdr1", "args": "rtl=00000200", "frequency": 857212500, "rate": 2400000,
+               "usable_bw_pct": 0.95}]
+check("how far OP25 tunes from a dongle's center: 2.4 Msps at 95%, 1.14 MHz less half of 96 kHz",
+      round(op25.reach_mhz(2400000, 0.95), 6), 1.092)
+check("  2.56 Msps at 97%: 1.2416 MHz less half of 128 kHz", round(op25.reach_mhz(2560000, 0.97), 6), 1.1776)
+check("  no usable part set: all of it, as OP25 takes it", round(op25.reach_mhz(2400000), 6), 1.152)
+check("  a rate no two-stage decimator fits: the whole half", round(op25.reach_mhz(1234000), 6), 0.617)
 win = op25.device_windows(PI_DEVICES, WIDE_PI)
-check("each running dongle's window, a channel's width in from its edges",
-      win, {"sdr0": (851.50625, 853.88125), "sdr1": (856.025, 858.4)})
+check("each running dongle's window, as far as OP25 will tune",
+      win, {"sdr0": (851.60175, 853.78575), "sdr1": (856.1205, 858.3045)})
 check("  each frequency ready when one reaches it: all but 851.375, which neither does",
       [(c["mhz"], c["ready"]) for c in op25.meter_frequencies(WIDE_PI, 858.2625, j, None, win)],
       [(858.2625, True), (851.375, False), (851.7, True), (853.6875, True), (856.2625, True), (857.2625, True),
        (852.975, True)])
+wide = [dict(PI_DEVICES[0], frequency=852531250, rate=2560000, usable_bw_pct=0.97), PI_DEVICES[1]]
+check("  sdr0 at 852.53125 MHz, 2.56 Msps, 97%: 851.375 reached too, and still 853.6875",
+      [(c["mhz"], c["ready"]) for c in op25.meter_frequencies(WIDE_PI, 858.2625, j, None,
+                                                              op25.device_windows(wide, WIDE_PI)) if c["mhz"] < 856],
+      [(851.375, True), (851.7, True), (853.6875, True), (852.975, True)])
 only_sdr1 = [r for r in WIDE_PI if r["device"] == "sdr1"]
 check("  a dongle OP25 reports no receiver on hears nothing: sdr0's frequencies not ready",
       [(c["mhz"], c["ready"]) for c in op25.meter_frequencies(only_sdr1, 858.2625, j, None,

@@ -51,7 +51,6 @@ ALL_ENCRYPTED_MIN = 5   # calls needed before "everything is encrypted" is said
 NO_CONTROL_S = 20       # no new control channel message this long: not decoding
 TUNE_WARN_HZ = 3000     # a receiver this far off is near the edge of locking
 CONFIG_CHECK_S = 60     # OP25's config is read again this often, for its dongles' windows
-EDGE_MHZ = 0.0125       # a channel this near a dongle's edge is not counted as in its window
 
 
 def post_update(url, timeout=3.0):
@@ -193,19 +192,37 @@ def running_devices(apps_dir, receivers):
     return best[1] if best else None
 
 
+def reach_mhz(rate, usable=1.0):
+    """How far from a dongle's center OP25 will tune a channel, MHz: as
+    p25_demodulator.py's set_relative_frequency, half the usable part of
+    the sample rate (the config's usable_bw_pct, 1.0 when unset) less half
+    the rate out of the first decimator (its get_decim). 2.4 Msps at 0.95:
+    1.092 MHz, not the 1.2 that half the rate would say (2026-12-11)."""
+    s, if1 = int(rate), 0
+    for f in (24000, 25000, 32000):
+        if s % f or (s // f) & 1:
+            continue
+        q = s // f
+        if1 = s / (q // 4 if q >= 40 and q & 3 == 0 else q // 2)
+        break
+    return max(0.0, (rate * usable / 2 - if1 / 2) / 1e6)
+
+
 def device_windows(devices, receivers):
-    """{dongle: (lowest MHz, highest MHz)} it can hear, from the config's
-    devices (each its center frequency and sample rate), for each dongle
-    OP25 reports a receiver on: one that is not running hears nothing."""
+    """{dongle: (lowest MHz, highest MHz)} OP25 can tune a channel to, from
+    the config's devices (each its center frequency, sample rate and usable
+    part, reach_mhz), for each dongle OP25 reports a receiver on: one that
+    is not running hears nothing."""
     up = {r["device"] for r in receivers if r.get("device")}
     out = {}
     for d in devices or []:
         try:
-            name, mhz, rate = str(d["name"]), float(d["frequency"]) / 1e6, float(d["rate"]) / 1e6
+            name, mhz, rate = str(d["name"]), float(d["frequency"]) / 1e6, float(d["rate"])
+            usable = float(d.get("usable_bw_pct", 1.0))
         except (KeyError, TypeError, ValueError):
             continue
         if name in up:
-            half = max(0.0, rate / 2 - EDGE_MHZ)
+            half = reach_mhz(rate, usable)
             out[name] = (round(mhz - half, 6), round(mhz + half, 6))
     return out
 
