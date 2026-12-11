@@ -27,6 +27,11 @@ Proves, against a stand-in Switchboard:
   the display keeps asking.
 - With ?p25=stream, where a stream is set, the display plays the stream
   as before.
+- A conversation at a time (P25-SEQUENCING-PLAN.md, stage 2): the rules
+  that choose the next call, each on its own; and in a real browser, a
+  talk group's answer played before another's call that came between,
+  that one played after with how long it was held, and a call held past
+  the limit played between two calls of a conversation that runs on.
 
 It fails, rather than skips, when no Chromium or Chrome is on the machine.
 """
@@ -288,6 +293,9 @@ PAGE = """
 new Promise(async resolve => { try {
   const nap = (ms = 50) => new Promise(r => setTimeout(r, ms));
   for (let i = 0; i < 100 && !(settings && document.getElementById("nowplaying")); i++) await nap(100);
+  // These calls test the order they end in, the gaps and the alert; no
+  // conversation is held for here (that is the run below).
+  FEED.holdS = 0;
   const log = window.feedLog = [];
   const t0 = Date.now();
   const at = () => Date.now() - t0;
@@ -392,6 +400,119 @@ if _browser.available():
     got = _browser.evaluate(base + "?p25=stream", "new Promise(async r => { for (let i = 0; i < 100 && !settings; i++) "
                             "await new Promise(z => setTimeout(z, 100)); r(JSON.stringify([feedMode(), settings.p25_feed])); })")
     check("?p25=stream plays the stream instead, where one is set", json.loads(got or "[]"), [False, True])
+httpd.shutdown()
+httpd.server_close()
+
+# --- a conversation at a time (P25-SEQUENCING-PLAN.md, stage 2)
+RULES = """
+new Promise(async resolve => { try {
+  for (let i = 0; i < 100 && !settings; i++) await new Promise(r => setTimeout(r, 100));
+  const call = (tgid, air, end, extra) => Object.assign({ rec: { tgid, air, end }, ready: true }, extra || {});
+  const pick = (q, conv, now) => { const p = feedNext(q, conv, now); return [p.i, p.until]; };
+  const out = { hold: [FEED.holdS, FEED.maxHoldS] };
+  out.empty = pick([], null, 100);
+  // none open: the talk group whose waiting call started first
+  out.none = pick([call("B", 50, 52), call("A", 48, 53)], null, 60);
+  // A open (its last call ended at 100): A's reply plays ahead of B's older call
+  out.mine = pick([call("B", 95, 99), call("A", 101, 103)], { tg: "A", end: 100 }, 104);
+  // A open, nothing of A's waiting: wait for A, until 10 s after its last call
+  out.wait = pick([call("B", 101, 102)], { tg: "A", end: 100 }, 104);
+  // ... and once it has been quiet that long, B plays
+  out.closed = pick([call("B", 101, 102)], { tg: "A", end: 100 }, 110.5);
+  // a call of A's that starts more than 10 s on is a new conversation: B, older, first
+  out.newConv = pick([call("B", 101, 102), call("A", 111, 112)], { tg: "A", end: 100 }, 113);
+  // B has waited 90 s: it plays, though A has its reply waiting
+  out.overdue = pick([call("B", 20, 22), call("A", 101, 103)], { tg: "A", end: 100 }, 112);
+  // a call whose audio is not in yet is still the one chosen
+  out.loading = pick([call("A", 101, 103, { ready: false }), call("B", 90, 99)], { tg: "A", end: 100 }, 104);
+  // a call with no talk group does not hold anything, and is not held for A
+  out.untitled = pick([call(null, 101, 102)], { tg: "A", end: 100 }, 104);
+  resolve(JSON.stringify(out));
+} catch (e) { resolve(JSON.stringify({ error: String(e && e.stack || e) })); } })
+"""
+httpd, base = serve("")
+if _browser.available():
+    r = json.loads(_browser.evaluate(base, RULES) or "{}")
+    check("conversations: the page's rules ran", r.get("error"), None)
+    check("  held 10 s on the air clock, and never more than 90 s", r.get("hold"), [10, 90])
+    check("  nothing waiting, nothing to play", r.get("empty"), [-1, None])
+    check("  none open: the call that started first", r.get("none"), [1, None])
+    check("  one open: its talk group's next call ahead of an older one", r.get("mine"), [1, None])
+    check("  one open and nothing of it waiting: wait for it until it has been quiet 10 s", r.get("wait"), [-1, 110])
+    check("  quiet 10 s: closed, the waiting call plays", r.get("closed"), [0, None])
+    check("  its talk group 11 s later is a new conversation, after the older one", r.get("newConv"), [0, None])
+    check("  a call held 90 s plays next, whatever is open", r.get("overdue"), [0, None])
+    check("  a call still downloading is chosen all the same, and waited for", r.get("loading"), [0, None])
+    check("  a call with no talk group is not held for one", r.get("untitled"), [0, None])
+httpd.shutdown()
+httpd.server_close()
+
+fake = FakeSwitchboard()
+sb = ThreadingHTTPServer(("127.0.0.1", sb_port), SB)
+sb.daemon_threads = True
+threading.Thread(target=sb.serve_forever, daemon=True).start()
+
+
+def talk():
+    """Two talk groups at once, then one that runs long while another waits."""
+    fake.asked.clear()
+    end = time.monotonic() + 60
+    while time.monotonic() < end and not any(a.startswith("/api/feed") and "wait=8" in a for a in fake.asked):
+        time.sleep(0.1)
+    time.sleep(0.3)
+    fake.add("38401", "Cass Co. Law Dispatch 1", 0.5)     # Cass asks
+    time.sleep(0.1)
+    fake.add("38603", "Law Main 2", 0.5)                  # Law Main 2, meanwhile
+    time.sleep(1.0)
+    fake.add("38401", "Cass Co. Law Dispatch 1", 0.5)     # Cass's answer: before Law Main 2
+    time.sleep(7.0)                                       # all three over, Cass's 3 s hold too
+    fake.add("38696", "EMS Common", 0.5)                  # EMS starts a long one
+    time.sleep(0.2)
+    fake.add("38615", "Fire Main 1", 0.5)                 # Fire waits...
+    for _ in range(6):
+        time.sleep(1.5)
+        fake.add("38696", "EMS Common", 0.5)              # ... while EMS goes on, 1.5 s apart
+    time.sleep(3)
+    sb.shutdown()
+    sb.server_close()
+
+
+TALK = """
+new Promise(async resolve => { try {
+  const nap = (ms = 50) => new Promise(r => setTimeout(r, ms));
+  for (let i = 0; i < 100 && !(settings && document.getElementById("nowplaying")); i++) await nap(100);
+  FEED.holdS = 3;           // short, for the test: 10 on a unit
+  FEED.maxHoldS = 4;
+  FEED.passedS = 2;
+  const log = [];
+  const realPlay = feedPlay;
+  feedPlay = (item) => { realPlay(item); log.push([item.rec.tag, np.held]); };
+  audioSet(true);
+  for (let i = 0; i < 600 && feed.played < 11; i++) await nap();
+  for (let i = 0; i < 100 && (feed.playing || feed.queue.length); i++) await nap();
+  audioSet(false);
+  resolve(JSON.stringify({ log, skipped: feed.skipped }));
+} catch (e) { resolve(JSON.stringify({ error: String(e && e.stack || e) })); } })
+"""
+httpd, base = serve("http://127.0.0.1:%d/" % sb_port)
+if _browser.available():
+    t = threading.Thread(target=talk, daemon=True)
+    t.start()
+    try:
+        got = json.loads(_browser.evaluate(base, TALK, settle=0.5, gesture=True) or "{}")
+    finally:
+        t.join(40)
+    check("conversations in a real browser: the script ran", got.get("error"), None)
+    tags = [e[0] for e in got.get("log") or []]
+    check("  Cass's answer plays before the call that came between, Law Main 2 after both",
+          tags[:3], ["Cass Co. Law Dispatch 1", "Cass Co. Law Dispatch 1", "Law Main 2"])
+    held = (got.get("log") or [[None, 0]] * 3)[2][1]
+    check("  and Law Main 2, held for the conversation, says so (%s s)" % held, held >= 2, True)
+    rest = tags[3:]
+    fire = rest.index("Fire Main 1") if "Fire Main 1" in rest else -1
+    check("  a call held past the limit plays between two calls of the one going on, not after it ends",
+          (len(rest), 1 < fire < len(rest) - 1), (8, True))
+    check("  every call played, none skipped", (len(tags), got.get("skipped")), (11, 0))
 httpd.shutdown()
 httpd.server_close()
 

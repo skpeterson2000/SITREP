@@ -161,7 +161,10 @@ anywhere.
   Listening on 4 channels. The last call was ..."), which also wakes
   the speakers so the first calls are not missed. With Switchboard
   beside OP25, each call plays as soon as it ends, and the monitor's
-  alerts take their turn between calls, the calls waiting for them. The activity
+  alerts take their turn between calls, the calls waiting for them. It
+  plays a conversation at a time: while one talk group's exchange goes on,
+  the other talk groups' calls wait and play after it, none dropped
+  (`tools/replay_sequence.py` replays a day to show the cost). The activity
   itself is metadata only: OP25 reports who keyed up, not what was said
   or where. The radio's entries stay in the list on every tab, so
   looking farther out never hides what is on the air round the station;

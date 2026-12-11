@@ -963,6 +963,41 @@ it instead of the stream, and so decides for itself what plays when.
 - `?p25=stream` plays the stream instead, where one is set: for a
   display somewhere the unit's relay is not wanted, or to compare.
 
+#### A conversation at a time
+
+2026-12-11, stage 2 of `P25-SEQUENCING-PLAN.md`. Scott: "when multiple
+conversations happen at one time, it would be nicer if the conversation
+pieces were played together ... rather than clipping the displaced audio,
+recording it and playing it between conversations." On 2026-12-10, 250 of
+883 conversations of two calls or more had another talk group's call
+played in their middle, and a long call played after a shorter one that
+started later, since calls played in the order they ended.
+
+- A talk group's calls within 10 s of each other on the air clock (one
+  call's end to the next one's start) are one conversation. On 12-10, 72%
+  of the gaps between a talk group's calls were under 10 s.
+- While one plays, its talk group's next call goes ahead of the calls
+  of other talk groups waiting. When nothing of it is waiting, the player
+  waits for it until the talk group has been quiet 10 s since its last
+  call ended, then plays what waited: the talk group whose oldest call
+  started first, its calls oldest first.
+- Nothing is dropped. A call passed over for 5 s or more says "held" and
+  how long in the now-playing line.
+- A call that has waited 90 s plays at the end of the call playing,
+  however long the conversation runs. A call with no talk group belongs
+  to no conversation and is never held. An alert still waits only for
+  the call playing, not for the conversation.
+- The rules are one function, `feedNext`, so that they can be replayed.
+  `tools/replay_sequence.py` plays a day's index.json through it in
+  headless Chromium, the way it ended against stage 2. On 12-10: 250
+  broken conversations become 53. The 95th percentile behind the air goes
+  from 13.0 s to 19.4 s, and the most from 51.4 s to 62.4 s. The player is
+  quiet 28 minutes of the day with a call waiting, holding for a reply.
+  The plan has the table, and the busy-day replays that stage 2 does not
+  answer.
+- Each display does this for itself, as it does the alerts. The stream
+  and Switchboard's house player play as they did.
+
 ## Touch screens and the launcher
 
 A display may be a 7-inch Pi touch screen at 1024 by 600, with no

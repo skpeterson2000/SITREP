@@ -543,10 +543,26 @@ function audioStart() {
 // spoken name first when this display has not played that agency for its
 // name_quiet_s. A call that waited more than FEED.heldS says so in the
 // now-playing line. ?p25=stream plays the stream instead, where one is set.
-const FEED = { waitS: 8, retryMs: 5000, namePauseS: 0.25, catchUpAt: 3, catchUpGapMs: 300, heldS: 30 };
+//
+// A conversation at a time (2026-12-11, P25-SEQUENCING-PLAN.md stage 2).
+// Scott: "when multiple conversations happen at one time, it would be
+// nicer if the conversation pieces were played together ... rather than
+// clipping the displaced audio, recording it and playing it between
+// conversations." On 2026-12-10, 28% of the conversations of two calls or
+// more had another talk group's call played in their middle. So a talk
+// group's calls within FEED.holdS of each other, on the air clock (one's
+// end to the next one's start), are one conversation; while it is open,
+// its calls play ahead of the other talk groups' (feedNext), and those
+// wait until it has been quiet FEED.holdS, then play, the talk group whose
+// oldest call started first going first. Nothing is dropped. A call passed
+// over for FEED.passedS or more says how long in the now-playing line; one
+// that has waited FEED.maxHoldS plays at the next call's end, however long
+// the conversation runs.
+const FEED = { waitS: 8, retryMs: 5000, namePauseS: 0.25, catchUpAt: 3, catchUpGapMs: 300, heldS: 30,
+               holdS: 10, maxHoldS: 90, passedS: 5 };
 const feed = { on: false, gen: 0, after: null, boot: null, offset: 0, newest: 0, queue: [], playing: null,
                srcs: [], gain: null, timer: null, lastEnd: 0, lastTg: null, heard: new Map(),
-               played: 0, named: 0, skipped: 0, failing: null, rebooted: false };
+               played: 0, named: 0, skipped: 0, failing: null, rebooted: false, conv: null };
 let seqWant = null;             // the visit whose alert is ready and waiting for the floor
 
 function feedMode() {
@@ -591,6 +607,7 @@ function feedStop() {
   feed.gain = null;
   feed.queue = [];
   feed.playing = null;
+  feed.conv = null;
 }
 
 async function feedLoop(gen) {
@@ -665,18 +682,50 @@ function alertHolds() {
   return seqWant !== null || Date.now() < seqUntil + SEQ.gapMs || Date.now() < OPENER.until;
 }
 
+// Which waiting call plays next: {i, until}. queue: the calls waiting, in
+// the order they came; conv: the conversation playing, {tg, end}, end the
+// air time its last call ended, on the unit's clock, or null; now: the
+// unit's clock, seconds. i is -1 when nothing is to play yet, and then
+// until, if not null, is when to look again: the open conversation's talk
+// group may still answer. A call whose audio is not in yet is chosen all
+// the same, and waited for, so the order does not depend on downloads.
+function feedNext(queue, conv, now) {
+  if (!queue.length) return { i: -1, until: null };
+  const all = queue.map((it, i) => ({ it, i }));
+  const oldest = (list) => list.reduce((a, b) => (b.it.rec.air < a.it.rec.air ? b : a));
+  if (conv && conv.tg) {
+    const others = all.filter((x) => x.it.rec.tgid !== conv.tg);
+    const overdue = others.some((x) => now - x.it.rec.end >= FEED.maxHoldS);
+    if (!overdue) {
+      const mine = all.filter((x) => x.it.rec.tgid === conv.tg && x.it.rec.air - conv.end <= FEED.holdS);
+      if (mine.length) return { i: oldest(mine).i, until: null };
+      // A call with no talk group belongs to no conversation: it is not held.
+      const loose = others.filter((x) => !x.it.rec.tgid);
+      if (loose.length) return { i: oldest(loose).i, until: null };
+      if (others.length && now < conv.end + FEED.holdS) return { i: -1, until: conv.end + FEED.holdS };
+    }
+  }
+  return { i: oldest(all).i, until: null };
+}
+
 function feedPump() {
   clearTimeout(feed.timer);
   feed.timer = null;
   if (!feed.on || feed.playing) return;
-  while (feed.queue.length && feed.queue[0].ready && feed.queue[0].failed) {
-    const gone = feed.queue.shift();
+  for (const gone of feed.queue.filter((it) => it.ready && it.failed)) {
+    feed.queue.splice(feed.queue.indexOf(gone), 1);
     feed.skipped += 1;
     audioSay("Audio: a call at " + new Date(gone.endAt).toLocaleTimeString() + " could not be played (" +
              gone.failed + "); " + feed.skipped + " so far");
   }
-  const next = feed.queue[0];
-  if (!next || !next.ready) return;
+  const now = (Date.now() - feed.offset) / 1000;
+  const pick = feedNext(feed.queue, feed.conv, now);
+  if (pick.i < 0) {
+    if (pick.until !== null) feed.timer = setTimeout(feedPump, Math.max(50, (pick.until - now) * 1000));
+    return;
+  }
+  const next = feed.queue[pick.i];
+  if (!next.ready) return;      // its audio is on its way; feedQueue pumps again when it is in
   if (alertHolds()) { feed.timer = setTimeout(feedPump, SEQ.tickMs); return; }
   const tg = next.rec.tgid || null;
   let gapMs = 0;
@@ -686,7 +735,8 @@ function feedPump() {
   }
   const wait = feed.lastEnd + gapMs - Date.now();
   if (wait > 0) { feed.timer = setTimeout(feedPump, wait); return; }
-  feedPlay(feed.queue.shift());
+  for (let j = 0; j < pick.i; j++) feed.queue[j].passed = true;
+  feedPlay(feed.queue.splice(pick.i, 1)[0]);
 }
 
 function feedPlay(item) {
@@ -708,8 +758,13 @@ function feedPlay(item) {
   const src = play(item.buf, at);
   const length = at - ctx.currentTime + item.buf.duration;
   feed.playing = item;
+  // Its conversation is the one open now. A call with no talk group leaves
+  // the open one as it was.
+  if (rec.tgid) {
+    feed.conv = { tg: rec.tgid, end: feed.conv && feed.conv.tg === rec.tgid ? Math.max(feed.conv.end, rec.end) : rec.end };
+  }
   item.heldS = Math.max(0, (Date.now() - item.endAt) / 1000);
-  np.held = item.heldS >= FEED.heldS ? Math.round(item.heldS) : 0;
+  np.held = item.heldS >= FEED.heldS || (item.passed && item.heldS >= FEED.passedS) ? Math.round(item.heldS) : 0;
   nowShow(rec.title || (rec.tgid ? "[" + rec.tgid + "] " : "[?] ") + (rec.tag || rec.channel || ""));
   const done = () => {
     if (feed.playing !== item) return;

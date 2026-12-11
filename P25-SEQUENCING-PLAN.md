@@ -69,7 +69,31 @@ feed through as it is, so a display has them; nothing uses them until
 stage 3. Both are null when not known, and from an op25_meta older than
 this.
 
-### 2. Play conversations whole (SITREP display)
+### 2. Play conversations whole (built 2026-12-11, SITREP display)
+
+Built as below but for three things. A call held past the limit plays at
+the end of the call playing, not at a 2 s gap. A call with no talk group
+is never held. And "held" shows in the now-playing line for a call passed
+over 5 s or more. The rules are `feedNext` in app.js. Replayed through it
+(`tools/replay_sequence.py`):
+
+| Day | Broken conversations | Behind the air, 95% / most | Quiet with a call waiting |
+|---|---|---|---|
+| 12-09, as it ends | 228 of 975 | 11.7 s / 48.0 s | |
+| 12-09, stage 2 | 45 of 975 | 17.9 s / 55.6 s | 27 min |
+| 12-10, as it ends | 250 of 883 | 13.0 s / 51.4 s | |
+| 12-10, stage 2 | 53 of 883 | 19.4 s / 62.4 s | 28 min |
+| 12-10 08:10-08:40, as it ends | 11 of 34 | 19.8 s / 22.5 s | |
+| 12-10 08:10-08:40, stage 2 | 3 of 34 | 30.6 s / 42.0 s | 1.6 min |
+
+Laid over itself 3 and 4 times, the 08:10 peak is more talk than there is
+time to play: both ways fall 4 to 12 minutes behind, and the 90 s limit
+fires on most calls. That is stage 4's to answer (deferring, the 10
+minute rail), not stage 2's.
+
+The quiet is the price: each switch of talk group waits until the open
+conversation has been silent 10 s on the air clock. A hold learned per
+talk group (below) would shorten it where replies come fast.
 
 The display's player (app.js `feedQueue` / `feedPump`) changes from "next
 call to end" to "next call of the conversation playing":
