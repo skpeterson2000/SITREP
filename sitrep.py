@@ -145,7 +145,7 @@ def main(argv=None):
     if ls.get("enabled") and not args.demo:
         station = listen.Station(ls["url"], ls["freq_mhz"], ls["mode"], volume=ls["volume"],
                                  buffer_s=ls["buffer_s"], folder=listen.buffer_dir(ls.get("folder"), port),
-                                 squelch=ls.get("squelch"))
+                                 squelch=ls.get("squelch"), service=ls.get("service"))
         station.start()
     # The RAVEN meters: the RAVEN playing the station when there is one, and
     # [sources.raven]'s when it is another (the NOAA watch on a dongle of

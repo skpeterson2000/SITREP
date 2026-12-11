@@ -1429,6 +1429,36 @@ the excess at a buffer, and then we can controll it locally."
   (127.0.0.1:7283), and a second RAVEN on 19481419 keeps the NOAA watch
   (7284, its own `RAVEN_STATE`) for `[sources.raven]`.
 
+### On demand: RAVEN runs while a display plays the station
+
+2026-12-11. RAVEN reads its dongle only while something takes its audio,
+and SITREP's recorder had kept a connection open around the clock: about
+56% of a Pi 5 core streaming a station nobody was playing. Once RAVEN was
+stopped to rest the dongle, the kiosk said "This browser plays only after
+a press; press On", the page's answer to any failure to play. Scott: "We
+could fix the message by launching RAVEN with the 'On' button, and close
+RAVEN with the 'Off' button."
+
+- `[listen] service` names RAVEN's systemd user unit (`raven.service` on
+  the OP25 Pi). With it, the station records only while a display is
+  playing it, and IDLE_GRACE_S (15 s) after the last one stops, so a page
+  that reconnects does not lose it.
+- The first display to play it starts the unit. SITREP runs as the same
+  user, with lingering on, so `systemctl --user` reaches it. While RAVEN
+  starts, the window says Starting, not Not playing.
+- REST_AFTER_S (60 s) after the recording stops, SITREP stops the unit
+  it started, and the dongle rests. A RAVEN somebody else started is
+  left running.
+- One display's Off does not take the station from another still playing
+  it: Off stops this display, and RAVEN stops when nobody plays it.
+- Without `service`, the station records all the time, as before.
+- The page asks for a press only when the browser says so
+  (NotAllowedError). Any other failure keeps the station on, shows the
+  server's reason, and tries again.
+- The station's S/N needle says "off" while RAVEN rests, and "RAVEN not
+  answering" for a RAVEN that does not answer; the whole reason is in its
+  tooltip.
+
 ### The RAVEN window
 
 2026-12-10. Scott: "add a RAVEN window that allows the user to change

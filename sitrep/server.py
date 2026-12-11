@@ -555,10 +555,13 @@ class Handler(BaseHTTPRequestHandler):
         def write(data):
             self.wfile.write(data)
             self.wfile.flush()
+        st.listening(+1)            # on demand, RAVEN plays while a display does
         try:
             st.play(write, self.server.stopping)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass        # the display stopped listening
+        finally:
+            st.listening(-1)
 
     def _switchboard(self, path):
         """Switchboard's feed, a call's audio or an agency's spoken name,

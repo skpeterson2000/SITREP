@@ -186,6 +186,10 @@ buffer_s = 120
 # dB the channel must stand above the noise (the station's meter reads it):
 # the one for AM, where auto stays open.
 squelch = "off"
+# On demand: RAVEN's systemd user unit (e.g. "raven.service"), started when
+# a display plays the station and stopped a minute after the last one
+# stops, so its dongle rests. Empty records all the time, as before.
+service = ""
 
 [incidents]
 # The displays that may enter incidents by hand. Entering sends nothing.

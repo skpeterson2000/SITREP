@@ -38,6 +38,9 @@ Proves:
   reads 0 VU at full volume, at 40%, and turned down under P25, since the
   needle reads the station, not the slider. With the station's needle
   gone, no empty meter box is left beside the map.
+- A play that fails because RAVEN is not there keeps the station on and
+  says nothing about a press; only a browser that blocks sound asks for
+  one (it said "press On" for a stopped RAVEN, 2026-12-11).
 
 It fails, rather than skips, when no Chromium or Chrome is on the machine.
 """
@@ -364,6 +367,16 @@ new Promise(async resolve => {
   for (let i = 0; i < 40 && !(station.status && station.status.squelch === 6); i++) await nap();
   await nap(300);
   out.sq_after = [station.status.squelch, station.status.freq_mhz, sq.value];
+  // A play that fails for want of RAVEN is not the browser asking for a press.
+  const realPlay = station.el.play.bind(station.el);
+  station.el.play = () => Promise.reject(Object.assign(new Error("no source"), { name: "NotSupportedError" }));
+  ravenSay("");
+  stationStart(); await nap(300);
+  out.failed = [station.on, q("rw-say").textContent.includes("press")];
+  station.el.play = () => Promise.reject(Object.assign(new Error("blocked"), { name: "NotAllowedError" }));
+  stationStart(); await nap(300);
+  out.blocked = [station.on, q("rw-say").textContent];
+  station.el.play = realPlay;
   resolve(JSON.stringify(out));
 })
 """
@@ -413,6 +426,10 @@ if _browser.available():
     check("  set to 6 dB S/N: on what is tuned, at once", got.get("sq_after"), [6, 162.55, "6"])
     check("  RAVEN asked for its S/N squelch",
           raven.asked[-1].endswith("freq=162.55&mode=nfm&agc=1&volume=0.5&squelch=snr:6"), True)
+    check("a play that fails for want of RAVEN keeps the station on, and asks for no press",
+          got.get("failed"), [True, False])
+    check("  only a browser that blocks sound asks for a press",
+          got.get("blocked"), [False, "This browser plays only after a press; press On"])
     check("  and the last tune is the one kept", (config.load(toml)["listen"]["freq_mhz"],
                                                    config.load(toml)["listen"]["mode"],
                                                    config.load(toml)["listen"]["squelch"]), (162.55, "nfm", 6.0))

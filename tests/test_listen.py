@@ -22,6 +22,11 @@ Proves:
   /api/listen and the sound at /api/listen.wav, a WAV stream; without a
   station none of these; and closing the server does not wait on a
   display still listening.
+- On demand ([listen] service, 2026-12-11): nobody playing it, RAVEN is
+  neither started nor asked; the first display to play it starts RAVEN's
+  unit once and hears the station; when the last goes, recording stops
+  after IDLE_GRACE_S and the unit is stopped after REST_AFTER_S, once. A
+  service that is not a unit name is refused.
 - sitrep.py refuses a [listen] with no frequency or a mode RAVEN does not
   have, before any feed is fetched.
 - In a real browser: the station's row in the map panel, named by its
@@ -239,6 +244,14 @@ player.join(3)
 check("  and let go at once when the server stops", (player.is_alive(), time.time() - t0 < 1.5), (False, True))
 
 
+def refused_value(fn):
+    try:
+        fn()
+    except ValueError:
+        return True
+    return False
+
+
 # -- the server --
 class Slow:
     """RAVEN, playing as fast as real time would, until told to stop."""
@@ -396,6 +409,47 @@ if _browser.available():
     check("opened for the station, the map sets the position, and the rest is locked",
           got.get("station_field"), ["46.50000, -94.10000", 6])
     check("opened from the bar, nothing is locked", got.get("from_bar"), [0, True])
+
+# -- on demand: RAVEN started by the first display to play, rested after the last --
+listen.IDLE_GRACE_S, listen.REST_AFTER_S = 0.4, 0.6
+ran, dialed = [], []
+
+
+def runner(action, unit):
+    ran.append((action, unit))
+    return True, ""
+
+
+def dial(url):
+    dialed.append(url)
+    return Slow()(url)
+
+
+check("a service that is not a unit name is refused",
+      refused_value(lambda: listen.Station("http://raven.test", 102.7, folder=TMP / "x", service="raven; reboot")),
+      True)
+od = listen.Station("http://raven.test", 102.7, "wfm", folder=TMP / "od", buffer_s=30, opener=dial,
+                    service="raven.service", runner=runner)
+od.start()
+time.sleep(0.8)
+check("on demand, nobody playing: RAVEN neither started nor asked, and the status says why",
+      (ran, dialed, od.status()["reason"], od.status()["resting"]), ([], [], "off: nobody is playing it", True))
+httpd, base = serve(od)
+r = urllib.request.urlopen(base + "api/listen.wav", timeout=10)
+r.read(44)
+got = r.read(listen.BYTES_PER_S // 5)
+check("a display plays it: RAVEN's unit started once, and the station recorded and played",
+      (ran, len(dialed), len(got), od.listeners), ([("start", "raven.service")], 1, listen.BYTES_PER_S // 5, 1))
+r.close()
+check("  the display goes: recording stops after the grace",
+      wait_for(lambda: od.listeners == 0 and od.status()["resting"], 5), True)
+check("  and RAVEN's unit is stopped after its rest", wait_for(lambda: ("stop", "raven.service") in ran, 5), True)
+check("  stopped once, not again while nobody plays it",
+      (time.sleep(1.0), ran.count(("stop", "raven.service")))[1], 1)
+httpd.shutdown()
+httpd.server_close()
+od.stop()
+listen.IDLE_GRACE_S, listen.REST_AFTER_S = 15.0, 60.0
 
 shutil.rmtree(TMP, ignore_errors=True)
 finish()

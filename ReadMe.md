@@ -114,7 +114,10 @@ anywhere.
   air band's guard channel for one. Under the controls, the signal
   beside the sound: the station's S/N needle (with the receiver meters
   on) and a VU needle on its audio, which reads the station's own level
-  whatever this display's volume.
+  whatever this display's volume. With `[listen] service` set, RAVEN
+  runs only while a display plays the station: On starts it, and a
+  minute after the last display turns it off, RAVEN stops and its dongle
+  rests.
 - **Receiver meters**, when you switch them on: small needles above the
   list, three to a row, each with the last minute's highest marked; on a
   screen 1400 px wide or more, in a column of their own down the map's

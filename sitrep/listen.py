@@ -20,14 +20,29 @@ while a display shows the window, and kept a while (about()).
 
 RAVEN is a neighbor on this network, asked for the one stream, its
 /api/listen and its /api/memories; nothing here goes to the internet.
+
+On demand (2026-12-11), when [listen] service names RAVEN's systemd user
+unit: RAVEN reads its dongle only while something takes its audio, and
+SITREP's always-open connection had kept it streaming around the clock,
+about 56% of a Pi 5 core for a station nobody was playing. Scott: "We
+could fix the message by launching RAVEN with the 'On' button, and close
+RAVEN with the 'Off' button." So the station records only while a display
+is playing it (and IDLE_GRACE_S after the last stops, so a page that
+reconnects does not lose it), starting the unit when the first display
+plays; REST_AFTER_S after the last one stops, SITREP stops the unit it
+started, and the dongle rests. A RAVEN somebody else started is left
+running. One display's Off does not take the station from another still
+playing it. Without a service named, it records all the time, as before.
 """
 
 import http.client
 import json
 import logging
 import os
+import re
 import shutil
 import struct
+import subprocess
 import tempfile
 import threading
 import time
@@ -55,6 +70,24 @@ MODES = tuple(sorted(WIDTH_HZ))     # the demodulators RAVEN has that SITREP kno
 LOWEST_MHZ, HIGHEST_MHZ = 0.5, 6000.0
 SQUELCH_MAX_DB = 60.0
 RETUNED = "retuned"
+IDLE = "nobody is playing it"
+IDLE_GRACE_S = 15.0             # on demand: recording stops this long after the last display stops
+REST_AFTER_S = 60.0             # and RAVEN's unit this long after that
+SERVICE_START_S = 20.0          # a RAVEN just started is waited for this long without a warning
+SERVICE = re.compile(r"^[A-Za-z0-9@_.-]{1,64}\.service$")
+
+
+def systemctl(action, unit):
+    """Start or stop a systemd user unit: (ok, what systemctl said)."""
+    env = dict(os.environ)
+    if hasattr(os, "getuid"):
+        env.setdefault("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid())
+    try:
+        r = subprocess.run(["systemctl", "--user", action, unit], env=env, capture_output=True,
+                           text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError) as e:
+        return False, str(e)
+    return r.returncode == 0, (r.stderr or r.stdout).strip()
 
 
 class Invalid(ValueError):
@@ -136,7 +169,7 @@ class Station:
     segment files, and plays the buffer to whoever asks."""
 
     def __init__(self, url, freq_mhz, mode="wfm", volume=0.5, buffer_s=120, folder=None,
-                 opener=None, clock=None, asker=None, squelch="off"):
+                 opener=None, clock=None, asker=None, squelch="off", service="", runner=None):
         self.base = url.rstrip("/")
         self.freq_mhz = float(freq_mhz)
         self.mode = str(mode)
@@ -159,6 +192,16 @@ class Station:
         self._stop = threading.Event()
         self._cond = threading.Condition()
         self._thread = None
+        # On demand: RAVEN's systemd user unit, started and stopped here.
+        self.service = str(service or "")
+        if self.service and not SERVICE.match(self.service):
+            raise ValueError("[listen] service must be a systemd unit name ending .service, not %r"
+                             % self.service)
+        self.runner = runner or systemctl
+        self.listeners = 0              # displays playing it now
+        self.last_listener = None       # when the last one came or went
+        self.started_unit = False       # SITREP started the unit, so SITREP may stop it
+        self.idle_since = None
 
     # --- recording ---
 
@@ -199,10 +242,69 @@ class Station:
             self._asked.pop("/api/listen", None)
         log.info("listen: tuned to %s MHz %s, squelch %s", f, m.upper(), describe_squelch(sq))
 
+    # --- on demand ---
+
+    def listening(self, delta):
+        """A display began (+1) or stopped (-1) playing the station."""
+        with self._cond:
+            self.listeners = max(0, self.listeners + delta)
+            self.last_listener = self.clock()
+            self._cond.notify_all()
+
+    def wanted(self):
+        if not self.service:
+            return True
+        with self._cond:
+            return self.listeners > 0 or (self.last_listener is not None
+                                          and self.clock() - self.last_listener < IDLE_GRACE_S)
+
+    def _rest(self):
+        """Nobody is playing it: no connection to RAVEN, and in time its unit stopped."""
+        now = self.clock()
+        if self.idle_since is None:
+            self.idle_since = now
+            with self._cond:
+                self.ok = False
+                self.reason = "off: " + IDLE
+            self._said = None
+            log.info("listen: nobody is playing the station; RAVEN rests")
+        if self.started_unit and now - self.idle_since >= REST_AFTER_S:
+            ok, said = self.runner("stop", self.service)
+            self.started_unit = False
+            if ok:
+                log.info("listen: stopped %s, nobody has played the station for %d s",
+                         self.service, int(now - self.idle_since))
+            else:
+                log.warning("listen: could not stop %s: %s", self.service, said)
+
+    def _wake(self):
+        """A display is playing it: RAVEN's unit started, if SITREP has not. True when started now."""
+        self.idle_since = None
+        if not self.service or self.started_unit:
+            return False
+        ok, said = self.runner("start", self.service)
+        self.started_unit = True
+        with self._cond:
+            self.ok = False
+            self.reason = "starting RAVEN"
+        if ok:
+            log.info("listen: started %s for a display playing the station", self.service)
+        else:
+            log.warning("listen: could not start %s: %s", self.service, said)
+        return ok
+
     def _run(self):
         tries = 0
         quick_until = 0.0
         while not self._stop.is_set():
+            if not self.wanted():
+                self._rest()
+                tries = 0
+                with self._cond:
+                    self._cond.wait(0.5)
+                continue
+            if self._wake():
+                quick_until = self.clock() + SERVICE_START_S
             began = self.clock()
             try:
                 why = self.record_once()
@@ -213,6 +315,8 @@ class Station:
                 why = "the recorder failed: %s" % e
             if self._stop.is_set():
                 break
+            if why == IDLE:
+                continue
             if why == RETUNED:
                 # RAVEN holds the radio until it notices the old connection
                 # has gone, so for a few seconds a refusal is asked again soon.
@@ -248,6 +352,8 @@ class Station:
                 while not self._stop.is_set():
                     if self._tuned != tuned:
                         return RETUNED
+                    if not self.wanted():
+                        return IDLE
                     try:
                         data = resp.read(CHUNK)
                     except (OSError, ValueError, http.client.HTTPException) as e:
@@ -366,7 +472,8 @@ class Station:
 
     def status(self):
         return {"ok": self.ok, "reason": self.reason, "freq_mhz": self.freq_mhz, "mode": self.mode,
-                "squelch": self.squelch, "buffered_s": self.buffered_s()}
+                "squelch": self.squelch, "buffered_s": self.buffered_s(),
+                "on_demand": bool(self.service), "resting": bool(self.service) and not self.wanted()}
 
     # --- playing ---
 

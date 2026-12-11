@@ -897,12 +897,16 @@ function ravenDraw() {
   if (!w || w.hidden) return;
   vuDraw();
   const st = station.status;
-  const bad = !!(station.on && st && !st.ok);
+  // On demand, RAVEN is started when a display plays the station: until it
+  // plays, that is starting, not a fault.
+  const waking = !!(station.on && st && !st.ok && st.on_demand && /^(starting|off: )/.test(st.reason || ""));
+  const bad = !!(station.on && st && !st.ok) && !waking;
   const down = station.on && station.level < 0.99;
   w.classList.toggle("on", station.on);
   w.classList.toggle("bad", bad);
-  w.classList.toggle("down", down && !bad);
-  setText(ravenEl("rw-state"), !station.on ? "Off" : bad ? "Not playing" : down ? "Down for P25" : "Playing");
+  w.classList.toggle("down", (down || waking) && !bad);
+  setText(ravenEl("rw-state"), !station.on ? "Off" : waking ? "Starting" : bad ? "Not playing" :
+    down ? "Down for P25" : "Playing");
   const t = stationTuned();
   const rds = station.about && station.about.rds;
   setText(ravenEl("rw-name"), (rds && (rds.ps || rds.call)) || "RAVEN");
@@ -1149,7 +1153,18 @@ function stationStart() {
   station.el.volume = station.level * station.vol;
   station.el.play()
     .then(() => { vuTap(); stationDraw(); })
-    .catch(() => {
+    .catch((e) => {
+      // Only a browser that wants a press first says NotAllowedError. Any
+      // other failure (RAVEN not answering, still starting) is not the
+      // browser's: the station stays on, says why, and tries again. It said
+      // "press On" for a RAVEN that was not running (2026-12-11).
+      if (!e || e.name !== "NotAllowedError") {
+        if (!station.on) return;
+        stationPoll();
+        clearTimeout(station.retry);
+        station.retry = setTimeout(stationStart, 3000);
+        return;
+      }
       // Blocked until somebody presses something on this page: back to
       // Off, so pressing On is that press.
       stationSet(false);
@@ -3305,7 +3320,14 @@ function rxDraw(r) {
   ravens.forEach((x, i) => {
     const key = i ? "raven:" + i : "raven";
     const into = here && !x.watch ? mine : shown;
-    if (!x.ok) { into.push(rxShow(key, SPEC_SNR, null, "RAVEN", x.reason || "no reading")); return; }
+    if (!x.ok) {
+      // Short under a card; the whole reason is in its tooltip.
+      const resting = into === mine && station.status && station.status.resting;
+      const why = resting ? "off" : /^cannot reach|refused|timed out/i.test(x.reason || "") ?
+        "RAVEN not answering" : (x.reason || "no reading");
+      into.push(rxShow(key, SPEC_SNR, null, "RAVEN", why, x.reason || ""));
+      return;
+    }
     const mhz = x.freq_mhz.toFixed(3) + " MHz";
     const gains = x.lna_db === null || x.lna_db === undefined ? "" : ", LNA " + x.lna_db + " dB, VGA " + x.vga_db + " dB";
     into.push(rxShow(key, SPEC_SNR, x.snr_db,
