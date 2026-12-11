@@ -173,6 +173,20 @@ for label, tiers in [("a list of words, not of groups", ["fire", "ems"]), ("an e
     except ValueError as e:
         why = str(e)
     check("  " + label + " is refused, and says why", "groups of words" in why, True)
+op = config.parse({})["sources"]["op25"]
+check("busy days: off, 3 times the usual, 12 calls, by default",
+      [op["history"], op["busy_ratio"], op["busy_calls"]], ["", 3.0, 12])
+for label, key, value, said in [("a ratio of 1", "busy_ratio", 1, "above 1"),
+                                ("a ratio in words", "busy_ratio", "three", "above 1"),
+                                ("one call", "busy_calls", 1, "2 or more"),
+                                ("calls in fractions", "busy_calls", 12.5, "2 or more"),
+                                ("a history that is not an address", "history", 8000, "address")]:
+    try:
+        config.parse({"sources": {"op25": {key: value}}})
+        why = ""
+    except ValueError as e:
+        why = str(e)
+    check("  " + label + " is refused, and says why", said in why, True)
 check("a feed's own words and breaking together build",
       len(catalog.build(config.parse({"feeds": [{"url": "https://example.org/z", "breaking": True,
                                                   "words": ["Pequot Lakes", "Hwy 371"],

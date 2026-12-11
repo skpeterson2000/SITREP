@@ -12,7 +12,7 @@ import os
 import sys
 from pathlib import Path
 
-from sitrep import (catalog, config, demo, incidents, listen, op25, radar, receiver, relay, report, server,
+from sitrep import (busy, catalog, config, demo, incidents, listen, op25, radar, receiver, relay, report, server,
                     settings, sites, snowice, talkgroups, voice)
 from sitrep.events import Store
 
@@ -106,6 +106,7 @@ def main(argv=None):
         log.error("cannot use %s: %s", args.config, e)
         return 2
     p = cfg["sources"]["op25"]
+    watch = None
     if args.demo == "radio":
         p["meter"] = True
     if args.demo == "radio" or (p["enabled"] and not args.demo):
@@ -126,9 +127,17 @@ def main(argv=None):
             mon.getter = lambda url: demo.p25_update(clock())
             mon.url = "demo P25 (made up)"
         sources.append(mon)
+        if p["history"] and p["switchboard"] and not args.demo:
+            watch = mon.busy = busy.Busy(p["history"], p["switchboard"], state / "p25-history.json",
+                                         directory=tgdir, clock=clock, ratio=p["busy_ratio"],
+                                         min_calls=p["busy_calls"],
+                                         quiet=lambda now: mon.last_call is None or now - mon.last_call >= busy.QUIET_S)
+            log.info("P25 busy days: watching Switchboard's calls against %s", p["history"])
     for s in sources:
         s.start()
         log.info("%s every %ds: %s", s.name, s.interval, s.url)
+    if watch is not None:
+        watch.start()
 
     book = incidents.Incidents(None if args.demo else state / "incidents.json", store, clock=clock,
                                seed=demo.demo_incidents() if args.demo else ())
@@ -181,7 +190,8 @@ def main(argv=None):
                                 radar=None if args.demo else radar.Radar(),
                                 # The demo's from a saved day, the rest from NSIDC.
                                 snow=snowice.SnowIce(getter=getter if args.demo else None, clock=clock),
-                                receiver=meters, station=station, voice=speaker)
+                                receiver=meters, station=station, voice=speaker,
+                                p25busy=watch)
     log.info("display at http://%s:%d/", "localhost" if host == "0.0.0.0" else host, port)
     try:
         httpd.serve_forever()
@@ -190,6 +200,8 @@ def main(argv=None):
     finally:
         for s in sources:
             s.stop()
+        if watch is not None:
+            watch.stop()
         httpd.server_close()        # waits for requests still being answered
         if station is not None:
             station.stop()

@@ -186,7 +186,7 @@ def piper(p, m, text):
     return tone_wav(1.0, 330)
 
 
-def serve(switchboard, stream="", speaks=False, tiers=None):
+def serve(switchboard, stream="", speaks=False, tiers=None, p25busy=None):
     cfg = config.load(None)
     cfg["sources"]["op25"]["tiers"] = tiers or []
     cfg["sources"]["op25"]["enabled"] = True
@@ -194,7 +194,7 @@ def serve(switchboard, stream="", speaks=False, tiers=None):
     cfg["sources"]["op25"]["stream_url"] = stream
     port = _browser._free_port()
     v = voice.Voice("piper", "model", runner=piper) if speaks else None
-    httpd = server.SitrepServer(("127.0.0.1", port), Store(station=(46.6, -94.3)), [], cfg, voice=v)
+    httpd = server.SitrepServer(("127.0.0.1", port), Store(station=(46.6, -94.3)), [], cfg, voice=v, p25busy=p25busy)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     return httpd, "http://127.0.0.1:%d/" % port
 
@@ -232,6 +232,19 @@ code, ctype, body = get(base + "api/p25/feed?after=0&wait=0")
 feed = json.loads(body)
 check("/api/p25/feed relays Switchboard's feed", (code, [c["id"] for c in feed["clips"]], feed["boot"]),
       (200, [old["id"]], 1000))
+check("  with no incident watched for, none said", feed.get("busy", "missing"), None)
+
+
+class Incident:
+    def state(self):
+        return {"tgs": ["38601", "38696"], "since": 1796900000.0}
+
+
+httpd.p25busy = Incident()
+feed = json.loads(get(base + "api/p25/feed?after=0&wait=0")[2])
+check("busy days: the incident under way goes to a display with the calls",
+      (feed.get("busy"), [c["id"] for c in feed["clips"]]), ({"tgs": ["38601", "38696"], "since": 1796900000.0}, [old["id"]]))
+httpd.p25busy = None
 code, ctype, body = get(base + "api/p25/" + old["clip"][4:])
 check("/api/p25/clip relays a call's audio", (code, ctype, body[:4]), (200, "audio/wav", b"RIFF"))
 code, _, body = get(base + "api/p25/clip/audio9-1.000.wav")
@@ -447,11 +460,46 @@ new Promise(async resolve => { try {
   out.holdHigher = pick([named("D", "DOT Dispatch", 101, 102)], { tg: "F", end: 100, rank: 0 }, 103);
   // DOT has waited 90 s: it plays before Fire, which has just come
   out.overdueLow = pick([named("F", "Fire Main 1", 101, 102), named("D", "DOT Dispatch", 10, 12)], null, 103);
+  // stage 4: busy days
+  out.limits = [FEED.behindS, FEED.savedS];
+  FEED.incident = { tgs: ["D"], since: 0 };
+  out.incidentRank = [feedRank({ tgid: "D", tag: "DOT Dispatch" }), feedRank({ tgid: "F", tag: "Fire Main 1" })];
+  // DOT in the incident: its call before Fire's, older
+  out.incidentFirst = pick([named("F", "Fire Main 1", 90, 92), named("D", "DOT Dispatch", 95, 97)], null, 100);
+  FEED.incident = { tgs: ["F"], since: 0 };
+  out.deferred = ["DOT Dispatch", "Fire Main 1", "Sheriff Main"].map((t, k) => feedDeferred({ tgid: "X" + k, tag: t }));
+  // Fire's incident: DOT has waited 100 s, a Sheriff call has just come: the Sheriff's first
+  out.deferredWaits = pick([named("D", "DOT Dispatch", 0, 2), named("S", "Sheriff Main", 101, 102)], null, 103);
+  // ... and with nothing else waiting, DOT plays
+  out.deferredPlays = pick([named("D", "DOT Dispatch", 0, 2)], null, 103);
+  // no tiers: no routine rank, nothing deferred
   FEED.tiers = [];
+  out.noTiers = feedDeferred({ tgid: "D", tag: "DOT Dispatch" });
+  FEED.incident = null;
+  out.noIncident = feedRank({ tgid: "F", tag: "Fire Main 1" });
+  // 10 min behind: saved, not played; an emergency and a call touched to play never are
+  out.late = feedLate([call("A", 0, 10), call("B", 500, 600), call("E", 0, 5, { rec: { tgid: "E", air: 0, end: 5, emergency: true } }),
+                       call("T", 0, 8, { asked: true }), call("C", 0, 3)], 611);
+  // a call touched plays next, ahead of the open conversation's reply
+  out.asked = pick([call("A", 101, 103), call("Z", 0, 3, { asked: true })], { tg: "A", end: 100 }, 104);
+  // the saved calls under the now-playing line, newest first; one past 30 min is let go
+  feed.saved = [{ id: "a", tgid: "1", tag: "DOT Dispatch", air: 1000, end: 1004, secs: 4 },
+                { id: "b", tgid: "2", tag: "Breezy Point Public Works", air: 1200, end: 1206, secs: 6 },
+                { id: "c", tgid: "3", tag: "Old", air: 10, end: 12, secs: 2 }];
+  savedDraw(1900);
+  const box = document.getElementById("p25saved");
+  out.savedList = [box.hidden, box.querySelector(".ps-head").textContent,
+                   [...box.querySelectorAll("li button")].map((b) => b.textContent.split("  ")[1])];
+  box.querySelector(".ps-head").click();
+  out.savedOpen = getComputedStyle(box.querySelector("ol")).display;
+  feed.saved = [];
+  savedDraw(1900);
+  out.savedGone = box.hidden;
   resolve(JSON.stringify(out));
 } catch (e) { resolve(JSON.stringify({ error: String(e && e.stack || e) })); } })
 """
-httpd, base = serve("")
+# with a Switchboard set (one that is not there): the page as a unit with P25 audio has it
+httpd, base = serve("http://127.0.0.1:%d" % _browser._free_port())
 if _browser.available():
     r = json.loads(_browser.evaluate(base, RULES) or "{}")
     check("conversations: the page's rules ran", r.get("error"), None)
@@ -475,6 +523,22 @@ if _browser.available():
           r.get("noHold"), [0, None])
     check("  but for a higher rank's reply, a lower one waits", r.get("holdHigher"), [-1, 110])
     check("  a call held 90 s plays first, whatever its rank", r.get("overdueLow"), [1, None])
+    check("busy days: 10 min behind the air at most; a saved call kept 30 min", r.get("limits"), [600, 1800])
+    check("  an incident's talk group ranks above every tier", r.get("incidentRank"), [-1, 0])
+    check("  its call plays before the first tier's, older", r.get("incidentFirst"), [1, None])
+    check("  the last rank outside it is deferred, the tiers are not", r.get("deferred"), [True, False, False])
+    check("  a deferred call waits behind the others, past the 90 s limit too", r.get("deferredWaits"), [1, None])
+    check("  and plays when nothing else waits", r.get("deferredPlays"), [0, None])
+    check("  with no tiers set, nothing is deferred", r.get("noTiers"), False)
+    check("  the incident over, the rank is the tier's again", r.get("noIncident"), 0)
+    check("  calls 10 min behind are saved, last first; never an emergency or a call touched",
+          r.get("late"), [4, 0])
+    check("  a saved call touched plays next, ahead of the open conversation's reply", r.get("asked"), [1, None])
+    check("  the saved calls listed under the now-playing line, newest first, one past 30 min let go",
+          r.get("savedList"), [False, "2 calls saved, not played: more than 10 min behind the air",
+                               ["Breezy Point Public Works · 6 s", "DOT Dispatch · 4 s"]])
+    check("  touching the line opens the list", r.get("savedOpen"), "block")
+    check("  none saved: no line", r.get("savedGone"), True)
 httpd.shutdown()
 httpd.server_close()
 httpd, base = serve("", tiers=[["Fire", " EMS "], ["sheriff"]])

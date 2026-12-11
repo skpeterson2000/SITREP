@@ -1,6 +1,6 @@
 # P25 sequencing: whole conversations, in order of importance
 
-Plan, 2026-12-11. Nothing here is built yet except stage 0.
+Plan, 2026-12-11. Stages 0 to 4 were built the same day.
 
 Scott, 2026-12-11: "when multiple conversations happen at one time, it
 would be nicer if the conversation pieces were played together ... rather
@@ -150,7 +150,57 @@ When more than one conversation waits, the order is:
 3. The system's priority level, only if stage 0 shows it varies.
 4. Oldest first.
 
-### 4. Busy days: incident clusters and deferring routine traffic
+### 4. Busy days: incident clusters and deferring routine traffic (built 2026-12-11, SITREP display)
+
+Built as below, with these changes (`sitrep/busy.py`, DESIGN.md "Busy
+days"):
+
+- The usual is by hour of the day, not of the week: the Pi held four
+  days of index.json (12-07 short, 12-08 to 12-10, and 12-11 under way).
+  At least 3 full days are needed; a day with under a quarter of the
+  median's calls is left out.
+- The calls now come from Switchboard's feed, once a minute. Its records
+  and the index matched, 23 and 23 calls over its half hour.
+- The incident rule as written, two talk groups at 3 times their usual
+  in any 10-minute window, fired 14 to 28 times a day on 12-08 to 12-10.
+  Built: each with at least 12 calls in the 10 minutes, and the two busy
+  together for 10 minutes running; over when fewer than two have been
+  busy for 5. Then 0 to 6 a day (leaving each day out of its own usual),
+  multi-agency spells such as 12-09 08:07 (North EMS, the Pine River
+  Backus school buses, the sheriff and Common 6) and 12-10 08:28 (DOT,
+  State Patrol and County Fire). `busy_ratio` and `busy_calls` set them.
+- Deferred calls also lose the 90 s limit while the incident lasts.
+  With no tiers set nothing is deferred: there is no routine rank.
+- The 10 minute rail saves any call but an emergency, not only deferred
+  ones. Saved calls are listed under the now-playing line, newest first,
+  and a call touched plays next, while Switchboard keeps its audio (30
+  minutes).
+
+Replayed (`tools/replay_sequence.py --history`, the tiers Fire and EMS,
+then law; each day's usual from the three full days, itself among them,
+as there were no more):
+
+- 12-10: no incident; the numbers are stage 3's.
+- 12-09: one, 15:34 to 16:00, Cass Co. Law and Brainerd/Baxter Police;
+  6 calls deferred; its talk groups 4.4 s behind at the 95th percentile,
+  against 8.6 s as each ended.
+- 12-10 07:50 to 09:10 laid over itself, an emergency flag on the first
+  Fire call after 08:25. Each copy counts as its own talk group, so the
+  incident takes in nearly all of them and ranking can do little; the
+  copies are also more audio than time:
+
+| Laid over | Behind the air, as each ended | Sequenced | Saved | Deferred | The emergency |
+|---|---|---|---|---|---|
+| 3 times, 1,131 calls | 180 / 307 / 329 s | 185 / 338 / 368 s | 24 | 87 | 160 s → 8 s |
+| 4 times, 1,508 calls | 618 / 959 / 1,005 s | 408 / 598 / 600 s | 229 | 116 | 304 s → 2 s |
+
+(Median / 95th percentile / most.) A real bad day would put the extra
+traffic on a few talk groups, not copy every one; the stress replay
+shows the rail and the emergency, not the ranking.
+
+Not done: the display's CPU measured on the kiosk Pi against the replay.
+
+As planned:
 
 - Baseline: each talk group's calls per 10 minutes, by hour of the week,
   from the index.json history (30 days on the Pi). Fetched from the OP25
@@ -199,7 +249,10 @@ for everybody, so there the lag cap matters more.
 ## Open for Scott
 
 - The tiers: which agencies go first, and which are routine enough to
-  defer on a busy day.
-- The 90 s and 10 minute rails.
+  defer on a busy day. Set on the Pi 2026-12-11: Fire and EMS, then law;
+  the rest is the routine rank.
+- The 90 s and 10 minute rails. Four times 12-10's peak runs the median
+  call 7 minutes behind: on a day that is more audio than time, 10
+  minutes late may be too late to be live at all.
 - Whether deferred routine calls should play at all during an incident,
-  or only be listed.
+  or only be listed. Built: they play when nothing else waits.

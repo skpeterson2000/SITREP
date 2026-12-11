@@ -1028,6 +1028,54 @@ whether OP25's data gives priorities.
   Broken conversations 82, against 53 with no tiers. The plan has the
   table.
 
+#### Busy days
+
+Stage 4, 2026-12-11. The bus crash again: on a bad day the traffic that
+matters is several agencies at once, well above their usual, and the
+display should know that without being told.
+
+- The usual: each talk group's calls per 10 minutes for each hour of the
+  day, averaged over the last 30 full days of OP25's recordings
+  (`sitrep/busy.py`). op25_meta writes an index.json a day in the folder
+  OP25's Pi serves; `[sources.op25] history` points at it. Only the counts
+  are kept, in `state/p25-history.json`, so each day is fetched once, at
+  the first quiet moment of the next day (no call for 2 minutes). A day
+  with under a quarter of the median's calls (a receiver down) is left
+  out, and with fewer than 3 days nothing is called busy, and the log
+  says so. Hour of the week, as the plan first had it, waits for weeks of
+  recordings: there were four days on 2026-12-11.
+- The calls now: Switchboard's feed, asked once a minute. On 2026-12-11
+  its records and the day's index.json held the same calls, 23 and 23
+  over the half hour Switchboard keeps.
+- Busy: a talk group with at least `busy_calls` (12) calls in the last 10
+  minutes and `busy_ratio` (3) times its usual. An incident: two or more
+  busy together for 10 minutes; over when fewer than two have been busy
+  for 5. The plan's first reading, two busy in any 10-minute window,
+  came 14 to 28 times a day on 2026-12-08 to 12-10, ordinary busy
+  spells; this one, 0 to 6 (12-09 08:07, North EMS, the Pine River
+  Backus school buses, the sheriff and Common 6, for one).
+- The list names it ("County Fire Main and North EMS Dispatch busy
+  together since 08:03"), with the calls against the usual and the days
+  that is from, and for half an hour after it is over says when it ran.
+- Each answer of the feed to a display carries the incident's talk
+  groups. While it lasts they rank above every tier, and a call in the
+  last rank, outside it, is deferred: it waits behind every other call,
+  past the 90 s limit too, and plays when nothing else waits. With no
+  tiers there is no routine rank and nothing is deferred.
+- A display never falls more than 10 minutes behind the air. A call that
+  has waited that long, other than an emergency, is not played live but
+  saved, and a line under the now-playing line says how many; touched,
+  it lists them, newest first, and a call touched plays next. Switchboard
+  keeps a call's audio 30 minutes, so the list lets a call go then; the
+  recordings stay on the OP25 Pi.
+- What it does, replayed (`tools/replay_sequence.py --history`): on 12-09
+  and 12-10 it changes little, one incident between them. Laid over
+  itself, 12-10's 07:50 to 09:10 is more audio than time: three times,
+  every call falls minutes behind however they are ordered; four times,
+  the median call is 7 minutes behind and 229 of 1,508 are saved. The
+  emergency flag on one Fire call played it 2 to 8 s after it ended,
+  against 160 to 300 s. The plan has the numbers.
+
 ## Touch screens and the launcher
 
 A display may be a 7-inch Pi touch screen at 1024 by 600, with no
@@ -1113,7 +1161,12 @@ in the same commit as it does.
   (127.0.0.1 on the OP25 Pi), never the internet: its feed of calls, each
   call's audio and an agency's spoken name, asked on behalf of a display
   whose P25 audio is on, and its `/api/status` when a display's audio
-  comes on, for the opening line
+  comes on, for the opening line; and, when `sources.op25.history` is
+  set, its feed once a minute for the busy-day watch
+- OP25's recordings folder, `sources.op25.history`, a neighbor on this
+  network (127.0.0.1 on the OP25 Pi), never the internet: its `days.json`
+  once a day, at the first quiet moment, and the `index.json` of each day
+  of the last 30 not yet counted
 - OP25's audio stream, `sources.op25.stream_url`, and that server's
   `/status-json.xsl` once a second for the playing call's title, fetched
   by a display's browser while its P25 audio switch is on, never by the

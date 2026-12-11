@@ -138,6 +138,18 @@ meter = false
 # first. A higher rank's call also stops the player holding the floor for
 # a lower rank's reply, so conversations in the lower ranks break more.
 tiers = []                # e.g. [["fire", "ems"], ["sheriff", "police", "law", "patrol"]]
+# Busy days: OP25's recordings folder as its Pi serves it, with Switchboard
+# above. The unit counts each talk group's usual calls for each hour of the
+# day from op25_meta's index.json, one a day, the last 30 days (only the
+# counts are kept, in the state folder; each day is asked for once, while
+# OP25 is quiet). Two or more talk groups each at busy_ratio times their
+# usual, with busy_calls calls or more in 10 minutes, together for 10
+# minutes, are an incident: the list names it, and while it lasts a display
+# plays them first and holds back the talk groups in the last of the tiers.
+# Nothing is called busy with fewer than 3 days' recordings. "" is off.
+history = ""              # e.g. "http://127.0.0.1:8000/op25/rec"
+busy_ratio = 3.0
+busy_calls = 12
 
 # Talkgroup names and details come from OP25 and TowerWitch when they are
 # there, so SITREP names a talkgroup as OP25's logs do: OP25's tags files

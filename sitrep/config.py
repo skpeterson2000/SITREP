@@ -69,7 +69,17 @@ DEFAULTS = {
                  # in the talk group's name ranking first, as OP25's Smart
                  # Colors are matched; talk groups in none come last. Empty
                  # is all one rank: a conversation at a time, oldest first.
-                 "tiers": []},
+                 "tiers": [],
+                 # OP25's recordings folder as its Pi serves it, e.g.
+                 # "http://127.0.0.1:8000/op25/rec": with Switchboard, each
+                 # talk group's usual calls an hour, from op25_meta's
+                 # index.json for each day, so a display knows a busy day
+                 # (several talk groups at busy_ratio times their usual and
+                 # busy_calls calls in 10 min, together, for 10 min) and
+                 # plays those talk groups first. "" is off.
+                 "history": "",
+                 "busy_ratio": 3.0,
+                 "busy_calls": 12},
         # GHOST, on this network, for GhostNet traffic heard over JS8Call.
         # Off until set: it needs GHOST and JS8Call running.
         "ghost": {"enabled": False, "url": "http://127.0.0.1:5200", "interval": 60},
@@ -193,6 +203,14 @@ def parse(data, path=None):
     if not (isinstance(tiers, list) and all(isinstance(g, list) and g and all(isinstance(w, str) and w.strip()
                                                                                   for w in g) for g in tiers)):
         raise ValueError('sources.op25.tiers must be groups of words, e.g. [["fire", "ems"], ["sheriff", "police"]]')
+    op = cfg["sources"]["op25"]
+    if not (isinstance(op.get("busy_ratio"), (int, float)) and not isinstance(op["busy_ratio"], bool)
+            and op["busy_ratio"] > 1):
+        raise ValueError("sources.op25.busy_ratio must be a number above 1, e.g. 3")
+    if not (isinstance(op.get("busy_calls"), int) and not isinstance(op["busy_calls"], bool) and op["busy_calls"] >= 2):
+        raise ValueError("sources.op25.busy_calls must be a whole number, 2 or more, e.g. 12")
+    if not isinstance(op.get("history"), str):
+        raise ValueError('sources.op25.history must be an address, e.g. "http://127.0.0.1:8000/op25/rec", or ""')
     if cfg["display"]["units"] not in ("mi", "km"):
         raise ValueError("display.units must be \"mi\" or \"km\"")
     return cfg

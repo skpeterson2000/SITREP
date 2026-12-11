@@ -286,6 +286,7 @@ class Monitor:
         self.failures = 0
         self.rx = {}                # OP25's receiver, as receiver() reads it, plus the rate
         self.last_call = None       # when a call was last heard, past the window too
+        self.busy = None            # busy.Busy: an incident's line in the list, when one is watched for
         self._stop = threading.Event()
         self._lock = threading.Lock()
 
@@ -509,6 +510,8 @@ class Monitor:
                     tier_hint="local",
                     color=self.directory.color(label),
                 ))
+        if self.busy is not None:
+            out += self.busy.events(now)
         return out
 
     # --- the same face as a Source, for the bar ---

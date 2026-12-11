@@ -47,7 +47,7 @@ class SitrepServer(ThreadingHTTPServer):
 
     def __init__(self, address, store, sources, cfg, clock=None, demo=False, reporter=None,
                  relay=None, incidents=None, editor=None, restart=False, radar=None, snow=None,
-                 receiver=None, station=None, voice=None):
+                 receiver=None, station=None, voice=None, p25busy=None):
         super().__init__(address, Handler)
         # The weather radar, a radar.Radar, or None (the demo, which fetches
         # nothing). It asks outside only when a page asks it.
@@ -65,6 +65,9 @@ class SitrepServer(ThreadingHTTPServer):
         self.station = station
         # The monitor's voice, a voice.Voice, or None when there is none.
         self.voice = voice
+        # The P25 busy-day watch, a busy.Busy, or None: an incident's talk
+        # groups go to each display with the feed, to be played first.
+        self.p25busy = p25busy
         # Set as the server closes, so a station being played to a display
         # ends at once instead of holding the close for drain_seconds.
         self.stopping = threading.Event()
@@ -594,6 +597,16 @@ class Handler(BaseHTTPRequestHandler):
             self.server.switchboard_said(why)
             return self._json({"ok": False, "reason": "Switchboard is not answering: %s" % why}, 502)
         self.server.switchboard_said(None)
+        busy = self.server.p25busy
+        if path == "/api/p25/feed" and code == 200:
+            # With the calls, the incident under way, if any: its talk groups
+            # play first (P25-SEQUENCING-PLAN.md, stage 4).
+            try:
+                got = json.loads(body)
+                got["busy"] = busy.state() if busy is not None else None
+                body = json.dumps(got).encode()
+            except (ValueError, AttributeError):
+                pass
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Cache-Control", "no-store")

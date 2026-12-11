@@ -212,6 +212,19 @@ main { flex: 1; display: flex; min-height: 0; }
 #nowplaying.secure { color: var(--fg); border-left-color: var(--warn); }
 #nowplaying.secure .np-lamp { background: var(--warn); box-shadow: 0 0 6px var(--warn); }
 #nowplaying.secure .np-tag { color: var(--warn); font-weight: 700; font-size: 16px; }
+/* The calls a busy day left more than 10 minutes behind: saved, not played,
+   each to play by touching it. */
+#p25saved { border-bottom: 1px solid var(--line); font-size: 14px; }
+#p25saved[hidden] { display: none; }
+#p25saved button { display: block; width: 100%; margin: 0; border: 0; background: none; color: var(--fg);
+  font: inherit; text-align: left; cursor: pointer; }
+#p25saved .ps-head { padding: 7px 12px; color: var(--warn); }
+#p25saved .ps-head::after { content: " ▸"; }
+#p25saved.open .ps-head::after { content: " ▾"; }
+#p25saved ol { display: none; margin: 0; padding: 0 0 6px; list-style: none; max-height: 220px; overflow-y: auto; }
+#p25saved.open ol { display: block; }
+#p25saved li button { padding: 5px 12px 5px 24px; font-variant-numeric: tabular-nums; }
+#p25saved li button:hover { background: var(--sel); }
 
 /* The RAVEN window: the station SITREP plays under the scanner, above the
    meters. Its volume here is this display's; Tune is for the displays that

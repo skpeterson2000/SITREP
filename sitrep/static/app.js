@@ -485,6 +485,8 @@ function setupAudio(on) {
       audioStart();
     }
   }, 5000);
+  document.querySelector("#p25saved .ps-head").addEventListener("click", () =>
+    document.getElementById("p25saved").classList.toggle("open"));
   document.getElementById("nowplaying").addEventListener("click", (e) => {
     const key = e.currentTarget.dataset.key;
     if (key) select(key, true);
@@ -568,11 +570,23 @@ function audioStart() {
 // group after; oldest first within a rank. The floor is not held for a
 // lower rank's reply while a higher rank's call waits. The system's own
 // priority level is not used: every call on ARMER read 4 on 2026-12-11.
+//
+// Busy days (stage 4). The unit watches for an incident: two or more talk
+// groups each at several times their usual calls for the hour, together,
+// for 10 minutes (sitrep/busy.py), and says which with each feed answer
+// (FEED.incident). While it lasts its talk groups rank above every tier,
+// and a call in the last rank outside it is deferred (feedDeferred): it
+// waits behind every other call, past FEED.maxHoldS too, and plays when
+// nothing else waits. A display never falls more than FEED.behindS behind
+// the air: a call that has waited that long is not played live but saved
+// (feedLate), and the list under the now-playing line has each, to play
+// by touching it, for as long as Switchboard keeps its audio (FEED.savedS).
+// An emergency is never saved; a call touched plays next.
 const FEED = { waitS: 8, retryMs: 5000, namePauseS: 0.25, catchUpAt: 3, catchUpGapMs: 300, heldS: 30,
-               holdS: 10, maxHoldS: 90, passedS: 5, tiers: [] };
+               holdS: 10, maxHoldS: 90, passedS: 5, tiers: [], incident: null, behindS: 600, savedS: 1800 };
 const feed = { on: false, gen: 0, after: null, boot: null, offset: 0, newest: 0, queue: [], playing: null,
                srcs: [], gain: null, timer: null, lastEnd: 0, lastTg: null, heard: new Map(),
-               played: 0, named: 0, skipped: 0, failing: null, rebooted: false, conv: null };
+               played: 0, named: 0, skipped: 0, failing: null, rebooted: false, conv: null, saved: [] };
 let seqWant = null;             // the visit whose alert is ready and waiting for the floor
 
 function feedMode() {
@@ -618,6 +632,8 @@ function feedStop() {
   feed.queue = [];
   feed.playing = null;
   feed.conv = null;
+  feed.saved = [];
+  savedDraw();
 }
 
 async function feedLoop(gen) {
@@ -639,6 +655,7 @@ async function feedLoop(gen) {
     if (gen !== feed.gen) return;
     if (feed.failing) { feed.failing = null; audioSay("Audio: P25, each call as it ends"); nowDraw(); }
     feed.offset = Date.now() - got.now * 1000;      // this display's clock less the unit's
+    FEED.incident = got.busy && Array.isArray(got.busy.tgs) ? { tgs: got.busy.tgs.map(String), since: got.busy.since } : null;
     const clips = got.clips || [];
     if (feed.after === null) {
       // Switched on: the calls already over are not news.
@@ -668,8 +685,9 @@ async function feedLoop(gen) {
 
 // Each call is fetched and decoded as it comes, so it is ready to play the
 // moment its turn comes; its agency's name with it.
-function feedQueue(rec) {
-  const item = { rec, buf: null, name: null, failed: null, ready: false, endAt: rec.end * 1000 + feed.offset };
+function feedQueue(rec, asked) {
+  const item = { rec, buf: null, name: null, failed: null, ready: false, endAt: rec.end * 1000 + feed.offset,
+                 asked: !!asked };
   feed.queue.push(item);
   const ctx = monitor.ctx;
   const load = async (url) => {
@@ -684,6 +702,7 @@ function feedQueue(rec) {
     .catch((e) => { item.failed = String(e.message || e); })
     .finally(() => { item.ready = true; feedPump(); });
   if (!feed.playing) feedPump();
+  return item;
 }
 
 // The alert has the floor: ready and waiting for it, or sounding, and a
@@ -705,7 +724,10 @@ function feedNext(queue, conv, now) {
   const oldest = (list) => list.reduce((a, b) => (b.it.rec.air < a.it.rec.air ? b : a));
   const urgent = all.filter((x) => x.it.rec.emergency);
   if (urgent.length) return { i: oldest(urgent).i, until: null };
-  const overdue = all.filter((x) => (!conv || x.it.rec.tgid !== conv.tg) && now - x.it.rec.end >= FEED.maxHoldS);
+  const asked = all.filter((x) => x.it.asked);
+  if (asked.length) return { i: asked[0].i, until: null };
+  const overdue = all.filter((x) => (!conv || x.it.rec.tgid !== conv.tg) && now - x.it.rec.end >= FEED.maxHoldS &&
+                                    !feedDeferred(x.it.rec));
   if (overdue.length) return { i: oldest(overdue).i, until: null };
   if (conv && conv.tg) {
     const others = all.filter((x) => x.it.rec.tgid !== conv.tg);
@@ -723,11 +745,29 @@ function feedNext(queue, conv, now) {
 
 // A call's rank in FEED.tiers: the first group with a word in its talk
 // group's name, 0 first; one in no group, or with no name, after them all.
+// A talk group in the incident under way ranks -1, above every tier.
 function feedRank(rec) {
+  if (FEED.incident && rec.tgid && FEED.incident.tgs.includes(String(rec.tgid))) return -1;
   const name = String(rec.tag || rec.title || "").toLowerCase();
   if (!name) return FEED.tiers.length;
   const i = FEED.tiers.findIndex((g) => g.some((w) => name.includes(w)));
   return i < 0 ? FEED.tiers.length : i;
+}
+
+// During an incident, a call in the last rank, outside it, is routine: it
+// waits behind every other call, the 90 s limit too. With no tiers set
+// there is no routine rank, and nothing is deferred.
+function feedDeferred(rec) {
+  return !!(FEED.incident && FEED.tiers.length && feedRank(rec) === FEED.tiers.length);
+}
+
+// The waiting calls that have fallen FEED.behindS behind the air, by their
+// place in the queue, last first, to be saved and not played: never an
+// emergency, nor a call touched to play.
+function feedLate(queue, now) {
+  const out = [];
+  queue.forEach((it, i) => { if (!it.rec.emergency && !it.asked && now - it.rec.end >= FEED.behindS) out.unshift(i); });
+  return out;
 }
 
 function feedPump() {
@@ -741,6 +781,14 @@ function feedPump() {
              gone.failed + "); " + feed.skipped + " so far");
   }
   const now = (Date.now() - feed.offset) / 1000;
+  const late = feedLate(feed.queue, now);
+  for (const i of late) feed.saved.push(feed.queue.splice(i, 1)[0].rec);
+  if (late.length) {
+    feed.saved.sort((a, b) => a.air - b.air);
+    audioSay("Audio: P25, " + feed.saved.length + " call" + (feed.saved.length === 1 ? "" : "s") +
+             " more than " + FEED.behindS / 60 + " min behind the air saved, not played");
+  }
+  if (late.length || feed.saved.length) savedDraw(now);
   const pick = feedNext(feed.queue, feed.conv, now);
   if (pick.i < 0) {
     if (pick.until !== null) feed.timer = setTimeout(feedPump, Math.max(50, (pick.until - now) * 1000));
@@ -759,6 +807,42 @@ function feedPump() {
   if (wait > 0) { feed.timer = setTimeout(feedPump, wait); return; }
   for (let j = 0; j < pick.i; j++) feed.queue[j].passed = true;
   feedPlay(feed.queue.splice(pick.i, 1)[0]);
+}
+
+// The calls saved, not played live, under the now-playing line: the
+// newest first, each to play by touching it, while Switchboard keeps its
+// audio. Drawn again only when the list changes.
+function savedDraw(now) {
+  const box = document.getElementById("p25saved");
+  if (!box) return;
+  now = now === undefined ? (Date.now() - feed.offset) / 1000 : now;
+  feed.saved = feed.saved.filter((r) => now - r.end < FEED.savedS);
+  const key = feed.saved.map((r) => r.id || r.air).join(",");
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.hidden = !feed.saved.length;
+  if (!feed.saved.length) box.classList.remove("open");
+  const n = feed.saved.length;
+  box.querySelector(".ps-head").textContent = n + " call" + (n === 1 ? "" : "s") + " saved, not played: more than " +
+    FEED.behindS / 60 + " min behind the air";
+  box.querySelector("ol").replaceChildren(...feed.saved.slice().reverse().map((r) => {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = new Date(r.air * 1000 + feed.offset).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" }) +
+      "  " + (r.tag || r.title || "TG " + r.tgid) + " · " + Math.round(r.secs || 0) + " s";
+    b.addEventListener("click", () => feedAsk(r));
+    li.append(b);
+    return li;
+  }));
+}
+
+// A saved call touched: it plays next, after the call playing.
+function feedAsk(rec) {
+  if (!feed.on) return;
+  feed.saved = feed.saved.filter((r) => r !== rec);
+  savedDraw();
+  feedQueue(rec, true);
 }
 
 function feedPlay(item) {
