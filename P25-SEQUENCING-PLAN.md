@@ -1,0 +1,157 @@
+# P25 sequencing: whole conversations, in order of importance
+
+Plan, 2026-12-11. Nothing here is built yet except stage 0.
+
+Scott, 2026-12-11: "when multiple conversations happen at one time, it
+would be nicer if the conversation pieces were played together ... rather
+than clipping the displaced audio, recording it and playing it between
+conversations." And, for a bad day: "imagine a school bus accident with
+multiple vehicles and injuries involved on icy, wintery roads."
+
+Today a display plays Switchboard's calls in the order they end (DESIGN.md,
+"The P25 audio from Switchboard"). When two talk groups are busy at once,
+their calls interleave: a question on one, a call on the other, then the
+answer to the question. This plan plays each conversation whole, holds
+the calls that arrive meanwhile, and plays them next, with their own time
+shown. Nothing is dropped.
+
+## What the traffic looks like (12-10, the Jenkins site)
+
+From the day's index.json: 3,832 calls on 18 talk groups.
+
+- Calls on the same talk group come in bursts. The gap from one call to
+  the next on that talk group: 66% under 5 s, 72% under 10 s, median
+  2.4 s, then a long tail (p75 17 s, p90 4.5 min).
+- With a 10 s rule, the day is 1,082 conversations: median 3 calls,
+  p90 6, longest 19.
+- 30% of calls start while another talk group's conversation is open.
+  This is how often the interleaving happens today.
+- At most 3 calls were on the air at once.
+- The busiest 10 minutes (08:20) had 80 calls against a median of 26:
+  State Patrol dispatch 23, Brainerd/Baxter Police 15, County Fire 15,
+  DOT 13, Sheriff 9, North EMS 5.
+- No emergency flags all day.
+- OP25's talk-group priority column (the tags file's third column) is
+  unset for every row, so OP25 itself ranks them all the same.
+
+## What the system tells us about priority
+
+Each P25 voice grant carries a service options byte: bit 7 emergency,
+bit 6 protected (encrypted), bit 5 duplex, bit 4 packet or circuit, and
+bits 2-0 a priority level, 1 lowest to 7 highest. OP25 already reports
+it, as `svcopts` in each receiver's status (`tk_p25.py`, `get_status`).
+Whether ARMER sets the level differently per talk group is not known yet.
+That is what stage 0 finds out.
+
+## Stages
+
+Each stage stands on its own. Stop after any one if it is enough.
+
+### 0. Log the priority (done 2026-12-11, Switchboard)
+
+op25_meta.py keeps each call's svcopts from OP25's status, and writes
+`priority` (svcopts & 7) and `svcopts` in the call's report and the day's
+index.json. A call whose status was never read has `null`, not 0. The
+first call sampled (Cass Co. Law Dispatch 1) showed priority 4 for part
+of the call and 0 for the rest, so a non-zero value seen during a call
+wins over 0. A week
+of it says whether the level means anything on this system. If every call
+is the same level, stage 3 ranks only by the emergency flag and the
+operator's own order.
+
+### 1. Pass emergency and priority to the display (Switchboard)
+
+op25_meta's `/call` answer (house.py `call()`) gains `emergency` and
+`priority`; Switchboard's feed record (clips.py `add`) carries them. The
+grant is seen while the call is on the air, so they are known by the time
+the call is filed. Small change; no new fetch.
+
+### 2. Play conversations whole (SITREP display)
+
+The display's player (app.js `feedQueue` / `feedPump`) changes from "next
+call to end" to "next call of the conversation playing":
+
+- A conversation is open while its talk group has had a call end within
+  its hold time, timed on the air clock (`end` of one call to `air` of the
+  next), not on when they played.
+- Hold time: 10 s to start. Later, per talk group, learned from the last
+  week's index.json (the valley between the short in-conversation gaps
+  and the long quiet ones), bounded 5 to 20 s.
+- A call on the playing conversation's talk group plays next, ahead of
+  calls from other talk groups already waiting.
+- When the conversation closes, the waiting calls play, grouped by talk
+  group, the group whose first call is oldest first.
+- A held call shows its own on-air time in the now-playing line ("held
+  40 s", as calls that wait for an alert already say).
+- Guard rail: a call held longer than 90 s plays at the next break in the
+  open conversation (any gap of 2 s or more), so one long conversation
+  cannot hold everything else for minutes.
+- The alert sequencing stays as it is: an alert waits for the call
+  playing, not the conversation.
+
+### 3. Order by importance
+
+When more than one conversation waits, the order is:
+
+1. Emergency flag. An emergency call plays after the call playing now,
+   not after the conversation, and its talk group becomes the open
+   conversation.
+2. The operator's tiers, in sitrep.toml: a list of keyword groups, the
+   way Smart Colors are written, e.g. Fire and EMS, then law, then
+   everything else. Unset means all one tier.
+3. The system's priority level, only if stage 0 shows it varies.
+4. Oldest first.
+
+### 4. Busy days: incident clusters and deferring routine traffic
+
+- Baseline: each talk group's calls per 10 minutes, by hour of the week,
+  from the index.json history (30 days on the Pi). Fetched from the OP25
+  Pi's web folder over the LAN once a day while the unit is idle, and
+  listed under "What leaves a unit".
+- An incident: two or more talk groups running at three times their
+  baseline or more, together, for 10 minutes. The display names it in
+  the list ("Fire, EMS and State Patrol busy together since 08:20").
+- During an incident, its talk groups go to the top tier for its length.
+  Talk groups outside it that are in the lowest tier (e.g. DOT on a quiet
+  road) are deferred: kept, and played when the incident calms, or when
+  the waiting is under a minute.
+- Guard rail: the display never falls more than 10 minutes behind the
+  air. Deferred calls past that are not played live; the list says how
+  many were saved, and each can be played by touching it. The recordings
+  are on the OP25 Pi either way.
+
+### Limit: the talk group is the finest grain
+
+A bus crash's traffic goes over the same dispatch talk groups as
+everything else that morning. The sequencer can raise a talk group, not
+one call on it. The radio IDs heard (the `units` in each call) could tie
+calls on one talk group to an incident later; that would need its own
+plan.
+
+## Proving it before it plays
+
+- A replay tool runs the sequencing rules, the same JavaScript the
+  display uses, on a real day's index.json in headless Chromium, and
+  prints: how many calls were held, the lag behind the air (median, p95,
+  max), how many conversations were broken by the 90 s rail, and that
+  every call was played or listed.
+- Days: 12-10 whole, and its 08:20 peak.
+- A made-up bad day: the 08:20 peak laid over itself at 3 and 4 times,
+  with an emergency flag on one Fire call, to see the lag cap and the
+  deferring work.
+- Measured on the kiosk Pi, not the dev box: the display's CPU with the
+  sequencer running against the replay.
+
+## Later: Switchboard's house player
+
+The same rules in house.py, for the Icecast stream and HallPass, once
+the display has run them for a while. The stream has one listener order
+for everybody, so there the lag cap matters more.
+
+## Open for Scott
+
+- The tiers: which agencies go first, and which are routine enough to
+  defer on a busy day.
+- The 90 s and 10 minute rails.
+- Whether deferred routine calls should play at all during an incident,
+  or only be listed.
