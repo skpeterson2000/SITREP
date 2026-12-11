@@ -217,6 +217,14 @@ a = awareness.picture(cfg, web + [status("ghost", "live"), status("op25", "encry
 check("a working radio source: not web-only", (a["mode"], a["radio_working"]), ("radio", ["ghost", "op25"]))
 check("all-encrypted P25 is named", [h["id"] for h in a["hints"] if h["id"].startswith("op25")],
       ["op25-encrypted"])
+check("  but no radio source to add is offered to a unit already hearing one",
+      [h["id"] for h in a["hints"] if h["id"] in ("ghost", "raven", "op25")], [])
+a = awareness.picture(dict(cfg, feeds=[{"name": "local"}]), web + [status("op25", "live")], (46.6, -94.3))
+check("the P25 kiosk, RAVEN switched off and no GhostNet: no suggestions to add either", a["hints"], [])
+a = awareness.picture(cfg, web + [status("op25", "live"), status("raven", "down", error="no answer"),
+                                  status("usgs", "down", label="Quakes")], (46.6, -94.3))
+check("  what is wrong is still said: a source down, the internet unreachable",
+      [h["id"] for h in a["hints"]], ["feeds", "raven-down", "web-down"])
 cfg["feeds"] = [{"name": "local"}]
 check("a unit with everything set up shows no suggestions",
       awareness.picture(cfg, web + [status("ghost", "live"), status("raven", "live"),

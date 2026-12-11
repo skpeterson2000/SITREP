@@ -560,7 +560,15 @@ on (station, feeds, GhostNet, NOAA Weather Radio, P25) also offers "Set it
 here", which opens the dialog at that part.
 Suggestions come only from what is missing (no station position, no local
 feed, no GhostNet, no NOAA Weather Radio, no P25, a source down, P25 all encrypted), so a unit
-with everything set up shows none. They are offers, not tasks.
+with everything set up shows none. They are offers, not tasks. A radio
+source to add is offered only to a web-only unit: on 2026-12-11 the P25
+kiosk, with its NOAA watch switched off on purpose (the dongle went to
+OP25) and no GhostNet, put up "add RAVEN" or "add GHOST" for two minutes
+in every twenty, which nobody there could act on. Scott: "Useful
+suggestions are good, time wasters that fill the screen are a
+boondoggle." A unit already hearing a radio source has chosen what it
+listens to; what is wrong (a source down, OP25 deaf or all encrypted,
+the internet unreachable, no position) is still said on every unit.
 
 ## Settings from the page
 

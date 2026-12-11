@@ -9,7 +9,14 @@ encrypted traffic.
 Suggestions are offered, never assigned: one at a time, each with the
 reason it would help, dismissed with a press, and switched off with
 display.hints = false. They come only from what is missing on this unit,
-so a unit with everything set up shows none. A suggestion the Settings
+so a unit with everything set up shows none. A radio source to add (an
+SDR for GhostNet, NOAA Weather Radio or P25) is suggested only to a
+web-only unit: one already hearing a radio source has chosen what it
+listens to, and an offer of more gear every 20 minutes is noise on its
+screen (Scott, 2026-12-11, of the NOAA suggestion on the P25 kiosk:
+"Useful suggestions are good, time wasters that fill the screen are a
+boondoggle"). What is wrong is still said on every unit: a source down,
+OP25 deaf or all encrypted, the internet unreachable, no position. A suggestion the Settings
 dialog can act on names the part of it to open ("field"), so a display
 that may change settings offers to set it there.
 """
@@ -35,6 +42,7 @@ def picture(cfg, statuses, station):
 
 def hints(cfg, statuses, station):
     by = {s["name"]: s for s in statuses}
+    hearing = any(s["state"] in WORKING for s in statuses if s["name"] in RADIO)
     out = []
 
     def say(key, text, why, field=None):
@@ -51,19 +59,21 @@ def hints(cfg, statuses, station):
             " a local feed fills the Local tab.", "feeds")
     g = by.get("ghost")
     if g is None:
-        say("ghost", "An RTL-SDR dongle and JS8Call, receive-only, with GHOST beside them,"
-                     " let this unit hear GhostNet. No transmitter or license is needed to listen.",
-            "GhostNet carries reports from people on the ground, which no web feed has.", "ghost")
+        if not hearing:
+            say("ghost", "An RTL-SDR dongle and JS8Call, receive-only, with GHOST beside them,"
+                         " let this unit hear GhostNet. No transmitter or license is needed to listen.",
+                "GhostNet carries reports from people on the ground, which no web feed has.", "ghost")
     elif g["state"] in ("down", "stale"):
         say("ghost-down", "GhostNet is not coming through: %s." % (g.get("error") or "no answer"),
             "Check that GHOST and JS8Call are running and that JS8Call's API is switched on.",
             "ghost")
     r = by.get("raven")
     if r is None:
-        say("raven", "An RTL-SDR dongle with RAVEN keeping a watch on NOAA Weather Radio lets this"
-                     " unit hear the National Weather Service's warnings over the air.",
-            "A warning reaches this unit when the internet is down, which is when it matters most.",
-            "raven")
+        if not hearing:
+            say("raven", "An RTL-SDR dongle with RAVEN keeping a watch on NOAA Weather Radio lets this"
+                         " unit hear the National Weather Service's warnings over the air.",
+                "A warning reaches this unit when the internet is down, which is when it matters most.",
+                "raven")
     elif r["state"] in ("down", "stale"):
         say("raven-down", "NOAA Weather Radio alerts are not coming through: %s."
             % (r.get("error") or "no answer"),
@@ -71,10 +81,11 @@ def hints(cfg, statuses, station):
             "raven")
     p = by.get("op25")
     if p is None:
-        say("op25", "If your area's public safety radio is P25, OP25 on a second Pi with an SDR"
-                    " lets SITREP show which talkgroups are busy and any emergency button press.",
-            "Dispatch activity shows trouble nearby before any web feed does. It shows activity"
-            " only, never what was said.", "op25")
+        if not hearing:
+            say("op25", "If your area's public safety radio is P25, OP25 on a second Pi with an SDR"
+                        " lets SITREP show which talkgroups are busy and any emergency button press.",
+                "Dispatch activity shows trouble nearby before any web feed does. It shows activity"
+                " only, never what was said.", "op25")
     elif p["state"] in ("down", "stale"):
         say("op25-down", "P25 is not coming through: %s." % (p.get("error") or "no answer"),
             "Check that OP25 is running with terminal_type http and that this unit can reach it.",

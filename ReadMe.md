@@ -192,8 +192,10 @@ anywhere.
   both pages.
 - **A display that follows what the unit can hear.** With no radio source
   working it says WEB ONLY; a Radio tab appears when GhostNet, P25 or
-  NOAA Weather Radio is set up; now and then one suggestion for hearing more, drawn only from
-  what is missing, each with its reason and dismissed with a press.
+  NOAA Weather Radio is set up; now and then one suggestion, drawn only from
+  what is missing, each with its reason and dismissed with a press: a
+  radio source to add only while the unit hears none, and on any unit
+  what is wrong (a source down, the internet unreachable).
 - **Settings from the page.** On this machine's display (or the ones in
   `settings.allow_from`), a Settings dialog sets the station position,
   the display, the public feeds, GhostNet, RAVEN (NOAA Weather Radio and
