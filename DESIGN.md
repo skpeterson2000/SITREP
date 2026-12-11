@@ -998,6 +998,36 @@ started later, since calls played in the order they ended.
 - Each display does this for itself, as it does the alerts. The stream
   and Switchboard's house player play as they did.
 
+#### In order of importance
+
+Stage 3 of the plan, 2026-12-11. Scott, imagining "a school bus accident
+with multiple vehicles and injuries involved on icy, wintery roads", asked
+whether OP25's data gives priorities.
+
+- A call with OP25's emergency flag (Switchboard's feed carries it, from
+  OP25's status while the call was on the air) plays next, after the call
+  playing now, ahead of the open conversation's reply. Its talk group's
+  becomes the open conversation.
+- After that, the operator's order: `[sources.op25] tiers`, groups of
+  words, matched as OP25's Smart Colors are: the first group with a word
+  in the talk group's name, case ignored, ranks first, and talk groups in
+  no group come after. When a conversation closes, the best-ranked
+  waiting talk group goes next, oldest first within a rank. Unset, every
+  talk group ranks the same and the order is stage 2's.
+- The floor is not held for a lower rank's reply while a higher rank's
+  call waits; a reply in the same rank or higher is still waited for.
+- A call waiting 90 s plays first, whatever its rank, so a low rank is
+  never starved.
+- The system's own priority level, which Switchboard's feed also carries,
+  is not used. Every call on ARMER logged with it by 03:00 on 2026-12-11
+  read 4 (78 calls; one read 0 and one nothing, before those were logged
+  as not known). It would rank nothing.
+- What it costs, replayed on 12-10 with Fire and EMS first and law
+  second: Fire and EMS's 95th percentile behind the air 12.0 s, law's
+  18.5 s, the rest's 22.9 s, against about 13 s for all as each ended.
+  Broken conversations 82, against 53 with no tiers. The plan has the
+  table.
+
 ## Touch screens and the launcher
 
 A display may be a 7-inch Pi touch screen at 1024 by 600, with no

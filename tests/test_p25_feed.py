@@ -186,8 +186,9 @@ def piper(p, m, text):
     return tone_wav(1.0, 330)
 
 
-def serve(switchboard, stream="", speaks=False):
+def serve(switchboard, stream="", speaks=False, tiers=None):
     cfg = config.load(None)
+    cfg["sources"]["op25"]["tiers"] = tiers or []
     cfg["sources"]["op25"]["enabled"] = True
     cfg["sources"]["op25"]["switchboard"] = switchboard
     cfg["sources"]["op25"]["stream_url"] = stream
@@ -427,6 +428,26 @@ new Promise(async resolve => { try {
   out.loading = pick([call("A", 101, 103, { ready: false }), call("B", 90, 99)], { tg: "A", end: 100 }, 104);
   // a call with no talk group does not hold anything, and is not held for A
   out.untitled = pick([call(null, 101, 102)], { tg: "A", end: 100 }, 104);
+  // stage 3: in order of importance
+  out.tiersFromUnit = FEED.tiers;
+  FEED.tiers = [["fire", "ems"], ["sheriff", "police"]];
+  const named = (tgid, tag, air, end, extra) => Object.assign({ rec: { tgid, tag, air, end }, ready: true }, extra || {});
+  out.rank = ["North EMS Dispatch", "Crow Wing County FIRE Main 1", "Law Main 2 Crow Wing Sheriff and all other Police",
+              "DOT Brainerd St Cloud Dispatch", ""].map((t) => feedRank({ tag: t }));
+  // an emergency plays next, though A's reply waits and A is open
+  out.emergency = pick([named("A", "Cass Law", 101, 103), named("B", "DOT", 102, 104, { rec: { tgid: "B", tag: "DOT",
+                        air: 102, end: 104, emergency: true } })], { tg: "A", end: 100, rank: 2 }, 105);
+  // none open: Fire, newer, before DOT, older
+  out.ranked = pick([named("D", "DOT Dispatch", 90, 92), named("F", "Fire Main 1", 95, 97)], null, 100);
+  // within a rank, oldest first
+  out.sameRank = pick([named("S", "Sheriff Main", 96, 97), named("P", "Police Main", 92, 93)], null, 100);
+  // DOT open, nothing of DOT's waiting, Fire waiting: Fire now, no holding for DOT's reply
+  out.noHold = pick([named("F", "Fire Main 1", 101, 102)], { tg: "D", end: 100, rank: 2 }, 103);
+  // Fire open, DOT waiting: hold for Fire's reply
+  out.holdHigher = pick([named("D", "DOT Dispatch", 101, 102)], { tg: "F", end: 100, rank: 0 }, 103);
+  // DOT has waited 90 s: it plays before Fire, which has just come
+  out.overdueLow = pick([named("F", "Fire Main 1", 101, 102), named("D", "DOT Dispatch", 10, 12)], null, 103);
+  FEED.tiers = [];
   resolve(JSON.stringify(out));
 } catch (e) { resolve(JSON.stringify({ error: String(e && e.stack || e) })); } })
 """
@@ -444,6 +465,25 @@ if _browser.available():
     check("  a call held 90 s plays next, whatever is open", r.get("overdue"), [0, None])
     check("  a call still downloading is chosen all the same, and waited for", r.get("loading"), [0, None])
     check("  a call with no talk group is not held for one", r.get("untitled"), [0, None])
+    check("importance: the unit's tiers reach the page, none set here", r.get("tiersFromUnit"), [])
+    check("  each talk group's rank: Fire and EMS first, case ignored, then Sheriff and Police, then the rest",
+          r.get("rank"), [0, 0, 1, 2, 2])
+    check("  an emergency plays next, ahead of the open conversation's reply", r.get("emergency"), [1, None])
+    check("  none open: the first rank first, though another waited longer", r.get("ranked"), [1, None])
+    check("  within a rank, oldest first", r.get("sameRank"), [1, None])
+    check("  no holding the floor for a lower rank's reply while a higher rank's call waits",
+          r.get("noHold"), [0, None])
+    check("  but for a higher rank's reply, a lower one waits", r.get("holdHigher"), [-1, 110])
+    check("  a call held 90 s plays first, whatever its rank", r.get("overdueLow"), [1, None])
+httpd.shutdown()
+httpd.server_close()
+httpd, base = serve("", tiers=[["Fire", " EMS "], ["sheriff"]])
+if _browser.available():
+    got = json.loads(_browser.evaluate(base, "new Promise(async r => { for (let i = 0; i < 100 && !settings; i++) "
+                                             "await new Promise(z => setTimeout(z, 100)); "
+                                             "r(JSON.stringify([settings.p25_tiers, FEED.tiers])); })") or "[]")
+    check("  the unit's tiers, as sitrep.toml has them, reach the page, in small letters",
+          got, [[["fire", "ems"], ["sheriff"]]] * 2)
 httpd.shutdown()
 httpd.server_close()
 

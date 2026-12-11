@@ -164,7 +164,10 @@ anywhere.
   alerts take their turn between calls, the calls waiting for them. It
   plays a conversation at a time: while one talk group's exchange goes on,
   the other talk groups' calls wait and play after it, none dropped
-  (`tools/replay_sequence.py` replays a day to show the cost). The activity
+  (`tools/replay_sequence.py` replays a day to show the cost). A call with
+  OP25's emergency flag plays next; after it, the talk groups you rank
+  first in `[sources.op25] tiers` (for instance Fire and EMS) go before the
+  rest. The activity
   itself is metadata only: OP25 reports who keyed up, not what was said
   or where. The radio's entries stay in the list on every tab, so
   looking farther out never hides what is on the air round the station;

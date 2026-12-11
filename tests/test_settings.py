@@ -161,6 +161,18 @@ for label, extra, said in [
     except ValueError as e:
         why = str(e)
     check("a feed's " + label + " is refused, and says why", said in why, True)
+check("the P25 tiers: none by default", config.parse({})["sources"]["op25"]["tiers"], [])
+check("  groups of words are taken",
+      config.parse({"sources": {"op25": {"tiers": [["fire", "EMS"], ["sheriff"]]}}})["sources"]["op25"]["tiers"],
+      [["fire", "EMS"], ["sheriff"]])
+for label, tiers in [("a list of words, not of groups", ["fire", "ems"]), ("an empty group", [[]]),
+                     ("a blank word", [["fire", " "]]), ("text", "fire")]:
+    try:
+        config.parse({"sources": {"op25": {"tiers": tiers}}})
+        why = ""
+    except ValueError as e:
+        why = str(e)
+    check("  " + label + " is refused, and says why", "groups of words" in why, True)
 check("a feed's own words and breaking together build",
       len(catalog.build(config.parse({"feeds": [{"url": "https://example.org/z", "breaking": True,
                                                   "words": ["Pequot Lakes", "Hwy 371"],

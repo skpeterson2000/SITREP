@@ -116,7 +116,28 @@ call to end" to "next call of the conversation playing":
 - The alert sequencing stays as it is: an alert waits for the call
   playing, not the conversation.
 
-### 3. Order by importance
+### 3. Order by importance (built 2026-12-11, SITREP display)
+
+Built as below. The tiers are `[sources.op25] tiers` in sitrep.toml,
+empty until Scott sets them. The system's priority level is left out:
+the 78 calls logged with it by 03:00 on 2026-12-11 all read 4 but two.
+One rule was added: the floor is not held for a lower rank's reply while
+a higher rank's call waits. Otherwise Fire would wait out the 10 s hold
+on a DOT exchange.
+
+Replayed (`tools/replay_sequence.py --tiers "fire,ems;sheriff,police,law,patrol"`),
+12-10 whole day, behind the air, median / 95% / most:
+
+| Rank | Calls | As each ended | Sequenced, with these tiers |
+|---|---|---|---|
+| Fire, EMS | 694 | 0.6 / 12.9 / 49.8 s | 0.6 / 12.0 / 54.7 s |
+| Sheriff, police, law, patrol | 2,793 | 0.6 / 13.3 / 51.4 s | 0.6 / 18.5 / 71.7 s |
+| The rest | 345 | 0.6 / 11.3 / 35.7 s | 0.6 / 22.9 / 45.0 s |
+
+Broken conversations: 250 as each ended, 53 with no tiers, 82 with these.
+In the 08:10-08:40 peak, Fire and EMS start 0.6 s behind the air at the
+median, against 2.9 s as each ended, and 8.1 s at the 95th percentile.
+Ranking moves the waiting onto the lower ranks; it does not shorten it.
 
 When more than one conversation waits, the order is:
 

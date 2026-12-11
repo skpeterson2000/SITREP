@@ -252,6 +252,8 @@ class SitrepServer(ThreadingHTTPServer):
             # Switchboard's feed of whole calls, relayed by this unit
             # (/api/p25/feed): the P25 audio switch plays from it instead.
             "p25_feed": bool(self.switchboard_url()),
+            # The order a display plays waiting calls in: groups of words.
+            "p25_tiers": [[w.strip().lower() for w in g] for g in self.cfg["sources"]["op25"].get("tiers") or []],
             # The receiver meters in the panel, at /api/receiver: each
             # RAVEN's channel, and each of OP25's channels.
             "receiver_meter": bool(self.receivers),

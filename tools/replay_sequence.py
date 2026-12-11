@@ -13,7 +13,8 @@ names are left out.
 
 Two ways, side by side:
   as it ends   the player before stage 2: each call in the order it ended
-  stage 2      a conversation at a time (FEED.holdS, FEED.maxHoldS)
+  sequenced    a conversation at a time (FEED.holdS, FEED.maxHoldS), and in order
+               of importance with --tiers
 
 and for each: how many conversations had another talk group's call played
 in their middle, how far behind the air each call started (median, 95th
@@ -23,6 +24,9 @@ player sat quiet with a call waiting (holding for a conversation's reply).
     tools/replay_sequence.py 2026-12-10.json
     tools/replay_sequence.py 2026-12-10.json --window 08:10-08:40 --stress 4
 
+--tiers gives the order of importance as sitrep.toml's [sources.op25]
+tiers would, groups split by ";" and words by ",": "fire,ems;sheriff,police"
+(none: all one rank); then each rank's delay is shown too.
 --window keeps the calls that started in those local hours; --stress N
 lays the calls over themselves N times, each copy a few seconds on and its
 talk groups counted apart, for a busier day than any yet heard. Times are
@@ -45,13 +49,14 @@ CONV_S = 10.0       # the conversations counted, as tangle.py counts them
 
 
 def page_code():
-    """FEED and feedNext, as the display has them."""
+    """FEED, feedNext and feedRank, as the display has them."""
     src = (ROOT / "sitrep" / "static" / "app.js").read_text()
-    feed = re.search(r"^const FEED = \{.*?\};$", src, re.S | re.M)
-    pick = re.search(r"^function feedNext\(.*?^\}$", src, re.S | re.M)
-    if not feed or not pick:
-        raise SystemExit("cannot find FEED and feedNext in app.js")
-    return feed.group(0) + "\n" + pick.group(0)
+    parts = [re.search(r"^const FEED = \{.*?\};$", src, re.S | re.M),
+             re.search(r"^function feedNext\(.*?^\}$", src, re.S | re.M),
+             re.search(r"^function feedRank\(.*?^\}$", src, re.S | re.M)]
+    if not all(parts):
+        raise SystemExit("cannot find FEED, feedNext and feedRank in app.js")
+    return "\n".join(p.group(0) for p in parts)
 
 
 SIM = r"""
@@ -78,7 +83,8 @@ function sim(calls, mode) {
     if (start > t && nextIn <= start && mode !== "ends") { t = nextIn; continue; }  // choose again with it in
     q.splice(pick.i, 1);
     if (mode !== "ends" && it.rec.tgid) {
-      conv = { tg: it.rec.tgid, end: conv && conv.tg === it.rec.tgid ? Math.max(conv.end, it.rec.end) : it.rec.end };
+      conv = { tg: it.rec.tgid, end: conv && conv.tg === it.rec.tgid ? Math.max(conv.end, it.rec.end) : it.rec.end,
+               rank: feedRank(it.rec) };
     }
     played.push([it.rec.n, start]);
     t = start + it.rec.secs;
@@ -155,7 +161,9 @@ def main(argv=None):
     ap.add_argument("index", help="a day's index.json")
     ap.add_argument("--window", help="local HH:MM-HH:MM, the calls that started then")
     ap.add_argument("--stress", type=int, default=1, help="lay the calls over themselves this many times")
+    ap.add_argument("--tiers", default="", help='e.g. "fire,ems;sheriff,police,law,patrol"')
     a = ap.parse_args(argv)
+    tiers = [[w.strip().lower() for w in g.split(",") if w.strip()] for g in a.tiers.split(";") if g.strip()]
     window = tuple(a.window.split("-")) if a.window else None
     calls = load(a.index, window, a.stress)
     if not calls:
@@ -163,8 +171,9 @@ def main(argv=None):
     if not _browser.available():
         raise SystemExit("needs Chromium, as the tests do")
     js = ("new Promise(r => { " + page_code() + SIM + "\nconst calls = " + json.dumps(calls) + ";\n"
+          "FEED.tiers = " + json.dumps(tiers) + ";\n"
           "r(JSON.stringify({ hold: [FEED.holdS, FEED.maxHoldS], ends: sim(calls, 'ends'), "
-          "seq: sim(calls, 'seq') })); })")
+          "seq: sim(calls, 'seq'), ranks: calls.map((c) => feedRank(c)) })); })")
     got = json.loads(_browser.evaluate("about:blank", js, settle=0.1))
     hold, max_hold = got["hold"]
     span = time.strftime("%Y-%m-%d %H:%M", time.localtime(calls[0]["air"])) + " to " + \
@@ -174,10 +183,24 @@ def main(argv=None):
         hold, max_hold))
     print("%-12s %13s %8s %8s %8s %10s %10s" % ("", "broken convs", "median", "p95", "most",
                                                ">= %gs" % max_hold, "held quiet"))
-    for name, key in (("as it ends", "ends"), ("stage 2", "seq")):
+    for name, key in (("as it ends", "ends"), ("sequenced", "seq")):
         m = measure(calls, got[key], max_hold)
         print("%-12s %5d of %-5d %7.1fs %7.1fs %7.1fs %10d %9.0fs" % (
             name, m["broken"], m["convs"], m["median"], m["p95"], m["most"], m["long"], m["idle"]))
+    if tiers:
+        names = [", ".join(g) for g in tiers] + ["the rest"]
+        print("\nbehind the air by rank, median / p95 / most:")
+        for r, label in enumerate(names):
+            ns = {c["n"] for c, k in zip(calls, got["ranks"]) if k == r}
+            if not ns:
+                continue
+            row = []
+            for key in ("ends", "seq"):
+                start = dict(got[key]["played"])
+                lag = sorted(start[n] - calls[n]["end"] for n in ns)
+                row.append("%5.1f / %5.1f / %5.1f s" % (lag[len(lag) // 2], lag[min(len(lag) - 1, int(0.95 * len(lag)))],
+                                                       lag[-1]))
+            print("  %-28s %4d calls   as it ends %s   sequenced %s" % (label[:28], len(ns), row[0], row[1]))
     return 0
 
 

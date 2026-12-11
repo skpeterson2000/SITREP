@@ -63,7 +63,13 @@ DEFAULTS = {
                  # MER of the symbols OP25 decodes there. Needs KC9SP's
                  # multi_rx.py, which reports it; asks OP25 nothing more
                  # than the poll does.
-                 "meter": False},
+                 "meter": False,
+                 # The order a display plays waiting P25 calls in, after an
+                 # emergency: groups of words, the first group with a word
+                 # in the talk group's name ranking first, as OP25's Smart
+                 # Colors are matched; talk groups in none come last. Empty
+                 # is all one rank: a conversation at a time, oldest first.
+                 "tiers": []},
         # GHOST, on this network, for GhostNet traffic heard over JS8Call.
         # Off until set: it needs GHOST and JS8Call running.
         "ghost": {"enabled": False, "url": "http://127.0.0.1:5200", "interval": 60},
@@ -183,6 +189,10 @@ def parse(data, path=None):
                              % f["name"])
         feeds.append(f)
     cfg["feeds"] = feeds
+    tiers = cfg["sources"]["op25"].get("tiers")
+    if not (isinstance(tiers, list) and all(isinstance(g, list) and g and all(isinstance(w, str) and w.strip()
+                                                                                  for w in g) for g in tiers)):
+        raise ValueError('sources.op25.tiers must be groups of words, e.g. [["fire", "ems"], ["sheriff", "police"]]')
     if cfg["display"]["units"] not in ("mi", "km"):
         raise ValueError("display.units must be \"mi\" or \"km\"")
     return cfg

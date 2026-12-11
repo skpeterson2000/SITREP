@@ -558,8 +558,18 @@ function audioStart() {
 // over for FEED.passedS or more says how long in the now-playing line; one
 // that has waited FEED.maxHoldS plays at the next call's end, however long
 // the conversation runs.
+//
+// In order of importance (stage 3). A call with OP25's emergency flag plays
+// next, whatever conversation is open, and its talk group's becomes the
+// open one. Otherwise, when a conversation closes, the waiting talk group
+// that ranks first goes next: FEED.tiers, the operator's groups of words
+// ([sources.op25] tiers), the first group with a word in the talk group's
+// name ranking first, as OP25's Smart Colors are matched, and those in no
+// group after; oldest first within a rank. The floor is not held for a
+// lower rank's reply while a higher rank's call waits. The system's own
+// priority level is not used: every call on ARMER read 4 on 2026-12-11.
 const FEED = { waitS: 8, retryMs: 5000, namePauseS: 0.25, catchUpAt: 3, catchUpGapMs: 300, heldS: 30,
-               holdS: 10, maxHoldS: 90, passedS: 5 };
+               holdS: 10, maxHoldS: 90, passedS: 5, tiers: [] };
 const feed = { on: false, gen: 0, after: null, boot: null, offset: 0, newest: 0, queue: [], playing: null,
                srcs: [], gain: null, timer: null, lastEnd: 0, lastTg: null, heard: new Map(),
                played: 0, named: 0, skipped: 0, failing: null, rebooted: false, conv: null };
@@ -693,19 +703,31 @@ function feedNext(queue, conv, now) {
   if (!queue.length) return { i: -1, until: null };
   const all = queue.map((it, i) => ({ it, i }));
   const oldest = (list) => list.reduce((a, b) => (b.it.rec.air < a.it.rec.air ? b : a));
+  const urgent = all.filter((x) => x.it.rec.emergency);
+  if (urgent.length) return { i: oldest(urgent).i, until: null };
+  const overdue = all.filter((x) => (!conv || x.it.rec.tgid !== conv.tg) && now - x.it.rec.end >= FEED.maxHoldS);
+  if (overdue.length) return { i: oldest(overdue).i, until: null };
   if (conv && conv.tg) {
     const others = all.filter((x) => x.it.rec.tgid !== conv.tg);
-    const overdue = others.some((x) => now - x.it.rec.end >= FEED.maxHoldS);
-    if (!overdue) {
-      const mine = all.filter((x) => x.it.rec.tgid === conv.tg && x.it.rec.air - conv.end <= FEED.holdS);
-      if (mine.length) return { i: oldest(mine).i, until: null };
-      // A call with no talk group belongs to no conversation: it is not held.
-      const loose = others.filter((x) => !x.it.rec.tgid);
-      if (loose.length) return { i: oldest(loose).i, until: null };
-      if (others.length && now < conv.end + FEED.holdS) return { i: -1, until: conv.end + FEED.holdS };
-    }
+    const mine = all.filter((x) => x.it.rec.tgid === conv.tg && x.it.rec.air - conv.end <= FEED.holdS);
+    if (mine.length) return { i: oldest(mine).i, until: null };
+    // A call with no talk group belongs to no conversation: it is not held.
+    const loose = others.filter((x) => !x.it.rec.tgid);
+    if (loose.length) return { i: oldest(loose).i, until: null };
+    const above = others.some((x) => feedRank(x.it.rec) < (conv.rank === undefined ? FEED.tiers.length : conv.rank));
+    if (others.length && !above && now < conv.end + FEED.holdS) return { i: -1, until: conv.end + FEED.holdS };
   }
-  return { i: oldest(all).i, until: null };
+  const best = Math.min(...all.map((x) => feedRank(x.it.rec)));
+  return { i: oldest(all.filter((x) => feedRank(x.it.rec) === best)).i, until: null };
+}
+
+// A call's rank in FEED.tiers: the first group with a word in its talk
+// group's name, 0 first; one in no group, or with no name, after them all.
+function feedRank(rec) {
+  const name = String(rec.tag || rec.title || "").toLowerCase();
+  if (!name) return FEED.tiers.length;
+  const i = FEED.tiers.findIndex((g) => g.some((w) => name.includes(w)));
+  return i < 0 ? FEED.tiers.length : i;
 }
 
 function feedPump() {
@@ -761,7 +783,8 @@ function feedPlay(item) {
   // Its conversation is the one open now. A call with no talk group leaves
   // the open one as it was.
   if (rec.tgid) {
-    feed.conv = { tg: rec.tgid, end: feed.conv && feed.conv.tg === rec.tgid ? Math.max(feed.conv.end, rec.end) : rec.end };
+    feed.conv = { tg: rec.tgid, end: feed.conv && feed.conv.tg === rec.tgid ? Math.max(feed.conv.end, rec.end) : rec.end,
+                  rank: feedRank(rec) };
   }
   item.heldS = Math.max(0, (Date.now() - item.endAt) / 1000);
   np.held = item.heldS >= FEED.heldS || (item.passed && item.heldS >= FEED.passedS) ? Math.round(item.heldS) : 0;
@@ -3539,6 +3562,7 @@ function rxAgo(s) {
 async function start() {
   const r = await fetch("api/settings", { cache: "no-store" });
   settings = await r.json();
+  FEED.tiers = settings.p25_tiers || [];
   setupMap();
   if (settings.demo) document.getElementById("brand").textContent = "SITREP · DEMO";
   document.getElementById("station").textContent = settings.station_name;
