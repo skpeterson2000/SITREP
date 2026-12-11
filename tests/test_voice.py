@@ -66,6 +66,26 @@ check("  where from the title when the place is empty",
 check("a place already in the title is not said twice",
       say({"title": "Ukraine war strike: Cherkasy Bridge", "place": "Cherkasy Bridge"}),
       "Ukraine war strike: Cherkasy Bridge")
+check("a name Piper says wrong is respelled for it: Del Norte, as Scott says it, whatever its case",
+      [say({"title": "High Wind Warning", "place": "Del Norte; Humboldt, CA"}),
+       voice.for_the_ear("DEL NORTE County"), voice.for_the_ear("Del Nortean")],
+      ["High Wind Warning. Del Nor-tay; Humboldt, California", "Del Nor-tay County", "Del Nortean"])
+check("a compass point before a word is said: NW Kenai Peninsula, and the rest",
+      [say({"title": "Winter Storm Watch", "place": "NW Kenai Peninsula; Skilak Lake"}),
+       say({"title": "Winter Weather Advisory", "place": "Southern Kachemak Bay; SW Kenai Peninsula"}),
+       voice.for_the_ear("WNW Cook County"), voice.for_the_ear("Omaha, NE"), voice.for_the_ear("Gate NE"),
+       voice.for_the_ear("N Main")],
+      ["Winter Storm Watch. northwest Kenai Peninsula; Skilak Lake",
+       "Winter Weather Advisory. Southern Kachemak Bay; southwest Kenai Peninsula",
+       "west-northwest Cook County", "Omaha, Nebraska", "Gate NE", "N Main"])
+check("  marine distances: out to 20 NM is nautical miles",
+      voice.for_the_ear("S of Cape Lookout NC to Surf City NC out to 20 NM"),
+      "south of Cape Lookout NC to Surf City NC out to 20 nautical miles")
+check("  and as the marine zones say them only: NM is New Mexico too",
+      [voice.for_the_ear(x) for x in ("Waters from 20 to 60 NM", "Beyond 20 NM", "Albuquerque, NM",
+                                      "Route 66 NM", "Hwy 70, NM")],
+      ["Waters from 20 to 60 nautical miles", "Beyond 20 nautical miles", "Albuquerque, New Mexico",
+       "Route 66 NM", "Highway 70, New Mexico"])
 check("no place: the title alone", say({"title": "Tropical Cyclone Kaani", "place": ""}), "Tropical Cyclone Kaani")
 check("street words written out", say({"title": "Road closed", "place": "Demo Rd at 3rd Ave, Cass Co."}),
       "Road closed. Demo Road at 3rd Avenue, Cass County")

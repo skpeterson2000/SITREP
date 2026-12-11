@@ -884,6 +884,12 @@ OP25's agency names already use on the same Pi.
   Hihifo, Tonga"; a state's two letters are its name, "Rd" is "Road"; a
   list of forecast zones is its first three and how many more; a place
   already in the title is not said again; at most 240 characters.
+- Piper says some names wrong, and Scott hears them: "Del Norte" came out
+  "Del Nort" and "NW" as two letters (2026-12-11). A short table respells
+  a name for the ear ("Del Nor-tay"), and a compass point before a word
+  is the word, "northwest Kenai Peninsula". "NM" is New Mexico too, so it
+  is nautical miles only as the marine zones write it, "to 60 NM",
+  "beyond 20 NM", "within 5 NM"; "Albuquerque, NM" stays New Mexico.
 - The page asks for the voice as a visit starts, and the tone waits for
   it, up to 5 s, so the two come together: Piper took 2 to 4 s on the Pi
   to make 4 to 10 s of speech. It plays after the tone.

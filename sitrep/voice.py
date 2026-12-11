@@ -64,19 +64,39 @@ class VoiceError(Exception):
     pass
 
 
+# Names Piper's lessac says wrong, respelled for it alone: the screen shows
+# them as written. Each checked against the phonemes Piper uses (piper
+# --debug). Scott, 2026-12-11: Piper said "Del Nort" (dˈɛl nˈɔːɹt), "but
+# the actual pronunciation is more like Del Nor tay"; "Nortay" came out
+# with a flapped t, "Nor-day" (nˈɔːɹɾeɪ), "Nor-tay" as he says it (nˈɔːɹtˈeɪ).
+SAY = {"Del Norte": "Del Nor-tay"}
+
+
 def _for_the_ear(text):
-    """Abbreviations a voice would read letter by letter, written out."""
+    """Abbreviations a voice would read letter by letter, written out, and
+    the names in SAY respelled."""
     text = re.sub(r"\s*/\s*", ", ", text)
     text = re.sub(r"\s+-\s+", ", ", text)
     text = re.sub(r"(\d)\s*km\b", r"\1 kilometers", text)
     text = re.sub(r"(\d)\s*mi\b", r"\1 miles", text)
+    # NM is New Mexico too (Scott, 2026-12-11): nautical miles only as the
+    # marine zones say them, "out to 20 NM", "20 to 60 NM", "within 5 NM".
+    text = re.sub(r"\b(to|beyond|within)\s+(\d+)\s*NM\b", r"\1 \2 nautical miles", text, flags=re.I)
     text = re.sub(r"\b(%s) of\b" % "|".join(sorted(COMPASS, key=len, reverse=True)),
                   lambda m: COMPASS[m.group(1)] + " of", text)
     text = re.sub(r",\s*([A-Z]{2})\b(?![a-z])",
                   lambda m: ", " + STATES[m.group(1)] if m.group(1) in STATES else m.group(0), text)
+    # A compass point before a word, as zone names have them ("NW Kenai
+    # Peninsula"): Piper read "NW" letter by letter (Scott, 2026-12-11).
+    # Two and three letters only, a single N or E being too often something
+    # else; and after the states, so ", NE" is Nebraska.
+    text = re.sub(r"\b(%s)\b(?=\s+[A-Za-z])" % "|".join(k for k in COMPASS if len(k) > 1),
+                  lambda m: COMPASS[m.group(1)], text)
     text = re.sub(r"\b(%s)\b\.?(?=\s|$|,|;)" % "|".join(STREETS), lambda m: STREETS[m.group(1)], text)
     text = re.sub(r"\bCo\.(?=\s|$|,)", "County", text)
     text = re.sub(r"\bMt\.(?=\s)", "Mount", text)
+    for name, said in SAY.items():
+        text = re.sub(r"\b%s\b" % re.escape(name).replace(r"\ ", r"\s+"), said, text, flags=re.I)
     return re.sub(r"\s{2,}", " ", text).strip()
 
 
