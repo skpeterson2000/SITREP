@@ -16,6 +16,7 @@ import json
 import logging
 import math
 import socket
+import tempfile
 import threading
 import urllib.error
 import urllib.request
@@ -214,6 +215,34 @@ pic = s.picture()
 check("NSIDC down: the day held is kept", (pic["available"], pic["date"]), (True, "2026-11-07"))
 check("and the page is told", "down" in (pic["error"] or ""), True)
 check("and the log says it kept it", any("keeping the IMS of 2026-11-07" in ln for ln in logged.lines), True)
+
+# Kept in the state folder, so a restart while NSIDC is down still draws it
+keep = Path(tempfile.mkdtemp(prefix="sitrep-snow-")) / "snowice"
+net = Net()
+s = snowice.SnowIce(getter=net, clock=Clock(DEC), keep=keep)
+s.picture()
+check("the day's file is kept in the state folder, and only it", sorted(p.name for p in keep.iterdir()), [NAME])
+(keep / "ims2026300_00UTC_24km_v1.3.asc.gz").write_bytes(b"older")
+net.down = True
+logged.lines.clear()
+s2 = snowice.SnowIce(getter=net, clock=Clock(DEC), keep=keep)
+pic = s2.picture()
+check("started again, NSIDC down: the kept day is drawn, the newest kept",
+      (pic["available"], pic["date"], len(pic["snow"]), "down" in (pic["error"] or "")),
+      (True, "2026-11-07", len(lines["snow"]), True))
+check("  its fill too", s2.fill(), png)
+check("  and the log says where it came from",
+      any("IMS of 2026-11-07 kept from before this start" in ln for ln in logged.lines), True)
+net.down = False
+net.asked.clear()
+s3 = snowice.SnowIce(getter=net, clock=Clock(DEC), keep=keep)
+s3.picture()
+check("  NSIDC up: the listing asked, the day it names not fetched again", net.asked,
+      [snowice.LISTING.format(year=2026)])
+(keep / NAME).write_bytes(b"not a grid")
+net.down = True
+s4 = snowice.SnowIce(getter=net, clock=Clock(DEC), keep=keep)
+check("  a kept file that is not a grid is not drawn, and does not raise", s4.picture()["available"], False)
 
 # The first days of January: this year's listing has nothing yet.
 net = Net()

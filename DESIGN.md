@@ -238,7 +238,12 @@ first days of January it looks in last year's listing too. The same file
 goes to everyone. The panel names the Ice Center and the day; the drawing
 is SITREP's, not the Ice Center's product. A failure keeps the day held,
 says so beside the switch, leaves a line in the log, and is not tried
-again for ten minutes. The demo has a saved day, November 7.
+again for ten minutes. The day's file is kept in the state folder
+(`state/snowice/`, the one file), and a unit that starts again draws it
+at once, before NSIDC is asked: on 2026-12-11 NSIDC answered HTTP 500 to
+everything from midday, and each restart of the kiosk that afternoon,
+with the day held only in memory, left its map with no snow line. The
+demo has a saved day, November 7.
 
 ## Severity
 

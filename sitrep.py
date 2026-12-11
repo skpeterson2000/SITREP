@@ -190,7 +190,8 @@ def main(argv=None):
                                 incidents=book, editor=editor, restart=editor is not None,
                                 radar=None if args.demo else radar.Radar(),
                                 # The demo's from a saved day, the rest from NSIDC.
-                                snow=snowice.SnowIce(getter=getter if args.demo else None, clock=clock),
+                                snow=snowice.SnowIce(getter=getter if args.demo else None, clock=clock,
+                                                     keep=None if args.demo else state / "snowice"),
                                 receiver=meters, station=station, voice=speaker,
                                 p25busy=watch)
     log.info("display at http://%s:%d/", "localhost" if host == "0.0.0.0" else host, port)

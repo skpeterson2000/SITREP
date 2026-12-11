@@ -33,7 +33,11 @@ the year's listing and then the newest day's file if it is not the one
 held. The same file goes to everyone and the request names nothing else.
 What the map draws is SITREP's drawing, not the Ice Center's product. A
 fetch that fails keeps the last day's drawing, with its date, and leaves a
-line in the log; the same thing is not asked again for ten minutes.
+line in the log; the same thing is not asked again for ten minutes. The
+day's file is kept in the state folder too, so a unit that starts again
+while NSIDC is down still draws it: on 2026-12-11 NSIDC answered HTTP 500
+to everything from midday, and each restart of the kiosk that afternoon
+left its map with no snow line.
 Standard library only.
 """
 
@@ -47,6 +51,7 @@ import time
 import zlib
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from . import fetch
 
@@ -280,12 +285,47 @@ def draw(grid):
 # --- held, and asked for ---
 
 class SnowIce:
-    def __init__(self, getter=None, clock=None):
+    def __init__(self, getter=None, clock=None, keep=None):
         self.getter = getter or fetch.get
         self.clock = clock or time.time
+        self.keep = Path(keep) if keep else None    # a folder for the day's file, or None
+        self._looked = False
         self._lock = threading.Lock()
         self._held = {"name": None, "date": None, "lines": None, "png": None,
                       "checked": 0.0, "tried": 0.0, "error": None}
+
+    def _kept(self):
+        """The day's file kept from before this start, drawn once, at the
+        first ask. Called with the lock held."""
+        if self._looked or not self.keep:
+            return
+        self._looked = True
+        files = sorted(self.keep.glob("ims*.asc.gz"))
+        found = newest('href="%s"' % files[-1].name) if files else None
+        if not found:
+            return
+        try:
+            drawn, png = draw(parse(files[-1].read_bytes()))
+        except (OSError, ValueError) as e:
+            log.warning("snow and ice: cannot use the kept %s (%s); asking NSIDC", files[-1].name, e)
+            return
+        self._held.update(name=found[0], date=found[1], lines=drawn, png=png)
+        log.info("snow and ice: drawing the IMS of %s kept from before this start", found[1])
+
+    def _store(self, name, body):
+        """Keep the day's file, and only it."""
+        if not self.keep:
+            return
+        try:
+            self.keep.mkdir(parents=True, exist_ok=True)
+            tmp = self.keep / (name + ".tmp")
+            tmp.write_bytes(body)
+            tmp.replace(self.keep / name)
+            for old in self.keep.glob("ims*.asc.gz"):
+                if old.name != name:
+                    old.unlink()
+        except OSError as e:
+            log.warning("snow and ice: cannot keep %s in %s: %s", name, self.keep, e)
 
     def _refresh(self):
         """Ask NSIDC for the newest day, if the listing is an hour old and
@@ -315,6 +355,7 @@ class SnowIce:
                     raise fetch.FetchError("%s is not an IMS grid: %s" % (name, e)) from None
                 drawn, png = draw(grid)
                 h.update(name=name, date=date, lines=drawn, png=png)
+                self._store(name, body)
                 log.info("snow and ice: IMS of %s, %d snow lines and %d ice lines, drawn in %.1f s",
                          date, len(drawn["snow"]), len(drawn["ice"]), time.monotonic() - t0)
             h.update(checked=now, error=None)
@@ -326,6 +367,7 @@ class SnowIce:
     def picture(self):
         """For the page: the day's date and lines, and any error."""
         with self._lock:
+            self._kept()
             self._refresh()
             h = self._held
             if h["lines"] is None:
@@ -337,6 +379,7 @@ class SnowIce:
     def fill(self):
         """The fill picture of the day held, PNG bytes."""
         with self._lock:
+            self._kept()
             if self._held["png"] is None:
                 raise Unavailable(self._held["error"] or "nothing yet")
             return self._held["png"]
