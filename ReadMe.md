@@ -93,8 +93,10 @@ anywhere.
   - any RSS or Atom feed you list (news, logistics, agency notices). A
     local TV or radio station's feed can be kept to its breaking news:
     crashes, fires, closed roads, outages, storms, people missing, up to
-    12 hours old, or to words of your own. News goes on a line of its own
-    along the bottom, one headline at a time, not in the list of alerts
+    12 hours old, or to words of your own. News is not in the list of
+    alerts: on a screen 1400 px wide or more it has a column of its own
+    left of the map, each station's name hanging out beside its
+    headline; narrower, a line along the bottom, one headline at a time
   - GhostNet traffic heard by your own JS8Call, through
     [GHOST](https://github.com/skpeterson2000/GHOST), when you switch it on:
     @GSTFLASH is shown as extreme, and a message is placed at the sender's grid
@@ -120,8 +122,10 @@ anywhere.
   rests.
 - **Receiver meters**, when you switch them on: small needles above the
   list, three to a row, each with the last minute's highest marked; on a
-  screen 1400 px wide or more, in a column of their own down the map's
-  left edge, one above another, so the list keeps the panel. Each
+  screen 1400 px wide or more, in a bar under the map, so the list keeps
+  the panel: the site's control channel in the middle, its other
+  frequencies low on the left and high on the right, each dimmed until a
+  call comes up on it, and the site named once at the bar's left. Each
   RAVEN's shows how far the channel it is listening to stands above the
   noise, in dB across the channel's width: the station's (under the RAVEN
   window's controls, when the window is there), and the NOAA watch's when

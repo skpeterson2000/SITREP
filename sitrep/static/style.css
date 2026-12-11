@@ -255,17 +255,56 @@ main { flex: 1; display: flex; min-height: 0; }
    A needle's swing overshoots a little and settles, as a moving-coil
    meter's does; the thin mark is the last minute's highest. */
 #rxmeter { padding: 8px 10px 6px; border-bottom: 1px solid var(--line); }
-/* On a wide screen the meters leave the panel for a column down the map's
-   left edge, one above another, so the map is framed by the meters on one
-   side and the list on the other (rxPlace). */
-#rail {
-  width: 200px; flex: none; overflow-y: auto; background: var(--panel);
-  border-right: 1px solid var(--line);
-}
+/* On a wide screen the meters leave the panel for a bar under the map, the
+   site's control channel in the middle and its other frequencies either
+   side, low on the left and high on the right (rxPlace, rxDraw). A
+   frequency with no call on it sits dimmed and comes up when one starts.
+   The site's name is at the bar's left; a RAVEN or NOAA needle, at its
+   right. */
+#rail { flex: none; background: var(--panel); border-top: 1px solid var(--line); }
 #rail[hidden] { display: none; }
-#rail #rxmeter { border-bottom: 0; padding: 6px 10px 4px; }
-#rail #rxmeter .meters { flex-direction: column; align-items: center; gap: 5px; }
-#rail #rxmeter .meter { flex: none; width: 100%; max-width: 176px; }
+#rail #rxmeter {
+  display: grid; grid-template-columns: 1fr auto 1fr; grid-template-areas: "site meters x" "js8 meters x";
+  align-items: center; gap: 0 16px; border-bottom: 0; padding: 6px 14px 4px;
+}
+#rail #rxmeter.empty, #rail #rxmeter[hidden] { display: none; }
+#rail .rx-site { grid-area: site; align-self: end; margin: 0; font-size: 15px; color: var(--muted); }
+#rail .rx-site b { display: block; color: var(--fg); font-size: 18px; }
+#rail #rxmeter .rx-js8 { grid-area: js8; align-self: start; margin: 4px 0 0; text-align: left; }
+#rail #rxmeter .meters { grid-area: meters; flex-wrap: nowrap; gap: 10px; align-items: flex-end; }
+#rail #rxmeter .meters-x { grid-area: x; justify-self: end; display: flex; gap: 10px; }
+#rail #rxmeter .meter { flex: none; width: 136px; max-width: none; transition: opacity 0.6s; }
+#rail #rxmeter .meter.cc { width: 160px; }
+#rail #rxmeter .meter.spacer { visibility: hidden; }
+#rail #rxmeter .meter.off { opacity: 0.38; }
+#rail #rxmeter .meter:not(.off) .rx-face { stroke: #6f8bb8; }
+.rx-site[hidden] { display: none; }
+
+/* On a wide screen the news feeds' headlines have a column of their own on
+   the map's left, the panel's width, newest first: each station's name
+   hangs out at the left, with how old the story is under it, and the
+   headline follows, its lines kept clear of the name. It takes the news
+   line's place (drawNews). */
+#newscol {
+  width: 400px; flex: none; display: flex; flex-direction: column; min-height: 0;
+  background: var(--panel); border-right: 1px solid var(--line);
+}
+#newscol[hidden] { display: none; }
+#newscol .nc-head {
+  all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; cursor: pointer;
+  padding: 11px 14px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 14px;
+}
+#newscol .nl-tag { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; padding: 1px 6px;
+  border: 1px solid var(--muted); border-radius: 3px; }
+#news-col { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0; }
+#news-col li {
+  display: grid; grid-template-columns: 7.2rem 1fr; gap: 0 12px; padding: 10px 14px;
+  border-bottom: 1px solid var(--line); cursor: pointer;
+}
+#news-col .nc-src { font-size: 14px; font-weight: 600; line-height: 1.25; color: var(--muted); overflow-wrap: anywhere; }
+#news-col .nc-age { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; }
+#news-col .nc-title { font-size: 18px; line-height: 1.3; }
+#news-col .badge { margin-right: 6px; vertical-align: 2px; }
 #rxmeter[hidden], #rxmeter.empty { display: none; }
 .rx-defs { position: absolute; width: 0; height: 0; }
 #rxmeter .meters { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; }

@@ -2400,10 +2400,11 @@ function chime() {
 // /api/say, asked for as each visit starts so it is ready by the end of
 // the tone; it plays after the tone through a short room of its own: the
 // voice dry, and beside it the same through a convolver whose impulse is
-// 1.4 s of noise dying away, at a quarter of the level. The station is
+// 1.4 s of noise dying away, at an eighth of the level (a quarter was
+// "just a bit rich", Scott, 2026-12-11). The station is
 // turned down for it as for the tone. A display that cannot decode it, or
 // a unit without a voice, shows the visit silently but for the tone.
-const VOICE = { afterTone: 0.95, gain: 0.85, wet: 0.25, roomS: 1.4, waitMs: 5000, ir: null };
+const VOICE = { afterTone: 0.95, gain: 0.85, wet: 0.125, roomS: 1.4, waitMs: 5000, ir: null };
 
 function voiceRoom(ctx) {
   if (VOICE.ir && VOICE.ir.ctx === ctx) return VOICE.ir.buf;
@@ -2526,8 +2527,17 @@ function drawNews() {
   const line = document.getElementById("newsline");
   if (!line) return;
   const was = news.items.length && news.key ? news.key : "";
-  line.hidden = !news.items.length;
-  if (!news.items.length) {
+  // A wide screen gives the news its column left of the map instead.
+  const col = document.getElementById("newscol");
+  const wide = RAIL.matches && !!news.items.length;
+  if (col.hidden === wide) {
+    col.hidden = !wide;
+    map.invalidateSize();       // the map's width changed under it
+  }
+  if (wide) newsColumn();
+  else news.colSig = "";
+  line.hidden = !news.items.length || wide;
+  if (line.hidden) {
     clearInterval(news.timer);
     news.timer = null;
     news.key = "";
@@ -2538,6 +2548,28 @@ function drawNews() {
   news.at = i >= 0 ? i : 0;
   showNews();
   if (!news.timer) news.timer = setInterval(stepNews, NEWS_STEP_MS);
+}
+
+// The column: rebuilt only when what it would show has changed (a headline
+// in or out, an age that reads differently), not on every poll.
+function newsColumn() {
+  const rows = news.items.map((ev) => [ev.key, newsLabel(ev), ago(ev.time), ev.title, !!ev.new]);
+  const sig = JSON.stringify(rows);
+  if (sig === news.colSig) return;
+  news.colSig = sig;
+  const col = document.getElementById("newscol");
+  col.querySelector(".nc-n").textContent = news.items.length + (news.items.length === 1 ? " headline" : " headlines");
+  document.getElementById("news-col").replaceChildren(...rows.map(([key, src, age, title, isNew]) => {
+    const li = el("li");
+    li.dataset.key = key;
+    const who = el("span", "nc-src", src);
+    who.append(el("span", "nc-age", age));
+    const what = el("span", "nc-title");
+    if (isNew) what.append(el("span", "badge new", "NEW"));
+    what.append(title);
+    li.append(who, what);
+    return li;
+  }));
 }
 
 function stepNews() {
@@ -2556,12 +2588,14 @@ function showNews() {
   b.querySelector(".nl-n").textContent = news.items.length > 1 ? (news.at + 1) + " of " + news.items.length : "";
 }
 
-function openNews() {
+function openNews(key) {
   document.getElementById("news-hint").textContent =
     "Headlines from your news feeds, newest first. Each feed keeps what its settings keep" +
-    " (breaking news, your words, its age); the line along the bottom shows one at a time.";
+    " (breaking news, your words, its age)" + (RAIL.matches ? "; the column left of the map shows them all." :
+      "; the line along the bottom shows one at a time.");
   document.getElementById("news-list").replaceChildren(...news.items.map((ev) => {
     const li = el("li");
+    li.dataset.key = ev.key;
     li.append(el("div", "nmeta", newsLabel(ev) + " · " + ago(ev.time)), el("div", "ntitle", ev.title));
     if (ev.summary) li.append(el("div", "nsum", ev.summary));
     if (ev.url && /^https?:\/\//.test(ev.url) && !KIOSK) {
@@ -2574,6 +2608,9 @@ function openNews() {
     return li;
   }));
   document.getElementById("news").showModal();
+  // Opened from a headline in the column: that story, in view.
+  const at = key && [...document.querySelectorAll("#news-list li")].find((li) => li.dataset.key === key);
+  if (at) at.scrollIntoView({ block: "center" });
 }
 
 // --- reporting: a person reads the line and presses Send ---
@@ -3262,8 +3299,9 @@ function rxShow(key, spec, v, name, value, title) {
   return el;
 }
 
-// Wide enough for a column of meters left of the map as well as the panel
-// on its right: the kiosk's 1920 px is; a laptop's 1366 is not.
+// Wide enough for the news column left of the map as well as the panel on
+// its right, and the meters in a bar under it: the kiosk's 1920 px is; a
+// laptop's 1366 is not.
 const RAIL = matchMedia("(min-width: 1400px)");
 
 function rxPlace() {
@@ -3279,7 +3317,7 @@ function rxPlace() {
     map.invalidateSize();       // the map's width changed under it
   }
 }
-RAIL.addEventListener("change", rxPlace);
+RAIL.addEventListener("change", () => { rxPlace(); drawNews(); });
 
 function rxSet(on) {
   clearInterval(RX.timer);
@@ -3343,13 +3381,17 @@ function rxDraw(r) {
   // tower's name from TowerWitch's site export, or the system and the
   // site's numbers.
   const site = p && p.ok && p.site ? (p.site.name || [p.site.system, p.site.id].filter(Boolean).join(" ")) : "";
+  // In the bar under the map the site is named once, at its left, and the
+  // needles are put in order there (below).
+  const bar = RAIL.matches;
+  const freqs = new Map();      // a site frequency's card -> [MHz, control channel?]
   const about = p && p.ok && p.site ? (p.site.system || "P25") + " site " + p.site.id +
     (p.site.name ? ", " + p.site.name + (p.site.county ? " (" + p.site.county + " County)" : "") : "") : "";
   for (const f of (p && p.ok && p.frequencies ? p.frequencies : [])) {
     const role = f.role === "control" ? "CC " : f.role === "alternate" ? "alt CC " : "";
     const idle = f.role === "alternate" ? "standby" : "idle";
-    shown.push(rxShow("op25:" + f.mhz.toFixed(4), SPEC_MER, f.mer_db,
-                      (site ? site + " · " : "") + role + f.mhz.toFixed(4),
+    const fc = rxShow("op25:" + f.mhz.toFixed(4), SPEC_MER, f.mer_db,
+                      (site && !bar ? site + " · " : "") + role + f.mhz.toFixed(4),
                       f.mer_db === null ? idle : "Quality " + f.mer_db.toFixed(1) + " dB",
                       about + ": " + f.mhz.toFixed(4) + " MHz, " +
                       (f.role === "control" ? "the control channel" : f.role === "alternate" ?
@@ -3359,7 +3401,10 @@ function rxDraw(r) {
                           : "No call on it now.") :
                         "Decode quality: the MER (modulation error ratio) of the symbols OP25 decodes there, " +
                         "by channel " + f.channel + (f.device ? " on dongle " + f.device : "") +
-                        "; above about 20 dB is clean.")));
+                        "; above about 20 dB is clean."));
+    fc.classList.toggle("cc", f.role === "control");
+    freqs.set(fc, [f.mhz, f.role === "control"]);
+    shown.push(fc);
   }
   for (const c of (p && p.ok && !p.frequencies ? p.channels : [])) {
     const where = (c.control ? "CC " : c.channel + " ") + (c.mhz ? c.mhz.toFixed(4) : "");
@@ -3376,8 +3421,32 @@ function rxDraw(r) {
   for (const [key, card] of RX.cards) {
     if (key !== "vu" && !keep.has(card.el)) { card.el.remove(); RX.cards.delete(key); RX.peaks.delete(key); }
   }
-  for (const el of shown) row.appendChild(el);
+  // In the bar: the control channel in the middle, the site's other
+  // frequencies either side, low on the left and high on the right, the odd
+  // one over on the right; anything else (a RAVEN, the NOAA watch, a reason)
+  // at the bar's right end.
+  const extra = box.querySelector(".meters-x");
+  let inRow = shown, inExtra = [];
+  if (bar && freqs.size) {
+    const cc = [...freqs.keys()].filter((c) => freqs.get(c)[1]).slice(0, 1);
+    const rest = [...freqs.keys()].filter((c) => !cc.includes(c)).sort((a, b) => freqs.get(a)[0] - freqs.get(b)[0]);
+    const half = Math.floor(rest.length / 2);
+    // An empty slot on the short side keeps the control channel centered.
+    const pad = rest.length % 2 && cc.length ? [RX.spacer || (RX.spacer = el("div", "meter spacer"))] : [];
+    inRow = rest.slice(0, half).concat(pad, cc, rest.slice(half));
+    inExtra = shown.filter((c) => !freqs.has(c));
+  }
+  if (RX.spacer && !inRow.includes(RX.spacer)) RX.spacer.remove();
+  for (const el of inRow) row.appendChild(el);
+  for (const el of inExtra) extra.appendChild(el);
   for (const el of mine.slice().reverse()) if (here.firstElementChild !== el) here.prepend(el);
+  const named = box.querySelector(".rx-site");
+  named.hidden = !(bar && site);
+  if (!named.hidden) {
+    const sub = [p.site.system, p.site.id ? "site " + p.site.id : ""].filter(Boolean).join(" · ");
+    named.replaceChildren(el("b", "", site), sub && p.site.name ? sub : "");
+    named.title = about;
+  }
 
   const js8 = box.querySelector(".rx-js8");
   const j = (ravens.find((x) => x.js8) || {}).js8;
@@ -3391,7 +3460,7 @@ function rxDraw(r) {
       (j.signals > 1 ? ", best " + db(j.best_snr) : "");
   }
   // Every needle moved into the RAVEN window: no empty column left beside the map.
-  const empty = !row.children.length && js8.hidden;
+  const empty = !row.children.length && !extra.children.length && js8.hidden;
   if (box.classList.contains("empty") !== empty) {
     box.classList.toggle("empty", empty);
     rxPlace();
@@ -3433,6 +3502,11 @@ async function start() {
     });
   }
   document.getElementById("news-now").addEventListener("click", openNews);
+  document.querySelector("#newscol .nc-head").addEventListener("click", () => openNews());
+  document.getElementById("news-col").addEventListener("click", (e) => {
+    const li = e.target.closest("li");
+    if (li) openNews(li.dataset.key);
+  });
   wireTouch();
   wireReport();
   wireIncidents();

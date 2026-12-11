@@ -45,11 +45,18 @@ Proves:
   (--demo=web), the meters off, shows none.
 - On a screen 1400 px wide or more (the kiosk's is 1920), Scott,
   2026-12-10: "maybe we need to put the sensor panel on the opposing side
-  of the screen, as a frame for the map view". The meters stand in a
-  column down the map's left edge, one above another, each at most 160
-  px wide, the map between them and the panel, the panel's list moved up;
-  narrower, they stay in the panel; with the meters off there is no
-  column.
+  of the screen, as a frame for the map view"; and 2026-12-11, the news
+  to that side instead: "On the bottom, place the CC meter in the center
+  of the cluster of meters, and have a balanced set on either side of the
+  CC meter that 'come alive' when in use." The meters stand in a bar
+  under the map, the whole width, one row: the site's control channel in
+  the middle of the bar, its other frequencies low on the left and high
+  on the right, an empty slot keeping it centered when they do not split
+  evenly; the site named once, at the bar's left; the RAVEN and NOAA
+  needles at its right; an idle frequency dimmed. The news has a column
+  at the map's left, the panel's width, each station's name hanging out
+  beside its headline, and no news line. Narrower, the meters stay in the
+  panel; with the meters off there is no bar.
 
 It fails, rather than skips, when no Chromium or Chrome is on the machine.
 """
@@ -452,22 +459,39 @@ new Promise(async resolve => {
     const nap = ms => new Promise(r => setTimeout(r, ms || 250));
     const box = document.getElementById("rxmeter");
     for (let i = 0; i < 60 && !(settings && (box.hidden || box.querySelectorAll(".meter").length >= 8)); i++) await nap();
-    await nap(500);
+    await nap(1000);
     const rail = document.getElementById("rail");
     const out = {home: box.parentElement.id, railShown: !rail.hidden};
     if (rail.hidden) { resolve(JSON.stringify(out)); return; }
     const r = el => el.getBoundingClientRect();
-    const cards = [...box.querySelectorAll(".meter")];
-    out.count = cards.length;
-    out.lefts = [...new Set(cards.map(m => Math.round(r(m).left)))].length;
-    out.tops = [...new Set(cards.map(m => Math.round(r(m).top)))].length;
-    out.widths = cards.map(m => Math.round(r(m).width));
+    const keyOf = new Map([...RX.cards].map(([k, c]) => [c.el, k]));
+    const row = [...box.querySelectorAll(".meters > .meter")];
+    out.row = row.map(m => m.classList.contains("spacer") ? "-" : keyOf.get(m));
+    out.extra = [...box.querySelectorAll(".meters-x > .meter")].map(m => keyOf.get(m));
+    const real = row.filter(m => !m.classList.contains("spacer"));
+    out.bottoms = [...new Set(real.map(m => Math.round(r(m).bottom)))].length;
+    const cc = box.querySelector(".meter.cc");
+    out.ccMiddle = Math.round((r(cc).left + r(cc).right) / 2 - (r(rail).left + r(rail).right) / 2);
+    out.ccWider = real.filter(m => m !== cc).every(m => r(m).width < r(cc).width);
+    out.dim = real.map(m => [m.classList.contains("off"), Number(getComputedStyle(m).opacity)])
+                  .every(([off, o]) => off ? o < 0.5 : o === 1);
+    out.anyOff = real.some(m => m.classList.contains("off"));
+    out.site = [box.querySelector(".rx-site").hidden, box.querySelector(".rx-site b").textContent,
+                cc.querySelector(".m-name").textContent];
     const mapEl = document.getElementById("map"), panel = document.getElementById("panel");
-    out.order = [Math.round(r(rail).left), Math.round(r(rail).right), Math.round(r(mapEl).left),
-                 Math.round(r(mapEl).right), Math.round(r(panel).left)];
-    out.leaflet = [map.getSize().x, Math.round(r(mapEl).width)];
+    const col = document.getElementById("newscol");
+    out.bar = [Math.round(r(rail).left), Math.round(r(rail).right), Math.round(r(rail).top) === Math.round(r(mapEl).bottom),
+               Math.round(r(rail).bottom), Math.round(r(rail).height)];
+    out.order = [Math.round(r(col).left), Math.round(r(col).right), Math.round(r(mapEl).left),
+                 Math.round(r(mapEl).right), Math.round(r(panel).left), Math.round(r(col).width)];
+    out.news = [col.hidden, document.getElementById("newsline").hidden,
+                [...document.querySelectorAll("#news-col li")].length,
+                [...document.querySelectorAll("#news-col li")].slice(0, 1).map(li =>
+                  [li.querySelector(".nc-src").firstChild.textContent, li.querySelector(".nc-title").textContent])[0]];
+    const li = document.querySelector("#news-col li");
+    out.hang = li ? Math.round(r(li.querySelector(".nc-title")).left - r(li.querySelector(".nc-src")).right) > 0 : false;
+    out.leaflet = [map.getSize().x, Math.round(r(mapEl).width), map.getSize().y, Math.round(r(mapEl).height)];
     out.listTop = Math.round(r(document.getElementById("list")).top);
-    out.fits = rail.scrollHeight <= rail.clientHeight;
     out.inPanel = !!panel.querySelector("#rxmeter");
     resolve(JSON.stringify(out));
   } catch (e) { resolve(JSON.stringify({error: String(e)})); }
@@ -530,22 +554,34 @@ if _browser.available():
             check("  a channel, or a RAVEN, no longer reported loses its meter", got.get("gone"), True)
             check("a reason in place of each reading, the needles down",
                   got.get("down"), [True, "RAVEN is not listening to anything", True, "OP25 has not answered yet", 2])
-            order = wide.get("order") or [0, 0, 0, 0, 0]
-            check("at 1920 px wide the meters leave the panel for a column at the map's left edge",
-                  (wide.get("error"), wide.get("home"), wide.get("railShown"), wide.get("inPanel"), order[0]),
-                  (None, "rail", True, False, 0))
-            check("  one above another: eight meters, one column, eight rows",
-                  (wide.get("count"), wide.get("lefts"), wide.get("tops")), (8, 1, 8))
-            check("  each larger than in the panel, at most 176 px wide",
-                  all(160 < w <= 176 for w in wide.get("widths") or [0]), True)
-            check("  and all eight fit a 1080-line screen without scrolling", wide.get("fits"), True)
-            check("  the map between the column and the panel, edge to edge",
-                  (order[1] == order[2], order[3] == order[4], order[2] - order[1] == 0 and order[1] <= 201), (True, True, True))
+            check("at 1920 px wide the meters leave the panel for a bar under the map, the whole width",
+                  (wide.get("error"), wide.get("home"), wide.get("railShown"), wide.get("inPanel"), (wide.get("bar") or [])[:4]),
+                  (None, "rail", True, False, [0, 1920, True, 1080]))
+            check("  one row: the control channel in the middle, the rest low on the left and high on the right, "
+                  "an empty slot on the short side",
+                  (wide.get("row"), wide.get("bottoms")),
+                  (["op25:851.2625", "op25:851.5125", "-", "op25:851.0125", "op25:852.0375", "op25:852.2875",
+                    "op25:852.5125"], 1))
+            check("  the control channel centered in the bar, and the largest",
+                  (abs(wide.get("ccMiddle") if wide.get("ccMiddle") is not None else 99) <= 1, wide.get("ccWider")), (True, True))
+            check("  an idle frequency dimmed, one in use at full strength", (wide.get("anyOff"), wide.get("dim")), (True, True))
+            check("  the site named once, at the bar's left, not on each needle", wide.get("site"),
+                  [False, "Demo Tower", "CC 851.0125"])
+            check("  the RAVEN and the NOAA watch at the bar's right", wide.get("extra"), ["raven", "raven:1"])
+            check("  the bar no taller than 130 px", 0 < ((wide.get("bar") or [0] * 5)[4]) <= 130, True)
+            order = wide.get("order") or [0] * 6
+            check("the news in a column at the map's left, the panel's width, and no news line",
+                  ((wide.get("news") or [None] * 4)[:3], order[0], order[1] == order[2], order[5]),
+                  ([False, True, 4], 0, True, 400))
+            check("  newest first, the station's name hanging out beside the headline",
+                  ((wide.get("news") or [None] * 4)[3], wide.get("hang")),
+                  (["KX 7 News", "Hwy 65 closed at Mitchellville after a semi rollover"], True))
+            check("  the map between the column and the panel", order[3] == order[4], True)
             check("  and the panel's list starts higher than under the meters", 0 < (wide.get("listTop") or 9999) < 200, True)
-            lf = wide.get("leaflet") or [0, 1]
-            check("  and the map knows its new width", lf[0] == lf[1], True)
+            lf = wide.get("leaflet") or [0, 1, 0, 1]
+            check("  and the map knows its new size", (lf[0] == lf[1], lf[2] == lf[3]), (True, True))
         else:
             check("the demo without its radio, the meters off, shows none", got.get("shown"), False)
-            check("  and at 1920 px no column either", (wide.get("home"), wide.get("railShown")), ("panel", False))
+            check("  and at 1920 px no meter bar either", (wide.get("home"), wide.get("railShown")), ("panel", False))
 
 finish()

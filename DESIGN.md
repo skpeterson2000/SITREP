@@ -115,7 +115,8 @@ without it, radar on and every marker drawn. A scroll costs its frames,
 not its speed. To put it back, uncomment the footer and the
 "Ticker from" in `index.html` and its line in `SETUP_INPUTS` in `app.js`.
 
-News from the stations' feeds has its own line along the bottom that
+News from the stations' feeds has a column of its own left of the map
+on a wide screen, and on a narrower one a line along the bottom that
 steps instead of scrolling ("The news line", below).
 
 ## The map's ground and the radar
@@ -701,6 +702,36 @@ Pressing the line opens every headline held, newest first, with the
 station, its age, its summary and a link to the story. The line is
 hidden when there is no news.
 
+#### The news column, on a wide screen
+
+2026-12-11. Scott: "I think I'd like to try switching the News feed to the
+left panel (coarse mirror of the right panel for size, hanging indent so
+the source of each story is what hangs out, and the headline follows ...
+I think this will permit a bit larger font on the news items, and
+balance the life of the page a bit better." The left of the map had been
+a column of meters, most of them idle most of the time, while the news
+showed one headline in 23 at a time.
+
+- On a screen 1400 px wide or more (the kiosk's 1920), the headlines
+  stand in a column at the map's left, 400 px wide like the panel on
+  its right, newest first, and the news line is not shown. Narrower, the
+  line is as it was.
+- Each station's name hangs out at the left, in a 7.2rem column, how
+  old the story is under it, and the headline follows at 18 px, its
+  wrapped lines kept clear of the name. A long name ("Northern News
+  Now") wraps within its own column. A story still marked new has the
+  NEW badge the list uses.
+- Touching a headline opens the dialog with that story in view;
+  touching the column's head opens it at the top.
+- The column is built again only when what it shows has changed (a
+  headline in or out, an age that reads differently), not on every
+  poll: rebuilding the list on each poll is already what the All tab
+  costs on the Pi, and the column does not add another.
+- The map gives up its left 400 px to it and some 80 px of height to the
+  meter bar under it ("The receiver meters"): about 1120 by 920 on the
+  kiosk, against 1320 by 1005 before. Leaflet is told when either comes
+  or goes.
+
 Nine stations put nine chips on the bar, which then took a second row
 off the map. The operator's feeds of one kind (`kind`, "news" by
 default) share one chip once there are two or more: "News 9" when every
@@ -845,7 +876,8 @@ OP25's agency names already use on the same Pi.
   to make 4 to 10 s of speech. It plays after the tone.
 - The reverb is the page's: the voice dry, and beside it the same
   through a convolver whose impulse is 1.4 s of noise dying away (the
-  cube of the time left), at a quarter of the level. A small room, made
+  cube of the time left), at an eighth of the level: a quarter was
+  "just a bit rich" (Scott, 2026-12-11). A small room, made
   by the browser, so the unit does nothing but Piper. A touch that ends
   the visit stops the voice too.
 - The station is turned down for as long as the voice speaks and its
@@ -1239,19 +1271,43 @@ added the two virtual channels and the 4th dongle, we would have 2 rows
 of the gauges", then "Build the two rows of meters with NOAA." So there
 is a needle for each RAVEN and each of OP25's channels, three to a row.
 
-On a wide screen they have a column of their own. 2026-12-10, with OP25
-gaining a third dongle and airband channels to come: "maybe we need to
-put the sensor panel on the opposing side of the screen, as a frame for
-the map view?" On a screen 1400 px wide or more, the kiosk's 1920
-among them, the meters stand one above another in a 180 px column down
-the map's left edge, each at most 160 px wide, and the panel on the
-right keeps the tiers, the station, the now-playing line and the list,
-which no longer starts below two rows of meters. A column of six fits a
-1080 px screen with room to spare, and scrolls if the airband channels
-ever outgrow it. Narrower - a laptop's 1366, a phone - the meters stay
-in the panel above the list, three to a row. With the meters off there
-is no column, and the map has the width back. The map is told when the
-column comes and goes, so Leaflet draws to its new width.
+On a wide screen they have a place of their own, out of the panel, so
+the panel on the right keeps the tiers, the station, the now-playing line
+and the list, which no longer starts below two rows of meters. Narrower -
+a laptop's 1366, a phone - the meters stay in the panel above the list,
+three to a row. With the meters off they take no room, and the map has it
+back. The map is told when they come and go, so Leaflet draws to its new
+size.
+
+That place was first a column down the map's left edge (2026-12-10, with
+OP25 gaining a third dongle: "maybe we need to put the sensor panel on
+the opposing side of the screen, as a frame for the map view?"), one
+meter above another. On 2026-12-11 the news took the map's left
+("The news column, on a wide screen"), and the meters went to a bar
+under the map, the whole width of the screen. Scott: "On the bottom,
+place the CC meter in the center of the cluster of meters, and have a
+balanced set on either side of the CC meter that 'come alive' when in
+use."
+
+- One row. The site's control channel is in the middle of the bar, a
+  little larger than the rest (160 px against 136). Its other
+  frequencies go either side, low on the left and high on the right,
+  the odd one over on the right: at Jenkins, 851.375, 851.700 and the
+  alternate control channel 852.975 on the left, 853.6875, 856.2625 and
+  857.2625 on the right. When they do not split evenly, an empty slot on
+  the short side keeps the control channel at the middle of the screen,
+  so a unit moved to another site still reads from the middle out.
+- A frequency with no call on it is dimmed to 38% and comes up to full
+  as a call starts on it, a 0.6 s fade that runs once at each change,
+  not every frame ("New", on what a running animation cost the Pi).
+- The site is named once, at the bar's left, with its system and
+  number, instead of on each needle; the needle names the frequency
+  ("CC 858.2625"). JS8Call's line is under it.
+- Needles that are not the site's - a RAVEN's, the NOAA watch's, a
+  reason in place of a reading - stand at the bar's right end, out of
+  the site's row.
+- The bar is about 118 px high on the kiosk, against the news line's
+  38 px it replaced at the bottom.
 
 - Each RAVEN gets a needle: the one playing the station (`[listen]`)
   and `[sources.raven]`'s when that is another RAVEN, as it is on the
@@ -1380,8 +1436,9 @@ lists tower locations with noun names".
 - "MER" on the dial read as "ARMER" cut short. The face says "QUALITY dB"
   and the reading "Quality 23.7 dB"; the tooltip says it is the MER and
   that above about 20 dB is clean.
-- In the column on a wide screen the dials are up to 176 px wide, and
-  eight - the station, and Jenkins's seven - fit a 1080-line screen.
+- In the bar on a wide screen the dials are 136 px wide, the control
+  channel's 160, and Jenkins's seven fit across a 1920 px screen with
+  room for a RAVEN or two at the right.
 
 ## A station to listen to, under the scanner
 
@@ -1504,7 +1561,7 @@ feeds it refers to, and put the RAVEN window up there, above the meters."
   product"):
   - the station's S/N needle, moved there from the meters when the
     meters are on. The NOAA watch's stays with the others, and when the
-    station's was the only one, the meters' box and the column beside
+    station's was the only one, the meters' box and the bar under
     the map go away;
   - a VU needle, on every display that shows the window, for the
     station's audio. The page reads the audio it plays itself: once the

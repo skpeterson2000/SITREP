@@ -35,7 +35,11 @@
 <div id="stale" hidden></div>
 <div id="emergency" hidden>EMERGENCY OPERATION: SITREP's reporting limits are lifted. Every report is still sent by hand.</div>
 <main>
-  <aside id="rail" hidden aria-label="The receiver meters"></aside>
+  <aside id="newscol" hidden aria-label="News from the stations' feeds">
+    <button type="button" class="nc-head" title="Every headline held, with its story"><span class="nl-tag">NEWS</span>
+      <span class="nc-n"></span></button>
+    <ol id="news-col"></ol>
+  </aside>
   <div id="map"></div>
   <aside id="panel">
     <nav id="tiers" role="tablist">
@@ -79,7 +83,9 @@
       <p class="rw-say"></p>
     </section>
     <div id="rxmeter" hidden>
+      <p class="rx-site" hidden></p>
       <div class="meters"></div>
+      <div class="meters-x"></div>
       <p class="rx-line rx-js8" hidden></p>
       <template id="meter-card">
         <div class="meter">
@@ -106,6 +112,7 @@
     <p id="empty" hidden>Nothing in this tier right now.</p>
   </aside>
 </main>
+<footer id="rail" hidden aria-label="The receiver meters"></footer>
 <aside id="hint" hidden>
   <p id="hint-text"></p>
   <p id="hint-why" class="why"></p>
