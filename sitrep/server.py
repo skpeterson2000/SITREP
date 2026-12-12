@@ -12,6 +12,7 @@ import json
 import logging
 import mimetypes
 import re
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -43,7 +44,24 @@ DRAIN_SECONDS = 15.0
 CATALOG_MAX_S = 120.0
 
 
-class SitrepServer(ThreadingHTTPServer):
+class _Server(ThreadingHTTPServer):
+    """A screen that hangs up before its answer is written is ordinary: the
+    page dropped a radar picture it no longer shows, or reloaded mid-call.
+    That leaves one line at debug, not a traceback; any other failure in
+    answering a request goes to the log with its traceback."""
+
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        err = sys.exc_info()[1]
+        who = client_address[0] if client_address else "?"
+        if isinstance(err, ConnectionError):
+            log.debug("%s hung up before its answer was written (%s)", who, type(err).__name__)
+        else:
+            log.error("answering %s failed", who, exc_info=True)
+
+
+class SitrepServer(_Server):
     # Handler threads are daemons, so Python does not wait for them at
     # exit; server_close() below waits instead, for a time.
     daemon_threads = True
@@ -310,7 +328,7 @@ SCANNER_API = ("/api/p25/feed", "/api/p25/secure", "/api/p25/air")
 SCANNER_SETTINGS = ("version", "started", "station_name", "p25_feed", "p25_tiers")
 
 
-class ScannerServer(ThreadingHTTPServer):
+class ScannerServer(_Server):
     """The scanner page on a port of its own (Scott, 2026-12-12: "a port
     users could use to view and/or hear the feed"). It answers from the
     display's server (`main`), and only for what the scanner needs: the

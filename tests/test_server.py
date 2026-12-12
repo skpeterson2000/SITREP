@@ -9,8 +9,11 @@ are served, that a path outside the static folder is refused, and that a
 config naming a bad feed is refused at start rather than failing later.
 """
 
+import io
 import json
+import logging
 import socket
+import sys
 import threading
 import urllib.error
 import urllib.request
@@ -109,6 +112,42 @@ check("and the script finds each part it fills in",
       all(c in page and c in script for c in ("nowplaying", "np-state", "np-tag", "np-meta")), True)
 check("refuses a path outside static", get(base, "/../sitrep.py")[0], 404)
 check("refuses a missing file", get(base, "/nope.js")[0], 404)
+
+# --- a screen that hangs up mid-answer leaves no traceback ---
+# The page drops radar pictures it no longer shows and reloads mid-call;
+# each left a traceback in the log (399 in three days on the OP25 Pi).
+caught = []
+
+
+class Catch(logging.Handler):
+    def emit(self, record):
+        caught.append((record.levelname, record.getMessage(), bool(record.exc_info)))
+
+
+logging.getLogger("sitrep.server").addHandler(Catch())
+logging.getLogger("sitrep.server").setLevel(logging.DEBUG)
+stderr, sys.stderr = sys.stderr, io.StringIO()
+try:
+    for err in (BrokenPipeError(32, "Broken pipe"), ConnectionResetError(104, "reset")):
+        try:
+            raise err
+        except ConnectionError:
+            httpd.handle_error(None, ("192.0.2.7", 51038))
+    try:
+        raise ValueError("a real fault")
+    except ValueError:
+        httpd.handle_error(None, ("192.0.2.7", 51038))
+    printed = sys.stderr.getvalue()
+finally:
+    sys.stderr = stderr
+check("nothing is printed for any of them, the hang-ups or the fault", printed, "")
+check("a hang-up is one line at debug, with no traceback",
+      caught[:2], [("DEBUG", "192.0.2.7 hung up before its answer was written (BrokenPipeError)", False),
+                   ("DEBUG", "192.0.2.7 hung up before its answer was written (ConnectionResetError)", False)])
+check("a real fault goes to the log as an error, with its traceback",
+      caught[2:], [("ERROR", "answering 192.0.2.7 failed", True)])
+check("the scanner's port answers hang-ups the same way",
+      server.ScannerServer.handle_error is server.SitrepServer.handle_error, True)
 httpd.shutdown()
 
 # --- settings that cannot work are refused at start ---
