@@ -299,6 +299,11 @@ class Monitor:
         self.getter = getter or post_update
         self.calls = []             # dicts: tgid, tag, system, start, end, encrypted, emergency, units
         self.open = {}              # tgid -> the call still going
+        # The talk groups on the air at the last poll, each with the earliest
+        # it can have started: the poll before the one that first saw it. A
+        # display holds a conversation open while its reply is still being
+        # said (on_air; Scott, 2026-12-11).
+        self.air = {}
         self.last_ok = None
         self.last_error = None
         self.failures = 0
@@ -335,9 +340,12 @@ class Monitor:
             return False
         if self.failures:
             log.info("OP25 back after %d failed polls", self.failures)
+        before = self.last_ok
         self.failures, self.last_error, self.last_ok = 0, None, now
         self._track(receiver(answer), now)
         with self._lock:
+            self.air = {str(ch["tgid"]): self.air.get(str(ch["tgid"]), now if before is None else before)
+                        for ch in busy}
             if busy:
                 self.last_call = now
             for ch in busy:
@@ -369,6 +377,16 @@ class Monitor:
                 log.exception("talkgroup directory refresh failed")
         self.store.replace("op25", self.events(now), now)
         return True
+
+    def on_air(self, now=None):
+        """The talk groups on the air now, as {tgid: earliest start}, by
+        this unit's clock; none when the last answer from OP25 is too old to
+        say (two polls missed)."""
+        now = self.clock() if now is None else now
+        with self._lock:
+            if self.last_ok is None or now - self.last_ok > 2 * self.interval + 1:
+                return {}
+            return dict(self.air)
 
     def secure(self, now=None, within=SECURE_WITHIN_S):
         """The encrypted calls that ended in the last `within` seconds, for

@@ -179,6 +179,15 @@ class SitrepServer(ThreadingHTTPServer):
             return None
         return {"now": self.clock(), "calls": mon.secure()}
 
+    def p25_air(self):
+        """The talk groups on the air now, from the OP25 monitor's last poll,
+        and this unit's clock: a display asks while it holds a conversation
+        open, to keep holding while the reply is still being said. Read from
+        memory; OP25 is not asked for it."""
+        mon = next((s for s in self.sources if getattr(s, "name", "") == "op25" and hasattr(s, "on_air")), None)
+        now = self.clock()
+        return {"now": now, "tgs": mon.on_air(now) if mon is not None else {}}
+
     def switchboard_url(self):
         """Switchboard's address, when OP25 is on and one is set; "" otherwise."""
         op = self.cfg["sources"]["op25"]
@@ -308,6 +317,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/p25/secure":
             got = self.server.p25_secure()
             return self._json(got) if got is not None else self.send_error(404)
+        if path == "/api/p25/air":
+            return self._json(self.server.p25_air())
         if path == "/api/p25/feed" or SWITCHBOARD_PATH.fullmatch(path):
             return self._switchboard(path)
         if path == "/api/listen":

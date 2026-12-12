@@ -119,6 +119,29 @@ check("encrypted calls for the now-playing line: named as the list names them, w
 check("  over once quiet past the call gap", sec.secure(now=T + 503 + op25.CALL_GAP_S + 1)[0]["going"], False)
 check("  and gone after SECURE_WITHIN_S", sec.secure(now=T + 503 + op25.SECURE_WITHIN_S + 1), [])
 
+# on the air now, for a display holding a conversation open
+air = op25.Monitor("http://x", Store(), interval=3, clock=lambda: now["t"], getter=getter)
+seen = []
+for dt, ans in [(0, answer(ch(1001, "Fire Disp"))), (3, answer(ch(1001, "Fire Disp"), ch(2001, "Sheriff"))),
+                (6, answer(ch(2001, "Sheriff"))), (9, answer(IDLE))]:
+    script.append(ans)
+    now["t"] = T + 700 + dt
+    air.poll()
+    seen.append(air.on_air())
+check("on the air: each talk group with the earliest it can have started (the poll before)", seen[:3],
+      [{"1001": T + 700}, {"1001": T + 700, "2001": T + 700}, {"2001": T + 700}])
+check("  none once quiet", seen[3], {})
+script.append(answer(ch(1001, "Fire Disp")))
+now["t"] = T + 712
+air.poll()
+check("  a talk group back on the air: since the poll before", air.on_air(), {"1001": T + 709})
+check("  nothing said from an answer two polls old", air.on_air(now=T + 712 + 7.5), {})
+script.append(OSError("connection refused"))
+now["t"] = T + 715
+air.poll()
+check("  a failed poll keeps the last answer, until it is too old", (air.on_air(), air.on_air(now=T + 720)),
+      ({"1001": T + 709}, {}))
+
 # OP25 down
 script.append(OSError("connection refused"))
 before = store.count("op25", now["t"])

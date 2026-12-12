@@ -91,6 +91,25 @@ time to play: both ways fall 4 to 12 minutes behind, and the 90 s limit
 fires on most calls. That is stage 4's to answer (deferring, the 10
 minute rail), not stage 2's.
 
+Held while on the air (built 2026-12-11 evening). The afternoon of 12-11,
+11:51 to 19:54, replayed with the tiers, broke 37 of 478 conversations:
+12 were Fire or EMS cutting in, as stage 3 means them to, and 25 were a
+reply still being said when the 10 s ran out, since a call reaches a
+display only when it ends. The page now asks its unit which talk groups
+are on the air while it holds, and holds while the reply is being said,
+up to the 90 s limit:
+
+| 12-11, 11:51-19:54 | Broken conversations | Behind the air, median / 95% / most |
+|---|---|---|
+| as it ends | 126 of 478 | 0.6 / 13.0 / 29.8 s |
+| stages 2-4 | 37 of 478 | 0.6 / 17.9 / 57.6 s |
+| held while on the air | 20 of 478 | 0.6 / 21.5 / 75.3 s |
+| a plain 20 s hold, for comparison | 16 of 478 | 0.7 / 40.9 / 106.6 s |
+
+Fire and EMS are no later (95% 8.9 s either way). The morning, 06:30 to
+09:30: 3 of 103 broken become 2. The 12-10 peak laid over itself 4 times
+plays as before (234 saved against 229).
+
 The quiet is the price: each switch of talk group waits until the open
 conversation has been silent 10 s on the air clock. A hold learned per
 talk group (below) would shorten it where replies come fast.

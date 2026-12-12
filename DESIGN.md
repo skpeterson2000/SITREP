@@ -1014,6 +1014,19 @@ started later, since calls played in the order they ended.
   quiet 28 minutes of the day with a call waiting, holding for a reply.
   The plan has the table, and the busy-day replays that stage 2 does not
   answer.
+- A reply still being said holds the conversation open. A call reaches a
+  display only when it ends, so a reply that began at once and ran longer
+  than about 9 s was not there when the 10 s ran out, and another talk
+  group's call played in the middle: 25 of the 37 conversations broken on
+  the afternoon of 12-11. So while a conversation is open and another
+  call waits, the page asks its own unit every second which talk groups
+  are on the air (`/api/p25/air`, from the OP25 monitor's last poll, in
+  memory; OP25 is not asked for it), and holds while the conversation's
+  talk group is, when that call began within 10 s of the last one's end,
+  up to the 90 s limit. An answer more than 3 s old says nothing. The
+  afternoon replayed: 20 broken instead of 37, 12 of them Fire or EMS
+  cutting in on purpose; the 95th percentile behind the air 21.5 s
+  against 17.9 s.
 - Each display does this for itself, as it does the alerts. The stream
   and Switchboard's house player play as they did.
 

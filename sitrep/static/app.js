@@ -561,6 +561,16 @@ function audioStart() {
 // that has waited FEED.maxHoldS plays at the next call's end, however long
 // the conversation runs.
 //
+// A call reaches the page only when it ends, so a reply still being said
+// when the FEED.holdS ran out was not yet there to hold for: on the
+// afternoon of 2026-12-11, 25 of the 37 conversations broken were broken
+// that way. So while a conversation is open and other calls wait, the page
+// asks its unit every FEED.airMs which talk groups are on the air
+// (/api/p25/air, the OP25 monitor's last poll), and the hold lasts as long
+// as the conversation's talk group is, when that call began within
+// FEED.holdS of the last one's end: up to FEED.maxHoldS past it, as
+// before. An answer FEED.airStaleMs old says nothing.
+//
 // In order of importance (stage 3). A call with OP25's emergency flag plays
 // next, whatever conversation is open, and its talk group's becomes the
 // open one. Otherwise, when a conversation closes, the waiting talk group
@@ -583,10 +593,12 @@ function audioStart() {
 // by touching it, for as long as Switchboard keeps its audio (FEED.savedS).
 // An emergency is never saved; a call touched plays next.
 const FEED = { waitS: 8, retryMs: 5000, namePauseS: 0.25, catchUpAt: 3, catchUpGapMs: 300, heldS: 30,
-               holdS: 10, maxHoldS: 90, passedS: 5, tiers: [], incident: null, behindS: 600, savedS: 1800 };
+               holdS: 10, maxHoldS: 90, passedS: 5, tiers: [], incident: null, behindS: 600, savedS: 1800,
+               onAir: {}, airMs: 1000, airStaleMs: 3000 };
 const feed = { on: false, gen: 0, after: null, boot: null, offset: 0, newest: 0, queue: [], playing: null,
                srcs: [], gain: null, timer: null, lastEnd: 0, lastTg: null, heard: new Map(),
-               played: 0, named: 0, skipped: 0, failing: null, rebooted: false, conv: null, saved: [] };
+               played: 0, named: 0, skipped: 0, failing: null, rebooted: false, conv: null, saved: [],
+               airAt: 0 };
 let seqWant = null;             // the visit whose alert is ready and waiting for the floor
 
 function feedMode() {
@@ -618,6 +630,28 @@ async function feedStart() {
   feed.gain.connect(ctx.destination);
   audioSay("Audio: P25, each call as it ends");
   feedLoop(feed.gen);
+  feedAirLoop(feed.gen);
+}
+
+// While a conversation is open and another talk group's call waits, which
+// talk groups are on the air, every FEED.airMs: the hold lasts while the
+// conversation's reply is still being said (feedNext). Asked of this unit
+// only, from its memory; at no other time.
+async function feedAirLoop(gen) {
+  while (feed.on && gen === feed.gen) {
+    const now = (Date.now() - feed.offset) / 1000;
+    const c = feed.conv;
+    if (c && c.tg && now < c.end + FEED.maxHoldS && feed.queue.some((it) => it.rec.tgid !== c.tg)) {
+      try {
+        const r = await fetch("api/p25/air", { cache: "no-store" });
+        const got = await r.json();
+        if (r.ok && got.tgs) { FEED.onAir = got.tgs; feed.airAt = Date.now(); }
+      } catch (e) { /* none said: it goes stale, and the hold is FEED.holdS */ }
+      if (gen !== feed.gen) return;
+      if (!feed.playing) feedPump();
+    }
+    await new Promise((res) => setTimeout(res, FEED.airMs));
+  }
 }
 
 function feedStop() {
@@ -633,6 +667,7 @@ function feedStop() {
   feed.playing = null;
   feed.conv = null;
   feed.saved = [];
+  FEED.onAir = {};
   savedDraw();
 }
 
@@ -737,7 +772,11 @@ function feedNext(queue, conv, now) {
     const loose = others.filter((x) => !x.it.rec.tgid);
     if (loose.length) return { i: oldest(loose).i, until: null };
     const above = others.some((x) => feedRank(x.it.rec) < (conv.rank === undefined ? FEED.tiers.length : conv.rank));
+    // Its reply still being said: held while it is, up to FEED.maxHoldS.
+    const since = (FEED.onAir || {})[conv.tg];
+    const live = since !== undefined && since - conv.end <= FEED.holdS && now < conv.end + FEED.maxHoldS;
     if (others.length && !above && now < conv.end + FEED.holdS) return { i: -1, until: conv.end + FEED.holdS };
+    if (others.length && !above && live) return { i: -1, until: now + FEED.airMs / 1000 };
   }
   const best = Math.min(...all.map((x) => feedRank(x.it.rec)));
   return { i: oldest(all.filter((x) => feedRank(x.it.rec) === best)).i, until: null };
@@ -781,6 +820,7 @@ function feedPump() {
              gone.failed + "); " + feed.skipped + " so far");
   }
   const now = (Date.now() - feed.offset) / 1000;
+  if (Date.now() - feed.airAt > FEED.airStaleMs) FEED.onAir = {};
   const late = feedLate(feed.queue, now);
   for (const i of late) feed.saved.push(feed.queue.splice(i, 1)[0].rec);
   if (late.length) {

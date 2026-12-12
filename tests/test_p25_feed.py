@@ -245,6 +245,21 @@ feed = json.loads(get(base + "api/p25/feed?after=0&wait=0")[2])
 check("busy days: the incident under way goes to a display with the calls",
       (feed.get("busy"), [c["id"] for c in feed["clips"]]), ({"tgs": ["38601", "38696"], "since": 1796900000.0}, [old["id"]]))
 httpd.p25busy = None
+
+
+class Air:
+    name = "op25"
+
+    def on_air(self, now):
+        return {"38601": now - 4}
+
+
+onair = json.loads(get(base + "api/p25/air")[2])
+check("on the air: without the OP25 monitor, none", (onair["tgs"], isinstance(onair["now"], float)), ({}, True))
+httpd.sources.append(Air())
+onair = json.loads(get(base + "api/p25/air")[2])
+check("  with it, its last poll's talk groups, and the unit's clock", onair["tgs"], {"38601": onair["now"] - 4})
+httpd.sources.pop()
 code, ctype, body = get(base + "api/p25/" + old["clip"][4:])
 check("/api/p25/clip relays a call's audio", (code, ctype, body[:4]), (200, "audio/wav", b"RIFF"))
 code, _, body = get(base + "api/p25/clip/audio9-1.000.wav")
@@ -441,6 +456,34 @@ new Promise(async resolve => { try {
   out.loading = pick([call("A", 101, 103, { ready: false }), call("B", 90, 99)], { tg: "A", end: 100 }, 104);
   // a call with no talk group does not hold anything, and is not held for A
   out.untitled = pick([call(null, 101, 102)], { tg: "A", end: 100 }, 104);
+  // A's reply still on the air, begun 2 s after: held past the 10 s, a second at a time
+  out.airConst = [FEED.airMs, FEED.airStaleMs];
+  FEED.onAir = { A: 102 };
+  out.airHolds = pick([call("B", 101, 102)], { tg: "A", end: 100 }, 111);
+  // ... but not past 90 s from A's last call
+  out.airMax = pick([call("B", 101, 102)], { tg: "A", end: 100 }, 190.5);
+  // A on the air again, begun 11 s on: a new conversation, not held for
+  FEED.onAir = { A: 111 };
+  out.airNew = pick([call("B", 101, 102)], { tg: "A", end: 100 }, 112);
+  // another talk group on the air holds nothing
+  FEED.onAir = { C: 102 };
+  out.airOther = pick([call("B", 101, 102)], { tg: "A", end: 100 }, 111);
+  FEED.onAir = {};
+  // the page asks its unit while a conversation is open and another's call waits, and only then
+  const realFetch = window.fetch, asks = [];
+  window.fetch = async (u) => { asks.push(String(u)); return { ok: true, json: async () => ({ now: 0, tgs: { A: 5 } }) }; };
+  const t0 = (Date.now() - feed.offset) / 1000;
+  Object.assign(feed, { on: true, gen: feed.gen + 1, conv: null, queue: [call("B", t0 - 2, t0 - 1)] });
+  feedAirLoop(feed.gen);
+  await new Promise(r => setTimeout(r, 1300));
+  out.airIdle = asks.length;
+  feed.conv = { tg: "A", end: t0 - 1 };
+  await new Promise(r => setTimeout(r, 1300));
+  out.airAsked = [asks.length >= 1, asks[0], FEED.onAir];
+  Object.assign(feed, { on: false, gen: feed.gen + 1, conv: null, queue: [] });
+  clearTimeout(feed.timer);
+  window.fetch = realFetch;
+  FEED.onAir = {};
   // stage 3: in order of importance
   out.tiersFromUnit = FEED.tiers;
   FEED.tiers = [["fire", "ems"], ["sheriff", "police"]];
@@ -510,6 +553,14 @@ if _browser.available():
     check("  one open and nothing of it waiting: wait for it until it has been quiet 10 s", r.get("wait"), [-1, 110])
     check("  quiet 10 s: closed, the waiting call plays", r.get("closed"), [0, None])
     check("  its talk group 11 s later is a new conversation, after the older one", r.get("newConv"), [0, None])
+    check("on the air: the unit asked every second, an answer 3 s old saying nothing", r.get("airConst"), [1000, 3000])
+    check("  its reply still being said: held past 10 s, looked at again in a second", r.get("airHolds"), [-1, 112])
+    check("  but never past 90 s from its last call", r.get("airMax"), [0, None])
+    check("  its talk group on the air again 11 s on: a new conversation, not held for", r.get("airNew"), [0, None])
+    check("  another talk group on the air holds nothing", r.get("airOther"), [0, None])
+    check("  not asked with no conversation open", r.get("airIdle"), 0)
+    check("  asked of this unit while one is open and another call waits", r.get("airAsked"),
+          [True, "api/p25/air", {"A": 5}])
     check("  a call held 90 s plays next, whatever is open", r.get("overdue"), [0, None])
     check("  a call still downloading is chosen all the same, and waited for", r.get("loading"), [0, None])
     check("  a call with no talk group is not held for one", r.get("untitled"), [0, None])

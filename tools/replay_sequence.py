@@ -63,7 +63,7 @@ def page_code():
 
 SIM = r"""
 function sim(calls, mode, incidents) {
-  const ARRIVE = 0.6, GAP = 1.5, CATCH = 0.3, CATCH_AT = 3;
+  const ARRIVE = 0.6, GAP = 1.5, CATCH = 0.3, CATCH_AT = 3, AIR_LAG = 2.0;
   let i = 0, t = calls.length ? calls[0].end + ARRIVE : 0, conv = null, lastEnd = -1e9, lastTg = null, k = 0;
   const q = [], played = [], saved = [], deferred = new Set();
   let idle = 0;
@@ -79,6 +79,12 @@ function sim(calls, mode, incidents) {
       for (const it of q) if (feedDeferred(it.rec)) deferred.add(it.rec.n);
     }
     if (!q.length) { if (i < calls.length) t = calls[i].end + ARRIVE; continue; }
+    // On the air, as the page hears it from its unit: the OP25 monitor's
+    // poll, every 3 s, and the page's ask, every 1 s, about AIR_LAG late.
+    FEED.onAir = {};
+    for (const c of calls) {
+      if (c.tgid && c.air + AIR_LAG <= t && t < c.end + ARRIVE && !(c.tgid in FEED.onAir)) FEED.onAir[c.tgid] = c.air;
+    }
     const pick = mode === "ends" ? { i: 0, until: null } : feedNext(q, conv, t);
     const nextIn = i < calls.length ? calls[i].end + ARRIVE : Infinity;
     if (pick.i < 0) {
@@ -103,6 +109,7 @@ function sim(calls, mode, incidents) {
     if (it.rec.tgid) lastTg = it.rec.tgid;
   }
   FEED.incident = null;
+  FEED.onAir = {};
   return { played, idle, saved, deferred: [...deferred] };
 }
 """
