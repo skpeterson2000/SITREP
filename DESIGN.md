@@ -1982,6 +1982,22 @@ feeds it refers to, and put the RAVEN window up there, above the meters."
     context that may not run would silence the station. In a browser
     where the graph cannot be made, the station plays straight out and
     the needle says it has no level.
+  - Both needles use the meter bar's brightness levels, set by the
+    station's state. Scott, 2026-12-12: off "should go down to the
+    Standby level of brightness. It can then progress through the levels
+    of brightness while the radio starts. It's almost free in terms of
+    computer power, and it provides users visual feedback that things
+    are proceeding as requested." The levels:
+    - Off: standby (0.58).
+    - Starting (an on-demand RAVEN being woken), or a needle with
+      nothing yet to show ("no level yet"): monitoring (0.8).
+    - Playing, with a reading: active (1), with the bar's glow.
+    - Turned down for P25: back to monitoring, so the P25 needle that
+      lights for the call is the bright one.
+    - Not playing: off (0.36).
+
+    It is one attribute per needle, set only when it changes. The
+    0.6 s fade is the bar's CSS transition.
 
 ### The squelch
 

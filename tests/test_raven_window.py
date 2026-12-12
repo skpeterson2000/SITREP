@@ -38,6 +38,11 @@ Proves:
   reads 0 VU at full volume, at 40%, and turned down under P25, since the
   needle reads the station, not the slider. With the station's needle
   gone, no empty meter box is left beside the map.
+- The needles at the meter bar's brightnesses (Scott, 2026-12-12: off
+  "should go down to the Standby level of brightness. It can then
+  progress through the levels of brightness while the radio starts"):
+  off, standby; starting, monitoring; playing, active; turned down for
+  P25, monitoring; not playing, off.
 - A play that fails because RAVEN is not there keeps the station on and
   says nothing about a press; only a browser that blocks sound asks for
   one (it said "press On" for a stopped RAVEN, 2026-12-11).
@@ -327,6 +332,11 @@ new Promise(async resolve => {
   ravenDraw();
   out.off = [w.hidden, q("rw-state").textContent, q("rw-name").textContent, q("rw-rt").textContent,
              q("rw-freq").textContent, q("rw-power").textContent, q("rw-tune").hidden];
+  // Each needle's state and brightness (its --lvl; the opacity fades to it).
+  const lv = () => [...q("rw-meters").querySelectorAll(".meter")].map(m =>
+    [m.dataset.state, Number(getComputedStyle(m).getPropertyValue("--lvl"))]);
+  await nap(300);
+  out.lv_off = lv();
   q("rw-power").click();
   for (let i = 0; i < 40 && !(station.el.currentTime > 0.5); i++) await nap();
   out.on = [station.on, q("rw-state").textContent, q("rw-power").textContent,
@@ -337,6 +347,16 @@ new Promise(async resolve => {
   out.vu_on = vu();
   out.meters = [q("rw-meters").hidden, [...q("rw-meters").children].map(m => m.querySelector(".m-name").textContent),
                 [...q("rw-meters").children].map(m => m.querySelector(".m-value").textContent.split(" ")[0])];
+  out.lv_on = lv();
+  const real = station.status;
+  station.status = Object.assign({}, real, { ok: false, on_demand: true, reason: "starting RAVEN" });
+  ravenDraw();
+  out.lv_wake = lv();
+  station.status = Object.assign({}, real, { ok: false, on_demand: false, reason: "cannot reach RAVEN" });
+  ravenDraw();
+  out.lv_bad = lv();
+  station.status = real;
+  ravenDraw();
   out.rail = [document.getElementById("rxmeter").classList.contains("empty"),
               document.querySelectorAll("#rxmeter .meter").length];
   const vol = q("rw-vol").querySelector("input");
@@ -350,6 +370,7 @@ new Promise(async resolve => {
   await nap(1500);
   out.ducked = [Math.round(station.el.volume * 1000) / 1000, q("rw-state").textContent];
   out.vu_duck = vu();
+  out.lv_duck = lv();
   np.shown = null; audio.on = false;
   q("rw-up").click(); q("rw-up").click();
   out.stepped = q("rw-mhz").value;
@@ -406,11 +427,18 @@ if _browser.available():
     check("under the controls: the station's S/N needle, moved from the meters, beside its VU needle",
           got.get("meters"), [False, ["102.700 MHz WFM", "Station audio"], ["S/N", got.get("vu_on", "").split(" ")[0]]])
     check("  with the station's needle gone, no empty meter box is left beside the map", got.get("rail"), [True, 0])
+    check("its needles at the bar's brightnesses (Scott, 2026-12-12): off, standby",
+          got.get("lv_off"), [["standby", 0.58], ["standby", 0.58]])
+    check("  starting, monitoring", got.get("lv_wake"), [["monitoring", 0.8], ["monitoring", 0.8]])
+    check("  playing, each needle with a reading active", got.get("lv_on"), [["active", 1], ["active", 1]])
+    check("  not playing, off", got.get("lv_bad"), [["off", 0.36], ["off", 0.36]])
     check("  a tone at -18 dBFS reads 0 VU", got.get("vu_on") in ("+0 VU", "\u22120 VU"), True)
     check("  the volume slider sets this display's level, and it is remembered",
           got.get("vol"), [0.4, "40%", "0.4"])
     check("    and the VU needle still reads the station, not the slider", got.get("vu_vol") in ("+0 VU", "\u22120 VU"), True)
     check("  the ducking works on top of it", got.get("ducked"), [0.048, "Down for P25"])
+    check("    the needles back to monitoring while it is turned down", got.get("lv_duck"),
+          [["monitoring", 0.8], ["monitoring", 0.8]])
     check("    and the VU needle still reads the station, not the turn-down",
           got.get("vu_duck") in ("+0 VU", "\u22120 VU", "\u22121 VU", "+1 VU"), True)
     check("two steps up show at once, and tune once", got.get("stepped"), "103.1")

@@ -360,17 +360,17 @@ main { flex: 1; display: flex; min-height: 0; }
    the flag at full strength. Its time unused is in the tooltip, not on
    the face. */
 #rxmeter .meter[data-state] { position: relative; }
-#rxmeter .meter[data-state] :is(svg, .m-name, .m-value) { opacity: var(--lvl, 1); transition: opacity 0.6s; }
-#rxmeter .meter[data-state="active"] { --lvl: 1; }
-#rxmeter .meter[data-state="monitoring"] { --lvl: 0.8; }
-#rxmeter .meter[data-state="standby"] { --lvl: 0.58; }
-#rxmeter .meter[data-state="off"], #rxmeter .meter[data-state="idle"] { --lvl: 0.36; }
+:is(#rxmeter, #ravenwin) .meter[data-state] :is(svg, .m-name, .m-value) { opacity: var(--lvl, 1); transition: opacity 0.6s; }
+:is(#rxmeter, #ravenwin) .meter[data-state="active"] { --lvl: 1; }
+:is(#rxmeter, #ravenwin) .meter[data-state="monitoring"] { --lvl: 0.8; }
+:is(#rxmeter, #ravenwin) .meter[data-state="standby"] { --lvl: 0.58; }
+:is(#rxmeter, #ravenwin) .meter:is([data-state="off"], [data-state="idle"]) { --lvl: 0.36; }
 #rxmeter .meter[data-state="inop"] { --lvl: 0.28; }
-:is(#rail, #panel) #rxmeter .meter[data-state="active"] .rx-face { stroke: #b4cdf5; stroke-width: 2.5; }
-:is(#rail, #panel) #rxmeter .meter[data-state="active"] svg { filter: drop-shadow(0 0 8px rgba(130, 170, 240, 0.75)); }
-#rxmeter .meter:is([data-state="monitoring"], [data-state="standby"]) .rx-face { fill: url(#rx-face); }
-#rxmeter .meter[data-state="monitoring"] .rx-scale { opacity: 0.85; }
-#rxmeter .meter[data-state="standby"] .rx-scale { opacity: 0.7; }
+:is(:is(#rail, #panel) #rxmeter, #ravenwin) .meter[data-state="active"] .rx-face { stroke: #b4cdf5; stroke-width: 2.5; }
+:is(:is(#rail, #panel) #rxmeter, #ravenwin) .meter[data-state="active"] svg { filter: drop-shadow(0 0 8px rgba(130, 170, 240, 0.75)); }
+:is(#rxmeter, #ravenwin) .meter:is([data-state="monitoring"], [data-state="standby"]) .rx-face { fill: url(#rx-face); }
+:is(#rxmeter, #ravenwin) .meter[data-state="monitoring"] .rx-scale { opacity: 0.85; }
+:is(#rxmeter, #ravenwin) .meter[data-state="standby"] .rx-scale { opacity: 0.7; }
 #rxmeter .m-flag { display: none; }
 #rxmeter .meter[data-state="inop"] .m-flag {
   display: block; position: absolute; left: 50%; top: 18%; transform: translateX(-50%) rotate(-6deg);

@@ -703,15 +703,41 @@ function ravenSay(text, sticky) {
   setText(say, text);
 }
 
+// The station's state: off, waking (on demand, RAVEN is started when a
+// display plays the station: until it plays, that is starting, not a
+// fault), bad (not playing), down (turned down for P25), or playing.
+function ravenPhase() {
+  const st = station.status;
+  if (!station.on) return "off";
+  if (st && !st.ok) return st.on_demand && /^(starting|off: )/.test(st.reason || "") ? "waking" : "bad";
+  return station.level < 0.99 ? "down" : "playing";
+}
+
+// The RAVEN window's needles at the bar's brightnesses (style.css), by the
+// station's state. Scott, 2026-12-12: off "should go down to the Standby
+// level of brightness. It can then progress through the levels of
+// brightness while the radio starts", so a listener sees it proceeding.
+// Off, standby; on and starting, or a needle with nothing yet to show,
+// monitoring; a needle with a reading, active, back to monitoring while
+// the station is turned down for P25; not playing, off.
+function ravenLevels() {
+  const box = ravenEl("rw-meters");
+  if (!box) return;
+  const phase = ravenPhase();
+  for (const m of box.querySelectorAll(".meter")) {
+    const s = phase === "off" ? "standby" : phase === "bad" ? "off" :
+      phase === "waking" || m.classList.contains("off") || phase === "down" ? "monitoring" : "active";
+    if (m.dataset.state !== s) m.dataset.state = s;
+  }
+}
+
 function ravenDraw() {
   const w = document.getElementById("ravenwin");
   if (!w || w.hidden) return;
   vuDraw();
   const st = station.status;
-  // On demand, RAVEN is started when a display plays the station: until it
-  // plays, that is starting, not a fault.
-  const waking = !!(station.on && st && !st.ok && st.on_demand && /^(starting|off: )/.test(st.reason || ""));
-  const bad = !!(station.on && st && !st.ok) && !waking;
+  const phase = ravenPhase();
+  const waking = phase === "waking", bad = phase === "bad";
   const down = station.on && station.level < 0.99;
   w.classList.toggle("on", station.on);
   w.classList.toggle("bad", bad);
@@ -752,6 +778,7 @@ function ravenDraw() {
   if (f) setText(f, fmtMhz(t.freq_mhz, t.mode));
   if (bad) ravenSay(st.reason);
   else if (ravenEl("rw-say").dataset.sticky !== "1") ravenSay("");
+  ravenLevels();
 }
 
 async function ravenAbout() {
@@ -3191,6 +3218,7 @@ function rxDraw(r) {
   for (const el of inRow) row.appendChild(el);
   for (const el of inExtra) extra.appendChild(el);
   for (const el of mine.slice().reverse()) if (here.firstElementChild !== el) here.prepend(el);
+  if (here) ravenLevels();
   const js8 = box.querySelector(".rx-js8");
   const j = (ravens.find((x) => x.js8) || {}).js8;
   js8.hidden = !j;
