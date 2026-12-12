@@ -2,7 +2,7 @@
 # SITREP, full screen, for a touch screen or any other.
 #
 #   ./launch.sh                    this machine's SITREP, started if it is not running
-#   ./launch.sh --url URL          another unit's SITREP, e.g. http://192.168.1.139:8095/
+#   ./launch.sh --url URL          another unit's SITREP, e.g. http://<other unit>:8095/
 #   ./launch.sh --windowed         in a window with a close button, not full screen
 #   ./launch.sh --install [--url URL] [--windowed]
 #                                  a menu entry, its icon and a desktop shortcut

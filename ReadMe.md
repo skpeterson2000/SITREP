@@ -86,7 +86,7 @@ Otherwise each display remembers how it was left.
 ### Full screen and touch screens
 
     ./launch.sh                   # this machine's SITREP, full screen; started if not running
-    ./launch.sh --url http://192.168.1.139:8095/   # another unit's
+    ./launch.sh --url http://<other unit>:8095/    # another unit's
     ./launch.sh --windowed        # in a window
     ./launch.sh --install         # in the menu and on the desktop (--uninstall to remove)
 
