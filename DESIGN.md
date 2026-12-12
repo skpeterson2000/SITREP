@@ -1330,6 +1330,20 @@ itself), blocks the long-press menu, and leaves out the links to a
 source's own page and a news story: in a kiosk each would open a
 full-screen window with no Exit and no keyboard to leave by.
 
+The browser's own pages are kept off the display (2026-12-12). After the
+OP25 Pi's nightly upgrades its kiosk showed one of Chromium's own
+information and sign-in pages over SITREP, and it took a reboot to clear:
+nobody at a kiosk can dismiss one. That kiosk ran from a script of its
+own, on the desktop's browser profile, without `--no-first-run`.
+`launch.sh` adds to its own profile and `--no-first-run`: `--disable-sync`,
+`--disable-search-engine-choice-screen`, no update check, and the
+features behind "what's new", the privacy notice and the sign-in bubble
+off (a feature a given Chromium does not know is ignored). And `--wait`,
+for a screen opened at login on a unit where SITREP is a service: it
+waits up to 3 minutes for SITREP to answer and never starts one, where
+the plain launch would start its own and race the service for the port.
+The Pi's kiosk now opens through it.
+
 `--install` writes a menu entry, the icon at six sizes, and a desktop
 shortcut that is a link to the entry (ELMER's way: the file manager opens
 it without asking whether to run a program). The icon is a radar scope

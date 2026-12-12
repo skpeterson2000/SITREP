@@ -4,6 +4,9 @@
 #   ./launch.sh                    this machine's SITREP, started if it is not running
 #   ./launch.sh --url URL          another unit's SITREP, e.g. http://<other unit>:8095/
 #   ./launch.sh --windowed         in a window with a close button, not full screen
+#   ./launch.sh --wait             wait for this machine's SITREP, up to 3 minutes,
+#                                  and never start one: for a unit where SITREP is
+#                                  a service, opened at login before it answers
 #   ./launch.sh --install [--url URL] [--windowed]
 #                                  a menu entry, its icon and a desktop shortcut
 #                                  that open SITREP this way
@@ -22,7 +25,17 @@
 #
 # When it started SITREP itself, it stops it again when the browser closes;
 # a SITREP that was already running (a service, another window) is left
-# alone.
+# alone. With --wait it starts none: a kiosk opened at login on a unit
+# whose SITREP is a service would otherwise race the service for its port.
+#
+# A browser update must never put the browser's own pages in front of the
+# display: its welcome, a sign-in or sync offer, "what's new", a privacy
+# notice, a search engine to choose. Nobody at a kiosk can dismiss them.
+# On the OP25 Pi, 2026-12-12, after the unit's nightly upgrades, one did,
+# and the Pi had to be rebooted (its kiosk then ran on the desktop's own
+# profile, with none of these flags). A feature this Chromium does not
+# know is ignored, so naming one an older or newer version lacks is
+# harmless.
 set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -36,15 +49,17 @@ url="$DEFAULT_URL"
 mode="kiosk"
 action="run"
 dry=0
+wait_only=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --url) url="${2:-}"; shift ;;
         --url=*) url="${1#--url=}" ;;
         --windowed) mode="window" ;;
+        --wait) wait_only=1 ;;
         --install) action="install" ;;
         --uninstall) action="uninstall" ;;
         --dry-run) dry=1 ;;
-        -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,/^set -u$/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "launch.sh: unknown option $1 (see --help)" >&2; exit 2 ;;
     esac
     shift
@@ -137,11 +152,13 @@ fi
 flags=(
     "--user-data-dir=$PROFILE"
     --no-first-run --no-default-browser-check
-    # Nobody is there to dismiss a restore bubble, an infobar or a keyring
-    # prompt; any of them would sit on the screen for good.
+    # Nobody is there to dismiss a restore bubble, an infobar, a keyring
+    # prompt, or after an update the browser's welcome, sign-in, what's new
+    # or privacy pages; any of them would sit on the screen for good.
     --disable-session-crashed-bubble --disable-infobars --noerrdialogs
-    --password-store=basic
-    --disable-features=Translate,TouchpadOverscrollHistoryNavigation
+    --password-store=basic --disable-sync --disable-search-engine-choice-screen
+    --check-for-update-interval=31536000
+    --disable-features=Translate,TouchpadOverscrollHistoryNavigation,ChromeWhatsNewUI,PrivacySandboxSettings4,SigninInterceptBubble
     # The P25 audio and the monitor's tone play without a tap first, once
     # the display has switched them on.
     --autoplay-policy=no-user-gesture-required
@@ -176,7 +193,9 @@ case "$url" in
 esac
 
 if [ $dry -eq 1 ]; then
-    if [ -n "$local_port" ]; then
+    if [ -n "$local_port" ] && [ $wait_only -eq 1 ]; then
+        say "would wait up to 3 minutes for SITREP at $url, and start none"
+    elif [ -n "$local_port" ]; then
         say "would start $HERE/sitrep.py --port $local_port if nothing answers at $url"
     fi
     printf '%q ' "$browser" "${flags[@]}"; echo
@@ -192,7 +211,13 @@ fi
 
 mkdir -p "$STATE" "$PROFILE"
 server=""
-if [ -n "$local_port" ] && ! answers "$url"; then
+if [ $wait_only -eq 1 ]; then
+    for _ in $(seq 1 90); do
+        answers "$url" && break
+        sleep 2
+    done
+    answers "$url" || say "SITREP did not answer at $url in 3 minutes; opening it anyway" >&2
+elif [ -n "$local_port" ] && ! answers "$url"; then
     say "starting SITREP on port $local_port (log: $STATE/launch.log)"
     (cd "$HERE" && exec python3 sitrep.py --port "$local_port") >> "$STATE/launch.log" 2>&1 &
     server=$!

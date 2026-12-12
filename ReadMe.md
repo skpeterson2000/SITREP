@@ -98,10 +98,13 @@ Otherwise each display remembers how it was left.
     ./launch.sh                   # this machine's SITREP, full screen; started if not running
     ./launch.sh --url http://<other unit>:8095/    # another unit's
     ./launch.sh --windowed        # in a window
+    ./launch.sh --wait            # at login, where SITREP is a service: wait for it, start none
     ./launch.sh --install         # in the menu and on the desktop (--uninstall to remove)
 
 `launch.sh` opens Chromium or Chrome with settings for a finger: no pinch
 zoom of the page, no swipe back, and an Exit button in place of links out.
+It keeps a browser profile of its own, and an update to the browser cannot
+put its welcome, sign-in or "what's new" pages in front of the display.
 
 ## Settings
 

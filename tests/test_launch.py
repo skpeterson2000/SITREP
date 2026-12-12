@@ -100,7 +100,15 @@ check("  set for a finger: touch on, no swipe back, no pinch zoom of the page, s
       [f in said for f in ("--touch-events=enabled", "--overscroll-history-navigation=0", "--disable-pinch",
                             "--autoplay-policy=no-user-gesture-required", "--password-store=basic")],
       [True] * 5)
+check("  none of the browser's own pages after an update: no first run, sync, search engine choice, "
+      "what's new or privacy notice",
+      ["--no-first-run" in said, "--disable-sync" in said, "--disable-search-engine-choice-screen" in said,
+       "ChromeWhatsNewUI" in said, "PrivacySandboxSettings4" in said], [True] * 5)
 check("  no on-screen keyboard flags off Wayland", "--enable-wayland-ime" in said, False)
+code, said = run("--dry-run", "--wait", "--url", "http://localhost:8095/?radar=on&audio=on")
+check("--wait: this machine's SITREP waited for, none started (a unit where SITREP is a service)",
+      (code, "would wait up to 3 minutes" in said, "would start" in said, "--kiosk" in said),
+      (0, True, False, True))
 code, said = run("--dry-run", wayland=True)
 check("  under Wayland, the on-screen keyboard", ("--enable-wayland-ime" in said, "--ozone-platform=wayland" in said),
       (True, True))
