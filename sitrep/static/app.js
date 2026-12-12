@@ -3701,15 +3701,6 @@ function rxDraw(r) {
     freqs.set(fc, [f.mhz, f.role === "control"]);
     shown.push(fc);
   }
-  for (const c of (p && p.ok && !p.frequencies ? p.channels : [])) {
-    const where = (c.control ? "CC " : c.channel + " ") + (c.mhz ? c.mhz.toFixed(4) : "");
-    shown.push(rxShow("op25:" + c.device + ":" + c.channel, SPEC_MER, c.mer_db,
-                      (c.device ? c.device + " · " : "") + where,
-                      c.mer_db === null ? "idle" : "Quality " + c.mer_db.toFixed(1) + " dB",
-                      "OP25 channel " + c.channel + (c.device ? " on dongle " + c.device : "") +
-                      ": the MER of the symbols it decodes, " +
-                      (c.control ? "on the control channel" : c.mer_db === null ? "idle between calls" : "on a call")));
-  }
   // Keep the row in this order, and drop the meters no longer answered for.
   // The VU needle is the page's own, drawn by vuDraw.
   const keep = new Set(shown.concat(mine));

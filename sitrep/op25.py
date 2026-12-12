@@ -160,20 +160,6 @@ def is_control(r, cc_mhz):
     return r["on"].lower() == "control channel" or bool(cc_mhz and r["mhz"] == cc_mhz)
 
 
-def meter_channels(receivers, cc_mhz):
-    """Each channel's reading, in order of its dongle, its control channel
-    first and then the rest by name, so a dongle's channels stand side by
-    side. A channel carrying no call is idle (mer_db None); the control
-    channel never is. The page draws a needle for each only when no site
-    frequencies come (meter_frequencies). Scott, 2026-12-09: with the
-    virtual channels and the fourth dongle, "we would have 2 rows of the
-    gauges"."""
-    out = [{"device": r.get("device") or "", "channel": r["name"], "mhz": r["mhz"],
-            "control": is_control(r, cc_mhz), "mer_db": r.get("mer_db")} for r in receivers]
-    out.sort(key=lambda c: (c["device"], not c["control"], c["channel"]))
-    return out
-
-
 def running_devices(apps_dir, receivers):
     """The devices section of the OP25 config that is running: in OP25's
     apps folder, the most recently changed config whose channels include
@@ -491,8 +477,7 @@ class Monitor:
         windows = device_windows(devices, recs) if devices is not None else None
         freqs = meter_frequencies(recs, rx.get("cc_mhz"), known, seen, windows)
         self._note_used(freqs, now)
-        return {"ok": True, "site": site, "frequencies": freqs,
-                "channels": meter_channels(recs, rx.get("cc_mhz"))}
+        return {"ok": True, "site": site, "frequencies": freqs}
 
     def _note_used(self, freqs, now):
         """Each frequency's idle_s: how long since it last carried the

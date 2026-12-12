@@ -1639,7 +1639,9 @@ reads neither and the meter says this OP25 does not report MER.
   of the time; with the virtual channels Scott wanted each one seen. A
   channel with no call says "idle" with its needle down; the control
   channel never stops sending, so its needle is the dongle and antenna's
-  steady test.
+  steady test. A needle a frequency took its place on 2026-12-10
+  (below), and the per-channel list, which the page no longer drew, was
+  removed on 2026-12-11.
 - No new fetch: the OP25 monitor already posts OP25's `update` every 3 s,
   and the meter reads its last answer. An OP25 that has stopped answering
   is not read from an old one.

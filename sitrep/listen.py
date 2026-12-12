@@ -272,8 +272,12 @@ class Station:
             ok, said = self.runner("stop", self.service)
             self.started_unit = False
             if ok:
+                # Counted from the last display's stop, the grace included.
+                with self._cond:
+                    last = self.last_listener
+                since = now - (last if last is not None else self.idle_since)
                 log.info("listen: stopped %s, nobody has played the station for %d s",
-                         self.service, int(now - self.idle_since))
+                         self.service, int(since))
             else:
                 log.warning("listen: could not stop %s: %s", self.service, said)
 

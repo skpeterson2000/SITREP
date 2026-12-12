@@ -451,5 +451,23 @@ httpd.server_close()
 od.stop()
 listen.IDLE_GRACE_S, listen.REST_AFTER_S = 15.0, 60.0
 
+# The log says how long nobody has played it from the last display's stop,
+# the grace included (it once counted from the recording's stop, 15 s short).
+fake = {"t": 1000.0}
+quiet = listen.Station("http://raven.test", 102.7, "wfm", folder=TMP / "quiet", clock=lambda: fake["t"],
+                       service="raven.service", runner=runner)
+quiet.started_unit = True
+quiet.listening(+1)
+quiet.listening(-1)                     # the last display stops at 1000
+fake["t"] += listen.IDLE_GRACE_S
+quiet._rest()                           # the grace is over: the recording stops
+fake["t"] += listen.REST_AFTER_S
+lines.lines.clear()
+quiet._rest()                           # and the rest is over: the unit stops
+check("the log counts from the last display's stop, the grace included",
+      [m for _, m in lines.lines if "stopped raven.service" in m],
+      ["listen: stopped raven.service, nobody has played the station for %d s"
+       % (listen.IDLE_GRACE_S + listen.REST_AFTER_S)])
+
 shutil.rmtree(TMP, ignore_errors=True)
 finish()

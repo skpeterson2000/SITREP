@@ -247,20 +247,6 @@ check("KC9SP's OP25: each channel's MER, None while idle, and its dongle",
       [("A1", 27.4, "sdr1"), ("A2", None, "sdr1"), ("A3", 19.0, "sdr1"), ("B1", None, "sdr0")])
 plain = op25.receiver([{"json_type": "channel_update", "channels": ["0"], "0": chan("A1", 858.2625)}])
 check("  boatbod's, with neither: neither is read", sorted(plain["receivers"][0]), ["error_hz", "mhz", "name", "on"])
-check("a needle for each channel, a dongle's side by side; one with no call is idle",
-      op25.meter_channels(rx["receivers"], 858.2625),
-      [{"device": "sdr0", "channel": "B1", "mhz": 853.6875, "control": False, "mer_db": None},
-       {"device": "sdr1", "channel": "A1", "mhz": 858.2625, "control": True, "mer_db": 27.4},
-       {"device": "sdr1", "channel": "A2", "mhz": 856.2625, "control": False, "mer_db": None},
-       {"device": "sdr1", "channel": "A3", "mhz": 857.2625, "control": False, "mer_db": 19.0}])
-named = op25.receiver([{"json_type": "channel_update", "channels": ["0", "1"],
-                        "0": chan("B2", 853.9875, "sdr0", 22.1, tag="FIRE 2"),
-                        "1": chan("control", 852.975, "sdr0", 25.0)}])["receivers"]
-check("  the control channel first on its dongle, whatever it is called",
-      [c["channel"] for c in op25.meter_channels(named, 852.975)], ["control", "B2"])
-check("  channels without a dongle's name stand together",
-      [(c["device"], c["channel"]) for c in op25.meter_channels([dict(r, device=None) for r in rx["receivers"]], 858.2625)],
-      [("", "A1"), ("", "A2"), ("", "A3"), ("", "B1")])
 
 
 class Clock:
@@ -386,12 +372,9 @@ check("OP25's answer: the site's numbers, and the frequencies it has seen, its a
 
 mon.poll()
 m = mon.meter()
-check("the monitor's meter: each channel, from the answer it already polls for",
-      (m["ok"], [(c["channel"], c["mer_db"]) for c in m["channels"]]),
-      (True, [("B1", None), ("A1", 27.4), ("A2", None), ("A3", 19.0)]))
-check("  and each frequency, the site unnamed with no export",
-      ([(c["mhz"], c["mer_db"]) for c in m["frequencies"]], m["site"]["name"]),
-      ([(858.2625, 27.4), (853.6875, None), (856.2625, None), (857.2625, 19.0)], None))
+check("the monitor's meter: each frequency, from the answer it already polls for, the site unnamed with no export",
+      (m["ok"], [(c["mhz"], c["mer_db"]) for c in m["frequencies"]], m["site"]["name"], "channels" in m),
+      (True, [(858.2625, 27.4), (853.6875, None), (856.2625, None), (857.2625, 19.0)], None, False))
 answer["now"] = [dict(trunk), PI[1]]
 named_mon = op25.Monitor("http://op25.test:8080", Store(station=(46.6, -94.3)), interval=3, clock=clock,
                          getter=lambda url: answer["now"], sites=sites.Sites(table=table))
@@ -446,9 +429,9 @@ reading = serve([receiver.Receiver("http://raven.test", getter=Net(), clock=lamb
 check("  two RAVENs, the station's and the NOAA watch's: a reading each, in that order",
       [(x["freq_mhz"], x["watch"]) for x in reading["raven"]], [(14.107, False), (162.55, True)])
 reading, said, said25 = serve(None, op25_on=True)
-check("  with OP25's on: its channels, and no RAVEN",
-      (reading["on"], [c["channel"] for c in reading["op25"]["channels"]], "raven" in reading, said, said25),
-      (True, ["B1", "A1", "A2", "A3"], False, False, True))
+check("  with OP25's on: its frequencies, and no RAVEN",
+      (reading["on"], [c["mhz"] for c in reading["op25"]["frequencies"]], "raven" in reading, said, said25),
+      (True, [858.2625, 853.6875, 856.2625, 857.2625], False, False, True))
 check("  with neither: {on: false}, and the settings say so", serve(None)[0:3], ({"on": False}, False, False))
 
 # -- in a real browser --
@@ -488,18 +471,19 @@ new Promise(async resolve => {
   };
   const raven = {ok: true, snr_db: 20, mode: "usb", freq_mhz: 14.107, width_hz: 2400,
                  floor_db: -57.4, signal_db: -31.3, lna_db: 24, vga_db: 0, peak: 0.5};
-  const chan = (device, channel, mer, control) => ({device, channel, mhz: control ? 858.2625 : 853.6875, control, mer_db: mer});
-  rxDraw({on: true, raven: [raven], op25: {ok: true, channels: [chan("sdr0", "B1", null, false), chan("sdr1", "A1", 22.5, true)]}});
+  const freq = (mhz, mer, role) => ({mhz, role, mer_db: mer, channel: "A1", device: "sdr1"});
+  rxDraw({on: true, raven: [raven],
+          op25: {ok: true, frequencies: [freq(853.6875, null, "voice"), freq(858.2625, 22.5, "control")]}});
   await nap(1400);
-  out.upright = [angle("raven"), angle("op25:sdr1:A1"), text("raven", ".m-value"), text("op25:sdr1:A1", ".m-name"),
-                 text("op25:sdr1:A1", ".m-value")];
-  out.idle = [card("op25:sdr0:B1").classList.contains("off"), text("op25:sdr0:B1", ".m-value"), angle("op25:sdr0:B1") < -46];
+  out.upright = [angle("raven"), angle("op25:858.2625"), text("raven", ".m-value"), text("op25:858.2625", ".m-name"),
+                 text("op25:858.2625", ".m-value")];
+  out.idle = [card("op25:853.6875").classList.contains("off"), text("op25:853.6875", ".m-value"), angle("op25:853.6875") < -46];
   rxDraw({on: true, raven: [Object.assign({}, raven, {snr_db: 10})],
-          op25: {ok: true, channels: [chan("sdr1", "A1", 4.0, true)]}});
+          op25: {ok: true, frequencies: [freq(858.2625, 4.0, "control")]}});
   await nap(1400);
   out.quarter = angle("raven");
-  out.below = [angle("op25:sdr1:A1"), text("op25:sdr1:A1", ".m-value")];
-  out.gone = !card("op25:sdr0:B1") && !card("raven:1");
+  out.below = [angle("op25:858.2625"), text("op25:858.2625", ".m-value")];
+  out.gone = !card("op25:853.6875") && !card("raven:1");
   rxDraw({on: true, raven: [{ok: false, reason: "RAVEN is not listening to anything"}],
           op25: {ok: false, reason: "OP25 has not answered yet"}});
   await nap(1400);
@@ -621,12 +605,12 @@ if _browser.available():
             check("  S/N 0 to 40 dB and MER 10 to 35, a tick every 5", (got.get("numbers"), got.get("ticks")),
                   (["0", "20", "40", "|", "10", "20", "30"], [9, 6]))
             check("each needle upright at the middle of its own scale: S/N 20, MER 22.5", got.get("upright"),
-                  [0, 0, "S/N +20.0 dB", "sdr1 \u00b7 CC 858.2625", "Quality 22.5 dB"])
-            check("  an idle channel says so, its needle down", got.get("idle"), [True, "idle", True])
+                  [0, 0, "S/N +20.0 dB", "CC 858.2625", "Quality 22.5 dB"])
+            check("  an idle frequency says so, its needle down", got.get("idle"), [True, "idle", True])
             check("  S/N 10 dB is a quarter of the way over: 22.5 degrees left", got.get("quarter"), -22.5)
             check("  below its scale the needle rests on its peg, and the figure says how far below",
                   got.get("below"), [-48.6, "Quality 4.0 dB"])
-            check("  a channel, or a RAVEN, no longer reported loses its meter", got.get("gone"), True)
+            check("  a frequency, or a RAVEN, no longer reported loses its meter", got.get("gone"), True)
             check("a reason in place of each reading, the needles down",
                   got.get("down"), [True, "RAVEN is not listening to anything", True, "OP25 has not answered yet", 2])
             check("at 1920 px wide the meters leave the panel for a bar under the map, the whole width",
