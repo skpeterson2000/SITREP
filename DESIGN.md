@@ -1294,6 +1294,35 @@ snow line's blue, and an amber and a red-orange arrival; it is also the
 page's own icon. `tools/make_icon.py` draws it, with Pillow, which SITREP
 itself does not need.
 
+## The user's guide and its figures
+
+2026-12-12. Scott: "a user guide to show users how to maximize the
+employment of this beautiful program ... screen shots and a guide to
+customizing the feeds to user preferences as well as showing the
+capabilities of the unit, and ways to enhance or expand the unit's
+utility." USER-GUIDE.md is for the person in front of the screen first
+and the person setting a unit up second, laid out by what they want to
+do rather than by the program's parts.
+
+- Its pictures are taken by `tools/guideshots.py` from the program, not
+  by hand, so they can be taken again after any change: each is a scene,
+  the page at a size and left as a person would leave it, then the
+  whole screen or the part explained (ELMER's way).
+- Most come from the radio demo. The radar and the Settings dialog,
+  which the demo leaves out, come from a real run on the dev machine
+  with a throwaway sitrep.toml at the demo's position, which fetches the
+  public feeds and the radar as a unit does. None comes from a working
+  unit: its name is often its town, and its map, rings and all, says
+  where it is.
+- They are saved in 256 colors: the figures went from 5.5 MB to 2.4,
+  and the two could not be told apart.
+- `tests/test_guide.py` holds the guide and the tool together: every
+  picture shown is there and is one the tool takes, every one the tool
+  takes is shown, and every link inside the guide lands on a heading.
+- A change to what the operator sees changes the guide and its figures
+  in the same commit.
+- An offline copy, served by the unit itself, is to come.
+
 ## What leaves a unit
 
 Every fetch is an HTTPS GET with the User-Agent `SITREP/<version>

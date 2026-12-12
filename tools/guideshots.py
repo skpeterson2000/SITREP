@@ -1,0 +1,299 @@
+#!/usr/bin/env python3
+"""Figures for USER-GUIDE.md, taken from the running program.
+
+    python3 tools/guideshots.py                 # every demo figure
+    python3 tools/guideshots.py popup news      # the ones whose names hold these
+    python3 tools/guideshots.py --list          # what there is
+
+A figure taken by hand costs an afternoon and goes quietly out of date as
+the program moves under it, so they are taken from the program instead, by
+this, and can be taken again after any change (ELMER's way). Each is a
+scene: the page at a size, set up as a person would leave it - a tab
+chosen, an entry touched, a form half filled - and then the whole screen or
+the part being explained.
+
+Most are taken from the radio demo (`sitrep.py --demo`), started here on a
+free port: saved feeds and a made-up radio, nothing fetched but the Street
+map's tiles, and a station in Iowa that is nobody's. The demo leaves out
+two things: the weather radar, because it fetches nothing, and the
+Settings dialog, because it writes nothing. Those figures come from a real
+run started here the same way, with a throwaway sitrep.toml at the demo's
+position and its state in a temporary folder. It fetches the public feeds
+and the radar as a unit does, so they show the day they were taken. No
+figure is taken from a working unit, whose name is often its town and
+whose map says where it is.
+
+Needs a Chromium or Chrome, as the browser tests do.
+"""
+import argparse
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tests"))
+import _browser  # noqa: E402
+
+OUT = ROOT / "docs" / "guide"
+
+# Helpers every scene can call. A scene waits for what it needs to be
+# drawn, rather than sleeping a guess, and gives up after 20 s.
+PRELUDE = r"""
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(f, ms = 20000) {
+  for (let t = 0; t < ms; t += 100) { try { if (f()) return true; } catch (e) { /* not yet */ }
+    await nap(100); }
+  throw new Error("waited 20 s for " + f);
+}
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+async function ready() {
+  await until(() => typeof picture !== "undefined" && picture && picture.events.length > 0 && $$("#list li").length > 0);
+  await nap(800);
+}
+function tab(t) { $(`#tiers button[data-tier="${t}"]`).click(); }
+function control(name, value) { $(`input[name="mapctl-${name}"][value="${value}"]`).click(); }
+function row(text) { return $$("#list li").find((li) => li.querySelector(".title").textContent.includes(text)); }
+function box(els) {
+  const rs = els.filter(Boolean).map((e) => e.getBoundingClientRect());
+  const x = Math.min(...rs.map((r) => r.left)), y = Math.min(...rs.map((r) => r.top));
+  return { x: x + scrollX, y: y + scrollY,
+           width: Math.max(...rs.map((r) => r.right)) - x, height: Math.max(...rs.map((r) => r.bottom)) - y };
+}
+// Numbered marks for a figure the guide explains part by part: [selector, n, dx, dy],
+// placed at the element's top left plus (dx, dy).
+function callouts(marks) {
+  for (const [sel, n, dx = 0, dy = 0] of marks) {
+    const e = $(sel);
+    if (!e) throw new Error("no " + sel + " for callout " + n);
+    const r = e.getBoundingClientRect();
+    const d = document.createElement("div");
+    d.textContent = n;
+    Object.assign(d.style, { position: "fixed", left: (r.left + dx) + "px", top: (r.top + dy) + "px",
+      width: "26px", height: "26px", borderRadius: "50%", background: "#ffd400", color: "#111",
+      font: "700 16px system-ui, sans-serif", display: "flex", alignItems: "center",
+      justifyContent: "center", zIndex: 100000, boxShadow: "0 0 0 2px #111, 0 0 0 4px #ffd400",
+      pointerEvents: "none" });
+    document.body.append(d);
+  }
+}
+"""
+
+WIDE, LAPTOP, TOUCH = (1920, 1080), (1280, 720), (1024, 600)
+TALL = (1280, 2800)     # the Settings dialog whole, with no scrolling to move the crop
+
+
+def scene(body):
+    return "(async () => {" + PRELUDE + body + "})()"
+
+
+# name: (where, size, address after the unit's base, scene, clip, pad)
+#   where: "demo", or "web": a real run at the demo's position (radar, Settings).
+FIGURES = {
+    "screen-wide": ("demo", WIDE, "/", """
+        await ready();
+        const w = (sel) => $(sel).getBoundingClientRect().width;
+        callouts([["#sources", 1, -34, 6], ["#clocks", 2, 70, 30], ["#add-incident", 3, w("#add-incident") + 8, 2],
+                  ["#newscol", 4, 330, 8], [".mapctl", 5, -40, 0], ["#tiers", 6, 46, 10],
+                  ["#list li", 7, w("#list li") - 50, 26], ["#rxmeter", 8, 4, -12]]);
+        await nap(300);""", None, 0),
+    "screen-touch": ("demo", TOUCH, "/", "await ready();", None, 0),
+    "list-entries": ("demo", WIDE, "/", """
+        await ready();
+        return box($$("#list li").slice(0, 4));""", "@rect", 4),
+    "tier-local": ("demo", WIDE, "/", """
+        await ready(); tab("local"); await nap(2500);""", None, 0),
+    "alert-popup": ("demo", LAPTOP, "/", """
+        await ready(); tab("regional"); await nap(1500);
+        row("Flood Warning").click(); await nap(2500);
+        return box([$("#map")]);""", "@rect", 0),
+    "radio-tab": ("demo", WIDE, "/", """
+        await ready(); tab("radio"); await nap(2500);""", None, 0),
+    "snow-ice": ("demo", LAPTOP, "/", """
+        await ready(); control("snow", "on");
+        map.setView([47, -96], 4, { animate: false });
+        await until(() => !$(".mapctl").textContent.includes("asking"));
+        await nap(3000);
+        return box([$("#map")]);""", "@rect", 0),
+    "street-roads": ("demo", LAPTOP, "/", """
+        await ready(); control("map", "street");
+        map.setView([41.62, -93.6], 10, { animate: false });
+        await nap(6000);
+        return box([$("#map")]);""", "@rect", 0),
+    "news-dialog": ("demo", LAPTOP, "/", """
+        await ready(); openNews(); await nap(800);
+        return box([$("#news")]);""", "@rect", 6),
+    "incident-form": ("demo", LAPTOP, "/", """
+        await ready(); $("#add-incident").click(); await nap(600);
+        $("#i-what").value = "Tree down across both lanes, wires tangled in it";
+        $("#i-where").value = "41.62, -93.55";
+        $("#i-where").dispatchEvent(new Event("input"));
+        await nap(600);
+        return box([$("#incident")]);""", "@rect", 6),
+    "report-dialog": ("demo", LAPTOP, "/", """
+        await ready();
+        const ev = picture.events.find((e) => e.source === "ghost");
+        await openReport(ev); await nap(800);
+        return box([$("#report")]);""", "@rect", 6),
+    "meters": ("demo", WIDE, "/", """
+        await ready(); await until(() => !$("#rxmeter").hidden); await nap(1500);""", "#rxmeter", 0),
+    "map-panel": ("demo", LAPTOP, "/", """
+        await ready(); control("monitor", "on"); await nap(800);""", ".mapctl", 4),
+    "calibrate-unit": ("demo", WIDE, "/", """
+        await ready(); await until(() => !$(".rx-cal").hidden); await nap(500);""", ".rx-cal", 4),
+    "calibrate-remote": ("demo", WIDE, "/?view=remote", """
+        await ready(); await until(() => !$(".rx-cal").hidden); await nap(500);""", ".rx-cal", 4),
+    "radar": ("web", LAPTOP, "/", """
+        await ready(); tab("regional"); await nap(2500);
+        control("radar", "on");
+        await until(() => radar.key && /old|just now/.test($("#radar-say").textContent), 30000);
+        await nap(5000);
+        return box([$("#map")]);""", "@rect", 0),
+    "settings-open": ("web", LAPTOP, "/", """
+        await ready(); await until(() => !$("#open-setup").hidden);
+        const r = $("#open-setup").getBoundingClientRect();
+        callouts([["#open-setup", 1, r.width + 8, -2]]); await nap(300);
+        return { x: r.left - 420, y: 0, width: r.width + 470, height: r.bottom + 12 };""", "@rect", 0),
+    "settings-station": ("web", TALL, "/", """
+        await ready(); await until(() => !$("#open-setup").hidden);
+        $("#open-setup").click(); await until(() => $("#setup").open); await nap(800);
+        return box([$("#s-station"), $("#s-display")]);""", "@rect", 6),
+    "settings-public": ("web", TALL, "/", """
+        await ready(); await until(() => !$("#open-setup").hidden);
+        $("#open-setup").click(); await until(() => $("#setup").open); await nap(800);
+        return box([$("#s-public")]);""", "@rect", 6),
+    "settings-radio": ("web", TALL, "/", """
+        await ready(); await until(() => !$("#open-setup").hidden);
+        $("#open-setup").click(); await until(() => $("#setup").open); await nap(800);
+        return box([$("#s-ghost"), $("#s-raven"), $("#s-op25")]);""", "@rect", 6),
+    "settings-feeds": ("web", TALL, "/", """
+        await ready(); await until(() => !$("#open-setup").hidden);
+        $("#open-setup").click(); await until(() => $("#setup").open); await nap(800);
+        $("#s-feed-label").value = "County EM";
+        $("#s-feed-url").value = "https://example.org/county-em/notices.rss";
+        return box([$("#s-feeds")]);""", "@rect", 6),
+}
+
+# The throwaway sitrep.toml of the "web" run: the demo's position, two
+# feeds of the operator's own to show in Settings (at .invalid addresses,
+# which never resolve, so nothing is asked of anybody), no scanner page.
+WEB_TOML = """
+[station]
+lat = 41.5868
+lon = -93.6250
+name = "Demo"
+
+[server]
+host = "127.0.0.1"
+port = %(port)d
+state_dir = "%(state)s"
+
+[scanner]
+port = 0
+
+[[feeds]]
+name = "kx7"
+label = "KX 7 News"
+url = "https://news.invalid/kx7/local.rss"
+tier = "local"
+breaking = true
+words = ["Hwy 65", "Altoona"]
+max_age_hours = 12
+
+[[feeds]]
+name = "wire"
+label = "World wire"
+url = "https://wire.invalid/world.rss"
+tier = "global"
+"""
+
+
+def start(where):
+    """sitrep.py on a free port: the demo with no settings of the operator's,
+    or the "web" run with WEB_TOML."""
+    port = _browser._free_port()
+    tmp = Path(tempfile.mkdtemp(prefix="sitrep-guide-"))
+    toml = tmp / "sitrep.toml"
+    if where == "demo":
+        toml.write_text("")
+        demo = ["--demo"]
+    else:
+        toml.write_text(WEB_TOML % {"port": port, "state": (tmp / "state").as_posix()})
+        demo = []
+    log = open(tmp / "sitrep.log", "w")
+    proc = subprocess.Popen([sys.executable, str(ROOT / "sitrep.py"), *demo, "--port", str(port),
+                             "--config", str(toml)], stdout=log, stderr=subprocess.STDOUT, cwd=str(ROOT))
+    base = "http://127.0.0.1:%d" % port
+    for _ in range(150):
+        try:
+            urllib.request.urlopen(base + "/api/events", timeout=1).read()
+            return proc, base
+        except OSError:
+            if proc.poll() is not None:
+                raise SystemExit("SITREP stopped as it started; its log is %s" % log.name)
+            time.sleep(0.2)
+    proc.kill()
+    raise SystemExit("SITREP never answered")
+
+
+def take(name, base, out):
+    where, (w, h), path, body, clip, pad = FIGURES[name]
+    target = out / (name + ".png")
+    got = _browser.screenshot(base + path, target, js=scene(body), width=w, height=h,
+                              settle=1.0, clip=clip, pad=pad, gesture=True)
+    if isinstance(got, str) and got.startswith("EXCEPTION"):
+        raise SystemExit("%s: the scene failed: %s" % (name, got))
+    smaller(target)
+    print("%-18s %s" % (name, target.relative_to(ROOT) if target.is_relative_to(ROOT) else target))
+
+
+def smaller(png):
+    """The figure in 256 colors, with Pillow where it is installed (as
+    tools/make_icon.py uses it; SITREP itself does not). The whole screen
+    went from 1.1 MB to 470 kB and the figures from 5.5 MB to 2.4,
+    each taken again adding that much to the repository, and side by side
+    the two could not be told apart, the radar's colors and the map's
+    shading included. Without Pillow a figure is kept in full color."""
+    try:
+        from PIL import Image
+    except ImportError:
+        return
+    with Image.open(png) as im:
+        q = im.convert("RGB").quantize(colors=256, method=Image.Quantize.MEDIANCUT,
+                                       dither=Image.Dither.FLOYDSTEINBERG)
+    q.save(png, optimize=True)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("names", nargs="*", help="take only the figures whose names hold one of these")
+    ap.add_argument("--list", action="store_true", help="list the figures and stop")
+    ap.add_argument("--out", default=None, help="where the figures go (default docs/guide/)")
+    args = ap.parse_args()
+    if args.list:
+        for name, f in FIGURES.items():
+            print("%-18s %-5s %dx%d" % (name, f[0], f[1][0], f[1][1]))
+        return
+    if not _browser.available():
+        raise SystemExit("no Chromium or Chrome on this machine")
+    wanted = [n for n in FIGURES if not args.names or any(k in n for k in args.names)]
+    out = Path(args.out) if args.out else OUT
+    out.mkdir(parents=True, exist_ok=True)
+    for where in ("demo", "web"):
+        mine = [n for n in wanted if FIGURES[n][0] == where]
+        if not mine:
+            continue
+        proc, base = start(where)
+        try:
+            for name in mine:
+                take(name, base, out)
+        finally:
+            proc.terminate()
+            proc.wait(timeout=20)
+
+
+if __name__ == "__main__":
+    main()

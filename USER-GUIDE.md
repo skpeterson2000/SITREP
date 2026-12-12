@@ -1,0 +1,673 @@
+# SITREP User's Guide
+
+SITREP shows what is happening around your station, in your region,
+across the country and in the world, beside what your own radios are
+hearing. This guide is for the person in front of the screen: what each
+part of it means, how to make it show what matters where you are, and
+what more a unit can do with a receiver or two added.
+
+The ReadMe says how to install and start it. DESIGN.md says why each
+part works the way it does. Every picture here was taken from the demo
+(`./sitrep.py --demo`), whose station is in Iowa and whose radio is made
+up, so you can open the demo beside this guide and try each step.
+
+**Contents**
+
+1. [A first look](#1-a-first-look)
+2. [Using it day to day](#2-using-it-day-to-day)
+3. [The radio](#3-the-radio)
+4. [Making it yours](#4-making-it-yours)
+5. [What your unit can do](#5-what-your-unit-can-do)
+6. [Adding to your unit](#6-adding-to-your-unit)
+7. [When something looks wrong](#7-when-something-looks-wrong)
+8. [Words used here](#8-words-used-here)
+
+---
+
+## 1. A first look
+
+![The whole screen on a wide display, with its parts numbered](docs/guide/screen-wide.png)
+
+1. **The sources.** Each feed SITREP reads has a chip on the bar, with a
+   dot: green is live, amber is stale (it has not answered lately, and
+   its last picture is kept), red is down. Hover over a chip, or tap it
+   on a touch screen, to read why and how many events it holds. A radio
+   chip opens the Radio tab.
+2. **The clocks.** UTC and your local time, and the planetary K index
+   (Kp) from NOAA's Space Weather Prediction Center. Kp 5 and above is a
+   geomagnetic storm: HF gets worse and aurora reaches farther south.
+3. **+ Incident.** Something you saw, or were told by phone or at the
+   door, that no feed will carry. See [Entering an incident](#entering-an-incident).
+4. **News.** Headlines from the news feeds you choose. On a wide screen
+   they have this column; on a narrower one, a line along the bottom.
+5. **The map panel.** The map's ground, the radar, snow and ice, the
+   remote monitor, and the audio when you have it.
+6. **The tabs.** All, Local, Regional, National, Global, and Radio when
+   a radio is set up, each with how many events it holds.
+7. **The list.** Every event, newest first, with the warnings that matter
+   most where you are pinned at the top.
+8. **The meters**, when you have receivers: how well each one is hearing.
+   Here a calibration is suggested for one of them.
+
+The map and the list show the same events. Each is a dot on the map,
+colored by severity, and an alert that names counties shades them. The
+dashed rings round the station mark the Local, Regional and National
+distances.
+
+### How far is "Local"?
+
+Every event is placed in a tier by its distance from your station: Local
+within 150 km (93 miles), Regional within 1,000 km (621 miles), National
+within 2,500 km (1,553 miles), and Global beyond. The distance is worked
+out on the unit, and your position is never sent anywhere. You can change
+the distances in Settings; see [Making it yours](#4-making-it-yours).
+
+An event with several places is ranked by the one nearest you: a warning
+covering twenty counties is Local if one of them is. An event with no
+place takes its source's tier: Global for space weather, whatever you
+chose for a feed of your own.
+
+### Severity
+
+One scale for every source, and the word is always printed beside the
+color:
+
+| Badge | Color | For example |
+| --- | --- | --- |
+| INFO | gray | NOAA Weather Radio's weekly test, a P25 talk group's calls |
+| MINOR | blue | a frost advisory, a magnitude 4 earthquake |
+| MODERATE | amber | a magnitude 5 earthquake, a road closed by a fallen tree |
+| SEVERE | orange | a flood warning, a magnitude 6 earthquake |
+| EXTREME | red | a tornado warning over NOAA Weather Radio, a magnitude 7, a G5 geomagnetic storm |
+
+---
+
+## 2. Using it day to day
+
+### Reading the list
+
+![The top of the list: an incident entered by hand, two pinned flood warnings, and a P25 talk group](docs/guide/list-entries.png)
+
+Each entry gives its title, its severity, its tier, how far away it is
+and in which direction, how long ago, and which source it came from.
+Under that, where it is, and for a pinned warning the National Weather
+Service's own line on what it is about.
+
+The list runs newest first. A P25 talk group's entry goes back to the top
+each time it has a call, so whatever is on the air is always in sight.
+
+**Pinned** entries stay at the top, newest first, for as long as they are
+live: anything severe or extreme inside the Local ring, and anything
+moderate inside it that is a hazard to the people round you (weather, a
+NOAA radio alert, an earthquake, a volcano, an incident). Steady radio
+traffic can never push a tornado warning for your own county out of
+sight.
+
+Touch an entry and the map flies to it and opens its popup.
+
+### Choosing how far to look
+
+![The Local tab: the map framed on the Local ring](docs/guide/tier-local.png)
+
+Each tab frames the map on its ring: Local, Regional and National fit
+their ring round the station, Global shows the world, and All goes back
+to the opening view. A tab takes in the nearer tiers too: Regional is
+everything within the Regional ring, Local included.
+
+The radio's entries (GhostNet, P25, NOAA Weather Radio) stay in the list
+on every tab, since they are what is happening round the station now. In
+the picture above, the Local tab's list still shows a GhostNet message
+from 136 miles away.
+
+The **Radio** tab is the radio and the pinned warnings, and nothing else:
+the tab for a display beside a radio desk.
+
+![The Radio tab](docs/guide/radio-tab.png)
+
+Each display remembers its tab and where its map was left, through a
+reload, a restart and a reboot.
+
+### An event's popup
+
+![A flood warning's popup on the Regional map](docs/guide/alert-popup.png)
+
+Touch a dot, a shaded county or an entry in the list, and the popup
+gives the whole of what the source said, where, when, and a link to the
+source's own page. On a unit set up to send reports, it also has
+**Report on GhostNet**; see [Passing it on](#passing-it-on-reporting-on-ghostnet).
+
+### The map panel
+
+![The map panel](docs/guide/map-panel.png)
+
+Each switch is this display's own, and remembered by it.
+
+- **Map: Dark or Street.** Dark is the default. It is drawn from map
+  files that come with SITREP, so it works with no internet at all.
+  Street is OpenStreetMap, with towns and roads, and needs the internet.
+- **Radar: Off or On.** The weather radar, on the Dark map.
+- **Snow: Off or On.** Snow cover and sea ice, on the Dark map.
+- **Monitor: Off or On.** The remote monitor, below.
+- **Audio** and a **station's frequency**, when your unit has them; see
+  [The radio](#3-the-radio).
+
+#### The radar
+
+![The radar on the Regional map, with winter weather advisories](docs/guide/radar.png)
+
+Over the lower 48 the radar is the National Weather Service's, drawn
+from NOAA nowCOAST, and colored by what is falling: green to red is
+rain, blue to white is snow, and pink is a mix. The line under the switch
+says whose picture it is and how old. Zoomed out past the US, or outside
+it, the picture is RainViewer's, from around the world.
+
+The radar is fetched only while a display shows it, so leave it off on a
+unit with a slow or metered connection.
+
+#### Snow and ice
+
+![Snow cover and sea ice](docs/guide/snow-ice.png)
+
+The US National Ice Center's daily analysis of snow cover and sea ice,
+across the northern hemisphere. It changes once a day.
+
+#### The Street map, and the roads
+
+![The Street map round Des Moines, with winter road conditions](docs/guide/street-roads.png)
+
+On the Street map, SITREP draws the state DOTs' winter road reports for
+Iowa, Minnesota, Wisconsin, Illinois, the Dakotas, Nebraska, Kansas and
+Missouri: each highway colored by its condition. Touch a road for its
+report. The whole region is asked for, never just the roads round you,
+and only while a display shows the Street map.
+
+#### The remote monitor
+
+For a display that nobody is watching closely: a wall screen, a kiosk in
+the hallway. With Monitor on, an alert that arrives off the map is shown
+for 20 seconds: the map flies to it, its popup opens, a soft two-note
+tone sounds, and if the unit has a voice set up it reads the alert's
+type and place aloud. Then the map goes back to where it was. Several
+are shown one after another, the worst first.
+
+What it shows: anything severe or extreme anywhere, anything moderate
+within the Regional ring, and every incident entered by hand. Minor and
+info alerts never, or the coastal small craft advisories would keep the
+map touring all evening.
+
+Touch the screen, and the visit ends where it is. A reload, a restart of
+SITREP or a reboot sets off no round of visits: only alerts that arrive
+afterward are shown.
+
+### The news
+
+![Every headline held, opened from the news column](docs/guide/news-dialog.png)
+
+Headlines from the news feeds you choose are kept out of the list and
+the map, which are for the warnings, the incidents and the radio. On a
+wide screen they have a column of their own at the left; on a narrower
+one, a line along the bottom that steps to the next headline every 9
+seconds. Press either to see every headline held, with its summary and a
+link to the story.
+
+A local TV or radio station is often first with a crash closing the
+highway or an outage, but most of its feed is sports and politics. You
+can keep a feed to its breaking news; see [Your own feeds](#your-own-feeds).
+
+### Entering an incident
+
+![The New incident form, half filled](docs/guide/incident-form.png)
+
+**+ Incident** opens a form for something you know of that no feed will
+carry: a tree across the road, a fire seen from the window, a report that
+came by phone.
+
+- **Type**, **What happened**, and **how it is known**: witnessed, or
+  received from someone, who must be named.
+- **Where**: touch the map (the form leaves it live), or type a grid
+  square or a latitude and longitude. It may be left blank.
+- **Severity** and **Seen at**, which is now unless you change it.
+
+It is ranked by distance like any event, and stays on the map until you
+close it or two weeks pass untouched. The unit keeps every incident,
+open or closed, with each change to it. Saving sends nothing anywhere.
+
+Entering incidents is for the unit's own screen. To let another display
+enter them, add its address to `[incidents] allow_from` in sitrep.toml.
+
+### Passing it on: reporting on GhostNet
+
+![The Report on GhostNet dialog](docs/guide/report-dialog.png)
+
+A unit with a transmitter and a licensed operator can pass an event on
+over GhostNet, the JS8Call net, through GHOST. The dialog suggests a
+short line, ending in WITNESSED or PER whoever it came from; you may
+change it before sending. It counts the characters and the frames it
+will take, and how many reports have gone this hour.
+
+Nothing is sent until a person presses **Send**.
+
+SITREP is **receive-only** until you change that by hand in sitrep.toml,
+and the bar says RX ONLY: no Report button, nothing that can transmit.
+The Settings dialog cannot change it.
+
+### Suggestions
+
+Now and then, a suggestion appears for two minutes: something missing
+that would help, such as a station position, a local news feed, or a
+source that is down. **Not now** puts it away for a day, and **Don't show
+this again** for good. On the unit's own screen, **Set it here** opens
+Settings at that part, with the rest locked so a stray touch on the map
+cannot move your station. A unit with everything set up shows none.
+
+---
+
+## 3. The radio
+
+The radio is what sets a unit apart from a web page. When the internet
+is down in the weather that matters, a NOAA Weather Radio receiver still
+hears the warnings, and JS8Call still hears GhostNet. Each radio source
+is off until you set it up; [Adding to your unit](#6-adding-to-your-unit)
+says what each takes.
+
+### NOAA Weather Radio
+
+With RAVEN keeping a watch on your NOAA Weather Radio station, each
+alert's SAME header (the burst of data before the spoken warning) becomes
+an event, placed by county, with no internet at all. The same warning
+often arrives from the internet too, as an NWS alert: both are shown, so
+you can see which came first.
+
+### GhostNet
+
+GhostNet messages heard by your own JS8Call, through GHOST, are placed
+by the sender's grid square.
+
+### P25: who is talking
+
+With OP25 decoding a P25 trunked system, each talk group with calls in
+the last half hour has an entry: how many calls, the agency, and where
+it serves when that is known. An emergency button press is shown at
+once. A talk group whose calls are all encrypted says so.
+
+### P25: hearing the calls
+
+With Switchboard beside OP25, the **Audio** switch in the map panel
+plays the calls on this display as each one ends, one conversation at a
+time, so a reply is not cut by another agency's call. The now-playing
+line above the list shows the call playing.
+
+- A call with the emergency flag plays next, ahead of everything else.
+- You can rank the agencies: fire and EMS first, then law, for example
+  (`[sources.op25] tiers`, in sitrep.toml).
+- On a busy day, when two or more talk groups are each at three times
+  their usual together, the list names it as an incident, and their calls
+  play first.
+- A display never falls more than 10 minutes behind. A call that would
+  is saved rather than played, and a line under the now-playing line
+  says how many: touch it for the list, and touch a call to play it.
+- An alert's tone and voice wait for the call that is playing, and the
+  calls wait for the alert.
+
+**Play log**, at the top of the page, opens a chart of what this unit's
+displays played each hour: which conversations were heard whole, which
+were broken and why, and how far behind the air the calls ran.
+
+### The scanner page, for phones and laptops
+
+Anyone on your network can watch and hear the P25 calls from a phone or a
+laptop at `http://<the unit>:8096/`: the site, what is on the air, the
+calls lately, newest first, and a **Listen** button. A browser plays
+nothing until somebody presses something, so sound starts with Listen.
+Touch a call to hear it next.
+
+Only that page is served there. Nothing else of SITREP can be reached
+from it: not the map, not Settings, not your station.
+
+### A station to listen to
+
+With a RAVEN of its own, the unit can play a broadcast station, a weather
+channel or a repeater on every display. Its row in the map panel is named
+by its frequency. Each display turns it down under the P25 calls and the
+monitor's alerts, and brings it back after.
+
+The **RAVEN window** above the meters names the station (by its RDS name
+when it sends one), its frequency and mode, and a lamp: green playing,
+amber turned down for a call, red not playing, with the reason. Its
+volume is this display's own. Tuning changes the station for every
+display, so it is for the unit's own screen.
+
+### The meters
+
+![The receiver meters: P25 channels in the middle, RAVEN's at the right](docs/guide/meters.png)
+
+A needle for each receiver, how well it is hearing:
+
+- **P25 channels**, one card for each of the site's frequencies, marked
+  QUALITY: how cleanly OP25 decodes whichever of its channels is on it
+  (the MER, in dB). In the green, above 21 dB, it decodes everything;
+  in the amber, 15 to 21, it starts to miss; noise alone reads about 12.
+  The control channel is marked CC. A voice channel waiting for a call
+  says monitoring, and a frequency none of OP25's channels is on is
+  dimmed and says off.
+- **RAVEN**: how far the signal stands above the noise (S/N, dB), with
+  the frequency and mode. Above 10 dB, in the green, is easy copy on
+  SSB. With GhostNet on, what JS8Call has decoded
+  lately is under it.
+
+On a wide screen the meters have a bar of their own under the map. On a
+narrower one they sit above the list, three to a row.
+
+### Calibration suggestions
+
+![The calibration card on the unit's own screen](docs/guide/calibrate-unit.png)
+
+When a dongle hears the control channel more than 1,000 Hz off for five
+minutes, the dongle scheduler suggests a correction, and the meters show
+it as a card. It is never applied by itself: a live retune costs about
+10 seconds of rough decoding. On the unit's own screen you choose:
+
+- **Now**: set it at once, and accept the 10 seconds.
+- **At its next start**: set it the next time the dongle starts, at no
+  cost.
+- **No**: leave it, and that setting is not suggested again.
+
+![The same card on another display](docs/guide/calibrate-remote.png)
+
+Any other display sees the card but cannot answer it. **Tell the unit**
+lights the card on the unit's screen with a chime, and writes a line in
+the log, for whoever looks after the radios. Calibration is for someone
+close enough to touch the dongles and the antennas.
+
+---
+
+## 4. Making it yours
+
+### Settings
+
+![The Settings button on the bar](docs/guide/settings-open.png)
+
+**Settings**, on the bar of the unit's own screen, changes most of what a
+unit needs: its position, its distances and units, which public feeds
+are on, its radio sources, and your own feeds. **Save and restart**
+writes only the lines you changed into sitrep.toml, keeps every comment
+in it and the old file as sitrep.toml.bak, and SITREP starts again to
+take them up. Every display reloads by itself.
+
+Settings opens only on the unit's own screen. To let another display
+change settings, add its address to `[settings] allow_from` in
+sitrep.toml. Some things are never on the page, on purpose:
+receive-only, reporting, who may enter incidents or change settings, and
+the server's address. Those are hand edits in the file.
+
+#### Your station and the display
+
+![The Station and Display parts of Settings](docs/guide/settings-station.png)
+
+- **Position**: touch the map while Settings is open, or type a grid
+  square (EN31ap) or a latitude and longitude. This is what Local means.
+- **Name**: a callsign, or a place. It is shown on the bar.
+- **Distances in** miles or kilometers.
+- **Local, Regional and National within**: the rings, in kilometers. The
+  defaults suit the middle of the US. A station by the coast, or in a
+  country larger or smaller than the lower 48, may want them otherwise.
+- **Now and then, one suggestion**: off, and there are no suggestions.
+
+#### The public feeds
+
+![The public feeds in Settings](docs/guide/settings-public.png)
+
+Each feed is free and needs no key. All are on to start with, except S2
+Underground's two, which are commentary and news more than alerts. Turn
+off what you will never want: a feed that is off is never asked for.
+
+| Feed | What it adds |
+| --- | --- |
+| Earthquakes (USGS) | magnitude 2.5 and up, worldwide |
+| Weather alerts (NWS) | every warning, watch and advisory in the US |
+| Space weather (NOAA SWPC) | the K index, and alerts for storms that affect radio |
+| Natural events (NASA EONET) | wildfires, severe storms, floods and the like, worldwide |
+| Disasters (GDACS) | floods, cyclones and earthquakes with their expected harm |
+| US volcanoes (USGS) | volcanoes above normal |
+| World volcanoes, weekly (Smithsonian) | the week's eruptions |
+| The Wire, Incidents (S2 Underground) | a news brief, and an incident map |
+
+#### Your radio sources
+
+![GhostNet, RAVEN and P25 in Settings](docs/guide/settings-radio.png)
+
+Switch on each receiver your unit has, and give its address. The address
+is where the program answers on your network: 127.0.0.1 is this machine.
+The meters are a box each. The parts of P25 that need more than an
+address (the order the calls play in, busy days) are in sitrep.toml.
+
+#### Your own feeds
+
+![Your own feeds in Settings, with a third being added](docs/guide/settings-feeds.png)
+
+Any RSS or Atom feed can be added: a TV or radio station's news, your
+county emergency manager's notices, a utility's outage page. Give it a
+label, its address, and the tier it belongs in. An item with a position
+goes on the map; the rest take the tier you chose. A feed is fetched
+from your unit every 15 minutes, and nothing about your station goes
+with it.
+
+**Breaking news only** keeps a station's headlines to the ones holding a
+word like crash, rollover, fire, evacuate, missing, shooting, closed,
+detour, outage, tornado or flood, up to 12 hours old. Tried on ten
+newsroom feeds over two days, it kept 21 headlines of 225, and passed
+over every sports, court and political story.
+
+**Your own words** keep a headline too: a road, a town, a school. They
+are a hand edit in sitrep.toml, under the feed:
+
+    [[feeds]]
+    name = "tv-news"
+    label = "TV news"
+    url = "https://example.org/local-news.rss"
+    tier = "local"
+    breaking = true
+    words = ["Main Street", "Hwy 10", "Lincoln Elementary"]
+    max_age_hours = 12
+
+A word matches whole, case aside: "fire" keeps "barn fire" and not
+"fired coach". A `*` at the end takes any ending: "crash*" keeps
+"crashes". Only the headline is read.
+
+### Setting a display from its address
+
+A display can be told how to open by its address, which is handy for a
+wall screen or a bookmark:
+
+| Add to the address | It opens |
+| --- | --- |
+| `?tier=local` | on that tab (`regional`, `national`, `global`, `radio`, `all`) |
+| `?map=street` | on the Street map |
+| `?radar=on`, `?snow=on` | with the radar, or the snow and ice |
+| `?monitor=on` | with the remote monitor on |
+| `?audio=on` | with the P25 audio on |
+| `?theme=light` | in the light theme, for a bright room |
+
+Join them with `&`: `http://<the unit>:8095/?tier=radio&monitor=on`.
+Otherwise each display remembers how it was left.
+
+### Touch screens and kiosks
+
+![The demo on a 7-inch touch screen](docs/guide/screen-touch.png)
+
+On a touch screen the buttons and switches grow to fit a finger, and a
+tap on a source chip shows what a mouse would read in its tooltip.
+
+    ./launch.sh                   # this unit's SITREP, full screen
+    ./launch.sh --url http://<other unit>:8095/    # another unit's
+    ./launch.sh --install         # in the menu and on the desktop
+
+`launch.sh` opens SITREP full screen, with no pinch zoom of the page
+(the map still zooms), no swipe back, sound without a tap first, and an
+**Exit** button. It starts SITREP if it is not running.
+
+---
+
+## 5. What your unit can do
+
+What a unit shows depends on what it has. Every unit has the first row;
+each row below it is a program, and most need a receiver.
+
+| With | Your unit adds | Works with no internet |
+| --- | --- | --- |
+| SITREP alone | the public feeds, the radar, snow and ice, road conditions, news, incidents | the Dark map, incidents |
+| RAVEN and an SDR dongle | NOAA Weather Radio alerts over the air, and a meter | yes |
+| A second RAVEN and dongle | a station to listen to, turned down under the calls | yes |
+| GHOST, JS8Call and an HF radio | GhostNet messages, placed by grid; with a transmitter and a license, reports | yes |
+| OP25 and two or more dongles | P25 talk groups, emergency presses, encryption, and a meter per frequency | yes |
+| Switchboard, beside OP25 | each call's audio in order, busy days, the scanner page | yes, on your network |
+| TowerWitch | talk group names and agencies, and the tower site's name | yes |
+| Piper | the monitor reads its alerts aloud | yes |
+
+A unit with no radio says WEB ONLY on the bar. That is a working unit: it
+is the internet's picture, placed round your station.
+
+---
+
+## 6. Adding to your unit
+
+Each of these is a program of its own, set up once. SITREP only reads
+what it serves: switch it on in Settings, or in sitrep.toml, with its
+address. Running it on the same machine as SITREP is simplest; any
+machine on your network will do.
+
+### A local news feed
+
+The quickest gain for any unit. Find your TV or radio station's RSS feed
+(often linked as RSS at the foot of its site, or at an address ending in
+`/rss` or `/feed`), and add it in Settings, Your feeds, with **Breaking
+news only** ticked. Add a few of your own words in sitrep.toml for the
+roads and towns you care about.
+
+### NOAA Weather Radio, with no internet
+
+You need an SDR dongle (an RTL-SDR, about $30) and an antenna for 162 MHz,
+which can be a quarter-wave wire about 18 inches long. Run RAVEN keeping
+the watch:
+
+    raven.py --serve --watch noaa
+
+and in Settings, switch on **Hear NOAA Weather Radio's alerts over the
+air through RAVEN**, with RAVEN's address. Tick the meter too, to see
+how well it hears. Warnings for your counties now arrive even when the
+internet is down.
+
+### A station to listen to
+
+A second dongle and a second RAVEN, then `[listen]` in sitrep.toml: the
+frequency, the mode (`wfm` for broadcast FM, `nfm` for a repeater or a
+weather channel), and `service` to run that RAVEN only while a display
+plays it, so its dongle rests. Do not use the RAVEN keeping the NOAA
+watch: while it plays the station, it is not watching.
+
+### GhostNet
+
+An HF radio on GhostNet's frequency, JS8Call with its
+TCP API on, and GHOST between JS8Call and SITREP. Switch on GhostNet in
+Settings with GHOST's address. Receiving needs no license. Sending
+reports needs a transmitter, a licensed operator, and `receive_only =
+false` and `[report] enabled = true` set by hand in sitrep.toml.
+
+### P25: your county's radio system
+
+If your county's fire, EMS and law enforcement are on a P25 trunked
+system, OP25 can follow it, usually with two or more dongles: one on
+the control channel and the rest on the voice. Set OP25's terminal to
+`http:0.0.0.0:8080` and switch on P25 in Settings with its address.
+For the meters, apply `docs/op25-mer.patch` to OP25 and tick the meter.
+
+Then add Switchboard beside OP25 for the calls' audio, and in
+sitrep.toml give `[sources.op25]` both:
+
+    stream_url = "http://<OP25 host>:8000/op25_stream_0"
+    switchboard = "http://127.0.0.1:7290"
+
+The Audio switch appears in the map panel, and the scanner page opens on
+port 8096. To rank the agencies, add tiers of words from their names:
+
+    tiers = [["fire", "ems"], ["sheriff", "police", "patrol"]]
+
+Only what is said in the clear can be heard. A talk group that is
+encrypted shows its calls, never their words.
+
+### Names for the talk groups
+
+OP25 gives numbers. TowerWitch's RadioReference import gives each its
+name, agency and county, and the site's name for the meters:
+`[talkgroup_sources]` in sitrep.toml. Your own word on a talk group goes
+in a `[[talkgroups]]` block, with a label and a place to put it on the
+map.
+
+### A voice for the monitor
+
+Piper, a speech program that runs on the unit itself, and a voice model
+such as en_US-lessac-medium. Give both in `[voice]`. The monitor then
+reads each alert's type and place aloud after its tone. Nothing leaves
+the unit.
+
+### More screens
+
+Any browser on your network is a display: `http://<the unit>:8095/`. A
+TV in the hallway with `?monitor=on`, a tablet at the radio desk with
+`?tier=radio`, a laptop with the radar on. Each display keeps its own
+switches, so each can show something different. A Pi with a touch
+screen can be a display of another unit with `launch.sh --url`.
+
+### What leaves your unit
+
+Every feed is a fetch from your unit, with a plain User-Agent and
+nothing about your station. Feeds that cover an area are asked for the
+whole of it, never the area round you, so no request says where you are.
+The radar, the snow and ice, the Street map and the road conditions are
+fetched only while a display shows them. DESIGN.md, under *What leaves a
+unit*, lists every address.
+
+---
+
+## 7. When something looks wrong
+
+| You see | What it means, and what to do |
+| --- | --- |
+| A chip with an amber dot | The source has not answered lately. Its last picture is kept. Hover or tap for why; it usually clears itself. |
+| A chip with a red dot | The source is down. Hover or tap for the reason: no internet, the program not running, the wrong address. |
+| WEB ONLY on the bar | No radio source is working. Normal for a unit without one. |
+| RX ONLY on the bar | The unit is receive-only, as it should be unless it has a transmitter and a licensed operator. |
+| No Settings button | This display is not the unit's own screen, or is not in `[settings] allow_from`. The demo has none either. |
+| "Radar: on the Dark map" | The radar draws only on the Dark map. Switch Map to Dark. |
+| The Audio switch is missing | `[sources.op25] stream_url` is not set, or P25 is off. |
+| "This browser plays only after a press" | Browsers will not play sound until someone touches the page. Press On, or Listen. `launch.sh` opens a browser that does not ask. |
+| "Not reaching the calls" | Switchboard is not answering. The reason follows; the display keeps asking. |
+| A P25 entry says encrypted | The talk group is encrypted. Its calls are counted; they cannot be heard. |
+| The map shows the whole world after a restart | Each display remembers its view in the browser. A new browser, or a private window, starts fresh. |
+| The display is slow on a Pi | The All tab at the continent view is the heaviest. The Regional tab, zoomed in, takes about a quarter of the work. |
+
+The unit's log says more. Run SITREP with `--verbose` to see every fetch,
+or read its service's log (`journalctl -u sitrep`).
+
+---
+
+## 8. Words used here
+
+- **Tier**: Local, Regional, National or Global, by distance from your
+  station.
+- **Pinned**: kept at the top of the list for as long as it is live.
+- **SAME**: the data burst NOAA Weather Radio sends before each warning,
+  with the event and the counties.
+- **GhostNet**: a JS8Call net for passing short messages on HF.
+- **P25**: the digital radio standard most US public safety systems use.
+  A **trunked** system shares a few frequencies among many **talk groups**,
+  each an agency's channel, and sends who is where on a **control channel**.
+- **MER**: modulation error ratio, how cleanly a digital signal is
+  received, in dB.
+- **S/N**: signal to noise, how far a signal stands above the noise, in dB.
+- **Dongle**: a USB software-defined radio receiver (SDR).
+- **ppm**: parts per million, a dongle's frequency error, corrected by
+  calibration.
+- **RAVEN, GHOST, OP25, Switchboard, TowerWitch, Piper**: the programs a
+  unit reads from. Each runs on its own and serves what it hears; SITREP
+  shows it.

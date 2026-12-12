@@ -2,8 +2,9 @@
 for the tests of SITREP's page.
 
 Copied from ELMER's tests/_browser.py (the two programs share no code), with
-ELMER's own parts left out: its accounts and cookies, its screenshots for
-the guide, and its test runner's blocks of ports. A page's script either
+ELMER's own parts left out: its accounts and cookies and its test runner's
+blocks of ports. The screenshots came back for USER-GUIDE.md's figures
+(tools/guideshots.py), 2026-12-12. A page's script either
 runs or it does not, and nothing short of a JavaScript engine can say
 which. Pure Python - the websocket handshake, masked client frames, and a
 handful of devtools calls - so the tests need nothing installed beyond the
@@ -69,6 +70,16 @@ def _free_port():
         return s.getsockname()[1]
 
 
+def screenshot(url, out, js=None, width=1280, height=800, settle=1.0, clip=None, pad=0, gesture=False):
+    """Load `url` as evaluate() does, run `js` to set the scene (a promise
+    is awaited), and write a PNG of the page to `out`. With `clip`, a CSS
+    selector, only that element and `pad` pixels round it, wherever the
+    page put it; with clip="@rect", the box `js` returned, {x, y, width,
+    height} in the page's pixels, for a figure that spans several
+    elements. Returns what `js` returned."""
+    return _run(url, js, width, height, settle, gesture, {"out": str(out), "clip": clip, "pad": pad})
+
+
 def evaluate(url, js, width=1280, height=800, settle=1.0, gesture=False):
     """Load `url` in a headless Chromium, wait for it to load and `settle`
     seconds more, and return `js` evaluated in it (a promise is awaited).
@@ -80,6 +91,10 @@ def evaluate(url, js, width=1280, height=800, settle=1.0, gesture=False):
     after it. A launch that does not take - a cold Chromium now and then
     dies before it answers - is tried again on a fresh browser; a real
     failure fails the same way every time, and fails the test."""
+    return _run(url, js, width, height, settle, gesture)
+
+
+def _run(url, js, width, height, settle, gesture, shot=None):
     chromium = available()
     if not chromium:
         raise RuntimeError("no chromium on this machine")
@@ -89,7 +104,7 @@ def evaluate(url, js, width=1280, height=800, settle=1.0, gesture=False):
             browser = None
             try:
                 browser = _shared(chromium, width, height)
-                return browser.drive(url, width, height, js, settle, gesture)
+                return browser.drive(url, width, height, js, settle, gesture, shot)
             except _LaunchFlake as exc:
                 last = exc
                 if browser is not None:
@@ -306,7 +321,7 @@ class _Browser:
                 break
             time.sleep(0.25)
 
-    def drive(self, url, w, h, js, settle, gesture=False):
+    def drive(self, url, w, h, js, settle, gesture=False, shot=None):
         # A context of its own for this call - cookies, storage and cache as
         # separate as a fresh profile - and a page in it, both closed after.
         context = self.sock.call("Target.createBrowserContext", disposeOnDetach=False)["browserContextId"]
@@ -325,7 +340,7 @@ class _Browser:
                 page.call("Page.enable")
             except (PageSilent, OSError) as exc:
                 raise _LaunchFlake(f"the page did not open: {exc}") from None
-            return _drive(page, url, w, h, js, settle, gesture)
+            return _drive(page, url, w, h, js, settle, gesture, shot)
         finally:
             if page is not None:
                 page.close()
@@ -337,7 +352,7 @@ class _Browser:
                 pass
 
 
-def _drive(page, url, w, h, js, settle, gesture=False):
+def _drive(page, url, w, h, js, settle, gesture=False, shot=None):
     # Up to the page being loaded, a broken connection is the browser, not
     # the test - Chromium under a busy machine now and then resets a page as
     # it loads - and loading it again is what a reload does, with the test's
@@ -347,7 +362,7 @@ def _drive(page, url, w, h, js, settle, gesture=False):
         _load(page, url, w, h)
     except (PageSilent, OSError) as exc:
         raise _LaunchFlake(f"the page did not load: {exc}") from None
-    return _after_load(page, js, settle, gesture)
+    return _after_load(page, js, settle, gesture, shot)
 
 
 def _load(page, url, w, h):
@@ -373,12 +388,45 @@ def _load(page, url, w, h):
         waited += 0.1
 
 
-def _after_load(page, js, settle, gesture=False):
+def _after_load(page, js, settle, gesture=False, shot=None):
     time.sleep(settle)
-    if not js:
-        return None
-    got = page.call("Runtime.evaluate", expression=js, returnByValue=True, awaitPromise=True,
-                    userGesture=bool(gesture))
-    if got.get("exceptionDetails"):
-        return "EXCEPTION " + str(got["exceptionDetails"].get("text"))
-    return (got.get("result") or {}).get("value")
+    value = None
+    if js:
+        got = page.call("Runtime.evaluate", expression=js, returnByValue=True, awaitPromise=True,
+                        userGesture=bool(gesture))
+        if got.get("exceptionDetails"):
+            value = "EXCEPTION " + str(got["exceptionDetails"].get("text"))
+        else:
+            value = (got.get("result") or {}).get("value")
+    if shot:
+        _capture(page, shot, value)
+    return value
+
+
+def _capture(page, shot, value=None):
+    """The page, or the element shot["clip"] names, as a PNG in shot["out"].
+    Where the element sits is asked of the page rather than guessed at."""
+    args = {"format": "png"}
+    if shot.get("clip") == "@rect":
+        r = value if isinstance(value, dict) else None
+        if not r or r.get("width", 0) < 2 or r.get("height", 0) < 2:
+            raise RuntimeError("the scene gave no box to crop to: %r" % (value,))
+        pad = shot.get("pad") or 0
+        args["clip"] = {"x": max(0, r["x"] - pad), "y": max(0, r["y"] - pad),
+                        "width": r["width"] + 2 * pad, "height": r["height"] + 2 * pad, "scale": 1}
+        args["captureBeyondViewport"] = False     # a clip lies in the window; True re-lays the page out and moves a dialog
+    elif shot.get("clip"):
+        box = page.call("Runtime.evaluate", returnByValue=True, expression=(
+            "(() => { const el = document.querySelector(" + json.dumps(shot["clip"]) + ");"
+            " if (!el) return null; const r = el.getBoundingClientRect();"
+            " return {x: r.x + window.scrollX, y: r.y + window.scrollY,"
+            " width: r.width, height: r.height}; })()"))
+        r = (box.get("result") or {}).get("value")
+        if not r or r["width"] < 2 or r["height"] < 2:
+            raise RuntimeError("nothing on the page to crop to: %s" % shot["clip"])
+        pad = shot.get("pad") or 0
+        args["clip"] = {"x": max(0, r["x"] - pad), "y": max(0, r["y"] - pad),
+                        "width": r["width"] + 2 * pad, "height": r["height"] + 2 * pad, "scale": 1}
+        args["captureBeyondViewport"] = False     # a clip lies in the window; True re-lays the page out and moves a dialog
+    got = page.call("Page.captureScreenshot", **args)
+    Path(shot["out"]).write_bytes(base64.b64decode(got["data"]))

@@ -143,6 +143,10 @@ Chrome, and fail rather than skip when none is installed.
 
 ## More
 
+- **USER-GUIDE.md**: for the person in front of the screen. What each
+  part means, making it show what matters where you are, and what a unit
+  can do with a receiver or two added, with pictures from the demo.
+  `tools/guideshots.py` takes them again after a change.
 - **DESIGN.md**: the reasons behind each decision, and the measurements
   they rest on.
 - **P25-SEQUENCING-PLAN.md**: how the P25 calls are ordered.
