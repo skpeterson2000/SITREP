@@ -99,6 +99,35 @@ about, under its name (Scott, 2026-12-09): "Special Weather Statement" and
 a list of counties said nothing of what the statement was for. Other rows
 keep to the name, the badges and the place, so the list stays short.
 
+### The pinned row, under the map on a wide screen
+
+2026-12-12. Scott: "I was thinking it might be useful to move the pinned
+warnings down there to help the feed stay clean and clear of clutter."
+The pinned last for hours, and the list is what just happened: on the
+demo, its three held the top half of the panel above the first radio
+call, and on a stormy night a dozen would push the radio off the panel.
+
+- On a screen wide enough for the bar under the map (1400 px and up,
+  `RAIL`, the meters' rule), the pinned are a row of cards in the bar,
+  above the meters, and leave the list, which is then the timeline
+  alone. The row is shown only while something is pinned, so the map
+  gives up its height (about 80 px) only then.
+- Worst first, then newest: the row is read at a glance, and the worst
+  thing is the first thing read. Each card gives the title, the
+  severity, the distance, the age, the source, and the NWS's summary
+  (or the place) on one line, cut with an ellipsis; the whole is in its
+  tooltip and its popup.
+- On every tab, as the radio is in the list: choosing National to look
+  farther out must not hide a tornado warning for the station's own
+  county. The Radio tab's list is then the radio alone.
+- A card touched is an entry touched (`select`): the map flies to it and
+  its popup opens. The monitor's visit marks the card as it does a row.
+- More than fit across, each at least 300 px: the last card is "+N more",
+  which lets the row wrap to show every one, until "Fewer".
+- Narrower, there is no bar (the meters are in the panel), and the
+  pinned stay at the top of the list, as before.
+- Built again only when what it shows changes, not on every poll.
+
 The crawl runs the nearest ring first - Local, Regional, National, Global -
 newest first within each, at the display's floor, 25 long (`events.crawl`;
 the server sends its order as `crawl`, by key). The country's alerts still

@@ -1807,7 +1807,9 @@ function drawList() {
   // Local events severe and up, or moderate hazards, are pinned at the top, newest first.
   // Below them, newest first, as a log reads: a P25 talkgroup's entry goes
   // back to the top with each call, and an alert in between takes its place.
-  const evs = picture.events.filter(listed).sort((a, b) =>
+  // On a wide screen the pinned have a row of their own under the map
+  // (drawPins), and the list is the timeline alone.
+  const evs = picture.events.filter((e) => listed(e) && !(RAIL.matches && e.pinned)).sort((a, b) =>
     pinned(b) - pinned(a) || b.time - a.time || b.severity - a.severity);
   for (const ev of evs) {
     const li = el("li");
@@ -1840,6 +1842,72 @@ function drawList() {
   }
   list.replaceChildren(...items);
   document.getElementById("empty").hidden = items.length > 0;
+  drawPins();
+}
+
+// --- the pinned row, under the map on a wide screen ---
+// Scott, 2026-12-12: "it might be useful to move the pinned warnings down
+// there to help the feed stay clean and clear of clutter." The pinned last
+// for hours and the list is what just happened: on the demo three of them
+// held the top half of the panel above the first radio call. On a screen
+// the bar under the map is given to (RAIL), they are a row of cards above
+// the meters, worst first, on every tab, and leave the list. Narrower,
+// with no bar, they stay at the top of the list. A card touched is an
+// entry touched. Too many for the row: the last card is "+N more", which
+// lets the row wrap to show them all, until "Fewer".
+const PIN = { all: false, sig: "", min: 300, gap: 10 };
+
+function drawPins() {
+  const row = document.getElementById("pinrow");
+  const evs = RAIL.matches
+    ? picture.events.filter((e) => e.pinned).sort((a, b) => b.severity - a.severity || b.time - a.time)
+    : [];
+  if (!evs.length) PIN.all = false;
+  if (row.hidden !== !evs.length) {
+    row.hidden = !evs.length;
+    railFit();
+  }
+  if (!evs.length) {
+    PIN.sig = "";
+    return;
+  }
+  // How many cards fit across, each at least PIN.min wide; the row is the
+  // bar's width less its padding, known once the bar is shown.
+  const width = row.clientWidth - 28;
+  const fit = Math.max(1, Math.floor((width + PIN.gap) / (PIN.min + PIN.gap)));
+  const showing = PIN.all || evs.length <= fit ? evs : evs.slice(0, fit - 1);
+  const sig = [fit, PIN.all, selected, ...showing.map((e) => e.key + "|" + ago(e.time) + "|" + e.new)].join("~") +
+              "~" + evs.length;
+  if (sig === PIN.sig) return;
+  PIN.sig = sig;
+  const cards = showing.map((ev) => {
+    const b = el("button", "pin" + (ev.key === selected ? " sel" : ""));
+    b.type = "button";
+    b.dataset.key = ev.key;
+    b.append(el("span", "stripe sev" + ev.severity), el("span", "title", ev.title));
+    const meta = el("span", "meta");
+    meta.append(badge(ev));
+    if (ev.new) meta.append(el("span", "badge new", "new"));
+    if (ev.distance_km !== null) meta.append(el("span", "", distance(ev.distance_km) + " " + ev.compass));
+    meta.append(el("span", "", ago(ev.time)), el("span", "", ev.source));
+    b.append(meta, el("span", "gist", ev.summary || ev.place || ""));
+    b.title = [ev.title, ev.summary, ev.place].filter(Boolean).join("\n");
+    b.addEventListener("click", () => select(ev.key, true));
+    return b;
+  });
+  if (showing.length < evs.length || PIN.all && evs.length > fit) {
+    const more = el("button", "more", PIN.all ? "Fewer" : "+" + (evs.length - showing.length) + " more");
+    more.type = "button";
+    more.title = PIN.all ? "Back to one row" : "Show every pinned warning";
+    more.addEventListener("click", () => {
+      PIN.all = !PIN.all;
+      drawPins();
+      map.invalidateSize();     // the row's height changed under the map
+    });
+    cards.push(more);
+  }
+  row.classList.toggle("all", PIN.all);
+  row.replaceChildren(...cards);
 }
 
 // `clicked`: from a click on its shading, where the popup opens by itself.
@@ -1850,6 +1918,7 @@ function select(key, fly, clicked) {
     li.classList.toggle("sel", li.dataset.key === key);
     if (li.dataset.key === key && !fly) li.scrollIntoView({ block: "nearest" });
   }
+  for (const b of document.querySelectorAll("#pinrow .pin")) b.classList.toggle("sel", b.dataset.key === key);
   const m = markers.get(key);
   const p = areas.get(key);
   if (m) {
@@ -3089,12 +3158,22 @@ function rxPlace() {
   if (!show && box.parentElement === rail) {
     document.getElementById("panel").insertBefore(box, document.getElementById("nowplaying"));
   }
+  railFit();
+}
+
+// The bar under the map is shown while it holds something: the meters, or
+// the pinned row (drawPins).
+function railFit() {
+  const rail = document.getElementById("rail");
+  const box = document.getElementById("rxmeter");
+  const show = RAIL.matches && (!document.getElementById("pinrow").hidden ||
+    (box.parentElement === rail && !box.hidden && !box.classList.contains("empty")));
   if (rail.hidden === show) {
     rail.hidden = !show;
-    map.invalidateSize();       // the map's width changed under it
+    map.invalidateSize();       // the map's height changed under it
   }
 }
-RAIL.addEventListener("change", () => { rxPlace(); drawNews(); });
+RAIL.addEventListener("change", () => { rxPlace(); drawNews(); if (picture) drawList(); });
 
 function rxSet(on) {
   clearInterval(RX.timer);

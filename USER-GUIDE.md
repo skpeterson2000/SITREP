@@ -38,16 +38,24 @@ up, so you can open the demo beside this guide and try each step.
    geomagnetic storm: HF gets worse and aurora reaches farther south.
 3. **+ Incident.** Something you saw, or were told by phone or at the
    door, that no feed will carry. See [Entering an incident](#entering-an-incident).
-4. **News.** Headlines from the news feeds you choose. On a wide screen
-   they have this column; on a narrower one, a line along the bottom.
+4. **News.** Headlines from the news feeds you choose, newest first, in
+   a column of their own.
 5. **The map panel.** The map's ground, the radar, snow and ice, the
    remote monitor, and the audio when you have it.
 6. **The tabs.** All, Local, Regional, National, Global, and Radio when
    a radio is set up, each with how many events it holds.
-7. **The list.** Every event, newest first, with the warnings that matter
-   most where you are pinned at the top.
-8. **The meters**, when you have receivers: how well each one is hearing.
+7. **The list.** What is happening, newest first: the radio, the alerts
+   and the incidents.
+8. **The pinned warnings.** The warnings that matter most where you are,
+   in a row of their own under the map, worst first.
+9. **The meters**, when you have receivers: how well each one is hearing.
    Here a calibration is suggested for one of them.
+
+That is a screen 1,400 pixels wide or more, such as a 1920 kiosk. On a
+narrower one (a laptop, a 7-inch touch screen) there is no room for the
+column and the bar under the map: the pinned warnings go to the top of
+the list, the meters above it, and the news to a line along the bottom
+that shows one headline at a time.
 
 The map and the list show the same events. Each is a dot on the map,
 colored by severity, and an alert that names counties shades them. The
@@ -86,24 +94,37 @@ color:
 
 ### Reading the list
 
-![The top of the list: an incident entered by hand, two pinned flood warnings, and a P25 talk group](docs/guide/list-entries.png)
+![The top of the list: two P25 talk groups, a frost advisory, and NOAA Weather Radio's weekly test](docs/guide/list-entries.png)
 
 Each entry gives its title, its severity, its tier, how far away it is
-and in which direction, how long ago, and which source it came from.
-Under that, where it is, and for a pinned warning the National Weather
-Service's own line on what it is about.
+and in which direction, how long ago, and which source it came from, and
+under that, where it is.
 
 The list runs newest first. A P25 talk group's entry goes back to the top
 each time it has a call, so whatever is on the air is always in sight.
 
-**Pinned** entries stay at the top, newest first, for as long as they are
-live: anything severe or extreme inside the Local ring, and anything
-moderate inside it that is a hazard to the people round you (weather, a
-NOAA radio alert, an earthquake, a volcano, an incident). Steady radio
-traffic can never push a tornado warning for your own county out of
-sight.
-
 Touch an entry and the map flies to it and opens its popup.
+
+### The pinned warnings
+
+![The pinned row: two flood warnings and a road closed by hand](docs/guide/pinned-row.png)
+
+Some warnings matter for hours, and should never be lost under the
+traffic: anything severe or extreme inside the Local ring, and anything
+moderate inside it that is a hazard to the people round you (weather, a
+NOAA radio alert, an earthquake, a volcano, an incident). These are
+**pinned** for as long as they are live.
+
+On a wide screen they have a row of their own under the map, above the
+meters, on every tab: worst first, each card with its severity, how far
+and how long ago, and the National Weather Service's own line on what it
+is about. The row is there only while something is pinned. Touch a card
+and the map flies to it, as an entry in the list does. When there are
+more than fit across, the last card says "+3 more": touch it to see them
+all, and **Fewer** to go back to one row.
+
+On a narrower screen they stay at the top of the list, newest first,
+marked PINNED.
 
 ### Choosing how far to look
 
@@ -120,7 +141,8 @@ the picture above, the Local tab's list still shows a GhostNet message
 from 136 miles away.
 
 The **Radio** tab is the radio and the pinned warnings, and nothing else:
-the tab for a display beside a radio desk.
+the tab for a display beside a radio desk. On a wide screen its list is
+the radio alone, with the pinned warnings in their row under the map.
 
 ![The Radio tab](docs/guide/radio-tab.png)
 
@@ -153,11 +175,11 @@ Each switch is this display's own, and remembered by it.
 
 #### The radar
 
-![The radar on the Regional map, with winter weather advisories](docs/guide/radar.png)
+![The radar on the Regional map](docs/guide/radar.png)
 
 Over the lower 48 the radar is the National Weather Service's, drawn
 from NOAA nowCOAST, and colored by what is falling: green to red is
-rain, blue to white is snow, and pink is a mix. The line under the switch
+rain, and blue to white is snow. The line under the switch
 says whose picture it is and how old. Zoomed out past the US, or outside
 it, the picture is RainViewer's, from around the world.
 
@@ -204,11 +226,16 @@ afterward are shown.
 ![Every headline held, opened from the news column](docs/guide/news-dialog.png)
 
 Headlines from the news feeds you choose are kept out of the list and
-the map, which are for the warnings, the incidents and the radio. On a
-wide screen they have a column of their own at the left; on a narrower
-one, a line along the bottom that steps to the next headline every 9
-seconds. Press either to see every headline held, with its summary and a
-link to the story.
+the map, which are for the warnings, the incidents and the radio. They
+have a column of their own at the left of the map, newest first, each
+under the name of the station it came from. Touch a headline, or the
+column's head, to see every headline held, with its summary and a link
+to the story.
+
+On a screen narrower than 1,400 pixels the column would leave the map too
+little room, so the news is a line along the bottom instead, one headline
+at a time, stepping to the next every 9 seconds. Touch it for the same
+list.
 
 A local TV or radio station is often first with a crash closing the
 highway or an outage, but most of its feed is sports and politics. You
@@ -355,8 +382,9 @@ A needle for each receiver, how well it is hearing:
   SSB. With GhostNet on, what JS8Call has decoded
   lately is under it.
 
-On a wide screen the meters have a bar of their own under the map. On a
-narrower one they sit above the list, three to a row.
+On a wide screen the meters have a bar of their own under the map,
+below the pinned warnings. On a narrower one they sit above the list,
+three to a row.
 
 ### Calibration suggestions
 
@@ -655,7 +683,8 @@ or read its service's log (`journalctl -u sitrep`).
 
 - **Tier**: Local, Regional, National or Global, by distance from your
   station.
-- **Pinned**: kept at the top of the list for as long as it is live.
+- **Pinned**: kept in sight for as long as it is live: in the row under
+  the map on a wide screen, at the top of the list on a narrower one.
 - **SAME**: the data burst NOAA Weather Radio sends before each warning,
   with the event and the counties.
 - **GhostNet**: a JS8Call net for passing short messages on HF.

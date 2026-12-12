@@ -19,10 +19,12 @@ distance is worked out on the unit, and your position is never sent anywhere.
     cover are drawn on it, each switched on by the display.
   - **Street** uses a tile server (OpenStreetMap). It shows the state DOTs'
     winter road conditions; touch a road for its report.
-- **A list** beside the map, filtered by tier. Severe warnings near the
-  station are pinned at the top, and the rest runs newest first.
-- **News** from the RSS feeds you choose, one headline at a time, or in a
-  column of its own on a wide screen.
+- **A list** beside the map, filtered by tier, newest first. Severe
+  warnings near the station are pinned: on a wide screen in a row of
+  their own under the map, on a narrower one at the top of the list.
+- **News** from the RSS feeds you choose, in a column of its own on a
+  wide screen, or one headline at a time along the bottom of a narrower
+  one.
 - **A remote monitor**, off until switched on: an alert that arrives off
   the map is shown for 20 seconds with a tone, and read aloud if a voice is
   set up.

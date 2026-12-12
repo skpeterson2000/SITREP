@@ -98,12 +98,14 @@ FIGURES = {
         const w = (sel) => $(sel).getBoundingClientRect().width;
         callouts([["#sources", 1, -34, 6], ["#clocks", 2, 70, 30], ["#add-incident", 3, w("#add-incident") + 8, 2],
                   ["#newscol", 4, 330, 8], [".mapctl", 5, -40, 0], ["#tiers", 6, 46, 10],
-                  ["#list li", 7, w("#list li") - 50, 26], ["#rxmeter", 8, 4, -12]]);
+                  ["#list li", 7, w("#list li") - 50, 44], ["#pinrow", 8, 2, -10], ["#rxmeter", 9, 2, -4]]);
         await nap(300);""", None, 0),
     "screen-touch": ("demo", TOUCH, "/", "await ready();", None, 0),
     "list-entries": ("demo", WIDE, "/", """
         await ready();
         return box($$("#list li").slice(0, 4));""", "@rect", 4),
+    "pinned-row": ("demo", WIDE, "/", """
+        await ready(); await until(() => !$("#pinrow").hidden);""", "#pinrow", 0),
     "tier-local": ("demo", WIDE, "/", """
         await ready(); tab("local"); await nap(2500);""", None, 0),
     "alert-popup": ("demo", LAPTOP, "/", """

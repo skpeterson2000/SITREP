@@ -674,8 +674,10 @@ new Promise(async resolve => {
     for (let i = 0; i < 60 && !(settings && (box.hidden || box.querySelectorAll(".meter").length >= 8)); i++) await nap();
     await nap(1000);
     const rail = document.getElementById("rail");
-    const out = {home: box.parentElement.id, railShown: !rail.hidden};
-    if (rail.hidden) { resolve(JSON.stringify(out)); return; }
+    // The bar may also hold the pinned row (test_pinrow.py): these are the
+    // meters in it.
+    const out = {home: box.parentElement.id, railShown: !rail.hidden && box.parentElement === rail};
+    if (!out.railShown) { resolve(JSON.stringify(out)); return; }
     const r = el => el.getBoundingClientRect();
     const keyOf = new Map([...RX.cards].map(([k, c]) => [c.el, k]));
     const row = [...box.querySelectorAll(".meters > .meter")];
@@ -696,7 +698,7 @@ new Promise(async resolve => {
     const mapEl = document.getElementById("map"), panel = document.getElementById("panel");
     const col = document.getElementById("newscol");
     out.bar = [Math.round(r(rail).left), Math.round(r(rail).right), Math.round(r(rail).top) === Math.round(r(mapEl).bottom),
-               Math.round(r(rail).bottom), Math.round(r(rail).height)];
+               Math.round(r(rail).bottom), Math.round(r(box).height)];
     out.order = [Math.round(r(col).left), Math.round(r(col).right), Math.round(r(mapEl).left),
                  Math.round(r(mapEl).right), Math.round(r(panel).left), Math.round(r(col).width)];
     out.news = [col.hidden, document.getElementById("newsline").hidden,
@@ -834,7 +836,7 @@ if _browser.available():
             check("  the site not at the bar's left (the now-playing line names it), nor on each needle",
                   wide.get("site"), [False, "CC 851.0125"])
             check("  the RAVEN and the NOAA watch at the bar's right", wide.get("extra"), ["raven", "raven:1"])
-            check("  the bar no taller than 130 px", 0 < ((wide.get("bar") or [0] * 5)[4]) <= 130, True)
+            check("  the meters no taller than 130 px, the pinned row above them aside", 0 < ((wide.get("bar") or [0] * 5)[4]) <= 130, True)
             order = wide.get("order") or [0] * 6
             check("the news in a column at the map's left, the panel's width, and no news line",
                   ((wide.get("news") or [None] * 4)[:3], order[0], order[1] == order[2], order[5]),
