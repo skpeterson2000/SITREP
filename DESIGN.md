@@ -99,7 +99,7 @@ about, under its name (Scott, 2026-12-09): "Special Weather Statement" and
 a list of counties said nothing of what the statement was for. Other rows
 keep to the name, the badges and the place, so the list stays short.
 
-### The pinned row, under the map on a wide screen
+### The pinned warnings, in the bar under the map on a wide screen
 
 2026-12-12. Scott: "I was thinking it might be useful to move the pinned
 warnings down there to help the feed stay clean and clear of clutter."
@@ -108,10 +108,9 @@ demo, its three held the top half of the panel above the first radio
 call, and on a stormy night a dozen would push the radio off the panel.
 
 - On a screen wide enough for the bar under the map (1400 px and up,
-  `RAIL`, the meters' rule), the pinned are a row of cards in the bar,
-  above the meters, and leave the list, which is then the timeline
-  alone. The row is shown only while something is pinned, so the map
-  gives up its height (about 80 px) only then.
+  `RAIL`, the meters' rule), the pinned are cards in the bar, and leave
+  the list, which is then the timeline alone. The bar is shown while
+  something is pinned, as it is while the meters are.
 - Worst first, then newest: the row is read at a glance, and the worst
   thing is the first thing read. Each card gives the title, the
   severity, the distance, the age, the source, and the NWS's summary
@@ -122,11 +121,27 @@ call, and on a stormy night a dozen would push the radio off the panel.
   county. The Radio tab's list is then the radio alone.
 - A card touched is an entry touched (`select`): the map flies to it and
   its popup opens. The monitor's visit marks the card as it does a row.
-- More than fit across, each at least 300 px: the last card is "+N more",
-  which lets the row wrap to show every one, until "Fewer".
+- More than fit: the last card is "+N more", which shows every one, the
+  bar growing to hold them, until "Fewer".
 - Narrower, there is no bar (the meters are in the panel), and the
   pinned stay at the top of the list, as before.
 - Built again only when what it shows changes, not on every poll.
+
+The same evening: "splitting that row with the meters on it into 3
+fields, with the meters in the center one and the standing alerts
+flanking it on both sides." So the bar is three fields (a grid, the
+sides `minmax(0, 1fr)`): the meters in the middle, as wide as they need,
+the control channel still the middle of the bar, and the warnings either
+side, two short cards stacked a side, two lines each, so the bar keeps
+the meters' height. The worst two head either side, left then right.
+On the OP25 Pi's kiosk the meters took 1,036 of its 1,920 px, leaving
+about 410 a side. Where they leave less than 260 a side (the RAVEN
+needles and a calibration card beside the P25 meters, as in the radio
+demo, whose meters fill 1,920), the warnings stand above the meters
+instead, the row in two halves read left to right, and the meters under
+it the whole width, as the first row was. The choice is made again when
+the meters change (a card in or out, the calibration card, the JS8Call
+line) or the bar's width does, not on every poll.
 
 The crawl runs the nearest ring first - Local, Regional, National, Global -
 newest first within each, at the display's floor, 25 long (`events.crawl`;

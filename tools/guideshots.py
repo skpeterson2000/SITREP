@@ -98,14 +98,21 @@ FIGURES = {
         const w = (sel) => $(sel).getBoundingClientRect().width;
         callouts([["#sources", 1, -34, 6], ["#clocks", 2, 70, 30], ["#add-incident", 3, w("#add-incident") + 8, 2],
                   ["#newscol", 4, 330, 8], [".mapctl", 5, -40, 0], ["#tiers", 6, 46, 10],
-                  ["#list li", 7, w("#list li") - 50, 44], ["#pinrow", 8, 2, -10], ["#rxmeter", 9, 2, -4]]);
+                  ["#list li", 7, w("#list li") - 50, 44], ["#pins-l", 8, 2, -8], ["#rxmeter", 9, 2, -4]]);
         await nap(300);""", None, 0),
     "screen-touch": ("demo", TOUCH, "/", "await ready();", None, 0),
     "list-entries": ("demo", WIDE, "/", """
         await ready();
         return box($$("#list li").slice(0, 4));""", "@rect", 4),
+    # The bar of a unit whose meters are its P25 site's alone, as the OP25
+    # Pi's kiosk: the demo's RAVEN needles and calibration card taken away,
+    # and the warnings flank the meters. With them, as in screen-wide, the
+    # meters leave too little room and the warnings stand above.
     "pinned-row": ("demo", WIDE, "/", """
-        await ready(); await until(() => !$("#pinrow").hidden);""", "#pinrow", 0),
+        await ready(); await until(() => $$("#rail .pin").length > 0);
+        clearInterval(RX.timer); RX.timer = null;
+        $("#rxmeter .meters-x").replaceChildren(); $(".rx-cal").hidden = true; $(".rx-js8").hidden = true;
+        PIN.room = ""; PIN.sig = ""; drawPins(); await nap(800);""", "#rail", 0),
     "tier-local": ("demo", WIDE, "/", """
         await ready(); tab("local"); await nap(2500);""", None, 0),
     "alert-popup": ("demo", LAPTOP, "/", """

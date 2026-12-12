@@ -1845,69 +1845,116 @@ function drawList() {
   drawPins();
 }
 
-// --- the pinned row, under the map on a wide screen ---
+// --- the pinned warnings, in the bar under the map on a wide screen ---
 // Scott, 2026-12-12: "it might be useful to move the pinned warnings down
 // there to help the feed stay clean and clear of clutter." The pinned last
 // for hours and the list is what just happened: on the demo three of them
 // held the top half of the panel above the first radio call. On a screen
-// the bar under the map is given to (RAIL), they are a row of cards above
-// the meters, worst first, on every tab, and leave the list. Narrower,
-// with no bar, they stay at the top of the list. A card touched is an
-// entry touched. Too many for the row: the last card is "+N more", which
-// lets the row wrap to show them all, until "Fewer".
-const PIN = { all: false, sig: "", min: 300, gap: 10 };
+// the bar under the map is given to (RAIL) they leave the list for the
+// bar, on every tab, worst first. Narrower, with no bar, they stay at the
+// top of the list.
+//
+// Then: "splitting that row with the meters on it into 3 fields, with the
+// meters in the center one and the standing alerts flanking it on both
+// sides." So the bar is three fields: the meters in the middle, as wide as
+// they need, and the warnings either side, two short cards stacked in
+// each, so the bar keeps its height. The worst two are the top of either
+// side. On the OP25 Pi's kiosk the meters take 1,036 of its 1,920 px,
+// leaving about 410 a side. Where the meters leave less than PIN.side a
+// side (a calibration card beside them, the RAVEN needles too), the
+// warnings stand above the meters instead, in two halves of a row.
+//
+// A card touched is an entry touched. More than the fields hold: the last
+// is "+N more", which shows them all, the bar growing to hold them, until
+// "Fewer".
+const PIN = { all: false, sig: "", count: 0, side: 260, min: 280, gap: 8, stacked: 2 };
+
+function pinCard(ev) {
+  const b = el("button", "pin" + (ev.key === selected ? " sel" : ""));
+  b.type = "button";
+  b.dataset.key = ev.key;
+  const meta = el("span", "meta");
+  meta.append(badge(ev));
+  if (ev.new) meta.append(el("span", "badge new", "new"));
+  if (ev.distance_km !== null) meta.append(el("span", "", distance(ev.distance_km) + " " + ev.compass));
+  meta.append(el("span", "", ago(ev.time)));
+  const gist = ev.summary || ev.place;
+  if (gist) meta.append(el("span", "gist", gist));
+  b.append(el("span", "stripe sev" + ev.severity), el("span", "title", ev.title), meta);
+  b.title = [ev.title, ev.summary, ev.place, ev.source].filter(Boolean).join("\n");
+  b.addEventListener("click", () => select(ev.key, true));
+  return b;
+}
 
 function drawPins() {
-  const row = document.getElementById("pinrow");
+  const rail = document.getElementById("rail");
+  const left = document.getElementById("pins-l"), right = document.getElementById("pins-r");
   const evs = RAIL.matches
     ? picture.events.filter((e) => e.pinned).sort((a, b) => b.severity - a.severity || b.time - a.time)
     : [];
   if (!evs.length) PIN.all = false;
-  if (row.hidden !== !evs.length) {
-    row.hidden = !evs.length;
-    railFit();
+  if (PIN.count !== evs.length) {
+    const was = PIN.count;
+    PIN.count = evs.length;
+    if (!was !== !evs.length) railFit();
   }
+  left.hidden = right.hidden = !evs.length;
   if (!evs.length) {
     PIN.sig = "";
+    left.replaceChildren();
+    right.replaceChildren();
     return;
   }
-  // How many cards fit across, each at least PIN.min wide; the row is the
-  // bar's width less its padding, known once the bar is shown.
-  const width = row.clientWidth - 28;
-  const fit = Math.max(1, Math.floor((width + PIN.gap) / (PIN.min + PIN.gap)));
-  const showing = PIN.all || evs.length <= fit ? evs : evs.slice(0, fit - 1);
-  const sig = [fit, PIN.all, selected, ...showing.map((e) => e.key + "|" + ago(e.time) + "|" + e.new)].join("~") +
-              "~" + evs.length;
+  // Flanking or above, by the room the meters leave: measured with the
+  // meters in the middle, where their field is as wide as they need.
+  const box = document.getElementById("rxmeter");
+  const meters = box.parentElement === rail && !box.hidden && !box.classList.contains("empty");
+  const room = [rail.clientWidth, meters, box.querySelectorAll(".meter").length,
+                box.querySelector(".rx-cal").hidden, box.querySelector(".rx-js8").hidden].join(",");
+  let above = rail.classList.contains("above");
+  if (room !== PIN.room) {
+    PIN.room = room;
+    rail.classList.remove("above");
+    const middle = meters ? box.getBoundingClientRect().width : 0;
+    above = (rail.clientWidth - middle) / 2 < PIN.side;
+    rail.classList.toggle("above", above);
+    map.invalidateSize();       // the bar's height may have changed under the map
+  }
+  // How many the fields hold: two stacked a side, or above the meters as
+  // many across each half as fit at PIN.min.
+  const half = above ? Math.max(1, Math.floor((left.clientWidth - 28 + PIN.gap) / (PIN.min + PIN.gap))) : PIN.stacked;
+  const fit = 2 * half;
+  const many = evs.length > fit;
+  const showing = PIN.all || !many ? evs : evs.slice(0, fit - 1);
+  const sig = [room, above, fit, PIN.all, selected, evs.length,
+               ...showing.map((e) => e.key + "|" + ago(e.time) + "|" + e.new)].join("~");
   if (sig === PIN.sig) return;
   PIN.sig = sig;
-  const cards = showing.map((ev) => {
-    const b = el("button", "pin" + (ev.key === selected ? " sel" : ""));
-    b.type = "button";
-    b.dataset.key = ev.key;
-    b.append(el("span", "stripe sev" + ev.severity), el("span", "title", ev.title));
-    const meta = el("span", "meta");
-    meta.append(badge(ev));
-    if (ev.new) meta.append(el("span", "badge new", "new"));
-    if (ev.distance_km !== null) meta.append(el("span", "", distance(ev.distance_km) + " " + ev.compass));
-    meta.append(el("span", "", ago(ev.time)), el("span", "", ev.source));
-    b.append(meta, el("span", "gist", ev.summary || ev.place || ""));
-    b.title = [ev.title, ev.summary, ev.place].filter(Boolean).join("\n");
-    b.addEventListener("click", () => select(ev.key, true));
-    return b;
-  });
-  if (showing.length < evs.length || PIN.all && evs.length > fit) {
+  const cards = showing.map(pinCard);
+  if (many) {
     const more = el("button", "more", PIN.all ? "Fewer" : "+" + (evs.length - showing.length) + " more");
     more.type = "button";
-    more.title = PIN.all ? "Back to one row" : "Show every pinned warning";
+    more.title = PIN.all ? "Back to the fields' size" : "Show every pinned warning";
     more.addEventListener("click", () => {
       PIN.all = !PIN.all;
       drawPins();
-      map.invalidateSize();     // the row's height changed under the map
+      map.invalidateSize();     // the bar's height changed under the map
     });
     cards.push(more);
   }
-  row.classList.toggle("all", PIN.all);
-  row.replaceChildren(...cards);
+  // Beside the meters the worst two head either side, the next two under
+  // them: left, right, left, right. Above them a row reads left to right.
+  let l, r;
+  if (above) {
+    const n = Math.ceil(cards.length / 2);
+    l = cards.slice(0, n);
+    r = cards.slice(n);
+  } else {
+    l = cards.filter((_, i) => i % 2 === 0);
+    r = cards.filter((_, i) => i % 2 === 1);
+  }
+  left.replaceChildren(...l);
+  right.replaceChildren(...r);
 }
 
 // `clicked`: from a click on its shading, where the popup opens by itself.
@@ -1918,7 +1965,7 @@ function select(key, fly, clicked) {
     li.classList.toggle("sel", li.dataset.key === key);
     if (li.dataset.key === key && !fly) li.scrollIntoView({ block: "nearest" });
   }
-  for (const b of document.querySelectorAll("#pinrow .pin")) b.classList.toggle("sel", b.dataset.key === key);
+  for (const b of document.querySelectorAll("#rail .pin")) b.classList.toggle("sel", b.dataset.key === key);
   const m = markers.get(key);
   const p = areas.get(key);
   if (m) {
@@ -3162,11 +3209,11 @@ function rxPlace() {
 }
 
 // The bar under the map is shown while it holds something: the meters, or
-// the pinned row (drawPins).
+// the pinned warnings (drawPins).
 function railFit() {
   const rail = document.getElementById("rail");
   const box = document.getElementById("rxmeter");
-  const show = RAIL.matches && (!document.getElementById("pinrow").hidden ||
+  const show = RAIL.matches && (PIN.count > 0 ||
     (box.parentElement === rail && !box.hidden && !box.classList.contains("empty")));
   if (rail.hidden === show) {
     rail.hidden = !show;

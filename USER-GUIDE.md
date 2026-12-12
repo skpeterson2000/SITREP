@@ -47,7 +47,8 @@ up, so you can open the demo beside this guide and try each step.
 7. **The list.** What is happening, newest first: the radio, the alerts
    and the incidents.
 8. **The pinned warnings.** The warnings that matter most where you are,
-   in a row of their own under the map, worst first.
+   in the bar under the map, worst first. Here, with this many meters,
+   they stand above them; with fewer, they flank them.
 9. **The meters**, when you have receivers: how well each one is hearing.
    Here a calibration is suggested for one of them.
 
@@ -107,7 +108,7 @@ Touch an entry and the map flies to it and opens its popup.
 
 ### The pinned warnings
 
-![The pinned row: two flood warnings and a road closed by hand](docs/guide/pinned-row.png)
+![The bar under the map on a unit with P25 meters alone: the pinned warnings either side of the meters](docs/guide/pinned-row.png)
 
 Some warnings matter for hours, and should never be lost under the
 traffic: anything severe or extreme inside the Local ring, and anything
@@ -115,13 +116,22 @@ moderate inside it that is a hazard to the people round you (weather, a
 NOAA radio alert, an earthquake, a volcano, an incident). These are
 **pinned** for as long as they are live.
 
-On a wide screen they have a row of their own under the map, above the
-meters, on every tab: worst first, each card with its severity, how far
-and how long ago, and the National Weather Service's own line on what it
-is about. The row is there only while something is pinned. Touch a card
-and the map flies to it, as an entry in the list does. When there are
-more than fit across, the last card says "+3 more": touch it to see them
-all, and **Fewer** to go back to one row.
+On a wide screen they leave the list for the bar under the map, on every
+tab, worst first. Each card gives the severity, how far and how long ago,
+and the National Weather Service's own line on what it is about. Touch a
+card and the map flies to it, as an entry in the list does.
+
+- **Beside the meters.** The meters stand in the middle of the bar, and
+  the warnings either side of them, two to a side: the worst at the top
+  left, the next at the top right, then the two under them. The bar is
+  no taller than the meters make it.
+- **Above the meters**, when the meters leave too little room either
+  side (a RAVEN needle and a calibration card beside the P25 meters, as
+  in the demo's first picture): the warnings stand in a row over them,
+  read left to right.
+- When there are more than fit, the last card says "+3 more": touch it to
+  see them all, the bar growing to hold them, and **Fewer** to put it
+  back.
 
 On a narrower screen they stay at the top of the list, newest first,
 marked PINNED.
@@ -142,7 +152,7 @@ from 136 miles away.
 
 The **Radio** tab is the radio and the pinned warnings, and nothing else:
 the tab for a display beside a radio desk. On a wide screen its list is
-the radio alone, with the pinned warnings in their row under the map.
+the radio alone, with the pinned warnings in the bar under the map.
 
 ![The Radio tab](docs/guide/radio-tab.png)
 
@@ -382,9 +392,9 @@ A needle for each receiver, how well it is hearing:
   SSB. With GhostNet on, what JS8Call has decoded
   lately is under it.
 
-On a wide screen the meters have a bar of their own under the map,
-below the pinned warnings. On a narrower one they sit above the list,
-three to a row.
+On a wide screen the meters stand in the middle of the bar under the
+map, with the pinned warnings beside them or above them. On a narrower
+one they sit above the list, three to a row.
 
 ### Calibration suggestions
 
@@ -683,7 +693,7 @@ or read its service's log (`journalctl -u sitrep`).
 
 - **Tier**: Local, Regional, National or Global, by distance from your
   station.
-- **Pinned**: kept in sight for as long as it is live: in the row under
+- **Pinned**: kept in sight for as long as it is live: in the bar under
   the map on a wide screen, at the top of the list on a narrower one.
 - **SAME**: the data burst NOAA Weather Radio sends before each warning,
   with the event and the counties.

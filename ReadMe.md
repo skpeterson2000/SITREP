@@ -20,8 +20,9 @@ distance is worked out on the unit, and your position is never sent anywhere.
   - **Street** uses a tile server (OpenStreetMap). It shows the state DOTs'
     winter road conditions; touch a road for its report.
 - **A list** beside the map, filtered by tier, newest first. Severe
-  warnings near the station are pinned: on a wide screen in a row of
-  their own under the map, on a narrower one at the top of the list.
+  warnings near the station are pinned: on a wide screen in the bar under
+  the map, either side of the meters, on a narrower one at the top of the
+  list.
 - **News** from the RSS feeds you choose, in a column of its own on a
   wide screen, or one headline at a time along the bottom of a narrower
   one.
