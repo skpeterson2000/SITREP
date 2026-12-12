@@ -2997,13 +2997,24 @@ function rxCard(key, spec) {
   return card;
 }
 
-// One meter: v the reading, or null for none (idle, or a reason in value).
-// How worn a meter in standby looks: 0 new, 1 at a month or more unused,
-// on a log scale, so an hour shows a touch (0.1), a day about half, a week
-// most of it. Not obviously: it reads as an old meter, not as a number.
-function rxWear(idleS) {
-  if (idleS === undefined || idleS === null) return 0;
-  return Math.max(0, Math.min(1, Math.log1p(idleS / 3600) / Math.log1p(24 * 30)));
+// The state of one of the site's frequencies, each drawn at a brightness of
+// its own (Scott, 2026-12-12: "4 levels of brightness, all visible to
+// users", and a fifth, INOP). Brightest first:
+//   active      a call on it, or the control channel decoding: lit, its
+//               needle live
+//   monitoring  a running dongle's window takes it in: a call would be heard
+//   standby     an alternate control channel, not in use while the site
+//               keeps its control channel
+//   off         no running dongle's window reaches it
+//   inop        the dongle that should reach it is not running, or OP25
+//               has stopped answering: a shade under off, flagged INOP
+// "idle" where the windows are not known (boatbod's OP25), drawn as off.
+function rxState(f) {
+  if (f.mer_db !== null && f.mer_db !== undefined) return "active";
+  if (f.inop) return "inop";
+  if (f.ready === false) return "off";
+  if (f.role === "alternate") return "standby";
+  return f.ready === true ? "monitoring" : "idle";
 }
 
 function rxAge(s) {
@@ -3011,6 +3022,7 @@ function rxAge(s) {
     s >= 120 ? Math.floor(s / 60) + " minutes" : "under 2 minutes";
 }
 
+// One meter: v the reading, or null for none (idle, or a reason in value).
 function rxShow(key, spec, v, name, value, title) {
   const card = rxCard(key, spec);
   const el = card.el;
@@ -3114,52 +3126,43 @@ function rxDraw(r) {
                       x.signal_db + " dBFS" + gains + ", converter peak " + x.peak + " of full scale"));
   });
   const p = r.op25;
-  if (p && !p.ok) shown.push(rxShow("op25", SPEC_MER, null, "P25", p.reason));
+  // An OP25 that has stopped answering, on a site the export names, sends
+  // the site's frequencies, each INOP: the bar shows them out, not one card.
+  const pf = p && p.frequencies ? p.frequencies : [];
+  if (p && !p.ok && !pf.length) shown.push(rxShow("op25", SPEC_MER, null, "P25", p.reason));
   // A needle for each of the site's frequencies, named for the site: the
   // tower's name from TowerWitch's site export, or the system and the
   // site's numbers.
-  const site = p && p.ok && p.site ? (p.site.name || [p.site.system, p.site.id].filter(Boolean).join(" ")) : "";
+  const site = p && p.site ? (p.site.name || [p.site.system, p.site.id].filter(Boolean).join(" ")) : "";
   // In the bar under the map the needles are put in order (below), and the
   // site is named in the now-playing line (p25.js), not on each needle.
   const bar = RAIL.matches;
   const freqs = new Map();      // a site frequency's card -> [MHz, control channel?]
-  const about = p && p.ok && p.site ? (p.site.system || "P25") + " site " + p.site.id +
+  const about = p && p.site ? (p.site.system || "P25") + " site " + p.site.id +
     (p.site.name ? ", " + p.site.name + (p.site.county ? " (" + p.site.county + " County)" : "") : "") : "";
-  for (const f of (p && p.ok && p.frequencies ? p.frequencies : [])) {
+  for (const f of pf) {
     const role = f.role === "control" ? "CC " : f.role === "alternate" ? "alt CC " : "";
-    // Three states (Scott, 2026-12-11): a call on it, lit, its needle live;
-    // a running dongle's window taking it in, ready, shown unlit with the
-    // needle resting ("monitoring"); no dongle reaching it, dimmed. Where
-    // the windows are not known (ready null), idle as before.
-    const ready = f.mer_db === null && f.ready === true;
-    const idle = f.ready === false ? "no dongle" : f.role === "alternate" ? "standby" : ready ? "monitoring" : "idle";
-    // A fourth: an alternate control channel a dongle reaches, standing by,
-    // drawn switched off, and worn a little with its time unused (rxWear).
-    const standby = f.role === "alternate" && f.mer_db === null && f.ready !== false;
+    const state = rxState(f);
     const fc = rxShow("op25:" + f.mhz.toFixed(4), SPEC_MER, f.mer_db,
                       (site && !bar ? site + " · " : "") + role + f.mhz.toFixed(4),
-                      f.mer_db === null ? idle : "Quality " + f.mer_db.toFixed(1) + " dB",
+                      state === "active" ? "Quality " + f.mer_db.toFixed(1) + " dB" : state === "inop" ? "INOP" : state,
                       about + ": " + f.mhz.toFixed(4) + " MHz, " +
                       (f.role === "control" ? "the control channel" : f.role === "alternate" ?
                         "an alternate control channel" : "a voice channel") + ". " +
-                      (f.mer_db === null ?
-                        (f.ready === false ? "No running dongle's window reaches it, so a call there is not heard." :
-                          (f.role === "alternate" ? "Not in use while the site keeps its control channel."
-                            : "No call on it now.") +
-                          (ready ? " A running dongle's window takes it in: ready for a call." : "") +
-                          (standby && f.idle_s !== undefined && f.idle_s !== null ?
-                            " In standby " + rxAge(f.idle_s) + " that this unit has seen." : "")) :
+                      (state === "active" ?
                         "Decode quality: the MER (modulation error ratio) of the symbols OP25 decodes there, " +
                         "by channel " + f.channel + (f.device ? " on dongle " + f.device : "") +
-                        "; above about 20 dB is clean."));
+                        "; above about 20 dB is clean." :
+                       state === "inop" ? "INOP: " + f.inop + ", so a call there is not heard." :
+                       state === "off" ? "No running dongle's window reaches it, so a call there is not heard." :
+                        (f.role === "alternate" ? "Not in use while the site keeps its control channel."
+                          : "No call on it now.") +
+                        (f.ready === true ? " A running dongle's window takes it in: ready for a call." : "") +
+                        (state === "standby" && f.idle_s !== undefined && f.idle_s !== null ?
+                          " In standby " + rxAge(f.idle_s) + " that this unit has seen." : "")));
     fc.classList.toggle("cc", f.role === "control");
-    fc.classList.toggle("ready", ready);
-    fc.classList.toggle("standby", standby);
-    const wear = standby ? rxWear(f.idle_s) : 0;
-    if (fc.dataset.wear !== wear.toFixed(2)) {
-      fc.dataset.wear = wear.toFixed(2);
-      fc.style.setProperty("--wear", fc.dataset.wear);
-    }
+    if (fc.dataset.state !== state) fc.dataset.state = state;
+    if (!fc.querySelector(".m-flag")) fc.append(el("span", "m-flag", "INOP"));
     freqs.set(fc, [f.mhz, f.role === "control"]);
     shown.push(fc);
   }

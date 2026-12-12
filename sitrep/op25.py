@@ -200,11 +200,13 @@ def reach_mhz(rate, usable=1.0):
     return max(0.0, (rate * usable / 2 - if1 / 2) / 1e6)
 
 
-def device_windows(devices, receivers):
+def device_windows(devices, receivers, down=False):
     """{dongle: (lowest MHz, highest MHz)} OP25 can tune a channel to, from
     the config's devices (each its center frequency, sample rate and usable
     part, reach_mhz), for each dongle OP25 reports a receiver on: one that
-    is not running hears nothing."""
+    is not running hears nothing. With `down`, the windows of the config's
+    dongles OP25 reports no receiver on instead: expected, and not running
+    (a dongle that failed or came unplugged), whose frequencies are INOP."""
     up = {r["device"] for r in receivers if r.get("device")}
     out = {}
     for d in devices or []:
@@ -213,13 +215,13 @@ def device_windows(devices, receivers):
             usable = float(d.get("usable_bw_pct", 1.0))
         except (KeyError, TypeError, ValueError):
             continue
-        if name in up:
+        if (name in up) != down:
             half = reach_mhz(rate, usable)
             out[name] = (round(mhz - half, 6), round(mhz + half, 6))
     return out
 
 
-def meter_frequencies(receivers, cc_mhz, site=None, seen=None, windows=None):
+def meter_frequencies(receivers, cc_mhz, site=None, seen=None, windows=None, down=None):
     """A needle for each of the site's frequencies, rather than each of
     OP25's receivers: Scott, 2026-12-10, a dial "for each monitored channel
     or frequency". The frequencies are the site's own when the site export
@@ -235,7 +237,12 @@ def meter_frequencies(receivers, cc_mhz, site=None, seen=None, windows=None):
     it in, so a call there would be heard; False when none does; None when
     the windows are not known. Scott, 2026-12-11: the waiting channels
     shown "unlit, with the needle resting", to "demonstrate to the user
-    that all dongles are up, and functioning properly, ready to receive"."""
+    that all dongles are up, and functioning properly, ready to receive".
+
+    `inop` names the dongle that should reach it and is not running, when
+    no running one reaches it either (`down`, device_windows with down);
+    None otherwise. Scott, 2026-12-12: an "INOP" flag "when a dongle has
+    failed or is not connected to an expected meter"."""
     freqs = {}
     for f, control in (site or {}).get("freqs") or []:
         freqs[round(f, 4)] = "alternate" if control else "voice"
@@ -258,9 +265,12 @@ def meter_frequencies(receivers, cc_mhz, site=None, seen=None, windows=None):
         r = dec[0] if dec else None
         ready = True if r and r.get("mer_db") is not None else (
             None if windows is None else any(lo <= f <= hi for lo, hi in windows.values()))
+        inop = None
+        if not ready:
+            inop = next((d for d, (lo, hi) in sorted((down or {}).items()) if lo <= f <= hi), None)
         out.append({"mhz": f, "role": role, "mer_db": r.get("mer_db") if r else None,
                     "channel": r["name"] if r else None, "device": (r.get("device") or None) if r else None,
-                    "ready": ready})
+                    "ready": ready, "inop": "dongle %s is not running" % inop if inop else None})
     rank = {"control": 0, "voice": 1, "alternate": 2}
     out.sort(key=lambda c: (rank[c["role"]], c["mhz"]))
     return out
@@ -463,7 +473,12 @@ class Monitor:
         used. Or the reason there is none."""
         now = self.clock() if now is None else now
         if self.last_ok is None or now - self.last_ok > 10 * self.interval:
-            return {"ok": False, "reason": self.last_error or "OP25 has not answered yet"}
+            out = {"ok": False, "reason": self.last_error or (
+                "OP25 has not answered for %d s" % (now - self.last_ok) if self.last_ok is not None
+                else "OP25 has not answered yet")}
+            if self.last_ok is not None:
+                out.update(self._inop_site(out["reason"]))
+            return out
         rx = self.receiver_status(now) or {}
         recs = rx.get("receivers") or []
         if not any("mer_db" in r for r in recs):
@@ -474,9 +489,30 @@ class Monitor:
         site = self._site(rx, known)
         devices = self.devices if self.devices is not None else self.running_devices(now, recs)
         windows = device_windows(devices, recs) if devices is not None else None
-        freqs = meter_frequencies(recs, rx.get("cc_mhz"), known, seen, windows)
+        down = device_windows(devices, recs, down=True) if devices is not None else None
+        freqs = meter_frequencies(recs, rx.get("cc_mhz"), known, seen, windows, down)
         self._note_used(freqs, now)
         return {"ok": True, "site": site, "frequencies": freqs}
+
+    def _inop_site(self, reason):
+        """An OP25 that answered and has stopped: the site it was on, and
+        each of the site's frequencies INOP, for the reason, so the bar shows
+        every dongle out rather than one card. {} without the site export."""
+        with self._lock:
+            rx, ids = dict(self.rx), self.rx.get("site_ids")
+        known = self.sites.get(*ids) if self.sites and ids else None
+        if not known or not known.get("freqs"):
+            return {}
+        cc = round(rx["cc_mhz"], 4) if rx.get("cc_mhz") else None
+        freqs = []
+        for f, control in known["freqs"]:
+            f = round(f, 4)
+            role = "control" if f == cc else "alternate" if control else "voice"
+            freqs.append({"mhz": f, "role": role, "mer_db": None, "channel": None, "device": None,
+                          "ready": False, "inop": reason})
+        rank = {"control": 0, "voice": 1, "alternate": 2}
+        freqs.sort(key=lambda c: (rank[c["role"]], c["mhz"]))
+        return {"site": self._site(rx, known), "frequencies": freqs}
 
     @staticmethod
     def _site(rx, known):

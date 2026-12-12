@@ -52,14 +52,18 @@ Proves:
   under the map, the whole width, one row: the site's control channel in
   the middle of the bar, its other frequencies low on the left and high
   on the right, an empty slot keeping it centered when they do not split
-  evenly; the site named once, at the bar's left; the RAVEN and NOAA
-  needles at its right. Three states (Scott, 2026-12-11): a frequency on
-  a call lit and glowing; one a running dongle's window reaches,
-  "monitoring", unlit at full strength; one none reaches, "no dongle",
-  dimmed. And a fourth: an alternate control channel a dongle reaches,
-  "standby", drawn switched off, and worn a little with its time unused. The windows come from OP25's config: the one in its apps folder
-  whose channels are OP25's receivers on their dongles, though another
-  changed later; a dongle with no receiver hears nothing; with no
+  evenly; the site not at the bar's left (the now-playing line names
+  it); the RAVEN and NOAA needles at its right. Five states, five
+  brightnesses, brightest first (Scott, 2026-12-12): active, a call on
+  it, glowing; monitoring, a running dongle's window reaches it;
+  standby, an alternate control channel a dongle reaches, the same face
+  as monitoring, no wear; off, no dongle reaches it; INOP, the dongle
+  that should reach it is not running, flagged INOP at full strength.
+  An OP25 that has stopped answering, on a site the export names, shows
+  every frequency INOP rather than one card. The windows come from
+  OP25's config: the one in its apps folder whose channels are OP25's
+  receivers on their dongles, though another changed later; a dongle
+  with no receiver hears nothing, and its frequencies are INOP; with no
   windows known, ready is None. The news has a column
   at the map's left, the panel's width, each station's name hanging out
   beside its headline, and no news line. Narrower, the meters stay in the
@@ -343,6 +347,18 @@ check("  a dongle OP25 reports no receiver on hears nothing: sdr0's frequencies 
                                                               op25.device_windows(PI_DEVICES, only_sdr1))
        if c["mhz"] < 856],
       [(851.375, False), (851.7, False), (853.6875, False), (852.975, False)])
+down = op25.device_windows(PI_DEVICES, only_sdr1, down=True)
+check("  the config's dongles OP25 reports nothing on: sdr0, expected and not running", down,
+      {"sdr0": (851.60175, 853.78575)})
+check("  its frequencies INOP, naming it; 851.375, which no dongle is meant to reach, only off",
+      [(c["mhz"], c["ready"], c["inop"]) for c in op25.meter_frequencies(
+          only_sdr1, 858.2625, j, None, op25.device_windows(PI_DEVICES, only_sdr1), down) if c["mhz"] < 856],
+      [(851.375, False, None), (851.7, False, "dongle sdr0 is not running"),
+       (853.6875, False, "dongle sdr0 is not running"), (852.975, False, "dongle sdr0 is not running")])
+check("  every dongle running: none INOP",
+      [c["inop"] for c in op25.meter_frequencies(WIDE_PI, 858.2625, j, None, win,
+                                                  op25.device_windows(PI_DEVICES, WIDE_PI, down=True))],
+      [None] * 7)
 check("  windows not known: ready None, but a frequency on a call is ready",
       [c["ready"] for c in op25.meter_frequencies(WIDE_PI, 858.2625, j)][:3], [True, None, True])
 with tempfile.TemporaryDirectory() as d:
@@ -394,6 +410,13 @@ check("  boatbod's OP25 gives the reason: it does not report MER", mon.meter()["
 clock.t += 60
 check("  an OP25 that has stopped answering is not read from its last answer", mon.meter()["ok"], False)
 check("  nor is its site", mon.site_now(), None)
+gone = named_mon.meter()
+check("  one on a site the export names: the site's frequencies, each INOP for the reason",
+      (gone["ok"], gone["reason"], gone["site"]["name"], len(gone["frequencies"]),
+       {(c["inop"], c["ready"], c["mer_db"]) for c in gone["frequencies"]},
+       [c["role"] for c in gone["frequencies"]][:2]),
+      (False, "OP25 has not answered for 60 s", "Jenkins", 7,
+       {("OP25 has not answered for 60 s", False, None)}, ["control", "voice"]))
 
 # -- the settings, and the server --
 cfg = config.load(None)
@@ -460,8 +483,8 @@ new Promise(async resolve => {
   out.cc = [text(CC, ".m-name"), text(CC, ".m-value")];
   out.spare = [text("op25:852.2875", ".m-name"), text("op25:852.2875", ".m-value"),
                text("op25:852.5125", ".m-name"), text("op25:852.5125", ".m-value")];
-  out.waiting = [text("op25:852.0375", ".m-value"), card("op25:852.0375").classList.contains("ready"),
-                 card("op25:852.2875").classList.contains("ready"), card(CC).classList.contains("ready")];
+  out.waiting = [text("op25:852.0375", ".m-value"), card("op25:852.0375").dataset.state,
+                 card("op25:852.2875").dataset.state, card(CC).dataset.state];
   out.home = box.parentElement.id;
   out.railShown = !document.getElementById("rail").hidden;
   out.js8 = box.querySelector(".rx-js8").textContent;
@@ -517,12 +540,12 @@ new Promise(async resolve => {
     const cc = box.querySelector(".meter.cc");
     out.ccMiddle = Math.round((r(cc).left + r(cc).right) / 2 - (r(rail).left + r(rail).right) / 2);
     out.ccWider = real.filter(m => m !== cc).every(m => r(m).width < r(cc).width);
-    const state = m => !m.classList.contains("off") ? "lit" : m.classList.contains("ready") ? "monitoring" : "dark";
+    const state = m => m.dataset.state;
+    const lvl = m => Number(getComputedStyle(m.querySelector("svg")).opacity);
     out.states = Object.fromEntries(real.map(m => [keyOf.get(m), state(m)]));
-    out.dim = real.every(m => state(m) === "dark" ? Number(getComputedStyle(m).opacity) < 0.5
-                                                   : Number(getComputedStyle(m).opacity) === 1);
     out.glow = real.map(m => [state(m), getComputedStyle(m.querySelector("svg")).filter !== "none"])
-                   .every(([st, g]) => g === (st === "lit"));
+                   .every(([st, g]) => g === (st === "active"));
+    out.levels = {};
     out.site = [!!document.querySelector(".rx-site"), cc.querySelector(".m-name").textContent];
     const mapEl = document.getElementById("map"), panel = document.getElementById("panel");
     const col = document.getElementById("newscol");
@@ -539,20 +562,39 @@ new Promise(async resolve => {
     out.leaflet = [map.getSize().x, Math.round(r(mapEl).width), map.getSize().y, Math.round(r(mapEl).height)];
     out.listTop = Math.round(r(document.getElementById("list")).top);
     out.inPanel = !!panel.querySelector("#rxmeter");
-    // Standby: the demo's alternate control channel, as if a dongle reached it, unused a day
+    // Standby: the demo's alternate control channel, as if a dongle reached
+    // it, unused a day; INOP: a voice channel whose dongle is not running.
     const reading = await (await fetch("api/receiver", { cache: "no-store" })).json();
     const alt = reading.op25.frequencies.find(f => f.role === "alternate");
     Object.assign(alt, { ready: true, mer_db: null, idle_s: 86400 });
+    const gone = reading.op25.frequencies.find(f => f.mhz === 852.2875);
+    Object.assign(gone, { ready: false, mer_db: null, inop: "dongle sdr2 is not running" });
+    Object.assign(reading.op25.frequencies.find(f => f.mhz === 851.5125), { ready: false, mer_db: null, inop: null });
     rxDraw(reading);
+    await nap(800);             // the fade
     const altCard = RX.cards.get("op25:" + alt.mhz.toFixed(4)).el;
     const mon = RX.cards.get("op25:852.0375").el;
-    out.standby = [altCard.classList.contains("standby"), altCard.querySelector(".m-value").textContent,
-                   altCard.style.getPropertyValue("--wear"), / In standby 24 hours that this unit has seen\\.$/.test(altCard.title),
-                   Number(getComputedStyle(altCard).opacity), getComputedStyle(altCard.querySelector("svg")).filter !== "none",
-                   getComputedStyle(altCard.querySelector(".rx-face")).fill !== getComputedStyle(mon.querySelector(".rx-face")).fill,
-                   mon.classList.contains("standby")];
-    out.wear = [0, 3600, 86400, 7 * 86400, 30 * 86400, 90 * 86400].map(s => Number(rxWear(s).toFixed(2))).concat([rxWear(null)]);
-    out.sag = getComputedStyle(altCard.querySelector(".rx-needle")).rotate;
+    const inop = RX.cards.get("op25:852.2875").el;
+    const off = RX.cards.get("op25:851.5125").el;
+    const ccCard = box.querySelector(".meter.cc");
+    out.levels = {active: lvl(ccCard), monitoring: lvl(mon), standby: lvl(altCard), off: lvl(off), inop: lvl(inop)};
+    out.standby = [state(altCard), altCard.querySelector(".m-value").textContent,
+                   / In standby 24 hours that this unit has seen\\.$/.test(altCard.title),
+                   getComputedStyle(altCard.querySelector("svg")).filter !== "none",
+                   getComputedStyle(altCard.querySelector(".rx-face")).fill === getComputedStyle(mon.querySelector(".rx-face")).fill,
+                   getComputedStyle(altCard, "::after").content];
+    const flag = inop.querySelector(".m-flag");
+    out.inop = [state(inop), inop.querySelector(".m-value").textContent, getComputedStyle(flag).display,
+                flag.textContent, Number(getComputedStyle(flag).opacity), Number(getComputedStyle(inop).opacity),
+                /INOP: dongle sdr2 is not running, so a call there is not heard\\.$/.test(inop.title),
+                getComputedStyle(mon.querySelector(".m-flag")).display];
+    // OP25 stopped answering, on a site the export names: each frequency INOP, no reason card
+    rxDraw({on: true, op25: {ok: false, reason: "OP25 is not answering: timed out",
+                             site: reading.op25.site,
+                             frequencies: reading.op25.frequencies.map(f => Object.assign({}, f, {
+                               mer_db: null, ready: false, inop: "OP25 is not answering: timed out"}))}});
+    out.allOut = [[...box.querySelectorAll(".meters .meter:not(.spacer)")].map(state).every(st => st === "inop"),
+                  !RX.cards.get("op25")];
     resolve(JSON.stringify(out));
   } catch (e) { resolve(JSON.stringify({error: String(e)})); }
 })
@@ -600,10 +642,10 @@ if _browser.available():
                   ((got.get("cc") or ["", ""])[0], (got.get("cc") or ["", ""])[1].startswith("Quality ")),
                   ("Demo Tower \u00b7 CC 851.0125", True))
             check("  a frequency no running dongle's window reaches says so, the alternate control channel too",
-                  got.get("spare"), ["Demo Tower \u00b7 852.2875", "no dongle", "Demo Tower \u00b7 alt CC 852.5125",
-                                     "no dongle"])
-            check("  one a dongle reaches, with no call, is monitoring: ready; the control channel, on, is not",
-                  got.get("waiting"), ["monitoring", True, False, False])
+                  got.get("spare"), ["Demo Tower \u00b7 852.2875", "off", "Demo Tower \u00b7 alt CC 852.5125",
+                                     "off"])
+            check("  one a dongle reaches, with no call, is monitoring; one none reaches, off; the control channel active",
+                  got.get("waiting"), ["monitoring", "monitoring", "off", "active"])
             check("  and what JS8Call has decoded, through GHOST", (got.get("js8") or "").startswith("JS8Call: "), True)
             check("  S/N 0 to 40 dB and MER 10 to 35, a tick every 5", (got.get("numbers"), got.get("ticks")),
                   (["0", "20", "40", "|", "10", "20", "30"], [9, 6]))
@@ -627,17 +669,22 @@ if _browser.available():
             check("  the control channel centered in the bar, and the largest",
                   (abs(wide.get("ccMiddle") if wide.get("ccMiddle") is not None else 99) <= 1, wide.get("ccWider")), (True, True))
             st = wide.get("states") or {}
-            check("  three states: the control channel lit, a frequency a dongle reaches monitoring, "
-                  "the two no dongle reaches dark",
+            check("  the states: the control channel active, a frequency a dongle reaches monitoring, "
+                  "the two no dongle reaches off",
                   (st.get("op25:851.0125"), st.get("op25:852.0375"), st.get("op25:852.2875"), st.get("op25:852.5125")),
-                  ("lit", "monitoring", "dark", "dark"))
-            check("  only the dark dimmed; only the lit glowing", (wide.get("dim"), wide.get("glow")), (True, True))
-            check("standby: an alternate control channel a dongle reaches, at full strength but switched off, "
-                  "its face its own, its age in the tooltip; a voice channel is not",
-                  wide.get("standby"), [True, "standby", "0.49", True, 1, True, True, False])
-            check("  worn with its time unused, on a log scale: an hour a touch, a day about half, a month all",
-                  wide.get("wear"), [0, 0.11, 0.49, 0.78, 1, 1, 0])
-            check("  its needle sagging a hair below its stop", wide.get("sag"), "-0.98deg")
+                  ("active", "monitoring", "off", "off"))
+            check("  only the active glowing", wide.get("glow"), True)
+            lv = wide.get("levels") or {}
+            check("five brightnesses, brightest first: active, monitoring, standby, off, INOP",
+                  [lv.get(k) for k in ("active", "monitoring", "standby", "off", "inop")], [1, 0.8, 0.58, 0.36, 0.28])
+            check("standby: the alternate control channel a dongle reaches, subdued, the same face as monitoring, "
+                  "no glow, no wear, its time unused in the tooltip",
+                  wide.get("standby"), ["standby", "standby", True, False, True, "none"])
+            check("INOP: a frequency whose dongle is not running, a shade under off, the flag at full strength, "
+                  "the reason in the tooltip; no flag on the others",
+                  wide.get("inop"), ["inop", "INOP", "block", "INOP", 1, 1, True, "none"])
+            check("  OP25 stopped answering, the site known: every frequency INOP, and no reason card instead",
+                  wide.get("allOut"), [True, True])
             check("  the site not at the bar's left (the now-playing line names it), nor on each needle",
                   wide.get("site"), [False, "CC 851.0125"])
             check("  the RAVEN and the NOAA watch at the bar's right", wide.get("extra"), ["raven", "raven:1"])

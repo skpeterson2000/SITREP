@@ -1595,7 +1595,7 @@ use."
   857.2625 on the right. When they do not split evenly, an empty slot on
   the short side keeps the control channel at the middle of the screen,
   so a unit moved to another site still reads from the middle out.
-- Three states, so the bar shows every dongle up and ready, not only
+- States, so the bar shows every dongle up and ready, not only
   the frequencies with traffic. Scott, 2026-12-11: "the 'waiting'
   channels can sit in the 'next' stage - shown, but unlit, with the
   needle resting on the 'null' position. When the channel is receiving
@@ -1604,31 +1604,44 @@ use."
   'monitoring' position. This arrangement can demonstrate to the user
   that all dongles are up, and functioning properly, ready to receive
   information."
-  - On a call: lit, its edge brighter and a soft glow, the needle live
-    on the call's decode quality.
-  - Monitoring: a running dongle's window takes the frequency in, so a
-    call there would be heard. Shown at full strength but unlit, the
-    needle resting on its peg, "monitoring" under it.
-  - Standby: an alternate control channel a dongle reaches, not in use
-    while the site keeps its control channel. Scott, 2026-12-11: "switch
-    it to 'Standby' mode, and click the light off ... a lighter
-    background so the meter appears to be there, but switched off", and
-    "demonstrating age at stand-by visually - but 'less obviously' - like
-    an apparent physical aging of the meter's appearance (older looking,
-    more worn appearing, as though it's disused)". A lighter, flat grey
-    face, the bands' color gone, no glow; and, the longer it has stood
-    unused, a little worn: the face yellowing, dust and fine scratches on
-    the glass, the needle sagging up to 2 degrees below its stop. How
-    worn is `--wear`, 0 to 1 on a log scale of the time unused (an hour
-    0.11, a day 0.49, a week 0.78, a month or more 1); the tooltip gives
-    the time. The time comes from the server: when each frequency last
+  - Five states, five brightnesses, and no color of their own (Scott,
+    2026-12-12: "I think my idea about the color change was the wrong
+    direction. Maybe just a bit more subdued than the 'Monitoring'
+    stations, that brighten when they're active ... The net result of
+    this is meters with 4 levels of brightness, all visible to users.
+    'Off,' 'Standby,' 'Monitoring,' and 'Active'. A 5th level, where the
+    meter is barely less-visible yet with an 'INOP' flag showing when a
+    dongle has failed or is not connected to an expected meter"). The
+    face, needle and labels are drawn at the level; the card is not, so
+    the INOP flag stands at full strength.
+  - Active (1): a call on it, or the control channel decoding. Lit, its
+    edge brighter and its glow a touch stronger than before, the needle
+    live on the call's decode quality.
+  - Monitoring (0.8): a running dongle's window takes the frequency in,
+    so a call there would be heard. Unlit, the needle resting on its
+    peg, "monitoring" under it.
+  - Standby (0.58): an alternate control channel a dongle reaches, not in
+    use while the site keeps its control channel. The same face as
+    monitoring, a step dimmer. How long it has stood unused is in the
+    tooltip; from 2026-12-11 to 12-12 it was also on the face (a grey,
+    switched-off face that yellowed and gathered dust and scratches with
+    the time, the needle sagging), which Scott then called the wrong
+    direction. The time comes from the server: when each frequency last
     carried the control channel or a call, kept in
     `state/p25-frequencies.json` (written at most every 10 minutes), so
     it carries across restarts; one never seen used counts from when
-    this unit first looked. All of it still: nothing animates.
-  - Not reached: no running dongle's window takes it in. Dimmed to 38%,
-    "no dongle" under it. On 2026-12-11 that was 851.375, until sdr0 was
-    retuned to reach it; a dongle that stops shows all its frequencies so.
+    this unit first looked.
+  - Off (0.36): no running dongle's window takes it in, and none is meant
+    to. "off" under it. On 2026-12-11 that was 851.375, until sdr0 was
+    retuned to reach it.
+  - INOP (0.28): the dongle that should reach it is not running: a dongle
+    in OP25's config that OP25 reports no receiver on (failed, unplugged,
+    or left out when OP25 started), and no running dongle reaching the
+    frequency instead. A red INOP flag across the face, the reason in the
+    tooltip ("dongle sdr0 is not running"). And when OP25 that was
+    answering stops, on a site the export names, every one of the site's
+    frequencies is INOP for that reason ("OP25 has not answered for 60
+    s"), so the bar shows the whole site out rather than one card.
   - Which frequencies a dongle reaches comes from OP25's own config:
     the config in OP25's apps folder (`talkgroup_sources.op25_apps`)
     whose channels are the receivers OP25 reports, each on its dongle,
