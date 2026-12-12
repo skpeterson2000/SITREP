@@ -1642,6 +1642,35 @@ use."
     answering stops, on a site the export names, every one of the site's
     frequencies is INOP for that reason ("OP25 has not answered for 60
     s"), so the bar shows the whole site out rather than one card.
+  - A dongle that leaves the USB bus is INOP at the next poll, by name
+    and serial ("dongle sdr1 (00000200) is not connected"). On
+    2026-12-12 Scott switched the Pi's dongles off at their hub to see
+    what the program did. OP25 kept answering for three and a half
+    minutes with every meter lit, deaf, until op25-audio-guard restarted
+    it. After that it could not start without its dongles, and the
+    meters said only that OP25 refused the connection. Now SITREP reads
+    the serials in the config's `args` ("rtl=00000200") and looks for
+    each in `/sys/bus/usb/devices` every poll. It does this only when
+    OP25's address is this machine, since the bus is this machine's. A
+    dongle chosen by its place in the list ("rtl=0") has no serial to
+    look for. The log says once when one leaves and once when it comes
+    back. While OP25 still answers, a missing dongle's receivers are not
+    read: one pulled out from under OP25 can keep reporting the last
+    thing it heard. When OP25 cannot start, the reason names the missing
+    dongles before what OP25 did. Their frequencies are INOP for the
+    dongle, and the rest are INOP for OP25. With OP25 not running there is no
+    config to match, so the dongles come from the last running config,
+    or else from the newest config in OP25's apps folder with devices and
+    channels. The site OP25 was last on is kept in
+    `state/p25-frequencies.json`. After a restart with a dongle still
+    missing, the bar still shows that site's frequencies, not one
+    reason card. Without a missing dongle, a fresh start waits ten polls
+    before showing them INOP, so it does not flash in the moment before
+    OP25 first answers.
+  - A control channel with no message for 20 s while OP25 answers puts
+    its dongle's frequencies INOP ("no control channel message for 25 s
+    on dongle sdr1"). That is the deaf OP25 above, or a dongle that
+    hears nothing. Messages again clear it.
   - Which frequencies a dongle reaches comes from OP25's own config:
     the config in OP25's apps folder (`talkgroup_sources.op25_apps`)
     whose channels are the receivers OP25 reports, each on its dongle,

@@ -64,7 +64,15 @@ Proves:
   OP25's config: the one in its apps folder whose channels are OP25's
   receivers on their dongles, though another changed later; a dongle
   with no receiver hears nothing, and its frequencies are INOP; with no
-  windows known, ready is None. The news has a column
+  windows known, ready is None. A dongle switched off (Scott,
+  2026-12-12) is INOP at the next poll, named with its serial, found
+  missing from a stand-in USB bus: while OP25 answers, its receivers'
+  last MER not read; when OP25 cannot start, the reason naming it
+  first, its frequencies INOP for it and the rest for OP25; after a
+  restart, the site kept and the config read from OP25's folder. The
+  log says once when it leaves and once when it is back. A control
+  channel silent 20 s while OP25 answers puts its dongle's frequencies
+  INOP, and messages again clear it. The news has a column
   at the map's left, the panel's width, each station's name hanging out
   beside its headline, and no news line. Narrower, the meters stay in the
   panel; with the meters off there is no bar.
@@ -81,6 +89,7 @@ import tempfile
 import threading
 import time
 import urllib.request
+import urllib.error
 from pathlib import Path
 
 from _check import check, finish
@@ -417,6 +426,143 @@ check("  one on a site the export names: the site's frequencies, each INOP for t
        [c["role"] for c in gone["frequencies"]][:2]),
       (False, "OP25 has not answered for 60 s", "Jenkins", 7,
        {("OP25 has not answered for 60 s", False, None)}, ["control", "voice"]))
+
+# -- a dongle switched off: missing from the USB bus, named by its serial --
+# Scott, 2026-12-12, switched the Pi's dongles off at their hub to see what
+# the program did: OP25 froze for three and a half minutes with every meter
+# lit, then could not start, and the meters said only that OP25 refused the
+# connection.
+check("a config's dongle is chosen by its serial", op25.device_serial(PI_DEVICES[1]), "00000200")
+check("  with more after it too", op25.device_serial({"args": "rtl=00000120,buflen=65536"}), "00000120")
+check("  by its place in the USB list, or not at all: no serial to look for",
+      (op25.device_serial({"args": "rtl=0"}), op25.device_serial({"name": "sdr0"})), (None, None))
+
+
+def usb_bus(root, serials):
+    """A stand-in for /sys/bus/usb/devices: a hub, a keyboard, and an
+    RTL-SDR dongle for each serial, plus one whose serial cannot be read."""
+    root = Path(root)
+    for p in root.glob("*/*"):
+        p.unlink()
+    for p in root.glob("*"):
+        p.rmdir()
+    devs = [("usb1", "1d6b", None), ("1-1.2", "046d", "K120")] + [
+        ("3-1.%d" % i, "0bda", s) for i, s in enumerate(serials, 1)] + [("3-1.9", "0bda", None)]
+    for name, vendor, serial in devs:
+        (root / name).mkdir(parents=True)
+        (root / name / "idVendor").write_text(vendor + "\n")
+        if serial:
+            (root / name / "serial").write_text(serial + "\n")
+
+
+with tempfile.TemporaryDirectory() as d:
+    bus = Path(d) / "usb"
+    usb_bus(bus, ["00000120", "73795933"])
+    check("the RTL-SDR dongles on the USB bus, by serial: not the hub nor the keyboard",
+          op25.usb_serials(bus), {"00000120", "73795933"})
+    check("  a bus that cannot be read: None, never a raise", op25.usb_serials(Path(d) / "none"), None)
+check("one missing dongle said", op25.gone({"sdr1": "00000200"}), "dongle sdr1 (00000200) is not connected")
+check("  and two", op25.gone({"sdr1": "00000200", "sdr0": "00000120"}),
+      "dongles sdr0 (00000120) and sdr1 (00000200) are not connected")
+check("the bus is looked at when OP25 is on this machine, and not when it is on another",
+      (op25.Monitor("http://127.0.0.1:8080", Store()).usb_root, op25.Monitor("http://op25.test:8080", Store()).usb_root),
+      (op25.USB_ROOT, None))
+
+op25_lines = Lines()
+logging.getLogger("sitrep.op25").addHandler(op25_lines)
+logging.getLogger("sitrep.op25").setLevel(logging.INFO)
+with tempfile.TemporaryDirectory() as d:
+    bus, kept = Path(d) / "usb", Path(d) / "state" / "p25-used.json"
+    usb_bus(bus, ["00000120", "00000200"])
+    hot_clock = Clock()
+    said = {"now": [dict(trunk), PI[1]]}
+
+    def hot_get(url):
+        if said["now"] is None:
+            raise urllib.error.URLError(ConnectionRefusedError(111, "Connection refused"))
+        return said["now"]
+
+    hot = op25.Monitor("http://op25.test:8080", Store(), interval=3, clock=hot_clock, getter=hot_get,
+                       sites=sites.Sites(table=table), devices=PI_DEVICES, usb_root=bus, used_path=kept)
+    hot.poll()
+    check("every dongle on the bus: none missing, none INOP",
+          (hot.missing, [c["inop"] for c in hot.meter()["frequencies"]]), ({}, [None] * 7))
+    usb_bus(bus, ["00000120"])
+    hot_clock.t += 3
+    hot.poll()
+    hm = hot.meter()
+    check("sdr1 switched off: missing at the next poll, though OP25 still answers", hot.missing, {"sdr1": "00000200"})
+    check("  its frequencies INOP, naming it and its serial, its receivers' last MER not read; sdr0's lit",
+          [(c["mhz"], c["mer_db"], c["inop"]) for c in hm["frequencies"]],
+          [(858.2625, None, "dongle sdr1 (00000200) is not connected"), (851.375, None, None),
+           (851.7, None, None), (853.6875, None, None),
+           (856.2625, None, "dongle sdr1 (00000200) is not connected"),
+           (857.2625, None, "dongle sdr1 (00000200) is not connected"), (852.975, None, None)])
+    check("  said once in the log", [m for _, m in op25_lines.lines if "USB" in m],
+          ["dongle sdr1 (00000200) is not on the USB bus"])
+    hot_clock.t += 3
+    hot.poll()
+    check("  not again at the next poll", len([m for _, m in op25_lines.lines if "USB" in m]), 1)
+
+    said["now"] = None
+    hot_clock.t += 60
+    hot.poll()
+    hm = hot.meter()
+    check("OP25 cannot start without it: the reason names the dongle, then what OP25 did",
+          hm["reason"], "dongle sdr1 (00000200) is not connected; "
+          "cannot reach OP25 at http://op25.test:8080/: [Errno 111] Connection refused")
+    check("  sdr1's frequencies INOP for the dongle, the rest for OP25",
+          [(c["mhz"], c["inop"].split(":")[0]) for c in hm["frequencies"]],
+          [(858.2625, "dongle sdr1 (00000200) is not connected"), (851.375, "cannot reach OP25 at http"),
+           (851.7, "cannot reach OP25 at http"), (853.6875, "cannot reach OP25 at http"),
+           (856.2625, "dongle sdr1 (00000200) is not connected"),
+           (857.2625, "dongle sdr1 (00000200) is not connected"), (852.975, "cannot reach OP25 at http")])
+
+    # This program started again with sdr1 still off: OP25 has never
+    # answered it, and its config is found in OP25's apps folder.
+    apps = Path(d) / "apps"
+    apps.mkdir()
+    (apps / "armer.json").write_text(json.dumps({"devices": PI_DEVICES, "channels": [{"name": "A1", "device": "sdr1"}]}))
+    (apps / "meta.json").write_text(json.dumps({"gap": 1.5}))
+    check("an OP25 not running: its dongles from the newest config in its folder with devices and channels",
+          (op25.newest_devices(apps), op25.newest_devices("")), (PI_DEVICES, None))
+    again = op25.Monitor("http://op25.test:8080", Store(), interval=3, clock=hot_clock, getter=hot_get,
+                         sites=sites.Sites(table=table), apps=str(apps), usb_root=bus, used_path=kept)
+    again.poll()
+    am = again.meter()
+    check("  after a restart, sdr1 still off: the site kept from before, sdr1's frequencies INOP for it",
+          (am["site"]["name"], [(c["mhz"], c["inop"]) for c in am["frequencies"] if "sdr1" in c["inop"]]),
+          ("Jenkins", [(858.2625, "dongle sdr1 (00000200) is not connected"),
+                       (856.2625, "dongle sdr1 (00000200) is not connected"),
+                       (857.2625, "dongle sdr1 (00000200) is not connected")]))
+    usb_bus(bus, ["00000120", "00000200"])
+    again.poll()
+    check("  sdr1 back: said in the log, and OP25 not yet answering gives only its reason, no INOP yet",
+          (("INFO", "dongle sdr1 (00000200) is back on the USB bus") in op25_lines.lines, again.meter()),
+          (True,
+           {"ok": False, "reason": "cannot reach OP25 at http://op25.test:8080/: [Errno 111] Connection refused"}))
+
+    # OP25 answering and its control channel silent: deaf, as it was for
+    # three and a half minutes after sdr1 came back in Scott's test. Started
+    # again, it counts its messages from zero.
+    def counted(n):
+        return [{"json_type": "trunk_update", "0": dict(trunk["0"], top_line=trunk["0"]["top_line"].replace(
+            "231458", str(n)))}, PI[1]]
+    said["now"] = counted(40)
+    hot_clock.t += 3
+    hot.poll()
+    hot_clock.t += 25
+    hot.poll()
+    hm = hot.meter()
+    check("the control channel silent NO_CONTROL_S while OP25 answers: its dongle's frequencies INOP, saying so",
+          [(c["mhz"], c["inop"]) for c in hm["frequencies"] if c["inop"]],
+          [(858.2625, "no control channel message for 25 s on dongle sdr1"),
+           (856.2625, "no control channel message for 25 s on dongle sdr1"),
+           (857.2625, "no control channel message for 25 s on dongle sdr1")])
+    said["now"] = counted(90)
+    hot_clock.t += 3
+    hot.poll()
+    check("  messages again: none INOP", [c["inop"] for c in hot.meter()["frequencies"]], [None] * 7)
 
 # -- the settings, and the server --
 cfg = config.load(None)

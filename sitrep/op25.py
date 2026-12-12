@@ -40,6 +40,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from .events import Event
 from .fetch import USER_AGENT
@@ -55,6 +56,9 @@ NO_CONTROL_S = 20       # no new control channel message this long: not decoding
 TUNE_WARN_HZ = 3000     # a receiver this far off is near the edge of locking
 CONFIG_CHECK_S = 60     # OP25's config is read again this often, for its dongles' windows
 USED_WRITE_S = 600      # when each frequency was last used is written at most this often
+USB_ROOT = "/sys/bus/usb/devices"   # where Linux lists what is on the USB bus
+RTL_VENDORS = {"0bda"}  # Realtek: the RTL2832U in every RTL-SDR dongle
+LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 
 
 def post_update(url, timeout=3.0):
@@ -184,6 +188,49 @@ def running_devices(apps_dir, receivers):
     return best[1] if best else None
 
 
+def newest_devices(apps_dir):
+    """The devices section of the most recently changed config in OP25's
+    apps folder that has devices and channels: OP25's dongles when OP25
+    is not running to say which config it has, as when a dongle it needs
+    is missing and it cannot start. None when there is none."""
+    best = None
+    for p in Path(apps_dir).expanduser().glob("*.json") if apps_dir else []:
+        try:
+            cfg = json.loads(p.read_text())
+            changed = p.stat().st_mtime
+        except (OSError, ValueError):
+            continue
+        if (isinstance(cfg, dict) and isinstance(cfg.get("devices"), list) and cfg["devices"]
+                and isinstance(cfg.get("channels"), list) and (best is None or changed > best[0])):
+            best = (changed, cfg["devices"])
+    return best[1] if best else None
+
+
+def device_serial(d):
+    """The serial a config's dongle is chosen by, from its args
+    ("rtl=00000120"), or None when it is chosen by its place in the USB
+    list ("rtl=0") or not at all: only a serial says which dongle it is."""
+    m = re.search(r"\brtl=([^,\s]+)", str((d or {}).get("args") or ""))
+    return m.group(1) if m and len(m.group(1)) >= 3 else None
+
+
+def usb_serials(root=USB_ROOT):
+    """The serials of the RTL-SDR dongles on this machine's USB bus, read
+    from sysfs, or None when the bus cannot be read (not Linux)."""
+    try:
+        entries = list(Path(root).iterdir())
+    except OSError:
+        return None
+    out = set()
+    for d in entries:
+        try:
+            if (d / "idVendor").read_text().strip().lower() in RTL_VENDORS:
+                out.add((d / "serial").read_text().strip())
+        except OSError:
+            continue
+    return out
+
+
 def reach_mhz(rate, usable=1.0):
     """How far from a dongle's center OP25 will tune a channel, MHz: as
     p25_demodulator.py's set_relative_frequency, half the usable part of
@@ -221,7 +268,7 @@ def device_windows(devices, receivers, down=False):
     return out
 
 
-def meter_frequencies(receivers, cc_mhz, site=None, seen=None, windows=None, down=None):
+def meter_frequencies(receivers, cc_mhz, site=None, seen=None, windows=None, down=None, why=None):
     """A needle for each of the site's frequencies, rather than each of
     OP25's receivers: Scott, 2026-12-10, a dial "for each monitored channel
     or frequency". The frequencies are the site's own when the site export
@@ -242,7 +289,9 @@ def meter_frequencies(receivers, cc_mhz, site=None, seen=None, windows=None, dow
     `inop` names the dongle that should reach it and is not running, when
     no running one reaches it either (`down`, device_windows with down);
     None otherwise. Scott, 2026-12-12: an "INOP" flag "when a dongle has
-    failed or is not connected to an expected meter"."""
+    failed or is not connected to an expected meter". `why` says why a
+    dongle is down, {dongle: text}, when there is more to say than that it
+    is not running: that it is not on the USB bus, say."""
     freqs = {}
     for f, control in (site or {}).get("freqs") or []:
         freqs[round(f, 4)] = "alternate" if control else "voice"
@@ -270,10 +319,21 @@ def meter_frequencies(receivers, cc_mhz, site=None, seen=None, windows=None, dow
             inop = next((d for d, (lo, hi) in sorted((down or {}).items()) if lo <= f <= hi), None)
         out.append({"mhz": f, "role": role, "mer_db": r.get("mer_db") if r else None,
                     "channel": r["name"] if r else None, "device": (r.get("device") or None) if r else None,
-                    "ready": ready, "inop": "dongle %s is not running" % inop if inop else None})
+                    "ready": ready,
+                    "inop": ((why or {}).get(inop) or "dongle %s is not running" % inop) if inop else None})
     rank = {"control": 0, "voice": 1, "alternate": 2}
     out.sort(key=lambda c: (rank[c["role"]], c["mhz"]))
     return out
+
+
+def gone(missing):
+    """{name: serial} of dongles not on the bus, said: "dongle sdr1
+    (00000200) is not connected", "dongles sdr0 (00000120) and sdr1
+    (00000200) are not connected"."""
+    names = ["%s (%s)" % (d, missing[d]) for d in sorted(missing)]
+    said = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    return "dongle%s %s %s not connected" % ("s" if len(names) > 1 else "", said,
+                                            "are" if len(names) > 1 else "is")
 
 
 class Monitor:
@@ -285,12 +345,22 @@ class Monitor:
     label = "P25"
 
     def __init__(self, url, store, talkgroups=None, interval=3.0, window_min=30,
-                 clock=None, getter=None, directory=None, sites=None, apps="", devices=None, used_path=None):
+                 clock=None, getter=None, directory=None, sites=None, apps="", devices=None, used_path=None,
+                 usb_root="auto"):
         self.url = url.rstrip("/") + "/"
         self.sites = sites          # sites.Sites: the site OP25 is on, by name
         self.apps = apps            # OP25's apps folder, for its config's dongles
         self.devices = devices      # or the dongles themselves (the demo's)
         self._devices = (None, None)    # (when read, the running config's devices)
+        self._known = None          # the running config's devices, the last time there were any
+        self._newest = (None, None)     # (when read, newest_devices), for an OP25 that is not running
+        # Where to look for the dongles on the USB bus: this machine's, when
+        # OP25 runs on it too, as on the Pi; a test's stand-in folder; or
+        # None, not looked for (OP25 on another machine).
+        if usb_root == "auto":
+            usb_root = USB_ROOT if urlsplit(self.url).hostname in LOOPBACK else None
+        self.usb_root = usb_root
+        self.missing = {}           # the config's dongles not on the bus: {name: serial}
         self.store = store
         self.directory = directory or Directory(manual=talkgroups)
         self._next_refresh = 0.0
@@ -316,11 +386,15 @@ class Monitor:
         # meter in standby can show its age (Scott, 2026-12-11).
         self.used_path = Path(used_path) if used_path else None
         self.used, self.used_since, self._used_written, self._used_dirty = {}, None, 0.0, False
+        # The site OP25 was last on, kept with them, so the meters can show
+        # its frequencies INOP when OP25 cannot start after a restart.
+        self.kept_site = None
         if self.used_path and self.used_path.exists():
             try:
                 kept = json.loads(self.used_path.read_text())
                 self.used = {str(k): float(v) for k, v in kept.get("used", {}).items()}
                 self.used_since = float(kept["since"]) if kept.get("since") else None
+                self.kept_site = dict(kept["site"]) if isinstance(kept.get("site"), dict) else None
             except (OSError, ValueError, TypeError, AttributeError) as e:
                 log.warning("cannot read %s (%s): the meters' ages start again", self.used_path, e)
         self._stop = threading.Event()
@@ -330,6 +404,7 @@ class Monitor:
 
     def poll(self, now=None):
         now = self.clock() if now is None else now
+        self.check_dongles(now)
         try:
             answer = self.getter(self.url)
             busy = channels(answer)
@@ -472,12 +547,21 @@ class Monitor:
         its MER, whether a dongle reaches it, and how long since it was
         used. Or the reason there is none."""
         now = self.clock() if now is None else now
+        missing = dict(self.missing)
+        why = {d: "dongle %s (%s) is not connected" % (d, ser) for d, ser in missing.items()}
         if self.last_ok is None or now - self.last_ok > 10 * self.interval:
-            out = {"ok": False, "reason": self.last_error or (
+            said = self.last_error or (
                 "OP25 has not answered for %d s" % (now - self.last_ok) if self.last_ok is not None
-                else "OP25 has not answered yet")}
-            if self.last_ok is not None:
-                out.update(self._inop_site(out["reason"]))
+                else "OP25 has not answered yet")
+            out = {"ok": False, "reason": "%s; %s" % (gone(missing), said) if missing else said}
+            # The site's frequencies INOP: those a missing dongle reaches
+            # for that, the rest for the OP25 that is not answering. On a
+            # fresh start, only when a dongle is missing or OP25 has been
+            # quiet for ten polls, not in the moment before it first answers.
+            if self.last_ok is not None or missing or self.failures > 10:
+                devices = self.known_devices(now)
+                wins = {d: w for d, w in device_windows(devices, [], down=True).items() if d in why}
+                out.update(self._inop_site(said, [(wins[d], why[d]) for d in sorted(wins)]))
             return out
         rx = self.receiver_status(now) or {}
         recs = rx.get("receivers") or []
@@ -487,19 +571,89 @@ class Monitor:
             seen, ids = dict(self.rx.get("seen") or {}), self.rx.get("site_ids")
         known = self.sites.get(*ids) if self.sites and ids else None
         site = self._site(rx, known)
+        self._keep_site(rx, ids)
         devices = self.devices if self.devices is not None else self.running_devices(now, recs)
-        windows = device_windows(devices, recs) if devices is not None else None
-        down = device_windows(devices, recs, down=True) if devices is not None else None
-        freqs = meter_frequencies(recs, rx.get("cc_mhz"), known, seen, windows, down)
+        # A dongle pulled from under a running OP25 can leave its receiver
+        # reporting the last thing it heard; one not on the bus hears nothing.
+        # A control channel silent for NO_CONTROL_S while OP25 answers is a
+        # dongle that hears nothing too, or an OP25 gone deaf: Scott's test,
+        # 2026-12-12, froze it for three and a half minutes with every meter
+        # still lit.
+        out_of = set(missing)
+        if rx.get("control") == "lost":
+            cc = next((r for r in recs if is_control(r, rx.get("cc_mhz")) and r.get("device")), None)
+            if cc and cc["device"] not in out_of:
+                out_of.add(cc["device"])
+                why[cc["device"]] = "no control channel message for %d s on dongle %s" % (
+                    rx.get("silent_s") or 0, cc["device"])
+        live = [r for r in recs if r.get("device") not in out_of] if out_of else recs
+        windows = device_windows(devices, live) if devices is not None else None
+        down = device_windows(devices, live, down=True) if devices is not None else None
+        freqs = meter_frequencies(live, rx.get("cc_mhz"), known, seen, windows, down, why)
         self._note_used(freqs, now)
         return {"ok": True, "site": site, "frequencies": freqs}
 
-    def _inop_site(self, reason):
-        """An OP25 that answered and has stopped: the site it was on, and
-        each of the site's frequencies INOP, for the reason, so the bar shows
-        every dongle out rather than one card. {} without the site export."""
+    def check_dongles(self, now):
+        """Look for the config's dongles on the USB bus, by serial, and say
+        in the log when one leaves or comes back. Every poll: a dongle
+        unplugged, or switched off at a powered hub, is INOP on the meters
+        by the next one, named, rather than when OP25 notices (Scott,
+        2026-12-12, who switched them off to see what the program did)."""
+        if self.usb_root is None:
+            return
+        devices = self.known_devices(now)
+        on = usb_serials(self.usb_root) if devices else None
+        if on is None:
+            return
+        missing = {}
+        for d in devices:
+            ser = device_serial(d) if isinstance(d, dict) else None
+            if ser and ser not in on:
+                missing[str(d.get("name"))] = ser
+        for d in sorted(set(missing) - set(self.missing)):
+            log.warning("dongle %s (%s) is not on the USB bus", d, missing[d])
+        for d in sorted(set(self.missing) - set(missing)):
+            log.info("dongle %s (%s) is back on the USB bus", d, self.missing[d])
+        self.missing = missing
+
+    def known_devices(self, now):
+        """The dongles OP25 is meant to have: the demo's, the running
+        config's, the last running config's, or else the newest config in
+        OP25's apps folder (read again every CONFIG_CHECK_S), for an OP25
+        that has not run since this program started."""
+        if self.devices is not None:
+            return self.devices
+        if self._known is not None:
+            return self._known
+        when, devices = self._newest
+        if when is None or now - when >= CONFIG_CHECK_S:
+            devices = newest_devices(self.apps)
+            self._newest = (now, devices)
+        return devices
+
+    def _keep_site(self, rx, ids):
+        """Note the site OP25 is on, for the used file (_inop_site after a restart)."""
+        if not ids:
+            return
+        site = {"ids": list(ids), "cc_mhz": rx.get("cc_mhz"), "system": rx.get("system", ""),
+                "site": rx.get("site", "")}
+        if site != self.kept_site:
+            with self._lock:
+                self.kept_site, self._used_dirty = site, True
+
+    def _inop_site(self, reason, per=()):
+        """An OP25 that has stopped, or cannot start: the site it was on,
+        and each of the site's frequencies INOP, for the reason, so the bar
+        shows every dongle out rather than one card. `per`: [((lowest MHz,
+        highest MHz), reason)] for the frequencies a missing dongle reaches.
+        The site is the one OP25 last named, or the one kept from before a
+        restart. {} without the site export."""
         with self._lock:
             rx, ids = dict(self.rx), self.rx.get("site_ids")
+        if not ids and self.kept_site and self.kept_site.get("ids"):
+            k = self.kept_site
+            ids = tuple(k["ids"])
+            rx = {"cc_mhz": k.get("cc_mhz"), "system": k.get("system", ""), "site": k.get("site", "")}
         known = self.sites.get(*ids) if self.sites and ids else None
         if not known or not known.get("freqs"):
             return {}
@@ -509,7 +663,8 @@ class Monitor:
             f = round(f, 4)
             role = "control" if f == cc else "alternate" if control else "voice"
             freqs.append({"mhz": f, "role": role, "mer_db": None, "channel": None, "device": None,
-                          "ready": False, "inop": reason})
+                          "ready": False,
+                          "inop": next((t for (lo, hi), t in per if lo <= f <= hi), reason)})
         rank = {"control": 0, "voice": 1, "alternate": 2}
         freqs.sort(key=lambda c: (rank[c["role"]], c["mhz"]))
         return {"site": self._site(rx, known), "frequencies": freqs}
@@ -553,6 +708,8 @@ class Monitor:
                 return
             self._used_written, self._used_dirty = now, False
             data = {"since": self.used_since, "used": dict(self.used)}
+            if self.kept_site:
+                data["site"] = dict(self.kept_site)
         try:
             self.used_path.parent.mkdir(parents=True, exist_ok=True)
             tmp = self.used_path.with_suffix(".tmp")
@@ -567,6 +724,8 @@ class Monitor:
         when, devices = self._devices
         if when is None or now - when >= CONFIG_CHECK_S:
             devices = running_devices(self.apps, receivers)
+            if devices is not None:
+                self._known = devices
             if devices is None and self.apps and when is None:
                 log.info("no config in %s matches OP25's receivers; the meters cannot say which "
                          "frequencies its dongles reach", self.apps)
