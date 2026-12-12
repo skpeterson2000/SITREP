@@ -4,9 +4,9 @@ Not every incident arrives as a feed. Some are witnessed, some come by
 phone or by a neighbor at the door. An incident has a type, what happened,
 where (a point picked on the map, a grid square, or latitude and longitude),
 when it was seen, a severity, and how it is known: witnessed, or received
-from someone. It stays on the map until the operator closes it, and every
-change is kept in incidents.json in the state folder, so a restart loses
-nothing.
+from someone. It stays on the map until the operator closes it, or for
+OPEN_DAYS after it was last changed, and every change is kept in
+incidents.json in the state folder, so a restart loses nothing.
 
 Entering an incident sends nothing anywhere. Passing it on to the net is
 the Report dialog, a separate press, with all its rules.

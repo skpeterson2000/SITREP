@@ -7,7 +7,7 @@ group's usual is its calls per 10 minutes at that hour of the day, from
 the last DAYS days of OP25's recordings: op25_meta's index.json, one a
 day, in the recordings folder OP25's Pi serves (`sources.op25.history`).
 Only the counts are kept, in the state folder, so each day is fetched
-once, while OP25 is quiet. The calls now come from Switchboard's feed,
+once: at the first start, and after that while OP25 is quiet. The calls now come from Switchboard's feed,
 asked once a minute: the same calls, one record each.
 
 A talk group is busy when its last 10 minutes held at least MIN_CALLS

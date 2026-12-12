@@ -1,5 +1,6 @@
-"""Distance and bearing on the earth, and the county table that places NWS
-alerts that arrive without a polygon."""
+"""Distance and bearing on the earth, Maidenhead grid squares, and the
+county table that places alerts by their SAME codes (NWS, RAVEN) and
+talkgroups by county."""
 
 import csv
 import math

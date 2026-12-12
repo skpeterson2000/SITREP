@@ -1,10 +1,12 @@
 """The settings the page may change, and saving them to sitrep.toml.
 
 The Settings dialog changes the station, the display, which public feeds
-are on, the GhostNet and P25 links, and the operator's own [[feeds]]. It
-never reaches station.receive_only, [report], any allow_from or [server]:
-a page that could switch on transmitting, or widen who may change things,
-would undo the hard switches above it. Those stay hand edits, and a field
+are on, the GhostNet, P25 and RAVEN links, and the operator's own
+[[feeds]]; the RAVEN window's Tune writes the [listen] station's
+frequency, mode and squelch. The dialog never reaches
+station.receive_only, [report], any allow_from or [server]: a page that
+could switch on transmitting, or widen who may change things, would undo
+the hard switches above it. Those stay hand edits, and a field
 not named in FIELDS below is refused, whatever a request asks.
 
 A save is all or nothing. The new text is read back with tomllib, every
@@ -12,8 +14,9 @@ changed value must come back as asked, and the whole file must still load
 and build its sources, before anything is written. Then the old file is
 kept as sitrep.toml.bak and the new one swapped in whole. With no
 sitrep.toml yet, the first save starts from sitrep.example.toml, so the
-new file keeps every comment explaining the settings. SITREP then restarts
-itself to take the file up (sitrep.py).
+new file keeps every comment explaining the settings. After a save from
+the dialog SITREP restarts itself to take the file up (sitrep.py); Tune's
+has already taken effect.
 """
 
 import logging

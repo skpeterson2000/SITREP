@@ -96,9 +96,9 @@ def newest(listing):
 
 def parse(body):
     """The grid, from the file as fetched (gzipped or not): N rows of N
-    bytes, each 0 to 4, the bottom row - the one nearest 80 W's side of
-    the equator - first, as NSIDC's table of the cells has them. The file
-    writes its rows the other way up. Raises ValueError on a file that is
+    bytes, each 0 to 4, the bottom row - the one nearest 100 E's side of
+    the equator - first, as NSIDC's table of the cells has them, and 80 W's
+    edge last. The file writes its rows the other way up. Raises ValueError on a file that is
     not one."""
     if body[:2] == b"\x1f\x8b":
         try:

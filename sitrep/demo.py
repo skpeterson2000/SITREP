@@ -4,6 +4,10 @@ expiry times read as they did then.
 
 The payloads under data/demo/ are trimmed copies of what each service
 sent; the tests read the same files.
+
+Beside them, made-up traffic that no public feed has: GhostNet, NOAA
+Weather Radio heard by RAVEN, P25 with its site and dongles, two
+stations' news, and an incident, all with invented callsigns and numbers.
 """
 
 import json
@@ -153,9 +157,8 @@ P25_DEVICES = [{"name": "sdr1", "frequency": 851262500, "rate": 1000000},
 
 def p25_update(now, started=SAVED_AT):
     s = int(now - started)
-    # Two made-up dongles, as KC9SP's OP25 names them: sdr1 with the control
-    # channel and two voice channels, sdr0 with one. A channel carrying
-    # nothing has no talkgroup and no MER, as OP25 reports an idle one.
+    # A channel carrying nothing has no talkgroup and no MER, as OP25
+    # reports an idle one.
     idle = {"tgid": None, "tag": "", "system": "Demo P25", "srcaddr": 0, "srctag": "", "encrypted": 0,
             "emergency": 0, "mer": None}
     chans = {"0": dict(idle, name="A2", freq=851262500, device="sdr1"),

@@ -1195,7 +1195,8 @@ itself does not need.
 Every fetch is an HTTPS GET with the User-Agent `SITREP/<version>
 (situation display)` and nothing about the station: no position, no
 callsign. A fetch that asks "changed since?" also sends the ETag or date
-the server gave last time, and nothing else. `sitrep/catalog.py` builds every URL, and this list must change
+the server gave last time, and nothing else. `sitrep/catalog.py` builds every feed's URL, `sitrep/radar.py` and
+`sitrep/snowice.py` their own, and this list must change
 in the same commit as it does.
 
 - `earthquake.usgs.gov`: the chosen summary feed

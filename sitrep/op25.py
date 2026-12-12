@@ -16,8 +16,11 @@ on the map only where the talkgroup directory places it (talkgroups.py:
 OP25's tags files, TowerWitch's import, and [[talkgroups]] in sitrep.toml). Incident types and addresses are in the audio, and
 SITREP does not transcribe it.
 
-OP25 decodes on its own Pi. This only asks it over the network, a few
-seconds apart, which costs that Pi almost nothing.
+OP25 decodes on its own Pi. This asks it over the network, a few seconds
+apart, which costs that Pi almost nothing. For the meters, a needle for
+each of the site's frequencies, it also reads OP25's configs in its apps
+folder, when this unit can see it, to know which frequencies its dongles
+reach.
 
 The same answer carries OP25's view of its own receiver: the trunk_update
 with the control channel's message count ("tsbks" in its top line), the
@@ -158,11 +161,13 @@ def is_control(r, cc_mhz):
 
 
 def meter_channels(receivers, cc_mhz):
-    """Each channel's reading for the receiver meters, a needle apiece:
-    in order of its dongle, its control channel first and then the rest
-    by name, so a dongle's channels stand side by side. A channel carrying
-    no call is idle (mer_db None); the control channel never is. Scott, 2026-12-09: with the virtual channels
-    and the fourth dongle, "we would have 2 rows of the gauges"."""
+    """Each channel's reading, in order of its dongle, its control channel
+    first and then the rest by name, so a dongle's channels stand side by
+    side. A channel carrying no call is idle (mer_db None); the control
+    channel never is. The page draws a needle for each only when no site
+    frequencies come (meter_frequencies). Scott, 2026-12-09: with the
+    virtual channels and the fourth dongle, "we would have 2 rows of the
+    gauges"."""
     out = [{"device": r.get("device") or "", "channel": r["name"], "mhz": r["mhz"],
             "control": is_control(r, cc_mhz), "mer_db": r.get("mer_db")} for r in receivers]
     out.sort(key=lambda c: (c["device"], not c["control"], c["channel"]))
@@ -277,8 +282,8 @@ def meter_frequencies(receivers, cc_mhz, site=None, seen=None, windows=None):
 
 class Monitor:
     """Polls OP25 every few seconds, joins what it sees into calls, and
-    hands the store a summary: one event per busy talkgroup, and one per
-    emergency button press."""
+    hands the store a summary: one event per busy talkgroup, one per
+    emergency button press, and the busy-day incident, if any (busy.py)."""
 
     name = "op25"
     label = "P25"
@@ -466,8 +471,10 @@ class Monitor:
                 "minutes": int(self.window // 60)}
 
     def meter(self, now=None):
-        """The receiver meters' P25 part: each channel's MER, from the
-        answer this monitor already polls for, or the reason there is none."""
+        """The receiver meters' P25 part: the site OP25 is on, by name when
+        the site export has it, and a needle for each of its frequencies:
+        its MER, whether a dongle reaches it, and how long since it was
+        used. Or the reason there is none."""
         now = self.clock() if now is None else now
         if self.last_ok is None or now - self.last_ok > 10 * self.interval:
             return {"ok": False, "reason": self.last_error or "OP25 has not answered yet"}

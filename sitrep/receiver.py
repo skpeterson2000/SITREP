@@ -14,8 +14,8 @@ On a channel with nothing in it this reads about 0 dB: -0.7 to +0.8 over
 
 It is the SNR of the channel's whole width. A JS8 or FT8 signal far below
 0 dB in 2.4 kHz still decodes, so the needle can rest at 0 while JS8Call
-hears stations. Where GHOST is on, the meter shows what JS8Call has
-decoded beside it, with JS8Call's own SNR for each.
+hears stations. Where GHOST is on, the meter for [sources.raven]'s RAVEN
+shows what JS8Call has decoded beside it, with JS8Call's own SNR for each.
 
 RAVEN keeping its standing NOAA watch, with nobody listening, answers
 /api/scope for the watch's channel ("watch": true), worked out only while

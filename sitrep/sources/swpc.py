@@ -5,8 +5,8 @@ https://services.swpc.noaa.gov/products/
 
 Space weather has no place on the map: it is the whole sunlit or polar sky,
 so its events are Global with no marker. Severity follows the NOAA scales
-(G for geomagnetic storms, S for radiation, R for radio blackouts), level
-1 to 5, with 5 shown as extreme.
+(G for geomagnetic storms, S for radiation, R for radio blackouts): levels
+1 to 3 are minor, moderate and severe, and 4 and 5 are both extreme.
 """
 
 import json

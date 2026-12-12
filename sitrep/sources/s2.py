@@ -2,14 +2,15 @@
 
 The Wire is S2's news brief, a few times a week, published as a podcast
 whose RSS carries the written text. Each one opens with its precedence,
-//ROUTINE// or //PRIORITY// (URGENT and FLASH are the levels above), then
-//BLUF: ...//, the bottom line up front. SITREP shows each Wire of the last
-few days in the list with its BLUF: ROUTINE is info, PRIORITY and URGENT
-are severe, FLASH is extreme. A Wire has no place, so it is Global and
-never on the map. Most Wires are ROUTINE; PRIORITY comes about once a
-month, and in the feed's six years none has been URGENT or FLASH. The
-precedence is read from the text, then the title: of 38 PRIORITY Wires,
-7 said so in the text only and 2 in the title only.
+//ROUTINE// or //PRIORITY// (IMMEDIATE, URGENT and FLASH are the levels
+above), then //BLUF: ...//, the bottom line up front. SITREP shows each
+Wire of the last few days in the list with its BLUF: ROUTINE is info,
+PRIORITY, IMMEDIATE and URGENT are severe, FLASH is extreme. A Wire has
+no place, so it is Global and never on the map. Most Wires are ROUTINE;
+PRIORITY comes about once a month, and in the feed's six years none has
+been URGENT or FLASH. The precedence is read from the text, then the
+title: of 38 PRIORITY Wires, 7 said so in the text only and 2 in the
+title only.
 
 The feed holds every episode since 2019, 8.5 MB, so it is fetched only when
 it has changed (ETag) and read only as far as the newest few items.

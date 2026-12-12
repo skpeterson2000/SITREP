@@ -3,7 +3,8 @@
 A source puts an icon's bytes here and gets back a key; the event carries
 the address /api/icons/<key>.png, and the server hands the bytes to the
 page from here. The key is a hash of the bytes, so one symbol used by a
-hundred markers is held once, and a browser may keep it for good.
+hundred markers is held once, and a browser keeps it for a day without
+asking again.
 
 Only a small, well-formed PNG is taken: the eight-byte signature, an IHDR
 chunk first, and no side over MAX_SIDE pixels. Anything else in a feed's

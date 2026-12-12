@@ -60,9 +60,9 @@ DEFAULTS = {
                  # this unit for a display, so 127.0.0.1 is right on the Pi.
                  "switchboard": "",
                  # A receiver meter for each of the site's frequencies: the
-                 # MER of the symbols OP25 decodes there. Needs KC9SP's
-                 # multi_rx.py, which reports it; asks OP25 nothing more
-                 # than the poll does.
+                 # MER of the symbols OP25 decodes there. Needs OP25's
+                 # multi_rx.py with docs/op25-mer.patch (KC9SP's fork has
+                 # it); asks OP25 nothing more than the poll does.
                  "meter": False,
                  # The order a display plays waiting P25 calls in, after an
                  # emergency: groups of words, the first group with a word
@@ -72,9 +72,10 @@ DEFAULTS = {
                  "tiers": [],
                  # OP25's recordings folder as its Pi serves it, e.g.
                  # "http://127.0.0.1:8000/op25/rec": with Switchboard, each
-                 # talk group's usual calls an hour, from op25_meta's
-                 # index.json for each day, so a display knows a busy day
-                 # (several talk groups at busy_ratio times their usual and
+                 # talk group's usual calls per 10 minutes at each hour of
+                 # the day, from op25_meta's index.json for each day, so a
+                 # display knows a busy day (two or more talk groups at
+                 # busy_ratio times their usual and
                  # busy_calls calls in 10 min, together, for 10 min) and
                  # plays those talk groups first. "" is off.
                  "history": "",
@@ -85,9 +86,10 @@ DEFAULTS = {
         "ghost": {"enabled": False, "url": "http://127.0.0.1:5200", "interval": 60},
         # RAVEN, on this network, for NOAA Weather Radio alerts heard over the
         # air. Off until set: it needs RAVEN running with --watch noaa.
-        # meter shows the receiver meter in the panel: how far whatever RAVEN
-        # is listening to stands above the noise (sitrep/receiver.py). It
-        # reads RAVEN at url whether or not the alerts are on.
+        # meter gives a needle for each RAVEN this unit uses: how far what it
+        # is listening to stands above the noise (sitrep/receiver.py), the
+        # [listen] station's RAVEN too when it is another. It reads RAVEN at
+        # url whether or not the alerts are on.
         "raven": {"enabled": False, "url": "http://127.0.0.1:7283", "interval": 60, "meter": False},
     },
     # The monitor's voice: each alert it shows, its type and place, read

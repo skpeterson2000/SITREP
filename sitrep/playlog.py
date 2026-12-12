@@ -28,7 +28,7 @@ from pathlib import Path
 log = logging.getLogger(__name__)
 
 KEEP_DAYS = 30
-CONV_S = 10.0               # a conversation, as tools/replay_sequence.py and tangle.py count one
+CONV_S = 10.0               # a conversation, as tools/replay_sequence.py counts one
 MAX_CALLS = 100             # in one post
 WHY = ("emergency", "asked", "overdue", "conversation", "loose", "ahead", "next")
 DAY = re.compile(r"\d{4}-\d{2}-\d{2}")

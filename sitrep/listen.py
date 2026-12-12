@@ -29,7 +29,7 @@ could fix the message by launching RAVEN with the 'On' button, and close
 RAVEN with the 'Off' button." So the station records only while a display
 is playing it (and IDLE_GRACE_S after the last stops, so a page that
 reconnects does not lose it), starting the unit when the first display
-plays; REST_AFTER_S after the last one stops, SITREP stops the unit it
+plays; REST_AFTER_S after the recording stops, SITREP stops the unit it
 started, and the dongle rests. A RAVEN somebody else started is left
 running. One display's Off does not take the station from another still
 playing it. Without a service named, it records all the time, as before.

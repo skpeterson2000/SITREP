@@ -1,4 +1,5 @@
-"""The monitor's voice: an alert's type and place, read aloud.
+"""The unit's voice: an alert's type and place, and the P25 audio's
+opening line, read aloud.
 
 Scott, 2026-12-10, of the remote monitor's visits: "One thing I think would
 improve that is to have the alert type and location name read by the
@@ -11,6 +12,9 @@ its standard input, and nothing leaves the unit. The last CACHE_CLIPS
 clips are kept in memory, so the displays showing one alert make it once.
 The page plays it after the monitor's tone, through a small reverb of its
 own (Web Audio), so the unit does no audio work beyond Piper.
+
+p25_opening() is what a display says as its P25 audio comes on: how many
+channels are listening and the last call heard, from Switchboard's status.
 
 spoken() turns an event into what is said: its title, then its place,
 written out for the ear. An earthquake's "M 5.1 - 121 km WNW of Hihifo,

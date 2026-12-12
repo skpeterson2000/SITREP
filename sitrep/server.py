@@ -1,4 +1,7 @@
-"""The web side: the page, its files, and the picture as JSON.
+"""The web side: the page, its files, the picture as JSON, and what a
+display asks of the unit's neighbors and of NOAA through it (Switchboard's
+calls, RAVEN's station, the radar and snow pictures), so a page talks
+only to its own unit.
 
 Standard library only. The page polls /api/events every few seconds;
 polling recovers by itself when a display's Wi-Fi drops and returns.
@@ -230,8 +233,8 @@ class SitrepServer(ThreadingHTTPServer):
     def meters(self):
         """The receiver meters: each RAVEN's channel above the noise (asked
         of RAVEN now, at most every 1.5 s), a list in the order given, and
-        the MER of each of OP25's channels (from the answer the OP25
-        monitor already polls for)."""
+        the P25 site's frequencies, a needle each with the MER of the OP25
+        channel on it (op25.Monitor.meter)."""
         out = {"on": False}
         if self.receivers:
             out["raven"] = [r.reading() for r in self.receivers]
@@ -270,11 +273,11 @@ class SitrepServer(ThreadingHTTPServer):
             # The order a display plays waiting calls in: groups of words.
             "p25_tiers": [[w.strip().lower() for w in g] for g in self.cfg["sources"]["op25"].get("tiers") or []],
             # The receiver meters in the panel, at /api/receiver: each
-            # RAVEN's channel, and each of OP25's channels.
+            # RAVEN's channel, and each of the P25 site's frequencies.
             "receiver_meter": bool(self.receivers),
+            "op25_meter": self._op25_meter() is not None,
             # The monitor reads each alert it shows aloud (/api/say).
             "voice": self.voice is not None,
-            "op25_meter": self._op25_meter() is not None,
             # The station a display can listen to, turned down under P25.
             "listen": ({"freq_mhz": self.station.freq_mhz, "mode": self.station.mode}
                        if self.station is not None else None),
@@ -424,7 +427,8 @@ class Handler(BaseHTTPRequestHandler):
         answering the refusal. A cross-site page cannot send a JSON body
         without asking first, and SITREP never answers that asking; the
         Origin check is the backstop. This keeps another site open in the
-        operator's browser from transmitting or entering incidents."""
+        operator's browser from transmitting, entering incidents, changing
+        settings or tuning the station."""
         origin = self.headers.get("Origin")
         if origin is not None and origin != "http://" + (self.headers.get("Host") or ""):
             self._json({"error": "refused: request from another site"}, 403)
@@ -659,7 +663,8 @@ class Handler(BaseHTTPRequestHandler):
         return self._json(out)
 
     def _say(self):
-        """An event's type and place, spoken: a WAV from Piper on this unit."""
+        """An event's type and place, or the P25 audio's opening line
+        (what=p25), spoken: a WAV from Piper on this unit."""
         v = self.server.voice
         if v is None:
             return self._json({"ok": False, "reason": "no voice is set up"}, 404)

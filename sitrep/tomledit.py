@@ -4,8 +4,9 @@ tomllib reads TOML and nothing in the standard library writes it, and
 writing the whole file anew would drop every comment. So a change is made
 to the text itself: the one line that holds a key gets its value rewritten
 and keeps its trailing comment; a key the file does not have yet goes in
-under its table's header (after the commented-out example, when the file
-has one); a table the file does not have goes on the end. [[feeds]] blocks
+its table, after the commented-out example when the file has one,
+otherwise after the table's last key; a table the file does not have goes
+on the end. [[feeds]] blocks
 are added after the last one and removed whole.
 
 These functions only edit text. sitrep/settings.py reads every result back
