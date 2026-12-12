@@ -247,6 +247,10 @@ new Promise(async resolve => {
   out.snow_off = [snowRadio("off").checked, snowAsked(), snowPane(), document.getElementById("snow-say").textContent];
   snowRadio("on").click();
   for (let i = 0; i < 40 && !snow.layers.length; i++) await nap();
+  // How this browser writes the demo's day, November 7, in its own locale:
+  // "Nov 7" in the US, "7 Nov" on a Pi set to the UK's.
+  out.nov7 = new Date(Date.UTC(2026, 10, 7, 12)).toLocaleDateString(undefined,
+    { month: "short", day: "numeric", timeZone: "UTC" });
   out.snow_on = [snowAsked() > 0, snowPane(), document.getElementById("snow-say").textContent,
                  +getComputedStyle(map.getPane("snow")).zIndex < +getComputedStyle(map.getPane("radar")).zIndex,
                  localStorage.getItem("sitrep-snow")];
@@ -583,8 +587,10 @@ if _browser.available():
         check("  and hidden when the radar is not painted", got.get("typed_key_off"), True)
         check("snow and ice: off at first, and nothing asked for them",
               got.get("snow_off"), [True, 0, [0, 0], ""])
-        check("  switched on: the day's fill, the snow line and the ice edge, the source named",
-              got.get("snow_on"), [True, [1, 2], "Snow and ice: US National Ice Center, Nov 7", True, "on"])
+        check("  switched on: the day's fill, the snow line and the ice edge, the source and the day named"
+              " (Nov 7, in the browser's own way of writing it)",
+              (got.get("snow_on"), "7" in (got.get("nov7") or "")),
+              ([True, [1, 2], "Snow and ice: US National Ice Center, %s" % got.get("nov7"), True, "on"], True))
         check("  switched off: all of it gone", got.get("snow_off_again"), [[0, 0], "", 0])
         check("nothing asked of anywhere but the unit, by the page", got.get("away"), [])
 
