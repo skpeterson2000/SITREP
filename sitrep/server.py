@@ -1,7 +1,7 @@
 """The web side: the page, its files, the picture as JSON, and what a
 display asks of the unit's neighbors and of NOAA through it (Switchboard's
-calls, RAVEN's station, the radar and snow pictures), so a page talks
-only to its own unit.
+calls, RAVEN's station, the radar and snow pictures, the road
+conditions), so a page talks only to its own unit.
 
 Standard library only. The page polls /api/events every few seconds;
 polling recovers by itself when a display's Wi-Fi drops and returns.
@@ -50,7 +50,7 @@ class SitrepServer(ThreadingHTTPServer):
 
     def __init__(self, address, store, sources, cfg, clock=None, demo=False, reporter=None,
                  relay=None, incidents=None, editor=None, restart=False, radar=None, snow=None,
-                 receiver=None, station=None, voice=None, p25busy=None, playlog=None):
+                 receiver=None, station=None, voice=None, p25busy=None, playlog=None, roads=None):
         super().__init__(address, Handler)
         # The weather radar, a radar.Radar, or None (the demo, which fetches
         # nothing). It asks outside only when a page asks it.
@@ -58,6 +58,9 @@ class SitrepServer(ThreadingHTTPServer):
         # Snow cover and sea ice, a snowice.SnowIce, or None: asked for
         # outside only when a page with Snow/ice on asks for it.
         self.snow = snow
+        # Road conditions for the Street map, a roads.Roads, or None (map.roads
+        # off): asked for outside only while a page shows Street.
+        self.roads = roads
         # The RAVEN meters: a receiver.Receiver, a list of them (the station's
         # RAVEN and the NOAA watch's), or None when they are off. Each asks
         # its RAVEN only when a page showing the meters asks it.
@@ -284,6 +287,8 @@ class SitrepServer(ThreadingHTTPServer):
             "tile_url": m["tile_url"],
             "tile_attribution": m["tile_attribution"],
             "tile_max_zoom": m["tile_max_zoom"],
+            # Road conditions on the Street map (/api/roads).
+            "roads": self.roads is not None,
         }
 
 
@@ -318,6 +323,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._radar(path)
         if path in ("/api/snowice", "/api/snowice.png"):
             return self._snowice(path)
+        if path == "/api/roads":
+            return self._roads()
         if path == "/api/receiver":
             return self._json(self.server.meters())
         if path == "/api/p25/secure":
@@ -379,6 +386,18 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(png)))
         self.end_headers()
         self.wfile.write(png)
+
+    def _roads(self):
+        """The road segments in the view the page shows: ?s=&w=&n=&e=&z=."""
+        r = self.server.roads
+        if r is None:
+            return self._json({"available": False, "why": "not on this unit"})
+        q = parse_qs(urlsplit(self.path).query)
+        try:
+            s, w, n, e, z = (float(q[k][0]) for k in ("s", "w", "n", "e", "z"))
+        except (KeyError, ValueError):
+            return self._json({"error": "s, w, n, e and z are needed, as numbers"}, 400)
+        return self._json(r.view(s, w, n, e, z))
 
     def _snowice(self, path):
         s = self.server.snow

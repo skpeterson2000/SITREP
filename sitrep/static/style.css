@@ -544,3 +544,23 @@ path.pulse.hi { stroke-width: 9; stroke-opacity: 0.35; }
 #setup fieldset:disabled { opacity: 0.4; }
 #s-focus { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 #s-focus[hidden] { display: none; }
+
+/* Road conditions on the Street map; the radar and snow rows dimmed there. */
+.mapctl .row.dim { opacity: 0.45; }
+.mapctl .row.dim label { cursor: default; }
+#roads-say { color: var(--muted); font-size: 12px; max-width: 220px; margin-top: 2px; }
+#roads-say:empty { display: none; }
+#roads-key { font-size: 11px; color: var(--muted); margin-top: 3px; display: flex; flex-wrap: wrap;
+             gap: 1px 8px; max-width: 220px; }
+#roads-key[hidden] { display: none; }
+#roads-key .rk { display: flex; align-items: center; gap: 4px; }
+#roads-key b { font-weight: normal; }
+#roads-key i { display: inline-block; width: 12px; height: 4px; }
+.leaflet-pane path.road-hit { cursor: pointer; }
+.road-pop b { font-size: 14px; }
+.road-pop .where { margin: 2px 0 4px; }
+.road-pop .cls { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.road-pop .cls i { display: inline-block; width: 16px; height: 5px; }
+.road-pop .said { margin-top: 2px; }
+.road-pop .when, .road-pop .stale { color: #667; font-size: 12px; margin-top: 4px; }
+.road-pop a { display: inline-block; margin-top: 4px; }

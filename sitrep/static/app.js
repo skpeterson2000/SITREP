@@ -291,6 +291,9 @@ function drawStation() {
 // is off until a display turns it on, and each display remembers both.
 // ?map=dark|street and ?radar=on|off set them from the address. Snow and
 // ice (?snow=on|off) are the same: off until turned on, and remembered.
+// Both are drawn on the Dark map only, which shows them best (Scott,
+// 2026-12-11); on Street their rows are dimmed and the choice is kept for
+// the way back. Street draws the road conditions instead.
 let basemap = "dark";
 let groundLayer = null;
 const radar = { on: false, info: null, layer: null, key: "", timer: null };
@@ -298,6 +301,9 @@ const RADAR_REFRESH_MS = 5 * 60 * 1000;
 const NOAA_SHARE = 0.75;        // of the view, for NOAA's picture to be the one shown
 const snow = { on: false, info: null, layers: [], date: "", timer: null };
 const SNOW_REFRESH_MS = 60 * 60 * 1000;   // the ice center draws one a day
+const roads = { info: null, group: null, timer: null, asked: null, credit: null };
+const ROADS_REFRESH_MS = 5 * 60 * 1000;   // the unit asks the DOTs every 10 minutes
+const ROADS_FULL_ZOOM = 7;                // zoomed out past this, only the roads not Seasonal (roads.py)
 
 function setupMap() {
   const params = new URLSearchParams(location.search);
@@ -313,6 +319,7 @@ function setupMap() {
   map.createPane("radar").style.zIndex = 350;   // over the ground, under the events
   map.getPane("radar").style.pointerEvents = "none";
   map.createPane("areas").style.zIndex = 360;   // over the radar, under the events' dots
+  map.createPane("roads").style.zIndex = 370;   // over the alerts' counties, so a road there can be touched
 
   const Ctl = L.Control.extend({
     options: { position: "topright" },
@@ -322,15 +329,16 @@ function setupMap() {
         '<div class="row"><span>Map</span>' +
         '<label><input type="radio" name="mapctl-map" value="dark"> Dark</label>' +
         '<label><input type="radio" name="mapctl-map" value="street"> Street</label></div>' +
-        '<div class="row"><span>Radar</span>' +
+        '<div class="row" id="row-radar"><span>Radar</span>' +
         '<label><input type="radio" name="mapctl-radar" value="off"> Off</label>' +
         '<label><input type="radio" name="mapctl-radar" value="on"> On</label></div>' +
         '<div id="radar-say"></div>' +
         '<div id="radar-key" hidden></div>' +
-        '<div class="row"><span>Snow</span>' +
+        '<div class="row" id="row-snow"><span>Snow</span>' +
         '<label><input type="radio" name="mapctl-snow" value="off"> Off</label>' +
         '<label><input type="radio" name="mapctl-snow" value="on"> On</label></div>' +
         '<div id="snow-say"></div>' +
+        (settings.roads ? '<div id="roads-key" hidden></div><div id="roads-say"></div>' : "") +
         (settings.op25_stream
           ? '<div class="row"><span>Audio</span>' +
             '<label><input type="radio" name="mapctl-audio" value="off"> Off</label>' +
@@ -388,10 +396,8 @@ function setupMap() {
       if (!monitor.on) monitorEnd(true);
     });
   }
-  setGround();
-  map.on("moveend", radarPlace);
-  radarRefresh();
-  snowRefresh();
+  setGround();                  // and with it the radar, the snow and the roads
+  map.on("moveend", () => { radarPlace(); roadsAsk(false); });
   if (settings.op25_stream || settings.p25_feed) setupAudio(pick("audio", "sitrep-audio", ["on", "off"], "off") === "on");
   // The play log's page, for looking back: not on the kiosk, which has no way back from it.
   document.getElementById("open-playlog").hidden = !settings.p25_feed || KIOSK;
@@ -1702,17 +1708,30 @@ function setGround() {
     : L.tileLayer(settings.tile_url, { attribution: settings.tile_attribution,
                                         maxZoom: settings.tile_max_zoom });
   groundLayer.addTo(map);
-  document.getElementById("map").classList.toggle("dark", basemap === "dark");
+  const dark = basemap === "dark";
+  document.getElementById("map").classList.toggle("dark", dark);
   if (picture && picture.station) drawStation();
+  // The radar and the snow are the Dark map's: dimmed on Street, their
+  // choice kept for the way back.
+  for (const id of ["row-radar", "row-snow"]) {
+    const row = document.getElementById(id);
+    if (!row) continue;
+    row.classList.toggle("dim", !dark);
+    row.title = dark ? "" : "Drawn on the Dark map, which shows it best";
+    for (const r of row.querySelectorAll("input")) r.disabled = !dark;
+  }
+  radarRefresh();
+  snowRefresh();
+  roadsRefresh();
 }
 
 // Asks this unit for the radar's state now and every five minutes while
 // the radar is on; nothing is asked while it is off.
 async function radarRefresh() {
   clearTimeout(radar.timer);
-  if (!radar.on) {
+  if (!radar.on || basemap !== "dark") {
     radarShow(null, "");
-    radarSay("");
+    radarSay(radar.on ? "Radar: on the Dark map" : "");
     return;
   }
   try {
@@ -1730,7 +1749,7 @@ async function radarRefresh() {
 // otherwise. One at a time, so two sources' colors never mix.
 function radarPlace() {
   const info = radar.info;
-  if (!radar.on || !info) return;
+  if (!radar.on || basemap !== "dark" || !info) return;
   if (!info.available) {
     radarShow(null, "");
     radarSay("Radar: " + (info.why || "not available"));
@@ -1984,9 +2003,9 @@ function radarSay(text) {
 // Police on the Pi's scanner), a dashed pale cyan one at the ice's.
 async function snowRefresh() {
   clearTimeout(snow.timer);
-  if (!snow.on) {
+  if (!snow.on || basemap !== "dark") {
     snowDraw(null);
-    snowSay("");
+    snowSay(snow.on ? "Snow and ice: on the Dark map" : "");
     return;
   }
   try {
@@ -2037,6 +2056,165 @@ function snowSay(text) {
   if (!say) return;
   say.textContent = text;
   say.title = text ? "Traced by SITREP from the ice center's 24 km grid, not an official product." : "";
+}
+
+// --- road conditions, on the Street map ---
+
+// Each state DOT's winter report of its highways, gathered by Iowa DOT,
+// fetched by this unit (sitrep/roads.py). The page asks only for its view,
+// with a margin, and again when the view leaves that or every five
+// minutes. A segment is drawn in the publisher's color for its class, and
+// touching it opens what is held for it at once: nothing more is asked.
+// Under each line, a wide one that cannot be seen takes the touch, so a
+// finger need not land on a line a few pixels wide.
+// [the publisher's name, its color, a gloss, the key's short name]
+const ROAD_CLASS = {
+  1: ["Seasonal", "#33cc00", "Normal for the season", "Normal"],
+  2: ["Partially Covered", "#0099ff", "", "Partly"],
+  3: ["Completely Covered", "#ff00ff", "", "Covered"],
+  4: ["Travel Not Advised", "#660099", "", "Not advised"],
+  5: ["Impassable", "#ff0000", "", "Impassable"],
+};
+
+function roadsRefresh() {
+  clearTimeout(roads.timer);
+  roads.asked = null;
+  const key = document.getElementById("roads-key");
+  if (!settings.roads || basemap !== "street") {
+    roadsDraw(null);
+    roadsSay("");
+    if (key) key.hidden = true;
+    return;
+  }
+  if (key) roadsKey(key);
+  roadsAsk(true);
+}
+
+// The view, its longitudes brought back to -180..180 when the map has
+// wrapped round the world.
+function roadsView() {
+  const b = map.getBounds().pad(0.25);
+  let w = b.getWest(), e = b.getEast();
+  if (e - w >= 360) { w = -180; e = 180; }
+  const shift = Math.round((w + e) / 2 / 360) * 360;
+  return { s: b.getSouth(), w: w - shift, n: b.getNorth(), e: e - shift, z: map.getZoom() };
+}
+
+async function roadsAsk(force) {
+  if (!settings.roads || basemap !== "street") return;
+  const v = roadsView();
+  const inner = map.getBounds();
+  const a = roads.asked;
+  const wide = v.z < ROADS_FULL_ZOOM;
+  // The last answer still covers this view, at the same detail: nothing to ask.
+  if (!force && a && a.wide === wide && a.bounds.contains(inner)) return;
+  clearTimeout(roads.timer);
+  roads.asked = { bounds: map.getBounds().pad(0.25), wide };
+  let info = null;
+  try {
+    const q = new URLSearchParams({ s: v.s.toFixed(3), w: v.w.toFixed(3), n: v.n.toFixed(3),
+                                    e: v.e.toFixed(3), z: String(v.z) });
+    info = await (await fetch("api/roads?" + q, { cache: "no-store" })).json();
+  } catch (e) {
+    roadsSay("Roads: SITREP did not answer");
+  }
+  if (basemap !== "street") return;     // the map changed while asking
+  if (info && info.available) {
+    roads.info = info;
+    roadsDraw(info);
+    const age = info.fetched ? Math.max(0, Math.round((info.now - info.fetched) / 60)) : null;
+    roadsSay("Roads: state DOTs via Iowa DOT" +
+             (age === null ? "" : age < 1 ? ", just now" : ", " + age + " min old") +
+             (info.error ? " (could not get newer)" : "") +
+             (!info.segments.length
+               ? (info.only_bad ? "; none worse than seasonal in view" : "; none reported in this view")
+               : info.only_bad ? "; only those not seasonal, zoom in for every road" : ""));
+  } else if (info) {
+    roadsDraw(null);
+    roadsSay("Roads: " + (info.why || "not available"));
+  }
+  // The first fetch runs on the unit while this waits: ask again soon.
+  roads.timer = setTimeout(() => roadsAsk(true), info && info.busy && !info.available ? 4000 : ROADS_REFRESH_MS);
+}
+
+function roadsDraw(info) {
+  if (roads.group) roads.group.remove();
+  roads.group = null;
+  if (roads.credit) map.attributionControl.removeAttribution(roads.credit);
+  roads.credit = null;
+  if (!info) return;
+  const g = L.layerGroup();
+  // The worst drawn last, on top.
+  const segs = info.segments.slice().sort((a, b) => a.c - b.c);
+  for (const seg of segs) {
+    const [, color] = ROAD_CLASS[seg.c] || ROAD_CLASS[1];
+    // A seasonal road is drawn faint, so the ones that are not stand out.
+    g.addLayer(L.polyline(seg.line, { pane: "roads", color, weight: seg.c === 1 ? 1.5 : 4.5,
+                                       opacity: seg.c === 1 ? 0.55 : 0.95, interactive: false,
+                                       className: "road c" + seg.c }));
+    const hit = L.polyline(seg.line, { pane: "roads", weight: 16, opacity: 0, className: "road-hit" });
+    hit.bindPopup(() => roadPopup(seg, info.now), { maxWidth: 320 });
+    g.addLayer(hit);
+  }
+  roads.group = g.addTo(map);
+  roads.credit = info.credit;
+  map.attributionControl.addAttribution(roads.credit);
+}
+
+// What a touched segment says: its route and stretch, its class, the
+// state's own words, when the state said it, and the state's page for it.
+function roadPopup(seg, now) {
+  const [label, color, gloss] = ROAD_CLASS[seg.c] || ROAD_CLASS[1];
+  const box = el("div", "road-pop");
+  box.append(el("b", null, seg.route || "Road"));
+  if (seg.where) box.append(el("div", "where", seg.where));
+  const cls = el("div", "cls");
+  const sw = el("i");
+  sw.style.background = color;
+  cls.append(sw, el("span", null, label + (gloss ? " (" + gloss.toLowerCase() + ")" : "")));
+  box.append(cls);
+  if (seg.said) box.append(el("div", "said", seg.said));
+  if (seg.t) {
+    const mins = Math.max(0, Math.round((now - seg.t) / 60));
+    const ago = mins < 60 ? mins + " min ago" : mins < 48 * 60 ? Math.round(mins / 60) + " h ago"
+      : Math.round(mins / 1440) + " days ago";
+    box.append(el("div", "when", "Reported " + new Date(seg.t * 1000).toLocaleString([], {
+      month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + ", " + ago +
+      (seg.src ? ", " + seg.src : "")));
+  } else if (seg.src) {
+    box.append(el("div", "when", seg.src));
+  }
+  if (seg.stale) box.append(el("div", "stale", "The state's report has not been refreshed lately."));
+  // No links out on the kiosk: a window opened there has no way back.
+  if (seg.link && !KIOSK) {
+    const a = el("a", null, "The state's page for this road");
+    a.href = seg.link;
+    a.target = "_blank";
+    a.rel = "noopener";
+    box.append(a);
+  }
+  return box;
+}
+
+function roadsKey(key) {
+  key.hidden = false;
+  if (key.childElementCount) return;
+  for (const c of [1, 2, 3, 4, 5]) {
+    const [label, color, , short] = ROAD_CLASS[c];
+    const row = el("span", "rk");
+    row.title = label;
+    const sw = el("i");
+    sw.style.background = color;
+    row.append(sw, el("b", null, short));
+    key.append(row);
+  }
+  key.title = "Each state DOT's winter report of its highways, gathered by Iowa DOT: Iowa, Minnesota, " +
+              "Wisconsin, Illinois, the Dakotas, Nebraska, Kansas and Missouri. Touch a road for its report.";
+}
+
+function roadsSay(text) {
+  const say = document.getElementById("roads-say");
+  if (say) say.textContent = text;
 }
 
 function popup(ev) {

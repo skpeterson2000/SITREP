@@ -270,8 +270,15 @@ emergency_minutes = 60          # the emergency switch turns itself off after th
 
 [map]
 # The Street map's tile server. The default Dark map is drawn from files
-# shipped with SITREP and fetches nothing.
+# shipped with SITREP and fetches nothing. The radar and the snow and ice
+# are drawn on the Dark map only.
 tile_url = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+# Road conditions on the Street map: each state DOT's winter report of its
+# highways, gathered by Iowa DOT for Iowa, Minnesota, Wisconsin, Illinois,
+# the Dakotas, Nebraska, Kansas and Missouri. The whole region is asked
+# for, never the station's area, every 10 minutes while a display shows
+# Street. false asks for nothing.
+roads = true
 
 [server]
 host = "0.0.0.0"

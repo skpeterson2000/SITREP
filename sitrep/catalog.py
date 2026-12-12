@@ -1,6 +1,7 @@
 """Turning the settings into running sources: every feed URL the event
-list fetches. The radar (radar.py) and the snow and ice (snowice.py)
-fetch their own; DESIGN.md's What leaves a unit lists them all."""
+list fetches. The radar (radar.py), the snow and ice (snowice.py) and the
+road conditions (roads.py) fetch their own; DESIGN.md's What leaves a unit
+lists them all."""
 
 import functools
 import re

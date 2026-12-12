@@ -8,8 +8,13 @@ sent; the tests read the same files.
 Beside them, made-up traffic that no public feed has: GhostNet, NOAA
 Weather Radio heard by RAVEN, P25 with its site and dongles, two
 stations' news, and an incident, all with invented callsigns and numbers.
+
+The road conditions are the state DOTs' real reports of 2026-12-11 round
+Des Moines (all Seasonal that day), saved later than the rest, so their
+times are moved back to the demo's clock (ROADS_SAVED_AT).
 """
 
+import gzip
 import json
 import logging
 import math
@@ -228,6 +233,25 @@ def demo_incidents():
              "seen": SAVED_AT - 1500}]
 
 
+ROADS_SAVED_AT = 1797048610.0   # when the saved road conditions were fetched
+ROADS = [("511_IA_Road_Conditions_View", "roads_iowa.json.gz"),
+         ("Midwest_Winter_Road_Conditions_View", "roads_midwest.json.gz")]
+
+
+def roads_page(url):
+    """A saved page of road conditions, its report times moved back to the
+    demo's day, as long before SAVED_AT as they were before ROADS_SAVED_AT."""
+    name = next(n for needle, n in ROADS if needle in url)
+    doc = json.loads(gzip.decompress((DIR / name).read_bytes()))
+    shift = (ROADS_SAVED_AT - SAVED_AT) * 1000
+    for f in doc["features"]:
+        p = f.get("properties") or {}
+        for k in ("REPORT_UPDATED", "CARS_MSG_UPDATE_DATE"):
+            if isinstance(p.get(k), (int, float)):
+                p[k] = p[k] - shift
+    return json.dumps(doc).encode()
+
+
 def make_getter(clock):
     def get(url, headers=None, **_):
         if url.startswith(GHOST_URL):
@@ -240,6 +264,8 @@ def make_getter(clock):
             return raven_alerts(clock())
         if url.startswith(NEWS_URL):
             return news_feed(url[len(NEWS_URL):].split(".")[0], clock())
+        if any(needle in url for needle, _ in ROADS):
+            return roads_page(url)
         return getter(url, headers)
     return get
 

@@ -139,6 +139,10 @@ DEFAULTS = {
         "tile_url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         "tile_attribution": "&copy; OpenStreetMap contributors",
         "tile_max_zoom": 19,
+        # Road conditions on the Street map, from the state DOTs through
+        # Iowa DOT (sitrep/roads.py), asked for only while a display shows
+        # Street. false asks for nothing.
+        "roads": True,
     },
     "server": {"host": "0.0.0.0", "port": 8095,
                "state_dir": ""},    # "" is state/ beside sitrep.py
@@ -213,6 +217,8 @@ def parse(data, path=None):
         raise ValueError("sources.op25.busy_calls must be a whole number, 2 or more, e.g. 12")
     if not isinstance(op.get("history"), str):
         raise ValueError('sources.op25.history must be an address, e.g. "http://127.0.0.1:8000/op25/rec", or ""')
+    if not isinstance(cfg["map"].get("roads"), bool):
+        raise ValueError("map.roads must be true or false")
     if cfg["display"]["units"] not in ("mi", "km"):
         raise ValueError("display.units must be \"mi\" or \"km\"")
     return cfg

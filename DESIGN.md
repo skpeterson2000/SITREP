@@ -133,6 +133,14 @@ a unit with no internet still has a map. Its weakness is close in: the
 relief is about 10 km a pixel and there are no place names, which is what
 Street, the tile server, is for.
 
+The radar and the snow and ice are drawn on the Dark map only (Scott,
+2026-12-11: "hold the radar screen for a map that shows it better (the
+dark theme does this well)"). Over street tiles the radar's greens and the
+snow's faint white were lost among the roads and parks. On Street their
+rows are dimmed and their switches cannot be pressed; a display keeps its
+choice, and both come back with Dark. Nothing is asked for either while a
+display is on Street. Street draws the road conditions instead (below).
+
 The radar is off until a display turns it on, and each display remembers
 that, so a fetch happens only because somebody asked for it. Two sources,
 one at a time so their colors never mix:
@@ -244,6 +252,58 @@ at once, before NSIDC is asked: on 2026-12-11 NSIDC answered HTTP 500 to
 everything from midday, and each restart of the kiosk that afternoon,
 with the day held only in memory, left its map with no snow line. The
 demo has a saved day, November 7.
+
+### Road conditions, on the Street map
+
+Scott, 2026-12-11: "add road conditions to the street map ... The
+ability to click and see road conditions in an instant would be a nice
+feature." Street is drawn whenever a display shows it, with no switch of
+its own: Street is the roads map, as Dark is the weather map.
+
+The source is two public ArcGIS layers of Iowa DOT's, CC BY 4.0, with no
+key: "Winter Road Conditions - Midwest Region", each state DOT's own
+report for Minnesota, Wisconsin, Illinois, the Dakotas, Nebraska, Kansas
+and Missouri, and "Iowa 511 Winter Road Conditions" for Iowa, which the
+Midwest layer leaves out. MnDOT publishes no keyless feed of its own that
+could be found (511mn.org has none documented; Wisconsin's and the other
+511 APIs need a key), and Iowa DOT gathers the neighbors' reports for its
+own map. Both layers grade a highway segment in the same five classes,
+drawn in the publisher's colors: Seasonal (normal for the season, green),
+Partially Covered (blue), Completely Covered (magenta), Travel Not Advised
+(purple) and Impassable (red). On 2026-12-11 there were about 8,000
+segments; Minnesota's 882 each name their stretch ("MN 89, between MN 11
+and Canadian Border"), carry MnDOT's own words for it ("Damp Pavement With
+Slick Spots") and link to the segment's page on 511mn.org. About 1,000,
+nearly all Kansas's, carried no class, and are left out rather than guessed
+at, as are the ones marked inactive. A report marked stale is drawn, and
+its popup says the state has not refreshed it lately. The layers are kept
+from October 15 to April 15, updated every 10 minutes; out of season a
+report can be old, and the popup gives each one's time.
+
+The unit asks for the whole of both layers (`sitrep/roads.py`), never the
+area round the station: a box round it would say roughly where the station
+is. That is about 480 KB on the wire, in pages of 2,000, at most every 10
+minutes and only while a display shows Street, on a thread of its own so
+the page that asked is answered at once with what is held. A failure keeps
+the reports held, with their times, says so on the map, leaves a line in
+the log, and is not tried again for 5 minutes. The reports are kept in the
+state folder (`state/roads/`), so a start with ArcGIS down still draws
+them.
+
+The page asks its unit only for its view and a quarter round it, and again
+when the view leaves that, or every 5 minutes; zoomed out past 7, only the
+segments worse than Seasonal, so a Pi's browser is never asked to draw all
+8,000. A seasonal road is a thin faint green, so a bad stretch stands out.
+The roads have their own pane, over the alerts' county shading, since a
+winter storm warning's counties are where the roads matter most, and under
+the events. Touching a road opens its report from what the page already
+holds, nothing more is asked: the route, the stretch, the class, the
+state's words, when and by whom, and the state's page for it (not on the
+kiosk, which has no way back from a link). A line a few pixels wide is
+hard to hit with a finger, so each is drawn twice: once to be seen, and
+once 16 pixels wide and invisible, to be touched. The demo has the real
+reports of 2026-12-11 round Des Moines, all Seasonal that day, their times
+moved back to the demo's.
 
 ## Severity
 
@@ -1195,8 +1255,8 @@ itself does not need.
 Every fetch is an HTTPS GET with the User-Agent `SITREP/<version>
 (situation display)` and nothing about the station: no position, no
 callsign. A fetch that asks "changed since?" also sends the ETag or date
-the server gave last time, and nothing else. `sitrep/catalog.py` builds every feed's URL, `sitrep/radar.py` and
-`sitrep/snowice.py` their own, and this list must change
+the server gave last time, and nothing else. `sitrep/catalog.py` builds every feed's URL, `sitrep/radar.py`,
+`sitrep/snowice.py` and `sitrep/roads.py` their own, and this list must change
 in the same commit as it does.
 
 - `earthquake.usgs.gov`: the chosen summary feed
@@ -1263,6 +1323,11 @@ in the same commit as it does.
   year's listing of the National Ice Center's IMS 24 km files at most once
   an hour, and the newest day's file when it is new. The same file for
   everyone, and nothing about the station
+- road conditions, only while a display shows the Street map with
+  `map.roads` on (`sitrep/roads.py` builds these URLs):
+  `services.arcgis.com`, Iowa DOT's two winter road condition layers,
+  every segment of each (where 1=1, in pages of 2,000), at most every 10
+  minutes. The same request for everyone, and nothing about the station
 
 A fetch that fails ends in the last good picture, a "stale" or "down" chip
 on the bar, and a line in the log.

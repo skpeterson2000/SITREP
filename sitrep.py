@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 from sitrep import (busy, catalog, config, demo, incidents, listen, op25, playlog, radar, receiver, relay, report,
-                    server, settings, sites, snowice, talkgroups, voice)
+                    roads, server, settings, sites, snowice, talkgroups, voice)
 from sitrep.events import Store
 
 HERE = Path(__file__).resolve().parent
@@ -205,6 +205,10 @@ def main(argv=None):
                                 # The demo's from a saved day, the rest from NSIDC.
                                 snow=snowice.SnowIce(getter=getter if args.demo else None, clock=clock,
                                                      keep=None if args.demo else state / "snowice"),
+                                # Road conditions for the Street map: the demo's are a saved copy.
+                                roads=(roads.Roads(getter=getter if args.demo else None, clock=clock,
+                                                   keep=None if args.demo else state / "roads")
+                                       if cfg["map"]["roads"] else None),
                                 receiver=meters, station=listening, voice=speaker,
                                 p25busy=watch,
                                 # What each display played of Switchboard's calls, kept a day a file.

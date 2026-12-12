@@ -52,6 +52,15 @@ anywhere.
   display remembers its choices, and its tab and where its map was left,
   across a restart or a reboot; `?map=street` and `?radar=on` set them
   from the address.
+- Weather on the Dark map, roads on Street: the radar and the snow and
+  ice are drawn on the Dark map only, which shows them best; on Street
+  their switches are dimmed, and the map shows road conditions instead.
+- Road conditions on the Street map: each state DOT's winter report of its
+  highways, gathered by Iowa DOT, for Iowa, Minnesota, Wisconsin,
+  Illinois, the Dakotas, Nebraska, Kansas and Missouri, colored by class
+  from Seasonal to Impassable. Touch a road for its report: the stretch,
+  the state's own words, and when it was made. The unit asks for the
+  whole region, never the station's area.
 - Snow cover and sea ice, off until a display turns them on: the US
   National Ice Center's analysis of the day, a faint white over the snow
   and the ice, a blue line at the snow's edge and a dashed pale cyan one
