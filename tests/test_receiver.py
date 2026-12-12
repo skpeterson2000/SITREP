@@ -560,7 +560,7 @@ new Promise(async resolve => {
     const altCard = RX.cards.get("op25:" + alt.mhz.toFixed(4)).el;
     const mon = RX.cards.get("op25:852.0375").el;
     out.standby = [altCard.classList.contains("standby"), altCard.querySelector(".m-value").textContent,
-                   altCard.style.getPropertyValue("--wear"), / In standby 24 hours that this unit has seen\.$/.test(altCard.title),
+                   altCard.style.getPropertyValue("--wear"), / In standby 24 hours that this unit has seen\\.$/.test(altCard.title),
                    Number(getComputedStyle(altCard).opacity), getComputedStyle(altCard.querySelector("svg")).filter !== "none",
                    getComputedStyle(altCard.querySelector(".rx-face")).fill !== getComputedStyle(mon.querySelector(".rx-face")).fill,
                    mon.classList.contains("standby")];

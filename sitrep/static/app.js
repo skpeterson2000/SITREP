@@ -758,28 +758,31 @@ function feedNext(queue, conv, now) {
   const all = queue.map((it, i) => ({ it, i }));
   const oldest = (list) => list.reduce((a, b) => (b.it.rec.air < a.it.rec.air ? b : a));
   const urgent = all.filter((x) => x.it.rec.emergency);
-  if (urgent.length) return { i: oldest(urgent).i, until: null };
+  if (urgent.length) return { i: oldest(urgent).i, until: null, why: "emergency" };
   const asked = all.filter((x) => x.it.asked);
-  if (asked.length) return { i: asked[0].i, until: null };
+  if (asked.length) return { i: asked[0].i, until: null, why: "asked" };
   const overdue = all.filter((x) => (!conv || x.it.rec.tgid !== conv.tg) && now - x.it.rec.end >= FEED.maxHoldS &&
                                     !feedDeferred(x.it.rec));
-  if (overdue.length) return { i: oldest(overdue).i, until: null };
+  if (overdue.length) return { i: oldest(overdue).i, until: null, why: "overdue" };
+  let ahead = false;
   if (conv && conv.tg) {
     const others = all.filter((x) => x.it.rec.tgid !== conv.tg);
     const mine = all.filter((x) => x.it.rec.tgid === conv.tg && x.it.rec.air - conv.end <= FEED.holdS);
-    if (mine.length) return { i: oldest(mine).i, until: null };
+    if (mine.length) return { i: oldest(mine).i, until: null, why: "conversation" };
     // A call with no talk group belongs to no conversation: it is not held.
     const loose = others.filter((x) => !x.it.rec.tgid);
-    if (loose.length) return { i: oldest(loose).i, until: null };
+    if (loose.length) return { i: oldest(loose).i, until: null, why: "loose" };
     const above = others.some((x) => feedRank(x.it.rec) < (conv.rank === undefined ? FEED.tiers.length : conv.rank));
     // Its reply still being said: held while it is, up to FEED.maxHoldS.
     const since = (FEED.onAir || {})[conv.tg];
     const live = since !== undefined && since - conv.end <= FEED.holdS && now < conv.end + FEED.maxHoldS;
     if (others.length && !above && now < conv.end + FEED.holdS) return { i: -1, until: conv.end + FEED.holdS };
     if (others.length && !above && live) return { i: -1, until: now + FEED.airMs / 1000 };
+    // A higher rank cutting in on a conversation that would have been held.
+    ahead = others.length > 0 && above && (now < conv.end + FEED.holdS || live);
   }
   const best = Math.min(...all.map((x) => feedRank(x.it.rec)));
-  return { i: oldest(all.filter((x) => feedRank(x.it.rec) === best)).i, until: null };
+  return { i: oldest(all.filter((x) => feedRank(x.it.rec) === best)).i, until: null, why: ahead ? "ahead" : "next" };
 }
 
 // A call's rank in FEED.tiers: the first group with a word in its talk
@@ -816,13 +819,18 @@ function feedPump() {
   for (const gone of feed.queue.filter((it) => it.ready && it.failed)) {
     feed.queue.splice(feed.queue.indexOf(gone), 1);
     feed.skipped += 1;
+    playLogAdd(gone.rec, { failed: gone.failed, at: (Date.now() - feed.offset) / 1000 });
     audioSay("Audio: a call at " + new Date(gone.endAt).toLocaleTimeString() + " could not be played (" +
              gone.failed + "); " + feed.skipped + " so far");
   }
   const now = (Date.now() - feed.offset) / 1000;
   if (Date.now() - feed.airAt > FEED.airStaleMs) FEED.onAir = {};
   const late = feedLate(feed.queue, now);
-  for (const i of late) feed.saved.push(feed.queue.splice(i, 1)[0].rec);
+  for (const i of late) {
+    const rec = feed.queue.splice(i, 1)[0].rec;
+    feed.saved.push(rec);
+    playLogAdd(rec, { saved: true, at: now });
+  }
   if (late.length) {
     feed.saved.sort((a, b) => a.air - b.air);
     audioSay("Audio: P25, " + feed.saved.length + " call" + (feed.saved.length === 1 ? "" : "s") +
@@ -846,7 +854,7 @@ function feedPump() {
   const wait = feed.lastEnd + gapMs - Date.now();
   if (wait > 0) { feed.timer = setTimeout(feedPump, wait); return; }
   for (let j = 0; j < pick.i; j++) feed.queue[j].passed = true;
-  feedPlay(feed.queue.splice(pick.i, 1)[0]);
+  feedPlay(feed.queue.splice(pick.i, 1)[0], pick.why);
 }
 
 // The calls saved, not played live, under the now-playing line: the
@@ -885,7 +893,56 @@ function feedAsk(rec) {
   feedQueue(rec, true);
 }
 
-function feedPlay(item) {
+// The play log (sitrep/playlog.py): each call this display played, when
+// its sound started by the unit's clock and why feedNext chose it, and
+// each it saved or could not play, sent to its own unit every
+// PLAYLOG.everyMs or PLAYLOG.batch calls, so the sequencing can be
+// measured as it played, not only replayed. A unit that keeps no log says
+// so once, and nothing more is sent. Kept here, PLAYLOG.most at most, while
+// the unit cannot be reached.
+const PLAYLOG = { everyMs: 10000, batch: 40, most: 400 };
+const playlog = { calls: [], timer: null, off: false, display: null };
+
+function playlogDisplay() {
+  if (playlog.display) return playlog.display;
+  try {
+    playlog.display = localStorage.getItem("sitrep-display");
+    if (!playlog.display) {
+      playlog.display = Math.random().toString(36).slice(2, 10) || "display";
+      localStorage.setItem("sitrep-display", playlog.display);
+    }
+  } catch (e) { playlog.display = "display"; }
+  return playlog.display;
+}
+
+function playLogAdd(rec, what) {
+  if (playlog.off) return;
+  playlog.calls.push(Object.assign({ id: rec.id, tg: rec.tgid ? String(rec.tgid) : "", tag: String(rec.tag || rec.title || ""),
+                                     air: rec.air, end: rec.end, emergency: !!rec.emergency }, what));
+  if (playlog.calls.length > PLAYLOG.most) playlog.calls.splice(0, playlog.calls.length - PLAYLOG.most);
+  if (playlog.calls.length >= PLAYLOG.batch) playLogFlush();
+  else if (!playlog.timer) playlog.timer = setTimeout(playLogFlush, PLAYLOG.everyMs);
+}
+
+async function playLogFlush() {
+  clearTimeout(playlog.timer);
+  playlog.timer = null;
+  if (!playlog.calls.length || playlog.off) return;
+  const calls = playlog.calls.splice(0, PLAYLOG.batch);
+  try {
+    const r = await fetch("api/p25/played", { method: "POST", headers: { "Content-Type": "application/json" },
+                                              body: JSON.stringify({ display: playlogDisplay(), calls }), keepalive: true });
+    if (r.status === 404) { playlog.off = true; playlog.calls = []; return; }
+    if (!r.ok) throw new Error("HTTP " + r.status);
+  } catch (e) {
+    playlog.calls.unshift(...calls);
+    if (playlog.calls.length > PLAYLOG.most) playlog.calls.splice(0, playlog.calls.length - PLAYLOG.most);
+  }
+  if (playlog.calls.length && !playlog.timer) playlog.timer = setTimeout(playLogFlush, PLAYLOG.everyMs);
+}
+addEventListener("pagehide", () => { playLogFlush(); });
+
+function feedPlay(item, why) {
   const ctx = monitor.ctx;
   const rec = item.rec;
   const quiet = (rec.name_quiet_s || 120) * 1000;
@@ -903,6 +960,8 @@ function feedPlay(item) {
   if (named) { play(item.name, at); at += item.name.duration + FEED.namePauseS; feed.named += 1; }
   const src = play(item.buf, at);
   const length = at - ctx.currentTime + item.buf.duration;
+  playLogAdd(rec, { start: (Date.now() - feed.offset) / 1000 + (at - ctx.currentTime), secs: item.buf.duration,
+                 why: why || "next" });
   feed.playing = item;
   // Its conversation is the one open now. A call with no talk group leaves
   // the open one as it was.

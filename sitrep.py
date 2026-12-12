@@ -12,8 +12,8 @@ import os
 import sys
 from pathlib import Path
 
-from sitrep import (busy, catalog, config, demo, incidents, listen, op25, radar, receiver, relay, report, server,
-                    settings, sites, snowice, talkgroups, voice)
+from sitrep import (busy, catalog, config, demo, incidents, listen, op25, playlog, radar, receiver, relay, report,
+                    server, settings, sites, snowice, talkgroups, voice)
 from sitrep.events import Store
 
 HERE = Path(__file__).resolve().parent
@@ -193,7 +193,10 @@ def main(argv=None):
                                 snow=snowice.SnowIce(getter=getter if args.demo else None, clock=clock,
                                                      keep=None if args.demo else state / "snowice"),
                                 receiver=meters, station=station, voice=speaker,
-                                p25busy=watch)
+                                p25busy=watch,
+                                # What each display played of Switchboard's calls, kept a day a file.
+                                playlog=(playlog.PlayLog(state / "p25-played", clock=clock)
+                                         if cfg["sources"]["op25"]["switchboard"] and not args.demo else None))
     log.info("display at http://%s:%d/", "localhost" if host == "0.0.0.0" else host, port)
     try:
         httpd.serve_forever()

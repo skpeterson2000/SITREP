@@ -110,6 +110,10 @@ Fire and EMS are no later (95% 8.9 s either way). The morning, 06:30 to
 09:30: 3 of 103 broken become 2. The 12-10 peak laid over itself 4 times
 plays as before (234 saved against 229).
 
+Measured live from 12-11 evening: each display logs what it played and why
+(DESIGN.md, "The play log"), and `/api/p25/played?day=` measures the day
+the way the replay does.
+
 The quiet is the price: each switch of talk group waits until the open
 conversation has been silent 10 s on the air clock. A hold learned per
 talk group (below) would shorten it where replies come fast.

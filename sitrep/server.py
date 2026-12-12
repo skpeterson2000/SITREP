@@ -17,7 +17,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, awareness, icons, incidents, listen, radar, report, settings, snowice, voice
+from . import __version__, awareness, icons, incidents, listen, playlog, radar, report, settings, snowice, voice
 from .events import crawl
 
 log = logging.getLogger("sitrep.server")
@@ -47,7 +47,7 @@ class SitrepServer(ThreadingHTTPServer):
 
     def __init__(self, address, store, sources, cfg, clock=None, demo=False, reporter=None,
                  relay=None, incidents=None, editor=None, restart=False, radar=None, snow=None,
-                 receiver=None, station=None, voice=None, p25busy=None):
+                 receiver=None, station=None, voice=None, p25busy=None, playlog=None):
         super().__init__(address, Handler)
         # The weather radar, a radar.Radar, or None (the demo, which fetches
         # nothing). It asks outside only when a page asks it.
@@ -68,6 +68,9 @@ class SitrepServer(ThreadingHTTPServer):
         # The P25 busy-day watch, a busy.Busy, or None: an incident's talk
         # groups go to each display with the feed, to be played first.
         self.p25busy = p25busy
+        # The P25 play log, a playlog.PlayLog, or None: what each display
+        # played of Switchboard's calls, when and why.
+        self.playlog = playlog
         # Set as the server closes, so a station being played to a display
         # ends at once instead of holding the close for drain_seconds.
         self.stopping = threading.Event()
@@ -319,6 +322,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(got) if got is not None else self.send_error(404)
         if path == "/api/p25/air":
             return self._json(self.server.p25_air())
+        if path == "/api/p25/played":
+            return self._played_get()
         if path == "/api/p25/feed" or SWITCHBOARD_PATH.fullmatch(path):
             return self._switchboard(path)
         if path == "/api/listen":
@@ -445,6 +450,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._tune()
         if path == "/api/incidents" or path.startswith("/api/incidents/"):
             return self._incident_post(path)
+        if path == "/api/p25/played":
+            return self._played_post()
         if path not in ("/api/report", "/api/emergency"):
             return self.send_error(404)
         r = self.server.reporter
@@ -624,6 +631,32 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def _played_post(self):
+        """A display's calls played, saved or failed, for the play log."""
+        body = self._body()         # read first, so the connection is left clean for the next ask
+        if body is None:
+            return None
+        pl = self.server.playlog
+        if pl is None:
+            return self._json({"ok": False, "reason": "no play log is kept here"}, 404)
+        return self._json({"ok": True, "kept": pl.add(body.get("display"), body.get("calls"))})
+
+    def _played_get(self):
+        """The play log: the days kept, or a day's measure (?day=), with
+        its calls too when asked (&calls=1)."""
+        pl = self.server.playlog
+        if pl is None:
+            return self._json({"ok": False, "reason": "no play log is kept here"}, 404)
+        q = parse_qs(urlsplit(self.path).query)
+        day = q.get("day", [""])[0]
+        if not day:
+            return self._json({"ok": True, "days": pl.days()})
+        calls = pl.day(day)
+        out = {"ok": True, "day": day, "displays": playlog.measure(calls)}
+        if q.get("calls", ["0"])[0] == "1":
+            out["calls"] = calls
+        return self._json(out)
 
     def _say(self):
         """An event's type and place, spoken: a WAV from Piper on this unit."""

@@ -41,6 +41,7 @@ import io
 import json
 import logging
 import math
+import tempfile
 import threading
 import time
 import urllib.error
@@ -52,7 +53,7 @@ from urllib.parse import parse_qs, urlsplit
 from _check import check, finish
 
 import _browser
-from sitrep import config, server, voice
+from sitrep import config, playlog, server, voice
 from sitrep.events import Store
 
 
@@ -260,6 +261,34 @@ httpd.sources.append(Air())
 onair = json.loads(get(base + "api/p25/air")[2])
 check("  with it, its last poll's talk groups, and the unit's clock", onair["tgs"], {"38601": onair["now"] - 4})
 httpd.sources.pop()
+
+
+def post(url, obj, origin=None):
+    req = urllib.request.Request(url, data=json.dumps(obj).encode(), method="POST",
+                                 headers=dict({"Content-Type": "application/json"}, **({"Origin": origin} if origin else {})))
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read())
+
+
+t0 = time.time()
+one = {"id": "c1", "tg": "38601", "tag": "Law Main 2", "air": t0 - 20, "end": t0 - 16, "start": t0 - 15, "secs": 4,
+       "why": "next"}
+check("the play log: none kept here, 404 with a reason",
+      (post(base + "api/p25/played", {"display": "k", "calls": [one]})[0], get(base + "api/p25/played")[0]), (404, 404))
+httpd.playlog = playlog.PlayLog(tempfile.mkdtemp())
+check("  a display's calls kept", post(base + "api/p25/played", {"display": "kiosk", "calls": [one]}), (200, {"ok": True, "kept": 1}))
+check("  not from another site", post(base + "api/p25/played", {"display": "k", "calls": [one]}, origin="http://evil.test")[0], 403)
+today = time.strftime("%Y-%m-%d", time.localtime(t0 - 15))
+check("  the days kept", json.loads(get(base + "api/p25/played")[2])["days"], [today])
+got = json.loads(get(base + "api/p25/played?day=" + today + "&calls=1")[2])
+check("  a day measured, each display by itself, with its calls when asked",
+      (got["displays"]["kiosk"]["played"], got["displays"]["kiosk"]["behind"]["median"], [c["id"] for c in got["calls"]]),
+      (1, 1.0, ["c1"]))
+check("  and without them unless asked", "calls" in json.loads(get(base + "api/p25/played?day=" + today)[2]), False)
+httpd.playlog = None
 code, ctype, body = get(base + "api/p25/" + old["clip"][4:])
 check("/api/p25/clip relays a call's audio", (code, ctype, body[:4]), (200, "audio/wav", b"RIFF"))
 code, _, body = get(base + "api/p25/clip/audio9-1.000.wav")
@@ -469,6 +498,34 @@ new Promise(async resolve => { try {
   FEED.onAir = { C: 102 };
   out.airOther = pick([call("B", 101, 102)], { tg: "A", end: 100 }, 111);
   FEED.onAir = {};
+  // the play log: sent to the unit in a batch, with this display's name; a unit that keeps none stops it
+  const posts = [], realFetch2 = window.fetch;
+  let answer = 200;
+  window.fetch = async (u, o) => { posts.push([String(u), o && o.method, JSON.parse(o.body)]); return { ok: answer === 200, status: answer }; };
+  playLogAdd({ id: "x1", tgid: 38601, tag: "Law Main 2", air: 10, end: 14 }, { start: 15, secs: 4, why: "next" });
+  playLogAdd({ id: "x2", tgid: 38696, tag: "Fire", air: 11, end: 13 }, { saved: true, at: 700 });
+  await playLogFlush();
+  out.logSent = [posts.length, posts[0] && posts[0][0], posts[0] && posts[0][1], posts[0] && posts[0][2].display === playlogDisplay(),
+                 posts[0] && posts[0][2].calls.map((c) => [c.id, c.tg, c.why || null, !!c.saved]), playlog.calls.length];
+  answer = 500;
+  playLogAdd({ id: "x3", tgid: 1, tag: "T", air: 1, end: 2 }, { start: 3, secs: 1, why: "next" });
+  await playLogFlush();
+  out.logKept = playlog.calls.length;
+  answer = 404;
+  await playLogFlush();
+  playLogAdd({ id: "x4", tgid: 1, tag: "T", air: 1, end: 2 }, { start: 3, secs: 1, why: "next" });
+  out.logOff = [playlog.off, playlog.calls.length, posts.length];
+  clearTimeout(playlog.timer);
+  playlog.timer = null;
+  window.fetch = realFetch2;
+  // why each was chosen, for the play log
+  const why = (q, conv, now) => feedNext(q, conv, now).why;
+  out.why = [why([call("B", 50, 52)], null, 60), why([call("B", 95, 99), call("A", 101, 103)], { tg: "A", end: 100 }, 104),
+             why([call("B", 20, 22), call("A", 101, 103)], { tg: "A", end: 100 }, 112),
+             why([call(null, 101, 102)], { tg: "A", end: 100 }, 104),
+             why([call("B", 101, 102)], { tg: "A", end: 100 }, 110.5),
+             why([call("B", 101, 102, { rec: { tgid: "B", air: 101, end: 102, emergency: true } })], { tg: "A", end: 100 }, 104),
+             why([call("A", 101, 103), call("Z", 0, 3, { asked: true })], { tg: "A", end: 100 }, 104)];
   // the page asks its unit while a conversation is open and another's call waits, and only then
   const realFetch = window.fetch, asks = [];
   window.fetch = async (u) => { asks.push(String(u)); return { ok: true, json: async () => ({ now: 0, tgs: { A: 5 } }) }; };
@@ -499,6 +556,7 @@ new Promise(async resolve => { try {
   out.sameRank = pick([named("S", "Sheriff Main", 96, 97), named("P", "Police Main", 92, 93)], null, 100);
   // DOT open, nothing of DOT's waiting, Fire waiting: Fire now, no holding for DOT's reply
   out.noHold = pick([named("F", "Fire Main 1", 101, 102)], { tg: "D", end: 100, rank: 2 }, 103);
+  out.noHoldWhy = feedNext([named("F", "Fire Main 1", 101, 102)], { tg: "D", end: 100, rank: 2 }, 103).why;
   // Fire open, DOT waiting: hold for Fire's reply
   out.holdHigher = pick([named("D", "DOT Dispatch", 101, 102)], { tg: "F", end: 100, rank: 0 }, 103);
   // DOT has waited 90 s: it plays before Fire, which has just come
@@ -559,6 +617,13 @@ if _browser.available():
     check("  its talk group on the air again 11 s on: a new conversation, not held for", r.get("airNew"), [0, None])
     check("  another talk group on the air holds nothing", r.get("airOther"), [0, None])
     check("  not asked with no conversation open", r.get("airIdle"), 0)
+    check("the reasons for the play log: next, conversation, overdue, loose, next once held, emergency, asked",
+          r.get("why"), ["next", "conversation", "overdue", "loose", "next", "emergency", "asked"])
+    check("  a higher rank cutting in on a held conversation: ahead", r.get("noHoldWhy"), "ahead")
+    check("the play log: sent to the unit in one batch, named for this display, played and saved",
+          r.get("logSent"), [1, "api/p25/played", "POST", True, [["x1", "38601", "next", False], ["x2", "38696", None, True]], 0])
+    check("  kept for another try when the unit cannot take it", r.get("logKept"), 1)
+    check("  and a unit that keeps no log stops it: nothing more kept or sent", r.get("logOff"), [True, 0, 3])
     check("  asked of this unit while one is open and another call waits", r.get("airAsked"),
           [True, "api/p25/air", {"A": 5}])
     check("  a call held 90 s plays next, whatever is open", r.get("overdue"), [0, None])

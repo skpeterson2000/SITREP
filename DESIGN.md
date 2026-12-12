@@ -1030,6 +1030,31 @@ started later, since calls played in the order they ended.
 - Each display does this for itself, as it does the alerts. The stream
   and Switchboard's house player play as they did.
 
+#### The play log
+
+Scott, 2026-12-11: "add the play log so we can measure it live." The
+replays say what the rules would do with a day's calls; the play log says
+what a display did.
+
+- Each display playing Switchboard's calls tells its own unit every call
+  it played: when the sound started, by the unit's clock, and why
+  `feedNext` chose it (`emergency`, `asked`, `overdue`, `conversation`,
+  `loose`, `ahead` for a higher rank cutting in on a held conversation,
+  or `next`), and each call it saved instead of playing, or could not
+  play. They go a batch at a time, every 10 s or 40 calls, to
+  `/api/p25/played`; a unit that cannot take them is asked again, and the
+  display keeps the last 400 meanwhile. A unit that keeps no log answers
+  404 once and is sent nothing more.
+- The unit keeps them in `state/p25-played/YYYY-MM-DD.jsonl`, a line a
+  call, by the day it played, for 30 days. Each display names itself
+  with a short random name kept in its browser, so two displays on one
+  unit are measured apart. Nothing leaves the unit.
+- `/api/p25/played` lists the days; `?day=YYYY-MM-DD` measures one as
+  the replay does (`sitrep/playlog.py`): played, saved, failed; behind
+  the air, median, 95th percentile and most; the reasons; and the
+  conversations, how many broken and by which reason the call that broke
+  in was chosen. `&calls=1` adds the calls themselves.
+
 #### In order of importance
 
 Stage 3 of the plan, 2026-12-11. Scott, imagining "a school bus accident
