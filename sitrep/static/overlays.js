@@ -231,11 +231,18 @@ function overPlace() {
   captionDraw();
 }
 
+// As radarShow: a picture taken off the map is kept, and put back when
+// the same one is wanted, painted once.
 function overShow(kind, key, make) {
   const o = over[kind];
   if (key === o.key) return;
-  if (o.layer) o.layer.remove();
-  o.layer = key ? make().addTo(map) : null;
+  if (o.layer) {
+    o.layer.remove();
+    if (!key) o.parked = { key: o.key, layer: o.layer };
+  }
+  const back = key && o.parked && o.parked.key === key ? o.parked.layer : null;
+  o.layer = key ? (back || make()).addTo(map) : null;
+  if (key) o.parked = null;
   o.key = key || "";
 }
 

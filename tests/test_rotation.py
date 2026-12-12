@@ -107,6 +107,7 @@ ROTATE = """(async () => {""" + PRELUDE + """
   out.firstTurnS = Math.round((Date.now() - t0) / 100) / 10;
   out.steps.push(now());
   await until(() => over.clouds.painted);
+  const clouds = { layer: over.clouds.layer, key: over.clouds.key };
   rotStep(); out.steps.push(now());
   out.tempKey = !!cap.querySelector(".rc-temp");
   rotStep(); out.steps.push(now());
@@ -127,6 +128,9 @@ ROTATE = """(async () => {""" + PRELUDE + """
   cap.querySelector(".rc-hold").click();
   rotStep();
   out.goOn = { moved: rot.i !== i, head: cap.querySelector(".rc-head").textContent };
+  // Back on the clouds: the same picture, not fetched and painted again
+  // (unless five minutes made a new one). The demo has no radar to try.
+  out.kept = over.clouds.layer === clouds.layer || over.clouds.key !== clouds.key;
   // Off: the panel's choices again (Clouds on, the rest off).
   over.clouds.on = true;
   document.querySelector('input[name="mapctl-rotate"][value="off"]').click();
@@ -215,6 +219,7 @@ if _browser.available():
         check("a dialog open holds it", r["dialogHolds"], True)
         check("Hold holds it until Go on", (r["hold"]["stayed"], r["hold"]["head"]), (True, "Radar1 of 3HeldGo on"))
         check("Go on goes on", (r["goOn"]["moved"], r["goOn"]["head"]), (True, "Clouds2 of 3Hold"))
+        check("back on the clouds, the same picture: not fetched and painted again", r["kept"], True)
         check("off: the panel's choices again, no place in the turn", r["off"],
               {"radar": False, "clouds": True, "temps": False, "head": "", "timer": False})
         check("on Street it does not run, and says why", (r["street"]["running"], r["street"]["say"]),

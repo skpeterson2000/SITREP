@@ -439,7 +439,13 @@ continent zoom ran its browser at 38% of a core against 7% for Regional),
 and the view saved for the next start would be whatever was up at the
 time. The radar map turns the radar on whether or not the panel's switch
 is, with the snow as the panel has it; the clouds and temperature maps
-show only themselves. Off, the panel's switches are what show again.
+show only themselves. Off, the panel's switches are what show again. Each
+map's picture is painted once and kept while the turn goes round
+(`radarShow`, `overShow`): the first version threw it away at every
+change and fetched and painted it anew, the lower 48's radar (4000
+pixels wide, 146 ms on the i7) once a minute, and the OP25 Pi's kiosk
+browser averaged 41% of a core over a minute that evening, against 11%
+before, with the station playing too.
 
 A person comes first. A touch, a scroll or a key holds the rotation for a
 minute, so what they were looking at stays; so do the monitor showing an

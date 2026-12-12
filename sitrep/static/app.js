@@ -1161,11 +1161,20 @@ function radarPlace() {
   }
 }
 
+// A picture taken off the map is kept (radar.parked), so the rotation
+// coming back to the radar puts the same one back, not a new one to fetch
+// and paint: the lower 48's is 4000 pixels wide.
 function radarShow(key, make) {
   if (key === radar.key) return;
-  if (radar.layer) radar.layer.remove();
+  if (radar.layer) {
+    radar.layer.remove();
+    if (!key) radar.parked = { key: radar.key, layer: radar.layer };
+  }
   radarKey(false);
-  radar.layer = key ? make().addTo(map) : null;
+  const back = key && radar.parked && radar.parked.key === key ? radar.parked.layer : null;
+  radar.layer = key ? (back || make()).addTo(map) : null;
+  if (back) radarKey(!!back.typed);
+  if (key) radar.parked = null;
   radar.key = key || "";
 }
 
@@ -1307,6 +1316,7 @@ function typedRadar(region, bucket) {
       } catch (e) { /* shown as it comes */ }
     }
     group.addLayer(shown || L.imageOverlay(src, bounds, opts));
+    group.typed = typed;
     if (map.hasLayer(group)) radarKey(typed);
   })();
   return group;
