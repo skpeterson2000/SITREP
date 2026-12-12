@@ -1053,7 +1053,24 @@ what a display did.
   the replay does (`sitrep/playlog.py`): played, saved, failed; behind
   the air, median, 95th percentile and most; the reasons; and the
   conversations, how many broken and by which reason the call that broke
-  in was chosen. `&calls=1` adds the calls themselves.
+  in was chosen. `&calls=1` adds the calls themselves, and each hour's
+  figures and the list of breaks come with the measure.
+- The Play log page (`playlog.html`, the header's link on every display
+  but the kiosk, which would have no way back) draws a day. Across the
+  top, a column for each hour: its conversations of two calls or more,
+  kept whole in a plain gray and broken stacked above in the color of
+  what broke them (a higher tier cutting in, the hold running out, or
+  the rest), with the broken count printed over the column, since on a
+  good day those slivers are thin; and under it, on its own axis, the
+  95th percentile behind the air. Below, the hour touched, a lane for
+  each talk group, the busiest first: each call a thin bar where it was
+  on the air and a thick one where it played, joined by a line whose
+  lean is the delay. A broken conversation's calls take its cause's
+  color and the call that broke in is ringed. The table under it is the
+  same breaks in words; a row, or Next break, scrolls to one. Today's
+  page asks again once a minute. The three colors were checked for
+  color blindness against both themes' surfaces; in the light theme two
+  are faint against white, so the counts and the table carry them too.
 
 #### In order of importance
 

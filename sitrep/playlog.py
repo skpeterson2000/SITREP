@@ -147,6 +147,10 @@ def _q(xs, f):
     return round(xs[min(len(xs) - 1, int(f * len(xs)))], 1) if xs else None
 
 
+def _hour(t):
+    return time.localtime(t).tm_hour
+
+
 def measure(calls):
     """Each display's day: calls played, saved and failed; how far behind
     the air (end to start), median, 95th percentile and most; the reasons
@@ -171,13 +175,27 @@ def measure(calls):
         for c in played:
             members.setdefault(conv[id(c)], []).append(c)
         multi = [m for m in members.values() if len(m) >= 2]
-        broken, by = 0, {}
+        broken, by, breaks = 0, {}, []
+        hours = [{"played": 0, "conversations": 0, "broken_by": {}, "p95": None} for _ in range(24)]
         for m in multi:
+            h = hours[_hour(m[0]["start"])]
+            h["conversations"] += 1
             lo, hi = min(pos[id(c)] for c in m), max(pos[id(c)] for c in m)
             cut = next((played[i] for i in range(lo, hi + 1) if conv[id(played[i])] != conv[id(m[0])]), None)
             if cut is not None:
                 broken += 1
-                by[cut.get("why", "next")] = by.get(cut.get("why", "next"), 0) + 1
+                why = cut.get("why", "next")
+                by[why] = by.get(why, 0) + 1
+                h["broken_by"][why] = h["broken_by"].get(why, 0) + 1
+                breaks.append({"tg": m[0].get("tg"), "tag": m[0].get("tag"), "at": m[0]["start"],
+                               "calls": [c.get("id") for c in m], "cut": cut.get("id"), "cut_tag": cut.get("tag"),
+                               "why": why})
+        per_hour = [[] for _ in range(24)]
+        for c in played:
+            per_hour[_hour(c["start"])].append(c["start"] - c["end"])
+        for h, xs in zip(hours, per_hour):
+            h["played"] = len(xs)
+            h["p95"] = _q(sorted(xs), 0.95)
         lags = sorted(c["start"] - c["end"] for c in played)
         why = {}
         for c in played:
@@ -193,5 +211,7 @@ def measure(calls):
             "conversations": len(multi),
             "broken": broken,
             "broken_by": by,
+            "hours": hours,         # by the local hour each conversation, and each call, began to play
+            "breaks": breaks,       # each broken conversation: its calls, and the call that broke in
         }
     return out

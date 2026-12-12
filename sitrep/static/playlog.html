@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<link rel="icon" type="image/png" sizes="64x64" href="icons/sitrep-64.png">
+<title>SITREP · P25 play log</title>
+<style>
+/* SITREP's own colors (style.css), and the three causes of a break, checked
+   for color blindness on these two surfaces (2026-12-11). */
+:root {
+  color-scheme: dark;
+  --bg: #0b1220; --panel: #111a2c; --fg: #e5e9f0; --muted: #94a3b8; --line: #24314a; --sel: #1e3a5f;
+  --grid: #1c2840; --axis: #3a4a66;
+  --whole: #4a5a75; --air: #6b7a93;
+  --ahead: #338ced; --next: #e76624; --other: #00a888;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f8fa; --panel: #ffffff; --fg: #0d1117; --muted: #57606a; --line: #d0d7de; --sel: #ddf4ff;
+  --grid: #eceff3; --axis: #c2c8d0;
+  --whole: #b4bdca; --air: #9aa4b2;
+  --ahead: #257de0; --next: #f47230; --other: #00b894;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 10px 16px; background: var(--panel);
+         border-bottom: 1px solid var(--line); }
+header h1 { font-size: 16px; margin: 0 8px 0 0; font-weight: 600; }
+header h1 a { color: inherit; text-decoration: none; }
+header label { color: var(--muted); font-size: 13px; }
+select, button { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
+                 padding: 3px 8px; }
+button { cursor: pointer; }
+button:hover, select:hover { border-color: var(--muted); }
+main { padding: 12px 16px 40px; max-width: 1600px; }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; }
+h2 { font-size: 14px; font-weight: 600; margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+h2 .sub { color: var(--muted); font-weight: 400; font-size: 13px; }
+h2 .grow { flex: 1; }
+#note { color: var(--muted); margin: 0 0 12px; }
+#tiles { display: flex; flex-wrap: wrap; gap: 10px; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-width: 140px; }
+.tile .k { color: var(--muted); font-size: 12px; }
+.tile .v { font-size: 22px; font-weight: 600; }
+.tile .s { color: var(--muted); font-size: 12px; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; color: var(--muted); font-size: 12px; margin: 4px 0 6px; }
+.legend i { display: inline-block; width: 12px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.legend i.air { height: 4px; vertical-align: 2px; }
+svg text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+svg text.lbl { fill: var(--fg); }
+svg .col:hover .hit, svg .col.on .hit { fill: var(--sel); }
+svg .col { cursor: pointer; }
+.hourcharts h3 { font-size: 12px; font-weight: 400; color: var(--muted); margin: 6px 0 2px; }
+#lanes-wrap { display: grid; grid-template-columns: 200px 1fr; border-top: 1px solid var(--line); }
+#lane-labels { border-right: 1px solid var(--line); }
+#lane-labels div { height: 30px; line-height: 30px; padding: 0 8px; display: flex; gap: 6px;
+                   border-bottom: 1px solid var(--grid); font-size: 13px; }
+#lane-labels .n { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#lane-labels .c { color: var(--muted); font-variant-numeric: tabular-nums; }
+#lane-labels .axis { height: 22px; border-bottom: 1px solid var(--line); }
+#lane-scroll { overflow-x: auto; }
+#lane-scroll svg .call { cursor: default; }
+#lanes-empty { color: var(--muted); padding: 10px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--grid); }
+th { color: var(--muted); font-weight: 400; }
+td.num { font-variant-numeric: tabular-nums; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--sel); }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+#tip { position: fixed; pointer-events: none; background: var(--panel); color: var(--fg); border: 1px solid var(--line);
+       border-radius: 6px; padding: 6px 9px; font-size: 12px; max-width: 340px; box-shadow: 0 4px 14px rgba(0,0,0,.35); z-index: 5; }
+#tip b { font-weight: 600; }
+#tip .m { color: var(--muted); }
+.flash { animation: flash 1.6s ease-out; }
+@keyframes flash { from { stroke: var(--fg); stroke-width: 3; } to { stroke-width: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <h1><a href="./">SITREP</a> · P25 play log</h1>
+  <label>Day <select id="day"></select></label>
+  <label id="display-pick" hidden>Display <select id="display"></select></label>
+  <span class="grow"></span>
+</header>
+<main>
+  <p id="note">What this unit's displays played of the P25 calls: when each was on the air, when it played, and
+    which conversations had another talk group's call played in their middle.</p>
+  <div id="tiles"></div>
+
+  <section class="hourcharts" aria-label="The day by hour">
+    <h2>By hour <span class="sub">touch an hour to see it below</span></h2>
+    <div class="legend" id="hour-legend"></div>
+    <h3>Conversations of two calls or more</h3>
+    <svg id="hourbars" role="img" aria-label="Conversations each hour, kept whole and broken by cause"></svg>
+    <h3>Behind the air, 95th percentile (seconds)</h3>
+    <svg id="hourdelay" role="img" aria-label="How far behind the air the calls played, each hour, 95th percentile"></svg>
+  </section>
+
+  <section aria-label="One hour, talk group by talk group">
+    <h2><span id="lanes-title"></span><span class="sub" id="lanes-sub"></span><span class="grow"></span>
+      <button type="button" id="prev-hour" title="The hour before">‹ Hour</button>
+      <button type="button" id="next-hour" title="The hour after">Hour ›</button>
+      <label class="sub">Zoom <select id="zoom" title="Seconds to the pixel">
+        <option value="1">1 px a second</option><option value="2">2 px</option><option value="4">4 px</option>
+        <option value="8">8 px</option></select></label>
+      <button type="button" id="next-break" title="Scroll to the next broken conversation">Next break ›</button></h2>
+    <div class="legend" id="lane-legend"></div>
+    <div id="lanes-wrap">
+      <div id="lane-labels"></div>
+      <div id="lane-scroll"><svg id="lanes" role="img" aria-label="Each call on the air and as played, by talk group"></svg></div>
+    </div>
+    <p id="lanes-empty" hidden>Nothing played this hour.</p>
+  </section>
+
+  <section aria-label="The broken conversations, as a table">
+    <h2>Broken conversations <span class="sub" id="breaks-sub"></span></h2>
+    <table>
+      <thead><tr><th>Played</th><th>Talk group</th><th class="num">Calls</th><th>Broken by</th><th>Why that call played</th></tr></thead>
+      <tbody id="breaks"></tbody>
+    </table>
+  </section>
+</main>
+<div id="tip" hidden></div>
+<script src="playlog.js"></script>
+</body>
+</html>

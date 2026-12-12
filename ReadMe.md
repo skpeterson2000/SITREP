@@ -175,7 +175,11 @@ anywhere.
   list names them, they play first, and the routine talk groups wait. A
   display never falls more than 10 minutes behind the air: a call older
   than that is saved instead, listed under the now-playing line, and
-  plays when you touch it. The activity
+  plays when you touch it. Each display logs what it played and why on
+  its unit, and the Play log page (the header's link, on displays other
+  than the kiosk) draws a day: each hour's conversations, kept whole or
+  broken and by what, and one hour talk group by talk group, every call
+  where it was on the air and where it played. The activity
   itself is metadata only: OP25 reports who keyed up, not what was said
   or where. The radio's entries stay in the list on every tab, so
   looking farther out never hides what is on the air round the station;

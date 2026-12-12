@@ -7,17 +7,24 @@ goes in the file of the day it played, by the unit's clock; that a line
 cut short is passed over; that days past KEEP_DAYS are let go; and that a
 day is measured the way tools/replay_sequence.py measures a replay: the
 conversations on the air clock, which were broken and by what reason, and
-how far behind the air the calls played.
+how far behind the air the calls played. Then the page that draws it
+(playlog.html): the day in figures, 24 hours of columns, one hour talk
+group by talk group with each break in its cause's color, the breaks as a
+table that takes you to them; and the main page's link to it, which a
+kiosk does not show.
 """
 
 import json
 import tempfile
+import threading
 import time
 from pathlib import Path
 
 from _check import check, finish
 
-from sitrep import playlog
+import _browser
+from sitrep import config, playlog, server
+from sitrep.events import Store
 
 tmp = Path(tempfile.mkdtemp())
 T = time.mktime((2026, 12, 11, 12, 0, 0, 0, 0, -1))
@@ -69,6 +76,13 @@ check("  conversations of two calls or more, one broken, by a higher rank cuttin
       (m["conversations"], m["broken"], m["broken_by"]), (2, 1, {"ahead": 1}))
 check("  why each was played", m["why"], {"next": 2, "ahead": 1, "conversation": 2})
 check("  behind the air: median, 95th percentile, most", m["behind"], {"median": 0.6, "p95": 3.5, "most": 3.5})
+check("  by the hour it played: calls, conversations, broken by what, 95th percentile behind",
+      {k: m["hours"][12][k] for k in ("played", "conversations", "broken_by", "p95")},
+      {"played": 5, "conversations": 2, "broken_by": {"ahead": 1}, "p95": 3.5})
+check("  the other hours empty", [h["played"] for h in m["hours"][:12] + m["hours"][13:]], [0] * 23)
+check("  the broken conversation: its calls and the one that broke in",
+      [(b["tg"], b["calls"], b["cut"], b["cut_tag"], b["why"]) for b in m["breaks"]],
+      [("A", ["c%d" % int(T), "c%d" % int(T + 6)], "c%d" % int(T + 3), "TG F", "ahead")])
 check("  each display measured by itself", sorted(playlog.measure(pl.day("2026-12-11"))), ["display", "kiosk-1"])
 check("an empty day measures to nothing", playlog.measure([]), {})
 
@@ -79,5 +93,59 @@ now["t"] = T + 31 * 86400
 pl.add("kiosk-1", [played("A", now["t"], now["t"] + 1, now["t"] + 2)])
 check("days past KEEP_DAYS let go, the rest kept", pl.days(), ["2027-01-11", "2026-12-12"])
 check("  a file not named for a day is left alone", (tmp / "p25-played" / "notes.jsonl").exists(), True)
+
+# --- the page, in a real browser
+cfg = config.load(None)
+cfg["sources"]["op25"]["enabled"] = True
+cfg["sources"]["op25"]["switchboard"] = "http://127.0.0.1:%d" % _browser._free_port()     # set, not there
+shown = playlog.PlayLog(tmp / "shown")
+shown.add("kiosk-1", calls)
+day = time.strftime("%Y-%m-%d", time.localtime(T))
+port = _browser._free_port()
+httpd = server.SitrepServer(("127.0.0.1", port), Store(station=(46.6, -94.3)), [], cfg, playlog=shown)
+threading.Thread(target=httpd.serve_forever, daemon=True).start()
+base = "http://127.0.0.1:%d/" % port
+PAGE = """
+new Promise(async resolve => { try {
+  const nap = (ms = 50) => new Promise(r => setTimeout(r, ms));
+  for (let i = 0; i < 100 && !document.querySelector("#breaks tr"); i++) await nap(100);
+  const out = {};
+  out.tiles = [...document.querySelectorAll("#tiles .tile")].map((t) => [t.querySelector(".k").textContent, t.querySelector(".v").textContent]);
+  out.columns = document.querySelectorAll("#hourbars .col").length;
+  out.hour = document.getElementById("lanes-title").textContent;
+  out.lanes = [...document.querySelectorAll("#lane-labels .n")].map((d) => d.textContent);
+  const fill = (id) => { const g = document.querySelector('#lanes g[data-id="' + id + '"] > rect:nth-of-type(2)'); return g && g.getAttribute("fill"); };
+  out.fills = [fill("c%(a)d"), fill("c%(f)d"), fill("c%(c)d")];
+  out.ringed = document.querySelector('#lanes g[data-id="c%(f)d"] > rect:nth-of-type(2)').getAttribute("stroke");
+  out.saved = document.querySelector('#lanes g[data-id="s1"] > rect:nth-of-type(2)').getAttribute("stroke-dasharray");
+  out.table = [...document.querySelectorAll("#breaks tr")].map((tr) => [...tr.children].map((td) => td.textContent));
+  const scroll = document.getElementById("lane-scroll");
+  scroll.scrollLeft = scroll.scrollWidth;
+  document.getElementById("next-break").click();
+  out.scrolledBack = scroll.scrollLeft < scroll.scrollWidth / 2;
+  resolve(JSON.stringify(out));
+} catch (e) { resolve(JSON.stringify({ error: String(e && e.stack || e) })); } })
+""" % {"a": int(T), "f": int(T + 3), "c": int(T + 20)}
+check("chromium is on this machine", bool(_browser.available()), True)
+if _browser.available():
+    r = json.loads(_browser.evaluate(base + "playlog.html?day=" + day + "&hour=12", PAGE, width=1400, height=900) or "{}")
+    check("the play log page ran", r.get("error"), None)
+    check("  the day in figures", r.get("tiles"), [["Calls played", "5"], ["Conversations kept whole", "50%"],
+                                                   ["Broken", "1"], ["Behind the air", "0.6 s"], ["Not played live", "2"]])
+    check("  a column for each hour", r.get("columns"), 24)
+    check("  the hour asked for, its talk groups the busiest first", (r.get("hour"), r.get("lanes")),
+          ("12:00 to 13:00", ["TG A", "TG C", "TG F", "DOT", "EMS"]))
+    check("  the broken conversation in its cause's color, the one whole in the plain one",
+          r.get("fills"), ["var(--ahead)", "var(--ahead)", "var(--whole)"])
+    check("  the call that broke in, ringed", r.get("ringed"), "var(--fg)")
+    check("  a call saved, not played, an outline only", r.get("saved"), "3 2")
+    check("  the breaks as a table, in words", r.get("table"),
+          [["12:00:04", "TG A", "2", "TG F", "a higher tier cut in"]])
+    check("  Next break takes you to it", r.get("scrolledBack"), True)
+    LINK = """new Promise(async r => { for (let i = 0; i < 100 && !settings; i++) await new Promise(s => setTimeout(s, 100));
+      await new Promise(s => setTimeout(s, 200)); r(String(document.getElementById("open-playlog").hidden)); })"""
+    check("the main page links to it", _browser.evaluate(base, LINK), "false")
+    check("  but not on the kiosk, which has no way back", _browser.evaluate(base + "?kiosk=1", LINK), "true")
+httpd.shutdown()
 
 finish()

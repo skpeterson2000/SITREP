@@ -393,6 +393,8 @@ function setupMap() {
   radarRefresh();
   snowRefresh();
   if (settings.op25_stream || settings.p25_feed) setupAudio(pick("audio", "sitrep-audio", ["on", "off"], "off") === "on");
+  // The play log's page, for looking back: not on the kiosk, which has no way back from it.
+  document.getElementById("open-playlog").hidden = !settings.p25_feed || KIOSK;
   if (settings.listen) setupStation(pick("station", "sitrep-station", ["on", "off"], "off") === "on");
 }
 
