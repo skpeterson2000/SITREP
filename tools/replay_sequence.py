@@ -47,7 +47,7 @@ sys.path.insert(0, str(ROOT))
 import _browser  # noqa: E402
 from sitrep import busy  # noqa: E402
 
-CONV_S = 10.0       # the conversations counted, as tangle.py counts them
+CONV_S = 10.0       # a conversation: a talk group's calls within this of each other on the air
 
 
 def page_code():
