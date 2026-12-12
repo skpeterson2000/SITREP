@@ -71,9 +71,27 @@
 // An emergency is never saved; a call touched plays next.
 const FEED = { waitS: 8, retryMs: 5000, namePauseS: 0.25, catchUpAt: 3, catchUpGapMs: 300, heldS: 30,
                holdS: 10, maxHoldS: 90, passedS: 5, tiers: [], incident: null, behindS: 600, savedS: 1800,
-               onAir: {}, airMs: 1000, airStaleMs: 3000 };
+               onAir: {}, airMs: 1000, airStaleMs: 3000, wakeLevel: 1 / 8192 };
+
+// While the calls are on, the sound is kept awake between them. A browser
+// closes its sound output after a few seconds of nothing but silence, the
+// unit's HDMI output then sleeps, and the screen's speakers let go of the
+// sound: the next call woke all three and lost its first word to them
+// (Scott, 2026-12-12; on the OP25 Pi the output slept 5 s after each
+// call). A steady level FEED.wakeLevel of full scale, about 78 dB down,
+// is not silence to any of them and is heard by nobody.
+function feedWake(ctx) {
+  const buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+  buf.getChannelData(0).fill(FEED.wakeLevel);
+  const s = ctx.createBufferSource();
+  s.buffer = buf;
+  s.loop = true;
+  s.connect(ctx.destination);
+  s.start();
+  return s;
+}
 const feed = { on: false, gen: 0, after: null, boot: null, offset: 0, newest: 0, queue: [], playing: null,
-               srcs: [], gain: null, timer: null, lastEnd: 0, lastTg: null, heard: new Map(),
+               srcs: [], gain: null, wake: null, timer: null, lastEnd: 0, lastTg: null, heard: new Map(),
                played: 0, named: 0, skipped: 0, failing: null, rebooted: false, conv: null, saved: [],
                airAt: 0 };
 let seqWant = null;             // the visit whose alert is ready and waiting for the floor
@@ -105,6 +123,7 @@ async function feedStart() {
   feed.after = null;
   feed.gain = ctx.createGain();
   feed.gain.connect(ctx.destination);
+  feed.wake = feedWake(ctx);
   audioSay("Audio: P25, each call as it ends");
   feedLoop(feed.gen);
   feedAirLoop(feed.gen);
@@ -140,6 +159,8 @@ function feedStop() {
   feed.srcs = [];
   if (feed.gain) { try { feed.gain.disconnect(); } catch (e) { /* gone */ } }
   feed.gain = null;
+  if (feed.wake) { try { feed.wake.stop(); feed.wake.disconnect(); } catch (e) { /* gone */ } }
+  feed.wake = null;
   feed.queue = [];
   feed.playing = null;
   feed.conv = null;

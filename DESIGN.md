@@ -1026,6 +1026,12 @@ it instead of the stream, and so decides for itself what plays when.
   call plays as soon as it has ended and been described, about half a
   second; there is no lag behind the air but the call's own length, and
   the now-playing line shows the call that is playing, not an estimate.
+- While the calls are on, the page keeps its sound awake between them
+  with a steady level about 78 dB below full scale, which nobody hears.
+  Without it the browser closed its output a few seconds after each
+  call, the unit's HDMI output slept 5 s later, and a call after a quiet
+  spell lost its first word to the waking (2026-12-12, on the OP25 Pi).
+  Silence would not do: a browser counts it as nothing playing.
 - An alert that is ready (its voice made) while a call plays waits only
   for that call and a second; the calls that end meanwhile wait for the
   alert, and start a second after its sound. None is lost. A call that

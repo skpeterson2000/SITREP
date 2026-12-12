@@ -369,6 +369,8 @@ new Promise(async resolve => { try {
   // the first call: its title while it plays, the station down under it
   for (let i = 0; i < 200 && !feed.playing; i++) await nap();
   out.first = [line(), bar.classList.contains("on"), stationBusy()];
+  const w = feed.wake;
+  out.wake = w ? [w.loop, w.buffer.getChannelData(0)[0], w.buffer.getChannelData(0)[w.buffer.length - 1]] : null;
   for (let i = 0; i < 200 && (feed.playing || feed.queue.length); i++) await nap();
   await nap(300);
   out.after3 = [line(), feed.played, stationBusy()];
@@ -395,6 +397,7 @@ new Promise(async resolve => { try {
   out.log = log;
   out.skipped = feed.skipped;
   audioSet(false);
+  out.wakeAfter = feed.wake;
   resolve(JSON.stringify(out));
 } catch (e) { resolve(JSON.stringify({ error: String(e && e.stack || e) })); } })
 """
@@ -411,6 +414,10 @@ if _browser.available():
     log = got.get("log") or []
     plays = [e for e in log if e[0] == "play"]
     check("the page plays from the feed", got.get("mode"), True)
+    lvl = 1 / 8192
+    check("while the calls are on, the sound is kept awake: a steady level, looped, about 78 dB down",
+          got.get("wake"), [True, lvl, lvl])
+    check("  and let go when the sound goes off", got.get("wakeAfter"), None)
     lines = [e for e in log if e[0] == "line"]
     check("the opening line is said once, as the audio comes on", len(lines), 1)
     if lines and plays:
