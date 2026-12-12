@@ -1416,6 +1416,7 @@ Questions to settle before it is built:
 
 - Movements (aircraft from DarkStar, AIS ships, ham spots): DarkStar's
   `/api/traffic` is the obvious first, since it is on the same network.
+  DarkStar serves it since 2026-12-11, ADS-B from dump1090 and dump978.
 - Offline street tiles, shared with DarkStar. The dark map is offline
   already.
 - The relay's open questions above.

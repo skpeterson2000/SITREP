@@ -1,9 +1,18 @@
 #!/usr/bin/env python3
-"""SITREP: a rolling map and ticker of global, regional and local events.
+"""SITREP: a rolling map and list of what is happening, Local, Regional,
+National and Global, with the unit's radio beside it (GhostNet, NOAA
+Weather Radio and a station through RAVEN, P25 through OP25).
 
     ./sitrep.py                 fetch the live feeds and serve the display
-    ./sitrep.py --demo          saved feeds, no network needed
+    ./sitrep.py --demo          saved feeds and a made-up radio, no network
+    ./sitrep.py --demo=web      saved feeds only: a unit with no radio
     ./sitrep.py --config FILE   settings from FILE instead of sitrep.toml
+    ./sitrep.py --port N        serve on N instead of [server] port (8095)
+    ./sitrep.py --receive-only  never transmit, whatever sitrep.toml says
+    ./sitrep.py --verbose       debug lines in the log
+
+Saving in the Settings dialog starts the same process again (os.execv at
+the foot of main), so a service manager sees nothing stop.
 """
 
 import argparse
@@ -20,7 +29,7 @@ HERE = Path(__file__).resolve().parent
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="global, regional and local events")
+    ap = argparse.ArgumentParser(description="local, regional, national and global events, and the radio")
     ap.add_argument("--config", default=HERE / "sitrep.toml", type=Path)
     ap.add_argument("--demo", nargs="?", const="radio", choices=["radio", "web"],
                     help="saved feeds, no network; --demo=web leaves out the made-up radio")
@@ -105,6 +114,8 @@ def main(argv=None):
     except ValueError as e:
         log.error("cannot use %s: %s", args.config, e)
         return 2
+    # P25: OP25's web terminal on this network, or in the radio demo a
+    # made-up site with talk groups and dongles of its own.
     p = cfg["sources"]["op25"]
     watch = None
     if args.demo == "radio":
@@ -128,6 +139,9 @@ def main(argv=None):
             mon.getter = lambda url: demo.p25_update(clock())
             mon.url = "demo P25 (made up)"
         sources.append(mon)
+        # Busy days (sitrep/busy.py): each talk group's calls against its
+        # usual for the hour, from OP25's recordings, with the day's
+        # history fetched only once OP25 has been quiet for QUIET_S.
         if p["history"] and p["switchboard"] and not args.demo:
             watch = mon.busy = busy.Busy(p["history"], p["switchboard"], state / "p25-history.json",
                                          directory=tgdir, clock=clock, ratio=p["busy_ratio"],
@@ -148,17 +162,16 @@ def main(argv=None):
     # The Settings dialog writes sitrep.toml (or --config), and SITREP then
     # starts again to take it up. The demo writes nothing.
     editor = None if args.demo else settings.Editor(args.config, HERE / "sitrep.example.toml")
-    # The receiver meter: RAVEN's channel above the noise, and what JS8Call
-    # has decoded when GHOST is on. Asked only while a page shows it.
     # A station to listen to, recorded from RAVEN into a rolling buffer on
     # this unit (sitrep/listen.py). Never in the demo, which fetches nothing.
-    ls = cfg["listen"]
-    station = None
+    # (Not `station`, which is the unit's position, given to the Store and
+    # the talk group directory above.)
+    listening = None
     if ls.get("enabled") and not args.demo:
-        station = listen.Station(ls["url"], ls["freq_mhz"], ls["mode"], volume=ls["volume"],
+        listening = listen.Station(ls["url"], ls["freq_mhz"], ls["mode"], volume=ls["volume"],
                                  buffer_s=ls["buffer_s"], folder=listen.buffer_dir(ls.get("folder"), port),
                                  squelch=ls.get("squelch"), service=ls.get("service"))
-        station.start()
+        listening.start()
     # The RAVEN meters: the RAVEN playing the station when there is one, and
     # [sources.raven]'s when it is another (the NOAA watch on a dongle of
     # its own), a needle each; with what JS8Call has decoded, when GHOST is
@@ -166,7 +179,7 @@ def main(argv=None):
     rv, gh = cfg["sources"]["raven"], cfg["sources"]["ghost"]
     meters = []
     if rv.get("meter"):
-        urls = [ls["url"]] if station is not None else []
+        urls = [ls["url"]] if listening is not None else []
         if rv["url"].rstrip("/") not in [u.rstrip("/") for u in urls]:
             urls.append(rv["url"])
         if args.demo == "radio":
@@ -192,7 +205,7 @@ def main(argv=None):
                                 # The demo's from a saved day, the rest from NSIDC.
                                 snow=snowice.SnowIce(getter=getter if args.demo else None, clock=clock,
                                                      keep=None if args.demo else state / "snowice"),
-                                receiver=meters, station=station, voice=speaker,
+                                receiver=meters, station=listening, voice=speaker,
                                 p25busy=watch,
                                 # What each display played of Switchboard's calls, kept a day a file.
                                 playlog=(playlog.PlayLog(state / "p25-played", clock=clock)
@@ -208,8 +221,8 @@ def main(argv=None):
         if watch is not None:
             watch.stop()
         httpd.server_close()        # waits for requests still being answered
-        if station is not None:
-            station.stop()
+        if listening is not None:
+            listening.stop()
     if httpd.restart_requested:
         # The same program, arguments and process id, so a service manager
         # sees nothing stop. The new settings are read as at any start.

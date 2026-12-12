@@ -10,7 +10,7 @@ Every event is ranked **Local**, **Regional**, **National** or **Global** by
 its distance from your station, worked out on the unit. Your position is never sent
 anywhere.
 
-## What it does now (milestone 1: public hazard feeds)
+## What it does now
 
 - A map with a marker for each event, colored and sized by severity
   (info, minor, moderate, severe, extreme), with Local, Regional and
@@ -232,6 +232,8 @@ Python 3.11 or later, standard library only.
     cp sitrep.example.toml sitrep.toml   # set your station's lat/lon (or use Settings)
     ./sitrep.py                   # live feeds
     ./sitrep.py --receive-only    # never transmit, whatever sitrep.toml says
+    ./sitrep.py --port 8096       # another port than sitrep.toml's (8095)
+    ./sitrep.py --verbose         # debug lines in the log
 
 Then open `http://<this machine>:8095/`. Add `?tier=local` to a display's
 address to start it on one tier (otherwise it opens on the tab and view
