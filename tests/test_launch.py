@@ -77,10 +77,10 @@ shortcut = home / "Desktop/sitrep.desktop"
 check("  a desktop shortcut, a link to the menu entry",
       shortcut.exists() and "Type=Link" in shortcut.read_text() and "URL=%s" % entry in shortcut.read_text(), True)
 
-code, said = run("--install", "--url", "http://192.168.1.139:8095/?radar=on")
+code, said = run("--install", "--url", "http://192.0.2.10:8095/?radar=on")
 text = entry.read_text()
 check("--install --url: the address goes into the entry",
-      (code, 'Exec="%s" --url http://192.168.1.139:8095/?radar=on\n' % LAUNCH in text), (0, True))
+      (code, 'Exec="%s" --url http://192.0.2.10:8095/?radar=on\n' % LAUNCH in text), (0, True))
 
 code, said = run("--uninstall")
 check("--uninstall: the entry, the icons and the shortcut gone",
@@ -105,7 +105,7 @@ code, said = run("--dry-run", wayland=True)
 check("  under Wayland, the on-screen keyboard", ("--enable-wayland-ime" in said, "--ozone-platform=wayland" in said),
       (True, True))
 
-code, said = run("--dry-run", "--url", "http://192.168.1.139:8095/?radar=on&snow=on")
+code, said = run("--dry-run", "--url", "http://192.0.2.10:8095/?radar=on&snow=on")
 check("another unit's address: nothing started here, kiosk=1 added after its own settings",
       (code, "would start" in said, "radar=on\\&snow=on\\&kiosk=1" in said or "radar=on&snow=on&kiosk=1" in said),
       (0, False, True))
@@ -114,7 +114,7 @@ check("--windowed: an app window, without kiosk=1",
       ("--app=http://localhost:8095/" in said, "--kiosk" in said, "kiosk=1" in said), (True, False, False))
 
 # --- refused ---
-code, said = run("--url", "192.168.1.139:8095")
+code, said = run("--url", "192.0.2.10:8095")
 check("an address without http:// is refused, with the reason", (code, "wants an http://" in said), (2, True))
 bare = home / "bare"
 bare.mkdir()
