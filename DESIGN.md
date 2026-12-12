@@ -1210,6 +1210,44 @@ display should know that without being told.
   emergency flag on one Fire call played it 2 to 8 s after it ended,
   against 160 to 300 s. The plan has the numbers.
 
+### The scanner page, on a port of its own
+
+2026-12-12. Scott: "It would also be nice if there were a port users
+could use to view and/or hear the feed. If they can do both at one,
+that's most ideal, but, work arounds may be required." He chose a port
+of its own over a page on the display's port, and over pointing
+listeners at the Icecast stream (sound only, 16 s behind).
+
+- `[scanner] port`, 8096 by default, 0 for none, and only with a
+  Switchboard to play from; the log says when there is no scanner port
+  and why. It is a second listener in the same process
+  (`server.ScannerServer`), answering from the display's server.
+- It serves the scanner page and its files, and the P25 parts of the
+  API: the feed and a call's audio relayed from Switchboard, the
+  encrypted calls and the site, the talk groups on the air, and the
+  settings the page needs (the tiers, the station's name). Everything
+  else of SITREP is a 404 there: the display, the picture, the Settings
+  dialog, reports, incidents, the station, the meters. So a listener's
+  address reaches no more than the calls. Every POST is a 404 too: a
+  listener's plays are not written to the unit's play log, which is a
+  record of what the unit's own displays played.
+- Watching needs nothing pressed: the site in the header and the
+  now-playing line, and the calls Switchboard holds, newest first, each
+  added as it ends. Hearing starts with Listen, since a browser plays
+  nothing until somebody presses something; that press is the
+  workaround Scott foresaw, and there is no way round it. A call in the
+  list touched plays next, and with the sound off the touch is also the
+  press that turns it on.
+- It plays the calls as a display does, with the same code: the player
+  and the now-playing line are in `static/p25.js`, which the display
+  loads before `app.js` and the scanner page before `scanner.js`. What
+  p25.js asks of its page (the settings, the audio context, whether an
+  alert has the floor) the scanner page answers with nothing ever
+  waiting: it has no alerts, no station and no map.
+- Each listener holds two waits on the feed, one for the list and one for
+  the player while it plays, each relayed to Switchboard; a few
+  listeners are a few threads.
+
 ## Touch screens and the launcher
 
 A display may be a 7-inch Pi touch screen at 1024 by 600, with no
@@ -1295,9 +1333,10 @@ in the same commit as it does.
 - Switchboard, `sources.op25.switchboard`, a neighbor on this network
   (127.0.0.1 on the OP25 Pi), never the internet: its feed of calls, each
   call's audio and an agency's spoken name, asked on behalf of a display
-  whose P25 audio is on, and its `/api/status` when a display's audio
-  comes on, for the opening line; and, when `sources.op25.history` is
-  set, its feed once a minute for the busy-day watch
+  whose P25 audio is on, or of a scanner page open on `[scanner] port`,
+  and its `/api/status` when a display's audio comes on, for the opening
+  line; and, when `sources.op25.history` is set, its feed once a minute
+  for the busy-day watch
 - OP25's recordings folder, `sources.op25.history`, a neighbor on this
   network (127.0.0.1 on the OP25 Pi), never the internet: its `days.json`
   once a day, at the first quiet moment, and the `index.json` of each day
@@ -1607,9 +1646,12 @@ use."
     config was not found.
   - A change of state fades over 0.6 s, once; nothing runs between
     changes ("New", on what a running animation cost the Pi).
-- The site is named once, at the bar's left, with its system and
-  number, instead of on each needle; the needle names the frequency
-  ("CC 858.2625"). JS8Call's line is under it.
+- The site is named in the now-playing line, with each call (below),
+  not on each needle; the needle names the frequency ("CC 858.2625").
+  It was named once at the bar's left until 2026-12-12, when Scott
+  asked for it "in or near the scanner window": at the far left of a
+  1920 px bar it sat well away from both the dials and the calls.
+  JS8Call's line stands at the bar's left.
 - Needles that are not the site's - a RAVEN's, the NOAA watch's, a
   reason in place of a reading - stand at the bar's right end, out of
   the site's row.
@@ -1729,10 +1771,16 @@ lists tower locations with noun names".
   control channels marked "c". `sitrep/sites.py` reads it where it lies
   (`[talkgroup_sources] towerwitch_sites`, `~/TowerWitch/trs_sites_*.csv`
   unless set) and again when it changes; it is never copied or shipped.
-  So the meters are named for whichever site OP25 is on: Jenkins today,
+  So the site is named for whichever site OP25 is on: Jenkins today,
   the next tower's name when a mobile unit's OP25 reaches it. A site not
   in the export, or no export, is named by the system and its numbers
   ("MN ARMER 5.18").
+- It is named in the now-playing line, before each call's talk group
+  ("Jenkins · TG 3005 · 12s", "Jenkins · last call 12:31"), with its
+  system, number and county in the line's tooltip. The answer the line
+  already asks for every 2 s, the encrypted calls (`/api/p25/secure`),
+  carries the site, so it is named in feed mode and stream mode alike,
+  meters or no meters; an OP25 not heard from lately names none.
 - The needles are the site's frequencies, from the export, or without it
   the frequencies OP25 has seen the site use (its `frequency_data` and
   `secondary`) and any a channel is on. The control channel first, then

@@ -471,13 +471,31 @@ class Monitor:
         with self._lock:
             seen, ids = dict(self.rx.get("seen") or {}), self.rx.get("site_ids")
         known = self.sites.get(*ids) if self.sites and ids else None
-        site = {"id": rx.get("site", ""), "system": rx.get("system", ""),
-                "name": (known or {}).get("name") or None, "county": (known or {}).get("county") or None}
+        site = self._site(rx, known)
         devices = self.devices if self.devices is not None else self.running_devices(now, recs)
         windows = device_windows(devices, recs) if devices is not None else None
         freqs = meter_frequencies(recs, rx.get("cc_mhz"), known, seen, windows)
         self._note_used(freqs, now)
         return {"ok": True, "site": site, "frequencies": freqs}
+
+    @staticmethod
+    def _site(rx, known):
+        return {"id": rx.get("site", ""), "system": rx.get("system", ""),
+                "name": (known or {}).get("name") or None, "county": (known or {}).get("county") or None}
+
+    def site_now(self, now=None):
+        """The site OP25 is on: its numbers, its system, and its name and
+        county when the site export has them (Jenkins, Crow Wing). None
+        before OP25 has named one, or when it has not answered lately.
+        The now-playing line names it with each call."""
+        now = self.clock() if now is None else now
+        if self.last_ok is None or now - self.last_ok > 10 * self.interval:
+            return None
+        with self._lock:
+            rx, ids = dict(self.rx), self.rx.get("site_ids")
+        if not rx.get("site"):
+            return None
+        return self._site(rx, self.sites.get(*ids) if self.sites and ids else None)
 
     def _note_used(self, freqs, now):
         """Each frequency's idle_s: how long since it last carried the

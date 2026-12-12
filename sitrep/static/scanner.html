@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scanner</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="scanner.css">
+</head>
+<body class="scanner">
+<header id="sc-head">
+  <h1><span class="sc-brand">SCANNER</span> <span id="sc-site"></span></h1>
+  <p id="sc-where"></p>
+</header>
+<div id="sc-controls">
+  <button type="button" id="sc-listen" aria-pressed="false">Listen</button>
+  <label id="sc-vol">Volume <input type="range" min="0" max="100" step="5" value="100"></label>
+</div>
+<p id="audio-say"></p>
+<button type="button" id="nowplaying" hidden title="What the P25 audio is playing now">
+  <span class="np-lamp"></span><span class="np-state"></span>
+  <span class="np-tag"></span><span class="np-meta"></span>
+</button>
+<div id="p25saved" hidden>
+  <button type="button" class="ps-head" title="Calls that fell more than 10 minutes behind the air on a busy day: touch one to hear it next"></button>
+  <ol></ol>
+</div>
+<h2 id="sc-calls-head">Calls lately</h2>
+<ol id="sc-calls"></ol>
+<p id="sc-empty" hidden>No calls yet.</p>
+<p id="sc-foot">Sound starts only when you press Listen: a browser asks for a press first.
+  Touch a call to hear it next.</p>
+<script src="p25.js"></script>
+<script src="scanner.js"></script>
+</body>
+</html>

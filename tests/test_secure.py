@@ -10,10 +10,12 @@ them reaches the audio stream, and the line said "Quiet" through each.
 Proves:
 
 - /api/p25/secure gives the OP25 monitor's encrypted calls of the last
-  two minutes and the unit's clock; without OP25, a 404.
+  two minutes, the unit's clock and the site OP25 is on; without OP25, a
+  404.
 - In a real browser, with the P25 audio switch on: an encrypted call
   going now shows as "<talkgroup>: secure communications", with its
-  talkgroup number and the radio heard, in the warning color; it does
+  talkgroup number and the radio heard, after the site OP25 is on (as
+  every line does: Scott, 2026-12-12), in the warning color; it does
   not turn the station down, since there is no sound to make room for;
   it stays the call's length and a hold more, then the line goes back to
   "Quiet" with the call's time as the last call. An encrypted call that
@@ -47,7 +49,10 @@ def answer(*chans):
     upd = {"json_type": "channel_update", "channels": [str(i) for i in range(len(chans))]}
     for i, c in enumerate(chans):
         upd[str(i)] = c
-    return [{"json_type": "trunk_update", "1": {}}, upd]
+    # The site OP25 is on, which the now-playing line names: by its numbers,
+    # with no site export here.
+    return [{"json_type": "trunk_update", "1": {"top_line": "Site 5.18", "system": "MN ARMER", "rfid": 5, "stid": 18}},
+            upd]
 
 
 skew = {"s": 0.0}
@@ -88,6 +93,8 @@ httpd, base = serve([mon])
 got = json.loads(urllib.request.urlopen(base + "api/p25/secure", timeout=5).read())
 check("/api/p25/secure: the encrypted calls lately, and the unit's clock",
       ([c["tgid"] for c in got["calls"]], abs(got["now"] - time.time()) < 2), ([2002], True))
+check("  and the site OP25 is on, for the now-playing line", got.get("site"),
+      {"id": "5.18", "system": "MN ARMER", "name": None, "county": None})
 
 # An encrypted call going on while the page watches, for about 4 s. It
 # starts once the page is asking: a page slow to load (Chromium on the Pi)
@@ -126,12 +133,13 @@ new Promise(async resolve => {
   const text = () => bar.querySelector(".np-tag").textContent;
   for (let i = 0; i < 100 && !/secure/.test(text()); i++) { out.seen.push(text()); await nap(); }
   out.secure = [bar.querySelector(".np-state").textContent, text(), bar.classList.contains("secure"),
-                bar.classList.contains("on"), /^TG 2001 · radio 4401 · /.test(bar.querySelector(".np-meta").textContent),
+                bar.classList.contains("on"), /^MN ARMER 5\.18 · TG 2001 · radio 4401 · /.test(bar.querySelector(".np-meta").textContent),
                 stationBusy()];
+  out.title = bar.title;
   const shown = Date.now();
   for (let i = 0; i < 200 && /secure/.test(text()); i++) { await nap(); }
   out.lasted_s = Math.round((Date.now() - shown) / 1000);
-  out.after = [text(), bar.classList.contains("secure"), /^last call /.test(bar.querySelector(".np-meta").textContent)];
+  out.after = [text(), bar.classList.contains("secure"), /^MN ARMER 5\.18 · last call /.test(bar.querySelector(".np-meta").textContent)];
   out.seen = [...new Set(out.seen)];
   resolve(JSON.stringify(out));
 })
@@ -148,8 +156,10 @@ if _browser.available():
         t.join(5)
         httpd.shutdown()
         httpd.server_close()
-    check("an encrypted call: its talkgroup, said to be secure, in the warning color, the radio heard",
+    check("an encrypted call: its talkgroup, said to be secure, in the warning color, the radio heard, the site first",
           (got.get("secure") or [])[:5], ["Secure", "North EMS Dispatch: secure communications", True, False, True])
+    check("  the line's tooltip names the site", got.get("title"),
+          "What the P25 audio is playing now, from MN ARMER site 5.18")
     check("  it does not turn the station down: no sound to make room for", (got.get("secure") or [None] * 6)[5], False)
     check("  shown for the call and a hold more, a few seconds, not a moment nor for ever",
           3 <= (got.get("lasted_s") or 0) <= 15, True)

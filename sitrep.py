@@ -215,11 +215,16 @@ def main(argv=None):
                                 playlog=(playlog.PlayLog(state / "p25-played", clock=clock)
                                          if cfg["sources"]["op25"]["switchboard"] and not args.demo else None))
     log.info("display at http://%s:%d/", "localhost" if host == "0.0.0.0" else host, port)
+    # The scanner page on its own port, for listeners on the network.
+    scan = server.start_scanner(httpd, host, int(cfg["scanner"]["port"])) if not args.demo else None
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        if scan is not None:
+            scan.shutdown()
+            scan.server_close()
         for s in sources:
             s.stop()
         if watch is not None:

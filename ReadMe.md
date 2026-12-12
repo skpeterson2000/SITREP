@@ -59,7 +59,7 @@ Your own receivers, each off until you set it up:
 | [GHOST](https://github.com/skpeterson2000/GHOST) with JS8Call | GhostNet traffic, placed by grid | `[sources.ghost]` |
 | RAVEN | NOAA Weather Radio alerts with no internet, a station to listen to, and its signal meter | `[sources.raven]`, `[listen]` |
 | OP25 (boatbod's, or KC9SP's fork) | P25 talk groups, emergency presses, encrypted calls, and a meter for each of the site's frequencies | `[sources.op25]` |
-| Switchboard, beside OP25 | each P25 call's audio, played a conversation at a time in order of importance | `[sources.op25] switchboard` |
+| Switchboard, beside OP25 | each P25 call's audio, played a conversation at a time in order of importance, on the display and on the scanner page | `[sources.op25] switchboard` |
 | TowerWitch | talk group details and the tower site's name | `[talkgroup_sources]` |
 | Piper | the monitor's voice | `[voice]` |
 
@@ -78,6 +78,12 @@ library.
 
 Then open `http://<this machine>:8095/`. Other options: `--config FILE`,
 `--port N`, `--receive-only` and `--verbose`.
+
+With a Switchboard, anyone on the network can also watch and hear the P25
+calls from a phone or a laptop at `http://<this machine>:8096/`: the site,
+what is on the air, the calls lately, and a Listen button. Only that page
+is served there, nothing else of SITREP. `[scanner] port` moves it, or 0
+turns it off.
 
 A display can be set from its address: `?tier=local`, `?map=street`,
 `?radar=on`, `?snow=on`, `?monitor=on`, `?audio=on` and `?theme=light`.

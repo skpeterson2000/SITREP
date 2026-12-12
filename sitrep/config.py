@@ -146,6 +146,9 @@ DEFAULTS = {
     },
     "server": {"host": "0.0.0.0", "port": 8095,
                "state_dir": ""},    # "" is state/ beside sitrep.py
+    # The scanner page on a port of its own, for anyone on the network to
+    # watch and hear the P25 calls: only with a Switchboard; 0 for none.
+    "scanner": {"port": 8096},
 }
 
 FEED_DEFAULTS = {"kind": "news", "tier": "global", "severity": 0, "interval": 900,
@@ -219,6 +222,11 @@ def parse(data, path=None):
         raise ValueError('sources.op25.history must be an address, e.g. "http://127.0.0.1:8000/op25/rec", or ""')
     if not isinstance(cfg["map"].get("roads"), bool):
         raise ValueError("map.roads must be true or false")
+    sp = cfg["scanner"].get("port")
+    if not isinstance(sp, int) or isinstance(sp, bool) or not 0 <= sp <= 65535:
+        raise ValueError("scanner.port must be a port number, or 0 for no scanner page")
+    if sp and sp == cfg["server"]["port"]:
+        raise ValueError("scanner.port must differ from server.port (%d)" % sp)
     if cfg["display"]["units"] not in ("mi", "km"):
         raise ValueError("display.units must be \"mi\" or \"km\"")
     return cfg

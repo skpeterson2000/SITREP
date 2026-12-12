@@ -96,11 +96,13 @@ cfg["sources"]["op25"].update(enabled=True, stream_url="http://192.0.2.10:8000/o
 check("the page gets OP25's stream when both are set", httpd.settings()["op25_stream"],
       "http://192.0.2.10:8000/op25_stream_0")
 cfg["sources"]["op25"].update(enabled=False, stream_url="")
-for path in ("/", "/app.js", "/darkmap.js", "/style.css", "/vendor/leaflet/leaflet.js",
+for path in ("/", "/app.js", "/p25.js", "/darkmap.js", "/style.css", "/vendor/leaflet/leaflet.js",
              "/maps/land.json", "/maps/relief.jpg", "/maps/county-areas.json"):
     check("serves " + path, get(base, path)[0], 200)
 page = get(base, "/")[2].decode()
-script = get(base, "/app.js")[2].decode()
+# The P25 audio's player and its now-playing line are in p25.js, which the
+# scanner page shares; the rest of the page's script in app.js.
+script = get(base, "/p25.js")[2].decode() + get(base, "/app.js")[2].decode()
 check("the P25 audio's now-playing line is on the page, hidden until the switch is on",
       '<button type="button" id="nowplaying" hidden' in page, True)
 check("and the script finds each part it fills in",

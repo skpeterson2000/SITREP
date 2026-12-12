@@ -383,6 +383,9 @@ nm = named_mon.meter()
 check("  with the export, named for the site OP25 is on, and every frequency there",
       (nm["site"], len(nm["frequencies"])),
       ({"id": "5.18", "system": "MN ARMER", "name": "Jenkins", "county": "Crow Wing"}, 7))
+check("  the site on its own, for the now-playing line, the same; an OP25 that has named no site, None",
+      (named_mon.site_now(), mon.site_now()),
+      ({"id": "5.18", "system": "MN ARMER", "name": "Jenkins", "county": "Crow Wing"}, None))
 answer["now"] = PI
 answer["now"] = [PI[0], {"json_type": "channel_update", "channels": ["0"], "0": chan("A1", 858.2625)}]
 mon.poll()
@@ -390,6 +393,7 @@ check("  boatbod's OP25 gives the reason: it does not report MER", mon.meter()["
       "this OP25 does not report MER (KC9SP's multi_rx.py does)")
 clock.t += 60
 check("  an OP25 that has stopped answering is not read from its last answer", mon.meter()["ok"], False)
+check("  nor is its site", mon.site_now(), None)
 
 # -- the settings, and the server --
 cfg = config.load(None)
@@ -519,8 +523,7 @@ new Promise(async resolve => {
                                                    : Number(getComputedStyle(m).opacity) === 1);
     out.glow = real.map(m => [state(m), getComputedStyle(m.querySelector("svg")).filter !== "none"])
                    .every(([st, g]) => g === (st === "lit"));
-    out.site = [box.querySelector(".rx-site").hidden, box.querySelector(".rx-site b").textContent,
-                cc.querySelector(".m-name").textContent];
+    out.site = [!!document.querySelector(".rx-site"), cc.querySelector(".m-name").textContent];
     const mapEl = document.getElementById("map"), panel = document.getElementById("panel");
     const col = document.getElementById("newscol");
     out.bar = [Math.round(r(rail).left), Math.round(r(rail).right), Math.round(r(rail).top) === Math.round(r(mapEl).bottom),
@@ -635,8 +638,8 @@ if _browser.available():
             check("  worn with its time unused, on a log scale: an hour a touch, a day about half, a month all",
                   wide.get("wear"), [0, 0.11, 0.49, 0.78, 1, 1, 0])
             check("  its needle sagging a hair below its stop", wide.get("sag"), "-0.98deg")
-            check("  the site named once, at the bar's left, not on each needle", wide.get("site"),
-                  [False, "Demo Tower", "CC 851.0125"])
+            check("  the site not at the bar's left (the now-playing line names it), nor on each needle",
+                  wide.get("site"), [False, "CC 851.0125"])
             check("  the RAVEN and the NOAA watch at the bar's right", wide.get("extra"), ["raven", "raven:1"])
             check("  the bar no taller than 130 px", 0 < ((wide.get("bar") or [0] * 5)[4]) <= 130, True)
             order = wide.get("order") or [0] * 6

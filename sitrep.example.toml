@@ -284,3 +284,11 @@ roads = true
 host = "0.0.0.0"
 port = 8095
 state_dir = ""                  # "" is state/ beside sitrep.py: the report log, incidents, P25 history
+
+[scanner]
+# The scanner page on a port of its own, for anyone on the network to
+# watch and hear the P25 calls from a phone or a laptop: what is on the
+# air, the site, the calls lately, and a Listen button. Only that page is
+# served there, nothing else of SITREP. It needs a Switchboard
+# ([sources.op25] switchboard) to play from. 0 for no scanner page.
+port = 8096

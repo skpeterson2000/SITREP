@@ -182,11 +182,14 @@ class SitrepServer(ThreadingHTTPServer):
 
     def p25_secure(self):
         """The OP25 monitor's encrypted calls lately, and this unit's clock,
-        so a display can place them on its own; None without OP25."""
+        so a display can place them on its own; and the site OP25 is on,
+        which the now-playing line names. None without OP25."""
         mon = next((s for s in self.sources if getattr(s, "name", "") == "op25" and hasattr(s, "secure")), None)
         if mon is None:
             return None
-        return {"now": self.clock(), "calls": mon.secure()}
+        now = self.clock()
+        return {"now": now, "calls": mon.secure(),
+                "site": mon.site_now(now) if hasattr(mon, "site_now") else None}
 
     def p25_air(self):
         """The talk groups on the air now, from the OP25 monitor's last poll,
@@ -290,6 +293,62 @@ class SitrepServer(ThreadingHTTPServer):
             # Road conditions on the Street map (/api/roads).
             "roads": self.roads is not None,
         }
+
+
+# The scanner's own port ([scanner] port): the scanner page and the P25
+# calls it plays, for anyone on the network with a phone or a laptop, and
+# nothing else of SITREP: no map, no settings, no reports, no play log.
+SCANNER_FILES = {"/": "scanner.html", "/scanner.html": "scanner.html", "/scanner.js": "scanner.js",
+                 "/scanner.css": "scanner.css", "/style.css": "style.css", "/p25.js": "p25.js"}
+SCANNER_API = ("/api/p25/feed", "/api/p25/secure", "/api/p25/air")
+SCANNER_SETTINGS = ("version", "started", "station_name", "p25_feed", "p25_tiers")
+
+
+class ScannerServer(ThreadingHTTPServer):
+    """The scanner page on a port of its own (Scott, 2026-12-12: "a port
+    users could use to view and/or hear the feed"). It answers from the
+    display's server (`main`), and only for what the scanner needs: the
+    feed relayed from Switchboard, a call's audio, the encrypted calls and
+    the site, and which talk groups are on the air."""
+
+    daemon_threads = True
+    SHARED = frozenset({"cfg", "clock", "p25busy", "switchboard_url", "switchboard_said", "p25_secure",
+                        "p25_air", "stopping"})
+
+    def __init__(self, address, main):
+        self.main = main
+        super().__init__(address, ScannerHandler)
+
+    def __getattr__(self, name):
+        if name in ScannerServer.SHARED:
+            return getattr(self.__dict__["main"], name)
+        raise AttributeError(name)
+
+    def settings(self):
+        """What the scanner page needs of the display's settings, and no more."""
+        full = self.main.settings()
+        out = {k: full[k] for k in SCANNER_SETTINGS}
+        out["op25_stream"] = ""     # the page plays the calls, never the stream
+        return out
+
+
+def start_scanner(main, host, port):
+    """The scanner's port, serving on a thread of its own, or None: when
+    port is 0, when there is no Switchboard to play from, or when the port
+    is taken. Each reason is one line in the log."""
+    if not port:
+        return None
+    if not main.switchboard_url():
+        log.info("scanner: no Switchboard is set ([sources.op25] switchboard), so no scanner port")
+        return None
+    try:
+        scan = ScannerServer((host, port), main)
+    except OSError as e:
+        log.warning("scanner: port %d cannot be had (%s), so no scanner page", port, e)
+        return None
+    threading.Thread(target=scan.serve_forever, daemon=True, name="scanner").start()
+    log.info("scanner page at http://%s:%d/", "localhost" if host == "0.0.0.0" else host, port)
+    return scan
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -730,3 +789,25 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+
+class ScannerHandler(Handler):
+    """The scanner's port: its page, its files and the P25 calls; a 404 for
+    everything else, and for every POST (a listener's play is not logged)."""
+
+    def do_GET(self):
+        path = self.path.split("?", 1)[0]
+        if path == "/api/settings":
+            return self._json(self.server.settings())
+        if path in SCANNER_API or SWITCHBOARD_PATH.fullmatch(path):
+            return super().do_GET()
+        if path in SCANNER_FILES:
+            return self._static("/" + SCANNER_FILES[path])
+        self.send_error(404)
+
+    def do_POST(self):
+        try:                        # read, so the connection is left clean
+            self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 1 << 20))
+        except ValueError:
+            pass
+        self.send_error(404)
