@@ -286,6 +286,19 @@ tile_url = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 # Street. false asks for nothing.
 roads = true
 
+[rotation]
+# A display with Rotate switched on (the map's panel, or ?rotate=on in its
+# address) shows these maps in turn on the Dark map, each for this long.
+# The clouds and the temperature cover the lower 48, each asked for whole
+# while a display shows it: GOES infrared from NOAA nowCOAST every 5
+# minutes, about 200 KB, and the NWS's forecast temperature every 30,
+# about 550 KB. A touch, a key or an alert holds the rotation for a
+# minute.
+seconds = 20
+radar = true
+clouds = true
+temperature = true
+
 [server]
 host = "0.0.0.0"
 port = 8095

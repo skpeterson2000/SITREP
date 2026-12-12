@@ -131,6 +131,7 @@ FIELDS = {
     "display.national_km": _whole(1, 20000),
     "display.ticker_min_severity": _whole(0, 4),
     "display.hints": _boolean,
+    "rotation.seconds": _whole(*config.ROTATION_SECONDS),
     "sources.ghost.enabled": _boolean,
     "sources.ghost.url": _url,
     "sources.op25.enabled": _boolean,
@@ -147,6 +148,7 @@ FIELDS = {
     "listen.squelch": _squelch,
 }
 FIELDS.update({"sources.%s.enabled" % k: _boolean for k in PUBLIC})
+FIELDS.update({"rotation.%s" % k: _boolean for k in config.ROTATION_MAPS})
 # Not a key in the file: a grid square or "lat, lon", written as
 # station.lat and station.lon.
 WHERE = "station.where"

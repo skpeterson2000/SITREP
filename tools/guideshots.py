@@ -127,6 +127,19 @@ FIGURES = {
         await until(() => !$(".mapctl").textContent.includes("asking"));
         await nap(3000);
         return box([$("#map")]);""", "@rect", 0),
+    # The rotation stopped on its clouds, so the figure shows the map's
+    # caption with its place in the turn and the key.
+    "clouds": ("demo", LAPTOP, "/?rotate=on", """
+        await ready(); tab("regional"); await nap(1500);
+        clearTimeout(rot.timer); rot.i = rot.slides.indexOf("clouds"); applyLayers();
+        await until(() => over.clouds.painted && /old|just now/.test($("#rot-cap").textContent), 30000);
+        captionDraw(); await nap(2500);
+        return box([$("#map")]);""", "@rect", 0),
+    "temperature": ("demo", LAPTOP, "/?temps=on", """
+        await ready(); tab("regional");
+        await until(() => over.temperature.layer && /forecast for/.test($("#rot-cap").textContent), 30000);
+        await nap(3000);
+        return box([$("#map")]);""", "@rect", 0),
     "street-roads": ("demo", LAPTOP, "/", """
         await ready(); control("map", "street");
         map.setView([41.62, -93.6], 10, { animate: false });
@@ -169,7 +182,7 @@ FIGURES = {
     "settings-station": ("web", TALL, "/", """
         await ready(); await until(() => !$("#open-setup").hidden);
         $("#open-setup").click(); await until(() => $("#setup").open); await nap(800);
-        return box([$("#s-station"), $("#s-display")]);""", "@rect", 6),
+        return box([$("#s-station"), $("#s-display"), $("#s-rotation")]);""", "@rect", 6),
     "settings-public": ("web", TALL, "/", """
         await ready(); await until(() => !$("#open-setup").hidden);
         $("#open-setup").click(); await until(() => $("#setup").open); await nap(800);

@@ -179,6 +179,11 @@ Each switch is this display's own, and remembered by it.
   Street is OpenStreetMap, with towns and roads, and needs the internet.
 - **Radar: Off or On.** The weather radar, on the Dark map.
 - **Snow: Off or On.** Snow cover and sea ice, on the Dark map.
+- **Clouds: Off or On.** The clouds over the lower 48, on the Dark map.
+- **Temps: Off or On.** The forecast temperature over the lower 48, on
+  the Dark map.
+- **Rotate: Off or On.** Shows the maps chosen in Settings in turn; see
+  [Showing the maps in turn](#showing-the-maps-in-turn).
 - **Monitor: Off or On.** The remote monitor, below.
 - **Audio** and a **station's frequency**, when your unit has them; see
   [The radio](#3-the-radio).
@@ -202,6 +207,51 @@ unit with a slow or metered connection.
 
 The US National Ice Center's daily analysis of snow cover and sea ice,
 across the northern hemisphere. It changes once a day.
+
+#### Clouds
+
+![The clouds round Des Moines, the rotation stopped on them](docs/guide/clouds.png)
+
+The clouds come from the GOES weather satellites' infrared picture, a
+new one every five minutes, so they show by night as well as by day.
+Infrared sees how cold a cloud's top is, and the colder the top, the
+higher the cloud. SITREP shades them in three kinds: **low** in grey,
+tops warmer than about -20 C, fog and stratus and the lower decks;
+**middle** in white; and **high** in pale blue, tops colder than about
+-40 C, cirrus and the tops of storms.
+
+Ground is left out where the satellite sees it about as warm as the air
+there, so snow on a cold clear night is not drawn as cloud. The other
+side of that: fog or a low deck about as warm as the ground under it
+cannot be told from the ground, and may not be drawn. The clouds stop at
+50.5 degrees north, the top of the satellites' picture of the US.
+
+#### Temperature
+
+![The forecast temperature round Des Moines](docs/guide/temperature.png)
+
+The National Weather Service's forecast air temperature, in its own
+colors, a degree a step. It is a forecast, not a measurement: the line
+on the map says which hour it is for, the nearest one the NWS has made.
+On a unit set to kilometers the key reads in Celsius.
+
+Both are fetched only while a display shows one: the clouds about 200 KB
+every five minutes, the temperature about 550 KB every half hour.
+
+#### Showing the maps in turn
+
+With Rotate on, the display shows its maps one after another on the
+Dark map: the radar, then the clouds alone, then the temperature alone,
+each for 20 seconds. Settings chooses which maps and how long, for every
+display of the unit; Rotate is each display's own. The caption at the
+top of the map says which map it is, how old, where it is in the turn,
+and gives the key.
+
+A touch, a scroll or a key holds the rotation for a minute, so whatever
+you were looking at stays put. So does an alert the monitor is showing,
+an event's popup, or a dialog. **Hold** keeps the map where it is until
+you press **Go on**. With Rotate off, the map shows the panel's switches
+again, as you left them.
 
 #### The Street map, and the roads
 
@@ -440,7 +490,7 @@ the server's address. Those are hand edits in the file.
 
 #### Your station and the display
 
-![The Station and Display parts of Settings](docs/guide/settings-station.png)
+![The Station, Display and Rotation parts of Settings](docs/guide/settings-station.png)
 
 - **Position**: touch the map while Settings is open, or type a grid
   square (EN31ap) or a latitude and longitude. This is what Local means.
@@ -450,6 +500,8 @@ the server's address. Those are hand edits in the file.
   defaults suit the middle of the US. A station by the coast, or in a
   country larger or smaller than the lower 48, may want them otherwise.
 - **Now and then, one suggestion**: off, and there are no suggestions.
+- **Rotation**: the maps a display with Rotate on shows in turn (Radar,
+  Clouds, Temperature), and how many seconds each stays up, 5 to 600.
 
 #### The public feeds
 
@@ -522,6 +574,8 @@ wall screen or a bookmark:
 | `?tier=local` | on that tab (`regional`, `national`, `global`, `radio`, `all`) |
 | `?map=street` | on the Street map |
 | `?radar=on`, `?snow=on` | with the radar, or the snow and ice |
+| `?clouds=on`, `?temps=on` | with the clouds, or the temperature |
+| `?rotate=on` | showing its maps in turn |
 | `?monitor=on` | with the remote monitor on |
 | `?audio=on` | with the P25 audio on |
 | `?theme=light` | in the light theme, for a bright room |
@@ -548,6 +602,9 @@ waits for it instead, which is what a screen opened at login wants on a
 unit where SITREP runs as a service. The browser has a profile of its
 own, so an update to it cannot put its welcome, sign-in or "what's new"
 pages in front of the display, where nobody could dismiss them.
+
+A wall screen that nobody stands at may want its maps in turn and the
+remote monitor: `./launch.sh --url "http://localhost:8095/?rotate=on&monitor=on"`.
 
 ---
 
@@ -666,8 +723,8 @@ screen can be a display of another unit with `launch.sh --url`.
 Every feed is a fetch from your unit, with a plain User-Agent and
 nothing about your station. Feeds that cover an area are asked for the
 whole of it, never the area round you, so no request says where you are.
-The radar, the snow and ice, the Street map and the road conditions are
-fetched only while a display shows them. DESIGN.md, under *What leaves a
+The radar, the clouds, the temperature, the snow and ice, the Street map
+and the road conditions are fetched only while a display shows them. DESIGN.md, under *What leaves a
 unit*, lists every address.
 
 ---

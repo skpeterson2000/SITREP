@@ -296,10 +296,12 @@ function drawStation() {
 // the way back. Street draws the road conditions instead.
 let basemap = "dark";
 let groundLayer = null;
-const radar = { on: false, info: null, layer: null, key: "", timer: null };
+// on: the panel's switch; shown: what the map shows, the rotation's map
+// while it runs (overlays.js).
+const radar = { on: false, shown: false, info: null, layer: null, key: "", timer: null };
 const RADAR_REFRESH_MS = 5 * 60 * 1000;
 const NOAA_SHARE = 0.75;        // of the view, for NOAA's picture to be the one shown
-const snow = { on: false, info: null, layers: [], date: "", timer: null };
+const snow = { on: false, shown: false, info: null, layers: [], date: "", timer: null };
 const SNOW_REFRESH_MS = 60 * 60 * 1000;   // the ice center draws one a day
 const roads = { info: null, group: null, timer: null, asked: null, credit: null };
 const ROADS_REFRESH_MS = 5 * 60 * 1000;   // the unit asks the DOTs every 10 minutes
@@ -314,8 +316,16 @@ function setupMap() {
   basemap = pick("map", "sitrep-map", ["dark", "street"], "dark");
   radar.on = pick("radar", "sitrep-radar", ["on", "off"], "off") === "on";
   snow.on = pick("snow", "sitrep-snow", ["on", "off"], "off") === "on";
+  over.clouds.on = pick("clouds", "sitrep-clouds", ["on", "off"], "off") === "on";
+  over.temperature.on = pick("temps", "sitrep-temps", ["on", "off"], "off") === "on";
+  rot.on = pick("rotate", "sitrep-rotate", ["on", "off"], "off") === "on";
+  rot.slides = rotSlides();
+  map.createPane("temperature").style.zIndex = 330;   // over the ground, under the snow
+  map.getPane("temperature").style.pointerEvents = "none";
   map.createPane("snow").style.zIndex = 340;    // over the ground, under the radar
   map.getPane("snow").style.pointerEvents = "none";
+  map.createPane("clouds").style.zIndex = 345;  // over the snow, under the radar
+  map.getPane("clouds").style.pointerEvents = "none";
   map.createPane("radar").style.zIndex = 350;   // over the ground, under the events
   map.getPane("radar").style.pointerEvents = "none";
   map.createPane("areas").style.zIndex = 360;   // over the radar, under the events' dots
@@ -338,6 +348,19 @@ function setupMap() {
         '<label><input type="radio" name="mapctl-snow" value="off"> Off</label>' +
         '<label><input type="radio" name="mapctl-snow" value="on"> On</label></div>' +
         '<div id="snow-say"></div>' +
+        (settings.overlays
+          ? '<div class="row" id="row-clouds" title="Clouds over the lower 48, from GOES infrared"><span>Clouds</span>' +
+            '<label><input type="radio" name="mapctl-clouds" value="off"> Off</label>' +
+            '<label><input type="radio" name="mapctl-clouds" value="on"> On</label></div>' +
+            '<div class="row" id="row-temps" title="The NWS\'s forecast air temperature over the lower 48"><span>Temps</span>' +
+            '<label><input type="radio" name="mapctl-temps" value="off"> Off</label>' +
+            '<label><input type="radio" name="mapctl-temps" value="on"> On</label></div>' +
+            '<div id="over-say"></div>'
+          : "") +
+        '<div class="row" id="row-rotate" title="Show the maps chosen in Settings in turn"><span>Rotate</span>' +
+        '<label><input type="radio" name="mapctl-rotate" value="off"> Off</label>' +
+        '<label><input type="radio" name="mapctl-rotate" value="on"> On</label></div>' +
+        '<div id="rot-say"></div>' +
         (settings.roads ? '<div id="roads-key" hidden></div><div id="roads-say"></div>' : "") +
         (settings.op25_stream
           ? '<div class="row"><span>Audio</span>' +
@@ -376,7 +399,7 @@ function setupMap() {
     r.addEventListener("change", () => {
       radar.on = r.value === "on";
       localStorage.setItem("sitrep-radar", r.value);
-      radarRefresh();
+      applyLayers();
     });
   }
   for (const r of document.querySelectorAll('input[name="mapctl-snow"]')) {
@@ -384,9 +407,32 @@ function setupMap() {
     r.addEventListener("change", () => {
       snow.on = r.value === "on";
       localStorage.setItem("sitrep-snow", r.value);
-      snowRefresh();
+      applyLayers();
     });
   }
+  for (const [name, o] of [["clouds", over.clouds], ["temps", over.temperature]]) {
+    for (const r of document.querySelectorAll('input[name="mapctl-' + name + '"]')) {
+      r.checked = (r.value === "on") === o.on;
+      r.addEventListener("change", () => {
+        o.on = r.value === "on";
+        localStorage.setItem("sitrep-" + name, r.value);
+        applyLayers();
+      });
+    }
+  }
+  for (const r of document.querySelectorAll('input[name="mapctl-rotate"]')) {
+    r.checked = (r.value === "on") === rot.on;
+    r.addEventListener("change", () => {
+      localStorage.setItem("sitrep-rotate", r.value);
+      rotSet(r.value === "on");
+    });
+  }
+  const cap = L.DomUtil.create("div", "rot-cap", map.getContainer());
+  cap.id = "rot-cap";
+  cap.hidden = true;
+  cap.append(el("div", "rc-head"), el("div", "rc-body"));
+  L.DomEvent.disableClickPropagation(cap);
+  L.DomEvent.disableScrollPropagation(cap);
   monitor.on = pick("monitor", "sitrep-monitor", ["on", "off"], "off") === "on";
   for (const r of document.querySelectorAll('input[name="mapctl-monitor"]')) {
     r.checked = (r.value === "on") === monitor.on;
@@ -1024,15 +1070,15 @@ function setGround() {
   if (picture && picture.station) drawStation();
   // The radar and the snow are the Dark map's: dimmed on Street, their
   // choice kept for the way back.
-  for (const id of ["row-radar", "row-snow"]) {
+  for (const id of ["row-radar", "row-snow", "row-clouds", "row-temps", "row-rotate"]) {
     const row = document.getElementById(id);
     if (!row) continue;
     row.classList.toggle("dim", !dark);
-    row.title = dark ? "" : "Drawn on the Dark map, which shows it best";
+    if (row.dataset.title === undefined) row.dataset.title = row.title;
+    row.title = dark ? row.dataset.title : "Drawn on the Dark map, which shows it best";
     for (const r of row.querySelectorAll("input")) r.disabled = !dark;
   }
-  radarRefresh();
-  snowRefresh();
+  layersReset();                 // the radar, the snow, the clouds, the temperature, the rotation
   roadsRefresh();
 }
 
@@ -1040,9 +1086,9 @@ function setGround() {
 // the radar is on; nothing is asked while it is off.
 async function radarRefresh() {
   clearTimeout(radar.timer);
-  if (!radar.on || basemap !== "dark") {
+  if (!radar.shown || basemap !== "dark") {
     radarShow(null, "");
-    radarSay(radar.on ? "Radar: on the Dark map" : "");
+    radarSay(radar.shown ? "Radar: on the Dark map" : "");
     return;
   }
   try {
@@ -1060,7 +1106,7 @@ async function radarRefresh() {
 // otherwise. One at a time, so two sources' colors never mix.
 function radarPlace() {
   const info = radar.info;
-  if (!radar.on || basemap !== "dark" || !info) return;
+  if (!radar.shown || basemap !== "dark" || !info) return;
   if (!info.available) {
     radarShow(null, "");
     radarSay("Radar: " + (info.why || "not available"));
@@ -1314,9 +1360,9 @@ function radarSay(text) {
 // Police on the Pi's scanner), a dashed pale cyan one at the ice's.
 async function snowRefresh() {
   clearTimeout(snow.timer);
-  if (!snow.on || basemap !== "dark") {
+  if (!snow.shown || basemap !== "dark") {
     snowDraw(null);
-    snowSay(snow.on ? "Snow and ice: on the Dark map" : "");
+    snowSay(snow.shown ? "Snow and ice: on the Dark map" : "");
     return;
   }
   try {
@@ -2832,6 +2878,10 @@ const SETUP_INPUTS = {
   "display.regional_km": ["s-regional", "int"],
   "display.national_km": ["s-national", "int"],
   "display.hints": ["s-hints", "bool"],
+  "rotation.radar": ["s-rot-radar", "bool"],
+  "rotation.clouds": ["s-rot-clouds", "bool"],
+  "rotation.temperature": ["s-rot-temperature", "bool"],
+  "rotation.seconds": ["s-rot-seconds", "int"],
   "sources.ghost.enabled": ["s-ghost-on", "bool"],
   "sources.ghost.url": ["s-ghost-url", "text"],
   "sources.op25.enabled": ["s-op25-on", "bool"],
@@ -3028,6 +3078,8 @@ function wireSetup() {
 
 // --- polling ---
 
+let firstPoll = true;
+
 async function poll() {
   try {
     const r = await fetch("api/events", { cache: "no-store" });
@@ -3039,6 +3091,7 @@ async function poll() {
       return;
     }
     lastOk = Date.now();
+    if (firstPoll) { firstPoll = false; overSayNow(); captionDraw(); }     // their ages, by SITREP's clock
     document.getElementById("stale").hidden = true;
     document.getElementById("emergency").hidden = !picture.emergency;
     const first = !stationMarker && picture.station;

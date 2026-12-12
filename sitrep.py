@@ -21,8 +21,8 @@ import os
 import sys
 from pathlib import Path
 
-from sitrep import (busy, catalog, config, demo, dongles, incidents, listen, op25, playlog, radar, receiver, relay,
-                    report, roads, server, settings, sites, snowice, talkgroups, voice)
+from sitrep import (busy, catalog, config, demo, dongles, incidents, listen, op25, overlays, playlog, radar,
+                    receiver, relay, report, roads, server, settings, sites, snowice, talkgroups, voice)
 from sitrep.events import Store
 
 HERE = Path(__file__).resolve().parent
@@ -210,6 +210,8 @@ def main(argv=None):
                                 demo=bool(args.demo), reporter=reporter, relay=flash,
                                 incidents=book, editor=editor, restart=editor is not None,
                                 radar=None if args.demo else radar.Radar(),
+                                # The demo's clouds and temperature are a saved copy.
+                                overlays=overlays.Overlays(getter=getter if args.demo else None, clock=clock),
                                 # The demo's from a saved day, the rest from NSIDC.
                                 snow=snowice.SnowIce(getter=getter if args.demo else None, clock=clock,
                                                      keep=None if args.demo else state / "snowice"),

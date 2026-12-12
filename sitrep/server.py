@@ -21,7 +21,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, awareness, icons, incidents, listen, playlog, radar, report, settings, snowice, voice
+from . import __version__, awareness, icons, incidents, listen, overlays, playlog, radar, report, settings, snowice, voice
 from .events import crawl
 from . import dongles as dongles_mod
 
@@ -70,7 +70,7 @@ class SitrepServer(_Server):
     def __init__(self, address, store, sources, cfg, clock=None, demo=False, reporter=None,
                  relay=None, incidents=None, editor=None, restart=False, radar=None, snow=None,
                  receiver=None, station=None, voice=None, p25busy=None, playlog=None, roads=None,
-                 dongles=None):
+                 dongles=None, overlays=None):
         super().__init__(address, Handler)
         # The dongle scheduler's calibration suggestions, a dongles.Dongles,
         # or None. Answered only from the unit's own screen (dongles.local).
@@ -85,6 +85,10 @@ class SitrepServer(_Server):
         # Road conditions for the Street map, a roads.Roads, or None (map.roads
         # off): asked for outside only while a page shows Street.
         self.roads = roads
+        # Clouds and temperature over the lower 48, an overlays.Overlays, or
+        # None: asked for outside only while a page shows one (the demo's
+        # from a saved copy).
+        self.overlays = overlays
         # The RAVEN meters: a receiver.Receiver, a list of them (the station's
         # RAVEN and the NOAA watch's), or None when they are off. Each asks
         # its RAVEN only when a page showing the meters asks it.
@@ -316,6 +320,10 @@ class SitrepServer(_Server):
             "tile_max_zoom": m["tile_max_zoom"],
             # Road conditions on the Street map (/api/roads).
             "roads": self.roads is not None,
+            # Clouds and temperature on the Dark map (/api/overlays).
+            "overlays": self.overlays is not None,
+            # The maps a display set to rotate shows in turn, and for how long.
+            "rotation": dict(self.cfg["rotation"]),
         }
 
 
@@ -408,6 +416,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._snowice(path)
         if path == "/api/roads":
             return self._roads()
+        if path == "/api/overlays" or path.startswith("/api/overlays/"):
+            return self._overlays(path)
         if path == "/api/receiver":
             out = self.server.meters()
             if self.server.dongles is not None and out.get("op25") is not None:
@@ -472,6 +482,32 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(png)))
         self.end_headers()
         self.wfile.write(png)
+
+    def _overlays(self, path):
+        o = self.server.overlays
+        if o is None:
+            if path != "/api/overlays":
+                return self.send_error(404)
+            return self._json({"available": False, "why": "not on this unit"})
+        if path == "/api/overlays":
+            return self._json(o.status())
+        m = re.fullmatch(r"/api/overlays/([a-z]+)\.(?:jpg|png)", path)
+        if not m:
+            return self.send_error(404)
+        try:
+            data, kind = o.picture(m.group(1))
+        except overlays.Refused:
+            return self.send_error(404)
+        except overlays.Unavailable as e:
+            return self._json({"error": str(e)}, 503)
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        # The page names the picture's time in the address, so an address
+        # is one picture and a browser may keep it.
+        self.send_header("Cache-Control", "max-age=600")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def _roads(self):
         """The road segments in the view the page shows: ?s=&w=&n=&e=&z=."""

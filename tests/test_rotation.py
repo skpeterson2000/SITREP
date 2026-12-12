@@ -1,0 +1,241 @@
+"""The map's clouds and temperature, and a display that shows its maps in turn.
+
+Scott, 2026-12-12: "something that is flexible and adapts to situations
+in addition to a few 'standard' maps that provide awareness. Something
+like a temperature map ... a cloud cover map that shows the clouds and
+types as an overlay." Proves, in a real browser on the demo (its clouds
+and temperature are saved pictures of 2026-12-12):
+
+- The clouds are painted from the infrared and the temperature
+  together: clear warm ground left out; a cloud's top as cold as about
+  -20 C or warmer is low, colder middle, colder than about -40 C high;
+  and clear snow on a winter night, as cold as a low cloud, is not drawn
+  as one, because the air above it is nearly as cold. Without a
+  temperature, a rough stand-in is used, and the map says so.
+- With Clouds or Temps on in the panel, the map says which and how old
+  by SITREP's clock (the demo's runs on a saved day), with a key: the
+  three kinds of cloud, and the NWS's colors from -20 to 100 F, in
+  Celsius on a unit set to kilometers.
+- With Rotate on, the map shows the maps chosen in Settings in turn on
+  the Dark map, each for its seconds: the radar, then the clouds alone,
+  then the temperature alone, then the radar again; and says which and
+  where it is in the turn.
+- A touch holds the rotation for a minute, and so do an alert being
+  shown, a dialog open or an event's popup; Hold holds it until Go on.
+- Off, the map is the panel's choices again. On Street it does not run,
+  and the panel says why; with no maps chosen, it says that.
+
+It fails, rather than skips, when no Chromium or Chrome is on the machine.
+# runtests: alone - it times the rotation's seconds.
+"""
+
+import json
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+from _check import check, finish
+
+import _browser
+
+ROOT = Path(__file__).resolve().parent.parent
+
+PRELUDE = """
+const $ = (s) => document.querySelector(s);
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (f, ms) => { const t = Date.now() + (ms || 30000);
+  while (!f()) { if (Date.now() > t) throw new Error("timed out: " + f); await nap(100); } };
+await until(() => settings && picture && map);
+"""
+
+PAINT = """(async () => {""" + PRELUDE + """
+  // One pixel each: [grey, deg F of the air].
+  const cases = { warmClear: [62, 80], lowCloud: [135, 60], middle: [180, 20], high: [230, 20],
+                  snowNight: [150, 0], coldDeck: [185, 0] };
+  const out = {};
+  for (const [k, [g, f]] of Object.entries(cases)) {
+    const px = new Uint8ClampedArray([g, g, g, 255]);
+    const counts = paintClouds(px, new Float32Array([f]));
+    const kind = Object.keys(counts).find((x) => counts[x]) || "clear";
+    out[k] = [kind, px[3] > 0 ? "drawn" : "left out", Array.from(px.slice(0, 3)).join(",")];
+  }
+  const px = new Uint8ClampedArray([140, 140, 140, 255, 160, 160, 160, 255]);
+  const counts = paintClouds(px, null);
+  out.noTemps = [px[3] > 0, px[7] > 0];
+  // The NWS's colors read back: a pixel of its 32 F and its 75 F, and one
+  // not of its colors at all, with a gap filled from the nearest known.
+  const c32 = NWS_TEMP[32 - NWS_TEMP_F0], c75 = NWS_TEMP[75 - NWS_TEMP_F0];
+  const rgba = (c) => [c >> 16, (c >> 8) & 255, c & 255, 255];
+  const t = readTemps(new Uint8ClampedArray([...rgba(c32), ...rgba(c75), 0, 0, 0, 0]), 3, 1);
+  out.read = Array.from(t).slice(0, 2);
+  const row = [];
+  for (let x = 0; x < 24; x++) row.push(...(x < 8 ? rgba(c32) : [0, 0, 0, 0]));
+  out.gap = Array.from(readTemps(new Uint8ClampedArray(row), 24, 1)).slice(20);
+  return JSON.stringify(out);
+})()"""
+
+PANEL = """(async () => {""" + PRELUDE + """
+  await until(() => over.clouds.painted && over.info && over.info.temperature.time);
+  await nap(300);
+  const cap = $("#rot-cap");
+  return JSON.stringify({
+    rows: ["row-clouds", "row-temps", "row-rotate"].map((id) => !!document.getElementById(id)),
+    shown: [over.clouds.shown, over.temperature.shown, radar.shown, !!over.clouds.layer, !!over.temperature.layer],
+    painted: over.clouds.painted,
+    capHidden: cap.hidden,
+    says: Array.from(cap.querySelectorAll(".rc-say")).map((e) => e.textContent),
+    cloudKey: Array.from(cap.querySelectorAll(".rc-key .rk")).map((e) => e.textContent),
+    tempMarks: Array.from(cap.querySelectorAll(".rc-marks span")).map((e) => e.textContent),
+    head: cap.querySelector(".rc-head").textContent,
+    panel: $("#over-say").textContent,
+    credit: document.querySelector(".leaflet-control-attribution").textContent,
+  });
+})()"""
+
+ROTATE = """(async () => {""" + PRELUDE + """
+  const cap = $("#rot-cap");
+  const now = () => ({ slide: rot.slides[rot.i], radar: radar.shown, clouds: over.clouds.shown,
+                       temps: over.temperature.shown, head: cap.querySelector(".rc-head").textContent });
+  const out = { slides: rot.slides.slice(), seconds: settings.rotation.seconds, steps: [now()] };
+  // Its own time: one turn, unhurried, from the start of a turn.
+  rotSet(true);
+  const t0 = Date.now();
+  await until(() => rot.i === 1, 9000);
+  out.firstTurnS = Math.round((Date.now() - t0) / 100) / 10;
+  out.steps.push(now());
+  await until(() => over.clouds.painted);
+  rotStep(); out.steps.push(now());
+  out.tempKey = !!cap.querySelector(".rc-temp");
+  rotStep(); out.steps.push(now());
+  // A touch on the map holds it.
+  $("#map").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  const i = rot.i;
+  rotStep(); rotStep();
+  out.touched = { stayed: rot.i === i, held: rotHeld(), head: cap.querySelector(".rc-head").textContent,
+                  forS: Math.round((rot.holdUntil - Date.now()) / 1000) };
+  rot.holdUntil = 0;
+  // An alert being shown holds it, and a dialog open.
+  monitor.visiting = "x"; out.alertHolds = rotHeld(); monitor.visiting = null;
+  $("#news").showModal(); out.dialogHolds = rotHeld(); $("#news").close();
+  // Hold, until Go on.
+  cap.querySelector(".rc-hold").click();
+  rotStep();
+  out.hold = { stayed: rot.i === i, head: cap.querySelector(".rc-head").textContent };
+  cap.querySelector(".rc-hold").click();
+  rotStep();
+  out.goOn = { moved: rot.i !== i, head: cap.querySelector(".rc-head").textContent };
+  // Off: the panel's choices again (Clouds on, the rest off).
+  over.clouds.on = true;
+  document.querySelector('input[name="mapctl-rotate"][value="off"]').click();
+  out.off = { radar: radar.shown, clouds: over.clouds.shown, temps: over.temperature.shown,
+              head: cap.querySelector(".rc-head").textContent, timer: rot.on };
+  // On Street it does not run, and says why.
+  document.querySelector('input[name="mapctl-rotate"][value="on"]').click();
+  document.querySelector('input[name="mapctl-map"][value="street"]').click();
+  out.street = { running: rotRunning(), say: $("#rot-say").textContent, clouds: !!over.clouds.layer };
+  document.querySelector('input[name="mapctl-map"][value="dark"]').click();
+  out.dark = { running: rotRunning(), say: $("#rot-say").textContent };
+  settings.rotation = { seconds: 20, radar: false, clouds: false, temperature: false };
+  rotSet(true);
+  out.none = { running: rotRunning(), say: $("#rot-say").textContent };
+  return JSON.stringify(out);
+})()"""
+
+
+def start(toml_text):
+    port = _browser._free_port()
+    toml = Path(tempfile.mkdtemp()) / "sitrep.toml"
+    toml.write_text(toml_text)
+    proc = subprocess.Popen([sys.executable, str(ROOT / "sitrep.py"), "--demo", "--port", str(port),
+                             "--config", str(toml)],
+                            cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    base = "http://127.0.0.1:%d/" % port
+    for _ in range(100):
+        try:
+            urllib.request.urlopen(base + "api/events", timeout=1).read()
+            break
+        except OSError:
+            time.sleep(0.2)
+    return proc, base
+
+
+check("chromium is on this machine", bool(_browser.available()), True)
+if _browser.available():
+    proc, base = start("[rotation]\nseconds = 5\n")
+    try:
+        p = json.loads(_browser.evaluate(base, PAINT, width=1280, height=800) or "{}")
+        check("clear ground, warm: left out", p["warmClear"][:2], ["clear", "left out"])
+        check("a cloud colder than the air, its top above -20 C: low", p["lowCloud"][:2], ["low", "drawn"])
+        check("colder: middle", p["middle"][:2], ["middle", "drawn"])
+        check("colder than about -40 C: high, in its own blue", (p["high"][:2], p["high"][2]),
+              (["high", "drawn"], "160,205,255"))
+        check("clear snow on a 0 F night, as cold as a low cloud: left out", p["snowNight"][:2], ["clear", "left out"])
+        check("a deck well colder than that night's air: drawn", p["coldDeck"][1], "drawn")
+        check("no temperature: a rough stand-in, a cold grey drawn and a warmer not", p["noTemps"], [False, True])
+        check("the NWS's colors read back", p["read"], [32, 75])
+        check("a gap filled from the nearest known", p["gap"], [32, 32, 32, 32])
+
+        w = json.loads(_browser.evaluate(base + "?clouds=on&temps=on", PANEL, width=1280, height=800) or "{}")
+        check("the panel has Clouds, Temps and Rotate", w["rows"], [True, True, True])
+        check("both shown, the radar not, both drawn", w["shown"], [True, True, False, True, True])
+        pa = w["painted"]
+        check("the saved clouds painted from the temperature", pa["temps"], True)
+        check("  every kind of cloud on it, and clear ground left out",
+              (pa["low"] > 0, pa["middle"] > 0, pa["high"] > 0, pa["low"] + pa["middle"] + pa["high"] < 2000 * 1093),
+              (True, True, True, True))
+        check("the map says which, how old by SITREP's clock, and the hour forecast",
+              (w["capHidden"], w["says"][0].startswith("Clouds: GOES infrared, "), w["says"][0].endswith(" min old"),
+               w["says"][1].startswith("Temperature: NWS forecast for ")), (False, True, True, True))
+        old = int(w["says"][0].split(", ")[1].split()[0]) if w["says"][0].split(", ")[1][0].isdigit() else 0
+        check("  minutes, not the weeks since the demo's day", old < 10, True)
+        check("the cloud key", w["cloudKey"], ["Low", "Middle", "High"])
+        check("the temperature key, in F with miles", w["tempMarks"], ["-20°", "0°", "32°", "60°", "80°", "100°F"])
+        check("no rotation: no place in the turn", w["head"], "")
+        check("the panel says them too", w["panel"].startswith("Clouds: GOES infrared"), True)
+        check("both credited", ("GOES-East and West infrared" in w["credit"],
+                                "National Digital Forecast Database" in w["credit"]), (True, True))
+
+        r = json.loads(_browser.evaluate(base + "?rotate=on", ROTATE, width=1280, height=800) or "{}")
+        check("the maps chosen, and their seconds", (r["slides"], r["seconds"]), (["radar", "clouds", "temperature"], 5))
+        steps = [(s["slide"], s["radar"], s["clouds"], s["temps"]) for s in r["steps"]]
+        check("the radar, then the clouds alone, the temperature alone, the radar again", steps,
+              [("radar", True, False, False), ("clouds", False, True, False),
+               ("temperature", False, False, True), ("radar", True, False, False)])
+        check("the first turn after its seconds", 4.5 <= r["firstTurnS"] <= 7, True)
+        check("the map says which and where in the turn", [s["head"] for s in r["steps"]],
+              ["Radar1 of 3Hold", "Clouds2 of 3Hold", "Temperature3 of 3Hold", "Radar1 of 3Hold"])
+        check("  the temperature's key with it", r["tempKey"], True)
+        t = r["touched"]
+        check("a touch holds it, for a minute, and says so", (t["stayed"], t["held"], t["forS"], t["head"]),
+              (True, True, 60, "Radar1 of 3HoldingHold"))
+        check("an alert being shown holds it", r["alertHolds"], True)
+        check("a dialog open holds it", r["dialogHolds"], True)
+        check("Hold holds it until Go on", (r["hold"]["stayed"], r["hold"]["head"]), (True, "Radar1 of 3HeldGo on"))
+        check("Go on goes on", (r["goOn"]["moved"], r["goOn"]["head"]), (True, "Clouds2 of 3Hold"))
+        check("off: the panel's choices again, no place in the turn", r["off"],
+              {"radar": False, "clouds": True, "temps": False, "head": "", "timer": False})
+        check("on Street it does not run, and says why", (r["street"]["running"], r["street"]["say"]),
+              (False, "Rotate: on the Dark map"))
+        check("  nor draws the clouds there", r["street"]["clouds"], False)
+        check("back on Dark it runs", (r["dark"]["running"], r["dark"]["say"]), (True, ""))
+        check("no maps chosen: it says so", (r["none"]["running"], r["none"]["say"]),
+              (False, "Rotate: no maps chosen in Settings"))
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+
+    proc, base = start('[display]\nunits = "km"\n')
+    try:
+        k = json.loads(_browser.evaluate(base + "?temps=on", PANEL.replace(
+            "await until(() => over.clouds.painted && over.info && over.info.temperature.time);",
+            "await until(() => over.info && over.info.temperature.time);"), width=1280, height=800) or "{}")
+        check("a unit in kilometers: the temperature key in Celsius", k["tempMarks"],
+              ["-25°", "-10°", "0°", "10°", "20°", "30°C"])
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+
+finish()

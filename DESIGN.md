@@ -349,6 +349,107 @@ once 16 pixels wide and invisible, to be touched. The demo has the real
 reports of 2026-12-11 round Des Moines, all Seasonal that day, their times
 moved back to the demo's.
 
+### Clouds and temperature
+
+Scott, 2026-12-12: "a temperature map that shows a visual overlay of
+temperature variations, a cloud cover map that shows the clouds and
+types as an overlay." Two more switches on the Dark map, off until a
+display turns them on, and the second and third of the maps a display
+shows in turn (below). Both cover the lower 48, and both are asked for
+whole (`sitrep/overlays.py`): the same box, -130 to -60 and 20 to 50.5
+degrees, at the same size, 2000 by 1093, in Web Mercator, so they lie
+straight on the map, line up pixel for pixel, and a request names the box
+and nothing about the station. Public domain, both.
+
+- **Clouds**: nowCOAST's `goes_longwave_imagery`, GOES-East and West's
+  band 14 (11.2 um) composite, a picture every five minutes, the radar's
+  service. Asked about at most every 5 minutes, fetched only when
+  nowCOAST has a newer one. nowCOAST draws it white for cold and black
+  for warm; it is asked for as JPEG, about 190 KB where PNG is 1.16 MB,
+  since the page reads its grey levels and nothing else. The composite
+  stops at 50.55 N, the box's top, which covers a 300 km Regional ring
+  round central Minnesota (to about 49.3 N) but not Canada beyond it.
+- **Temperature**: the National Digital Forecast Database's air
+  temperature, 2.5 km, from the NWS's map service
+  (`mapservices.weather.noaa.gov`, `NDFD/NDFD_temp`). Its 0 to 24 hour
+  mosaic lists the hours the newest forecast holds (layer 3's
+  footprints); the unit picks the hour valid nearest now and asks for
+  that one picture (`time=`), PNG, about 550 KB, at most every 30
+  minutes, and again only for a nearer hour or a newer forecast. Its
+  first hour is often two or three ahead of the clock (at 23:20 UTC on
+  2026-12-12 the newest forecast, issued 23:00, began at 02:00), so the
+  map says "forecast for 8 PM", never "now". The NWS draws it in a fixed
+  scale, a color a degree Fahrenheit from -30 to 108 (its legend, read
+  2026-12-12, is in `overlays.js`), which is how the page reads the
+  temperature back out of the picture.
+
+Infrared alone cannot tell a low cloud from cold ground. On a December
+night a clear field of snow in Minnesota is as cold to the satellite as
+a deck of stratus, and a fixed grey for "cloud" painted the whole state.
+So the page paints the clouds from both pictures: a pixel is cloud where
+the infrared is colder than the air there by a margin. The grey of clear
+ground at each air temperature was read off the two pictures of
+2026-12-12 23:15 UTC over the lower 48: the darkest tenth of the
+infrared's pixels at each 5 F of the forecast (`IR_CLEAR`: 146 at 0 F,
+118 at 20, 85 at 40, 71 at 60, 62 at 80). The margin is 18 grey levels,
+more in the cold (a quarter level a degree below 40 F), because clear
+snow under a still night sky runs colder than the air two meters above
+it. Where the forecast has no temperature (the sea, Canada, Mexico), the
+nearest it has is used, filled outward on a grid of 8 pixels. Without
+the temperature picture at all, a fixed stand-in (clear ground at about
+25 F) is used and the map says the clouds are a rough guess. The cost,
+honestly: fog and stratus about as warm as the ground under them are not
+told from it, and are not drawn.
+
+The kind of cloud is the grey alone, which is how cold its top is: below
+148 (warmer than about -20 C) low, from 148 to 203 middle, above 203
+(colder than about -40 C) high, cirrus and the tops of storms. These are
+the usual rough bands of cloud-top temperature, not a cloud-type
+product. The paint blends across each boundary over 30 levels, because a
+deck lying right at one otherwise came out as a patchwork of JPEG's
+8-pixel blocks. Painting takes about 170 ms on the dev box's i7 for the
+whole picture, once per new picture, every five minutes at most.
+
+The temperature is drawn as the NWS sends it, at 0.55 over the Dark
+map, with a key from -20 to 100 F (in Celsius on a unit set to
+kilometers). The panes go ground, temperature, snow, clouds, radar, so
+the two can be shown together, though the rotation shows each alone.
+
+The demo has the two pictures of 2026-12-12 (about 450 KB: the infrared
+as a greyscale JPEG at quality 60, the temperature as a PNG of its own
+93 colors, every pixel as sent), timed to the demo's clock.
+
+### The maps in turn
+
+Scott, 2026-12-12: "add a few more maps, and have the unit sequence
+through them", and then "something that is flexible and adapts to
+situations in addition to a few 'standard' maps that provide awareness."
+This is the standard part, stage 1: a display with Rotate on (the
+panel's switch, or `?rotate=on`) shows the radar, then the clouds alone,
+then the temperature alone, each for 20 seconds, on the Dark map where it
+is. Which maps, and how long, are the unit's (`[rotation]`, in Settings),
+whether to rotate is each display's: a kiosk rotates and a laptop on the
+same unit does not. Stage 2 adds maps that join the turn while something
+calls for them (a road closing alert near the station) and leave when it
+clears.
+
+The rotation changes the layers, never the view. The operator chose that
+area; flying the map about costs the Pi its frames (the All tab at
+continent zoom ran its browser at 38% of a core against 7% for Regional),
+and the view saved for the next start would be whatever was up at the
+time. The radar map turns the radar on whether or not the panel's switch
+is, with the snow as the panel has it; the clouds and temperature maps
+show only themselves. Off, the panel's switches are what show again.
+
+A person comes first. A touch, a scroll or a key holds the rotation for a
+minute, so what they were looking at stays; so do the monitor showing an
+alert, an event's popup open, and any dialog; Hold holds it until Go on.
+A hidden page does not turn. On Street the rotation does not run, and
+says so: its maps are the Dark map's. The caption at the top of the map
+says which map, how old by SITREP's clock (the demo's runs on a saved
+day), its place in the turn, and the key, and is there whenever clouds or
+temperature are shown, rotating or not.
+
 ## Severity
 
 One scale for every source, 0 to 4: info, minor, moderate, severe,
@@ -1387,8 +1488,8 @@ Every fetch is an HTTPS GET with the User-Agent `SITREP/<version>
 (situation display)` and nothing about the station: no position, no
 callsign. A fetch that asks "changed since?" also sends the ETag or date
 the server gave last time, and nothing else. `sitrep/catalog.py` builds every feed's URL, `sitrep/radar.py`,
-`sitrep/snowice.py` and `sitrep/roads.py` their own, and this list must change
-in the same commit as it does.
+`sitrep/overlays.py`, `sitrep/snowice.py` and `sitrep/roads.py` their own, and this
+list must change in the same commit as it does.
 
 - `earthquake.usgs.gov`: the chosen summary feed
 - `api.weather.gov/alerts/active`: the whole country, or the states named
@@ -1450,6 +1551,14 @@ in the same commit as it does.
   lower 48 `opengeo.ncep.noaa.gov`, MRMS's precipitation type: its
   capabilities and the whole lower 48's picture, with each new nowCOAST
   picture, never the station's position
+- clouds and temperature, only while a display shows one, switched on or
+  in its turn (`sitrep/overlays.py` builds these URLs): for the clouds
+  `nowcoast.noaa.gov`, the GOES infrared layer's capabilities at most
+  every 5 minutes and its picture of the whole lower 48 when there is a
+  newer one; for the temperature `mapservices.weather.noaa.gov`, the
+  forecast's list of hours at most every 30 minutes and the whole lower
+  48's picture for the hour nearest now when that changes. The same
+  requests for everyone, and nothing about the station
 - snow and ice, only while a display has it switched on
   (`sitrep/snowice.py` builds these URLs): `noaadata.apps.nsidc.org`, the
   year's listing of the National Ice Center's IMS 24 km files at most once

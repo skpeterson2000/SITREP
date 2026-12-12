@@ -12,6 +12,13 @@ stations' news, and an incident, all with invented callsigns and numbers.
 The road conditions are the state DOTs' real reports of 2026-12-11 round
 Des Moines (all Seasonal that day), saved later than the rest, so their
 times are moved back to the demo's clock (ROADS_SAVED_AT).
+
+The clouds and the temperature (overlays.py) are real pictures of the
+lower 48 too, of 2026-12-12 at about 23:15 UTC: nowCOAST's GOES
+infrared, saved as a greyscale JPEG at quality 60, and the NWS's forecast
+temperature for 02:00 UTC, saved as a PNG of its own 93 colors, every
+pixel as sent. The demo says each was made a few minutes before its own
+clock, as it does for the roads.
 """
 
 import gzip
@@ -252,6 +259,25 @@ def roads_page(url):
     return json.dumps(doc).encode()
 
 
+def overlay_answer(url, now):
+    """nowCOAST's and the NWS's answers for the clouds and temperature,
+    from the saved pictures, timed to the demo's clock: the clouds made
+    in the last five minutes, the forecast hours the next three."""
+    if "GetCapabilities" in url:
+        when = time.strftime("%Y-%m-%dT%H:%M:00Z", time.gmtime((now // 300) * 300 - 120))
+        return ('<WMS_Capabilities><Layer><Name>goes_longwave_imagery</Name><Dimension name="time" '
+                'default="%s" units="ISO8601">%s</Dimension></Layer></WMS_Capabilities>'
+                % (when, when)).encode()
+    if "GetMap" in url:
+        return (DIR / "clouds.jpg").read_bytes()
+    if "/query?" in url:
+        hour = (now // 3600) * 3600
+        return json.dumps({"features": [
+            {"attributes": {"name": "demo", "idp_validtime": int((hour + 3600 * k) * 1000),
+                            "idp_issueddate": int((hour - 3600) * 1000)}} for k in (1, 2, 3)]}).encode()
+    return (DIR / "temperature.png").read_bytes()
+
+
 def make_getter(clock):
     def get(url, headers=None, **_):
         if url.startswith(GHOST_URL):
@@ -266,6 +292,8 @@ def make_getter(clock):
             return news_feed(url[len(NEWS_URL):].split(".")[0], clock())
         if any(needle in url for needle, _ in ROADS):
             return roads_page(url)
+        if "/geoserver/satellite/" in url or "/NDFD/NDFD_temp/" in url:
+            return overlay_answer(url, clock())
         return getter(url, headers)
     return get
 

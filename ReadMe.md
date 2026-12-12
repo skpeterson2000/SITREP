@@ -15,8 +15,10 @@ distance is worked out on the unit, and your position is never sent anywhere.
   the tiers. An alert that names counties shades them, and a storm warning
   draws its own polygon. There are two grounds:
   - **Dark**, the default, is drawn from map files that ship with SITREP,
-    so it works with no internet. The weather radar and the snow and ice
-    cover are drawn on it, each switched on by the display.
+    so it works with no internet. The weather radar, the clouds, the
+    forecast temperature and the snow and ice cover are drawn on it, each
+    switched on by the display. With Rotate on, a display shows the radar,
+    the clouds and the temperature in turn, and a touch holds it.
   - **Street** uses a tile server (OpenStreetMap). It shows the state DOTs'
     winter road conditions; touch a road for its report.
 - **A list** beside the map, filtered by tier, newest first. Severe
@@ -48,6 +50,7 @@ The public feeds need no key and are on by default:
 | USGS volcanoes, Smithsonian GVP | volcanoes above normal, US and world |
 | NASA EONET, GDACS | wildfires, storms and disasters |
 | NOAA nowCOAST, NWS MRMS, RainViewer | the radar, when a display turns it on |
+| NOAA nowCOAST (GOES), NWS NDFD | the clouds and the forecast temperature, when a display shows them |
 | National Ice Center (NSIDC) | snow and ice, when a display turns it on |
 | Iowa DOT | road conditions on the Street map, for Iowa, Minnesota, Wisconsin, Illinois, the Dakotas, Nebraska, Kansas and Missouri |
 
@@ -90,7 +93,8 @@ is served there, nothing else of SITREP. `[scanner] port` moves it, or 0
 turns it off.
 
 A display can be set from its address: `?tier=local`, `?map=street`,
-`?radar=on`, `?snow=on`, `?monitor=on`, `?audio=on` and `?theme=light`.
+`?radar=on`, `?snow=on`, `?clouds=on`, `?temps=on`, `?rotate=on`, `?monitor=on`,
+`?audio=on` and `?theme=light`.
 Otherwise each display remembers how it was left.
 
 ### Full screen and touch screens
@@ -127,8 +131,9 @@ and road data) is in `state/` beside `sitrep.py`.
 
 Fetches carry a generic User-Agent and nothing about the station. The
 feeds that cover an area are asked for the whole of it, never the area
-round the station. The radar, the snow and ice, the street tiles and the
-road conditions are fetched only while a display is showing them.
+round the station. The radar, the clouds, the temperature, the snow and
+ice, the street tiles and the road conditions are fetched only while a
+display is showing them.
 DESIGN.md's *What leaves a unit* lists every address.
 
 ## Tests

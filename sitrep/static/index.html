@@ -190,6 +190,16 @@
       </div>
       <label class="check"><input type="checkbox" id="s-hints"> Now and then, one suggestion for hearing more</label>
     </fieldset>
+    <fieldset id="s-rotation"><legend>Rotation</legend>
+      <p class="hint">A display with Rotate on, in the map's panel, shows these in turn on the Dark map.
+        A touch, a key or an alert holds it for a minute.</p>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="s-rot-radar"> Radar</label>
+        <label class="check"><input type="checkbox" id="s-rot-clouds"> Clouds</label>
+        <label class="check"><input type="checkbox" id="s-rot-temperature"> Temperature</label>
+        <label>Each for (seconds) <input id="s-rot-seconds" type="number" min="5" max="600"></label>
+      </div>
+    </fieldset>
     <fieldset id="s-public"><legend>Public feeds</legend><div id="s-public-list"></div></fieldset>
     <fieldset id="s-ghost"><legend>GhostNet</legend>
       <label class="check"><input type="checkbox" id="s-ghost-on"> Hear GhostNet through GHOST and JS8Call</label>
@@ -275,6 +285,7 @@
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="darkmap.js"></script>
 <script src="p25.js"></script>
+<script src="overlays.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

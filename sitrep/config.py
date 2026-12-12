@@ -149,12 +149,19 @@ DEFAULTS = {
         # Street. false asks for nothing.
         "roads": True,
     },
+    # A display with Rotate on shows these maps in turn, each for seconds,
+    # on the Dark map: the radar, the clouds, the temperature. A touch, a
+    # key or an alert holds it for a minute (app.js).
+    "rotation": {"seconds": 20, "radar": True, "clouds": True, "temperature": True},
     "server": {"host": "0.0.0.0", "port": 8095,
                "state_dir": ""},    # "" is state/ beside sitrep.py
     # The scanner page on a port of its own, for anyone on the network to
     # watch and hear the P25 calls: only with a Switchboard; 0 for none.
     "scanner": {"port": 8096},
 }
+
+ROTATION_MAPS = ("radar", "clouds", "temperature")
+ROTATION_SECONDS = (5, 600)
 
 FEED_DEFAULTS = {"kind": "news", "tier": "global", "severity": 0, "interval": 900,
                  "enabled": True, "label": "",
@@ -238,6 +245,13 @@ def parse(data, path=None):
         raise ValueError("scanner.port must be a port number, or 0 for no scanner page")
     if sp and sp == cfg["server"]["port"]:
         raise ValueError("scanner.port must differ from server.port (%d)" % sp)
+    rot = cfg["rotation"]
+    if not (isinstance(rot.get("seconds"), int) and not isinstance(rot["seconds"], bool)
+            and ROTATION_SECONDS[0] <= rot["seconds"] <= ROTATION_SECONDS[1]):
+        raise ValueError("rotation.seconds must be a whole number of seconds, %d to %d" % ROTATION_SECONDS)
+    for k in ROTATION_MAPS:
+        if not isinstance(rot.get(k), bool):
+            raise ValueError("rotation.%s must be true or false" % k)
     if cfg["display"]["units"] not in ("mi", "km"):
         raise ValueError("display.units must be \"mi\" or \"km\"")
     return cfg
