@@ -130,6 +130,12 @@ switchboard = ""          # e.g. "http://127.0.0.1:7290"
 # which boatbod's does not: docs/op25-mer.patch adds it. It asks OP25
 # nothing more than the poll above does.
 meter = false
+# Switchboard's dongle scheduler on this machine (op25/dongle_scheduler.py),
+# e.g. "127.0.0.1:12000": when it suggests calibrating a dongle, the meters
+# show it. The unit's own screen answers it (now, at the dongle's next start,
+# or no); a remote screen can only tell the unit, which chimes, says so and
+# logs it. Needs the meter above. "" shows none.
+dongles = ""
 # The order a display playing from Switchboard plays waiting calls in.
 # A call with OP25's emergency flag always plays next. After it, groups of
 # words: the first group with a word in the talk group's name goes first,

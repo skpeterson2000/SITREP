@@ -1839,6 +1839,49 @@ lists tower locations with noun names".
   channel's 160, and Jenkins's seven fit across a 1920 px screen with
   room for a RAVEN or two at the right.
 
+### Calibration suggestions, answered at the unit
+
+Since 2026-12-12 OP25 on the Pi takes its dongles from Switchboard's
+dongle scheduler (`op25/dongle_scheduler.py`), which gives each job the
+best dongle in a pool and keeps a profile of each dongle, antenna and
+site. A dongle that hears the control channel more than 1,000 Hz off,
+five minutes running, gets a calibration suggestion: the whole ppm that
+should bring it nearer. The scheduler never applies one by itself. A
+live retune costs OP25 about 10 s of rough decoding, which Scott called
+"fairly interruptive to good listening, let's make that manually
+triggered".
+
+With `[sources.op25] dongles = "127.0.0.1:12000"`, the meters show the
+suggestion as a card (`sitrep/dongles.py`, `calDraw`). Who may answer it
+depends on where the screen is. Scott, 2026-12-12: "a user listening on
+a remote web server should not be able to independently trigger a
+calibration. If a person is close enough to change the dongles, or the
+antennae, then, they're close enough to attend to a monitor or access
+the control panel through ssh." And then: "A remote user can alert an
+inattentive agent, however. Human or otherwise."
+
+- The unit's own screen gets the card with three answers. Now sets it
+  at once. At its next start sets it for the dongle's next start, at no
+  cost. No leaves it, and that setting is not suggested again. The
+  screen is the unit's when its browser is on this machine (loopback, or
+  one of this machine's own addresses, tested by binding to it).
+  It is not a setting: settings.allow_from may name other displays, and
+  calibration is not theirs.
+- A remote screen gets the card read-only, with Tell the unit. That
+  lights the card on the unit's screen, which chimes and says "A
+  listener asks for a look at a dongle calibration". It also puts a
+  warning in the log naming the screen that asked, for a person or a
+  program watching the log. A screen can tell the unit again after five
+  minutes. The server refuses an answer from anywhere but the unit
+  (403), and it refuses everything from another site's page, as every
+  POST here does. `?view=remote` shows the unit's screen what a remote
+  one sees: it can take away, never give.
+- The scheduler is asked for its status at most every 10 s, however many
+  screens show the meters, and only while one does. When it stops
+  answering, the log says so once, and the meters show no card.
+- The radio demo has one made-up suggestion, so the card can be seen
+  and tested (`tests/test_calibrate.py`).
+
 ## A station to listen to, under the scanner
 
 2026-12-09. With 102.7 FM playing on the Pi's speakers straight from RAVEN,

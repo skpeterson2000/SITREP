@@ -22,6 +22,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from . import __version__, awareness, icons, incidents, listen, playlog, radar, report, settings, snowice, voice
 from .events import crawl
+from . import dongles as dongles_mod
 
 log = logging.getLogger("sitrep.server")
 
@@ -50,8 +51,13 @@ class SitrepServer(ThreadingHTTPServer):
 
     def __init__(self, address, store, sources, cfg, clock=None, demo=False, reporter=None,
                  relay=None, incidents=None, editor=None, restart=False, radar=None, snow=None,
-                 receiver=None, station=None, voice=None, p25busy=None, playlog=None, roads=None):
+                 receiver=None, station=None, voice=None, p25busy=None, playlog=None, roads=None,
+                 dongles=None):
         super().__init__(address, Handler)
+        # The dongle scheduler's calibration suggestions, a dongles.Dongles,
+        # or None. Answered only from the unit's own screen (dongles.local).
+        self.dongles = dongles
+        self.at_unit = dongles_mod.local
         # The weather radar, a radar.Radar, or None (the demo, which fetches
         # nothing). It asks outside only when a page asks it.
         self.radar = radar
@@ -385,7 +391,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/roads":
             return self._roads()
         if path == "/api/receiver":
-            return self._json(self.server.meters())
+            out = self.server.meters()
+            if self.server.dongles is not None and out.get("op25") is not None:
+                out["calibrate"] = self.server.dongles.view(self._at_unit())
+            return self._json(out)
         if path == "/api/p25/secure":
             got = self.server.p25_secure()
             return self._json(got) if got is not None else self.send_error(404)
@@ -534,6 +543,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._incident_post(path)
         if path == "/api/p25/played":
             return self._played_post()
+        if path == "/api/dongles":
+            return self._dongles_post()
         if path not in ("/api/report", "/api/emergency"):
             return self.send_error(404)
         r = self.server.reporter
@@ -559,6 +570,33 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(ans)
         except report.Refused as e:
             return self._json({"error": str(e)}, 403 if "may not" in str(e) else 409)
+
+    def _at_unit(self):
+        """Whether this request comes from a browser on this machine, the
+        unit's own screen; and not asked to be shown as remote, which takes
+        away and never gives."""
+        if parse_qs(urlsplit(self.path).query).get("view", [""])[0] == "remote":
+            return False
+        return self.server.at_unit(self.client_address[0])
+
+    def _dongles_post(self):
+        """An answer to a calibration suggestion, from the unit's screen
+        only; or, from any screen, telling the unit about one."""
+        dg = self.server.dongles
+        if dg is None:
+            return self._json({"error": "no dongle scheduler is set up (sources.op25.dongles)"}, 404)
+        body = self._body()
+        if body is None:
+            return None
+        serial, how = str(body.get("serial") or ""), str(body.get("answer") or "")
+        if how == "alert":
+            out = dg.alert(serial, self.client_address[0])
+            return self._json(out, 200 if out.get("ok") else 409)
+        if not self._at_unit():
+            return self._json({"error": "a calibration is made at the unit: on its own screen, or over ssh"
+                                        " with dongle_scheduler.py. From here, tell the unit."}, 403)
+        out = dg.answer(serial, how, self.client_address[0])
+        return self._json(out, 200 if out.get("ok") else 409)
 
     def _can_enter(self):
         inc = self.server.incidents
@@ -748,7 +786,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"ok": False, "reason": "no voice is set up"}, 404)
         q = parse_qs(urlsplit(self.path).query)
         what = q.get("what", [""])[0]
-        if what == "p25":
+        if what == "calibrate":
+            # Said on the unit's screen when a display has told it of a
+            # calibration suggestion; nobody else's to have.
+            if self.server.dongles is None or not self._at_unit():
+                return self._json({"ok": False, "reason": "said only at the unit"}, 403)
+            text = self.server.dongles.spoken()
+        elif what == "p25":
             # The P25 audio's opening line: what is happening now.
             text = self.server.p25_opening(stream=q.get("via", [""])[0] == "stream")
         else:

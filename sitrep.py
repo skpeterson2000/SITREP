@@ -21,8 +21,8 @@ import os
 import sys
 from pathlib import Path
 
-from sitrep import (busy, catalog, config, demo, incidents, listen, op25, playlog, radar, receiver, relay, report,
-                    roads, server, settings, sites, snowice, talkgroups, voice)
+from sitrep import (busy, catalog, config, demo, dongles, incidents, listen, op25, playlog, radar, receiver, relay,
+                    report, roads, server, settings, sites, snowice, talkgroups, voice)
 from sitrep.events import Store
 
 HERE = Path(__file__).resolve().parent
@@ -198,6 +198,14 @@ def main(argv=None):
             speaker = None
         else:
             log.info("voice: the monitor reads its alerts aloud with %s", speaker.model.name)
+    # The dongle scheduler's calibration suggestions, on the P25 meters
+    # (sitrep/dongles.py): the made-up one in the radio demo.
+    calibrate = None
+    if args.demo == "radio":
+        calibrate = dongles.Dongles("demo", clock=clock, asker=dongles.Demo())
+    elif p["enabled"] and p.get("meter") and p.get("dongles") and not args.demo:
+        calibrate = dongles.Dongles(p["dongles"], clock=clock)
+        log.info("calibration suggestions: from the dongle scheduler at %s", p["dongles"])
     httpd = server.SitrepServer((host, port), store, sources, cfg, clock=clock,
                                 demo=bool(args.demo), reporter=reporter, relay=flash,
                                 incidents=book, editor=editor, restart=editor is not None,
@@ -209,7 +217,7 @@ def main(argv=None):
                                 roads=(roads.Roads(getter=getter if args.demo else None, clock=clock,
                                                    keep=None if args.demo else state / "roads")
                                        if cfg["map"]["roads"] else None),
-                                receiver=meters, station=listening, voice=speaker,
+                                receiver=meters, station=listening, voice=speaker, dongles=calibrate,
                                 p25busy=watch,
                                 # What each display played of Switchboard's calls, kept a day a file.
                                 playlog=(playlog.PlayLog(state / "p25-played", clock=clock)

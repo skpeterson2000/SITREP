@@ -64,6 +64,11 @@ DEFAULTS = {
                  # multi_rx.py with docs/op25-mer.patch (KC9SP's fork has
                  # it); asks OP25 nothing more than the poll does.
                  "meter": False,
+                 # Switchboard's dongle scheduler on this machine, e.g.
+                 # "127.0.0.1:12000": its calibration suggestions on the
+                 # meters, answered on the unit's own screen, and flagged to
+                 # it from a remote one (sitrep/dongles.py). "" shows none.
+                 "dongles": "",
                  # The order a display plays waiting P25 calls in, after an
                  # emergency: groups of words, the first group with a word
                  # in the talk group's name ranking first, as OP25's Smart
@@ -218,6 +223,12 @@ def parse(data, path=None):
         raise ValueError("sources.op25.busy_ratio must be a number above 1, e.g. 3")
     if not (isinstance(op.get("busy_calls"), int) and not isinstance(op["busy_calls"], bool) and op["busy_calls"] >= 2):
         raise ValueError("sources.op25.busy_calls must be a whole number, 2 or more, e.g. 12")
+    if op.get("dongles"):
+        from sitrep import dongles
+        dongles.check_address(op["dongles"])
+    elif not isinstance(op.get("dongles"), str):
+        raise ValueError('sources.op25.dongles must be the dongle scheduler\'s port on this machine, '
+                         'e.g. "127.0.0.1:12000", or ""')
     if not isinstance(op.get("history"), str):
         raise ValueError('sources.op25.history must be an address, e.g. "http://127.0.0.1:8000/op25/rec", or ""')
     if not isinstance(cfg["map"].get("roads"), bool):

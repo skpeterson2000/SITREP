@@ -3106,10 +3106,121 @@ function rxSet(on) {
   RX.timer = setInterval(() => { if (!document.hidden) rxPoll(); }, RX_POLL_MS);
 }
 
+// --- calibration suggestions (sitrep/dongles.py) ---
+// Switchboard's dongle scheduler suggests calibrating a dongle that hears
+// the control channel off frequency, and never does it by itself: a live
+// retune costs OP25 about 10 s of rough decoding (Scott, 2026-12-12). The
+// unit's own screen answers it: now, at the dongle's next start (no
+// interruption), or no. A remote screen sees it and can only tell the
+// unit, whose screen then lights the card, chimes and says so ("A remote
+// user can alert an inattentive agent, however"). The server decides
+// which screen this is; ?view=remote shows the unit's screen what a
+// remote one sees.
+const CAL = { seen: null, busy: false, msg: null,
+              remote: new URLSearchParams(location.search).get("view") === "remote" };
+
+function calSigned(v, unit) {
+  return (v >= 0 ? "+" : "−") + Math.abs(Math.round(v)).toLocaleString("en-US") + (unit || "");
+}
+
+// How far off a dongle hears the channel: "1,512 Hz low", "205 Hz high".
+function calOff(hz) {
+  return Math.abs(Math.round(hz)).toLocaleString("en-US") + " Hz " + (hz < 0 ? "low" : "high");
+}
+
+function calTime(t) {
+  return new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function calButton(label, how, serial, tip) {
+  const b = el("button", "cal-" + how, label);
+  b.type = "button";
+  b.title = tip;
+  b.addEventListener("click", () => calSend(serial, how));
+  return b;
+}
+
+async function calSend(serial, how) {
+  if (CAL.busy) return;
+  CAL.busy = true;
+  for (const b of document.querySelectorAll("#rxmeter .rx-cal button")) b.disabled = true;
+  CAL.msg = null;
+  try {
+    const r = await fetch("api/dongles" + (CAL.remote ? "?view=remote" : ""), {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ serial, answer: how }) });
+    const out = await r.json();
+    if (!r.ok || !out.ok) CAL.msg = { serial, text: out.error || "HTTP " + r.status };
+  } catch (e) {
+    CAL.msg = { serial, text: "SITREP's server did not answer" };
+  }
+  CAL.busy = false;
+  delete document.querySelector("#rxmeter .rx-cal").dataset.sig;
+  rxPoll();
+}
+
+// The unit's screen, told by a display: the monitor's tone, then the voice.
+async function calSay() {
+  chime();
+  if (!settings || !settings.voice) return;
+  try {
+    const ctx = monitorCtx();
+    if (!ctx) return;
+    const r = await fetch("api/say?what=calibrate", { cache: "no-store" });
+    if (!r.ok) return;
+    const buf = await ctx.decodeAudioData(await r.arrayBuffer());
+    voiceOut(ctx, buf, ctx.currentTime + VOICE.afterTone);
+  } catch (e) { /* the card is lit either way */ }
+}
+
+function calDraw(c) {
+  const box = document.querySelector("#rxmeter .rx-cal");
+  const list = c && c.suggestions ? c.suggestions : [];
+  box.hidden = !list.length;
+  // Told since this screen last looked: chime and say so, once.
+  const told = c && c.at_unit ? list.filter((s) => s.alerted).map((s) => s.serial + "@" + s.alerted) : [];
+  if (CAL.seen !== null && told.some((k) => !CAL.seen.includes(k))) calSay();
+  CAL.seen = told;
+  const sig = JSON.stringify([c && c.at_unit, list, CAL.msg]);
+  if (box.dataset.sig === sig) return;
+  box.dataset.sig = sig;
+  box.replaceChildren();
+  for (const s of list) {
+    const card = el("div", "cal" + (c.at_unit && s.alerted ? " told" : ""));
+    card.dataset.serial = s.serial;
+    const who = "dongle " + s.serial + (s.job ? " (" + s.job + ")" : "");
+    card.append(el("b", "", c.at_unit ? "Calibrate " + who + "?" : "A calibration is suggested for " + who));
+    card.append(el("p", "", "It hears the control channel " + calOff(s.offset_hz) + ". Setting ppm " +
+                   calSigned(s.ppm) + " in place of " + calSigned(s.from_ppm) + " should bring it to about " +
+                   calOff(s.expected_hz) + "."));
+    const row = el("div", "cal-do");
+    if (c.at_unit) {
+      if (s.alerted) {
+        card.append(el("p", "cal-told", "A display" + (s.alerted_from ? " at " + s.alerted_from : "") +
+                       " asked for this at " + calTime(s.alerted) + "."));
+      }
+      row.append(calButton("Now", "now", s.serial, "Set it now: about 10 s of rough decoding while OP25 settles"),
+                 calButton("At its next start", "later", s.serial,
+                           "Set it for the dongle's next start: no interruption"),
+                 calButton("No", "dismiss", s.serial, "Leave it as it is, and do not suggest this again"));
+      row.append(el("span", "cal-note", "Now: about 10 s of rough decoding"));
+      card.append(row);
+    } else {
+      if (s.alerted) row.append(el("span", "cal-told", "The unit was told at " + calTime(s.alerted) + "."));
+      else row.append(calButton("Tell the unit", "alert", s.serial,
+                                "Light this on the unit's screen, with a chime there, and put it in the log"));
+      row.append(el("span", "cal-note", "A calibration is made at the unit."));
+      card.append(row);
+    }
+    if (CAL.msg && CAL.msg.serial === s.serial) card.append(el("p", "cal-err", CAL.msg.text));
+    box.append(card);
+  }
+}
+
 async function rxPoll() {
   let r;
   try {
-    r = await (await fetch("api/receiver", { cache: "no-store" })).json();
+    r = await (await fetch("api/receiver" + (CAL.remote ? "?view=remote" : ""), { cache: "no-store" })).json();
   } catch (e) {
     r = { on: true, error: "SITREP's server did not answer" };
   }
@@ -3230,8 +3341,10 @@ function rxDraw(r) {
       " in the last hour, latest " + db(j.latest_snr) + " " + rxAgo(j.latest_age_s) +
       (j.signals > 1 ? ", best " + db(j.best_snr) : "");
   }
+  calDraw(r.calibrate);
   // Every needle moved into the RAVEN window: no empty column left beside the map.
-  const empty = !row.children.length && !extra.children.length && js8.hidden;
+  const empty = !row.children.length && !extra.children.length && js8.hidden &&
+    box.querySelector(".rx-cal").hidden;
   if (box.classList.contains("empty") !== empty) {
     box.classList.toggle("empty", empty);
     rxPlace();
