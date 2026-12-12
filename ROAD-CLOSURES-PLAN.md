@@ -1,6 +1,12 @@
 # Road closures along the route, for the field unit
 
-Plan, 2026-12-12. Nothing built yet.
+**Tabled, 2026-12-12. Nothing is built, and nothing is to be until Scott
+takes it up again.** Scott: "I think it has a great potential to flood the
+system with less useful information and possibly hinder critical
+components." It is kept here so it shows it was considered, and so it has
+a place if it is revisited. The four questions at the end are unanswered.
+
+Plan, 2026-12-12.
 
 Scott, 2026-12-12, after the Carlin Tunnels fire closed I-80 in Nevada on
 December 11 and never reached SITREP: "write up the road closures feature
