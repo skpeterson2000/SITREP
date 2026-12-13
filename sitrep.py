@@ -15,6 +15,9 @@ Weather Radio and a station through RAVEN, P25 through OP25).
     ./sitrep.py --open          and open it in this machine's browser (the
                                 Windows launcher's way); a SITREP already
                                 running on the port is opened instead
+    ./sitrep.py --install       start SITREP with this user's services, at boot
+                                where the desktop logs in by itself (with the
+                                --config and --port given); --uninstall stops it
 
 Saving in the Settings dialog starts the same process again (os.execv at
 the foot of main), so a service manager sees nothing stop. Windows has no
@@ -47,6 +50,9 @@ def main(argv=None):
                     help="never transmit, whatever sitrep.toml says")
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--open", action="store_true", help="open the display in this machine's browser")
+    ap.add_argument("--install", action="store_true",
+                    help="run SITREP as a service of this user (systemd), with the --config and --port given")
+    ap.add_argument("--uninstall", action="store_true", help="stop and remove that service")
     args = ap.parse_args(argv)
 
     logging.basicConfig(
@@ -59,6 +65,18 @@ def main(argv=None):
     except (ValueError, OSError) as e:
         log.error("cannot use %s: %s", args.config, e)
         return 2
+    if args.install or args.uninstall:
+        if args.demo:
+            log.error("--install is for the live display, not the demo")
+            return 2
+        from sitrep import install
+        if args.uninstall:
+            code, lines = install.uninstall()
+        else:
+            code, lines = install.install(args.port or int(cfg["server"]["port"]), config=args.config.resolve(),
+                                          port_given=args.port)
+        print("\n".join(lines))
+        return code
     if args.open:
         # Double-clicked again while it runs: the page, not "address in use".
         url = desktop.local_url(cfg["server"]["host"], args.port or int(cfg["server"]["port"]))

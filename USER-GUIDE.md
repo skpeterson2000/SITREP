@@ -614,6 +614,7 @@ tap on a source chip shows what a mouse would read in its tooltip.
     ./launch.sh --url http://<other unit>:8095/    # another unit's
     ./launch.sh --install         # in the menu and on the desktop
     ./launch.sh --wait            # at login on a unit whose SITREP is a service
+    ./launch.sh --autostart       # open it full screen at every login
 
 `launch.sh` opens SITREP full screen, with no pinch zoom of the page
 (the map still zooms), no swipe back, sound without a tap first, and an
@@ -625,6 +626,20 @@ pages in front of the display, where nobody could dismiss them.
 
 A wall screen that nobody stands at may want its maps in turn and the
 remote monitor: `./launch.sh --url "http://localhost:8095/?rotate=on&monitor=on"`.
+
+**A unit that comes back by itself.** For a screen that should show
+SITREP whenever the unit is switched on, after a power cut included, two
+commands do it, once:
+
+    ./sitrep.py --install
+    ./launch.sh --autostart --url "http://localhost:8095/?tier=regional&radar=on&rotate=on"
+
+The first runs SITREP as a service of this user and says whether it
+will start at boot (it does on a Pi set to log in to its desktop by
+itself). The second opens the display full screen at every login, on
+the view in the address, waiting for SITREP rather than starting a
+second one. `./launch.sh --no-autostart` and `./sitrep.py --uninstall`
+undo them.
 
 ### On a Windows computer
 
@@ -809,7 +824,9 @@ DESIGN.md, under *What leaves a unit*, lists every address.
 | The display is slow on a Pi | The All tab at the continent view is the heaviest. The Regional tab, zoomed in, takes about a quarter of the work. |
 
 The unit's log says more. Run SITREP with `--verbose` to see every fetch,
-or read its service's log (`journalctl -u sitrep`).
+or read its service's log: `journalctl --user -u sitrep` where it was set
+up with `./sitrep.py --install`, `journalctl -u sitrep` where the service
+was written by hand.
 
 ---
 

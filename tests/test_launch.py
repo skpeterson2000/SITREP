@@ -15,6 +15,11 @@ functional on touch screens"):
   first, and under Wayland the on-screen keyboard; --windowed opens an
   app window instead, without kiosk=1. For this machine's address it says
   it would start SITREP; for another unit's it does not.
+- --autostart writes the entry the desktop runs at login, launch.sh --wait
+  with the view given, keeping one typed by hand beside it;
+  --no-autostart takes SITREP's away and leaves anyone else's.
+- An address with its own settings (? and &) is quoted in an entry, its %
+  doubled, as the desktop entry format needs.
 - A bad address and a machine with no Chromium are refused with a reason.
 
 Runs nothing but launch.sh itself, and touches no network.
@@ -81,14 +86,55 @@ check("  a desktop shortcut, a link to the menu entry",
 
 code, said = run("--install", "--url", "http://192.0.2.10:8095/?radar=on")
 text = entry.read_text()
-check("--install --url: the address goes into the entry",
-      (code, 'Exec="%s" --url http://192.0.2.10:8095/?radar=on\n' % LAUNCH in text), (0, True))
+check("--install --url: the address goes into the entry, quoted as a desktop entry needs",
+      (code, 'Exec="%s" --url "http://192.0.2.10:8095/?radar=on"\n' % LAUNCH in text), (0, True))
+code, said = run("--install", "--url", "http://192.0.2.10:8095/?tier=regional&radar=on&q=a%20b")
+check("  an address with & and % in it: quoted, and its % doubled",
+      '--url "http://192.0.2.10:8095/?tier=regional&radar=on&q=a%%20b"' in entry.read_text(), True)
 
 code, said = run("--uninstall")
 check("--uninstall: the entry, the icons and the shortcut gone",
       (code, entry.exists(), shortcut.exists(),
        any((share / f"icons/hicolor/{s}x{s}/apps/sitrep.png").exists() for s in SIZES)),
       (0, False, False, False))
+
+# --- opened at login ---
+# Found on SaintPaul, 2026-12-12: after a reboot the screen stayed on the
+# desktop. The OP25 Pi opens its display from an autostart entry typed by
+# hand; --autostart writes that entry.
+autostart = home / ".config/autostart/sitrep-kiosk.desktop"
+view = "http://localhost:8095/?tier=regional&radar=on&snow=on&audio=on&rotate=on"
+code, said = run("--dry-run", "--autostart", "--url", view)
+check("--dry-run --autostart: shows the entry and writes nothing",
+      (code, 'Exec="%s" --wait --url "%s"' % (LAUNCH, view) in said, autostart.exists()), (0, True, False))
+code, said = run("--autostart", "--url", view)
+text = autostart.read_text() if autostart.exists() else ""
+check("--autostart: the entry runs launch.sh --wait with the view given, from where SITREP is",
+      (code, 'Exec="%s" --wait --url "%s"\n' % (LAUNCH, view) in text, "Path=%s" % ROOT in text,
+       "Type=Application" in text), (0, True, True, True))
+check("  and says so", "SITREP opens on this screen at login" in said, True)
+code, said = run("--autostart", "--url", view)
+check("  the same again keeps no backup", list(autostart.parent.glob("*.bak-*")), [])
+autostart.write_text("[Desktop Entry]\nType=Application\nName=SITREP Kiosk\nExec=/home/pi/kiosk.sh\n")
+code, said = run("--autostart")
+baks = list(autostart.parent.glob("sitrep-kiosk.desktop.bak-*"))
+check("  an entry typed by hand is kept beside it, out of the desktop's way (not .desktop), and the operator told",
+      (len(baks), baks[0].read_text().count("kiosk.sh") if baks else 0,
+       ("kept as " + baks[0].name) in said if baks else False), (1, 1, True))
+check("  and the new one opens this machine's SITREP",
+      'Exec="%s" --wait\n' % LAUNCH in autostart.read_text(), True)
+code, said = run("--no-autostart")
+check("--no-autostart: the entry gone, the backup left", (code, autostart.exists(), baks[0].exists()),
+      (0, False, True))
+autostart.write_text("[Desktop Entry]\nType=Application\nName=Something\nExec=/usr/bin/other\n")
+code, said = run("--no-autostart")
+check("  an entry that is not SITREP's is left alone, with the reason",
+      (code, autostart.exists(), "does not run launch.sh" in said), (1, True, True))
+autostart.unlink()
+code, said = run("--no-autostart")
+check("  with nothing there, says so", (code, "nothing to remove" in said), (0, True))
+code, said = run("--dry-run", "--url", "http://192.0.2.10/$(id)")
+check("an address holding a quote, $, ` or \\ is refused: it would break the entry", code, 2)
 
 # --- what it runs ---
 code, said = run("--dry-run")

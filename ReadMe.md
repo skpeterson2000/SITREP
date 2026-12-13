@@ -94,6 +94,13 @@ day's own place.
 Then open `http://<this machine>:8095/`. Other options: `--config FILE`,
 `--port N`, `--receive-only` and `--verbose`.
 
+    ./sitrep.py --install         # run it as a service of this user, from now on
+
+`--install` writes a systemd user unit (no root) with the `--config` and
+`--port` given, starts it and checks that it answers, and says whether it
+will start at boot: it does where the desktop logs the user in by itself,
+as a Pi that boots to its screen does. `--uninstall` stops and removes it.
+
 With a Switchboard, anyone on the network can also watch and hear the P25
 calls from a phone or a laptop at `http://<this machine>:8096/`: the site,
 what is on the air, the calls lately, and a Listen button. Only that page
@@ -112,6 +119,13 @@ Otherwise each display remembers how it was left.
     ./launch.sh --windowed        # in a window
     ./launch.sh --wait            # at login, where SITREP is a service: wait for it, start none
     ./launch.sh --install         # in the menu and on the desktop (--uninstall to remove)
+    ./launch.sh --autostart       # full screen at every login, waiting as --wait does
+                                  # (--no-autostart to stop)
+
+On a unit that boots to its screen, `./sitrep.py --install` and then
+`./launch.sh --autostart --url "http://localhost:8095/?tier=regional&radar=on"`
+(whatever view the screen should open on) bring the whole display back
+by themselves after a power cut.
 
 `launch.sh` opens Chromium or Chrome with settings for a finger: no pinch
 zoom of the page, no swipe back, and an Exit button in place of links out.

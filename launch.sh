@@ -11,6 +11,11 @@
 #                                  a menu entry, its icon and a desktop shortcut
 #                                  that open SITREP this way
 #   ./launch.sh --uninstall        takes them away again
+#   ./launch.sh --autostart [--url URL] [--windowed]
+#                                  opens SITREP this way at every login, waiting
+#                                  for it as --wait does: for a unit whose SITREP
+#                                  is a service (sitrep.py --install)
+#   ./launch.sh --no-autostart     opens it at login no more
 #   ./launch.sh --dry-run ...      says what it would run, and runs nothing
 #
 # The browser is Chromium (or Chrome) with a profile of its own, so the
@@ -58,6 +63,8 @@ while [ $# -gt 0 ]; do
         --wait) wait_only=1 ;;
         --install) action="install" ;;
         --uninstall) action="uninstall" ;;
+        --autostart) action="autostart" ;;
+        --no-autostart) action="no-autostart" ;;
         --dry-run) dry=1 ;;
         -h|--help) sed -n '2,/^set -u$/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "launch.sh: unknown option $1 (see --help)" >&2; exit 2 ;;
@@ -70,7 +77,19 @@ case "$url" in
 esac
 case "$url" in */) ;; *\?*) ;; *) url="$url/" ;; esac
 
+case "$url" in
+    *[\"\`\$\\]*) echo "launch.sh: --url cannot hold \", \`, \$ or \\" >&2; exit 2 ;;
+esac
+
 say() { echo "launch.sh: $*"; }
+
+# The options a menu or autostart entry passes on. The address is quoted
+# and its % doubled, as a desktop entry's Exec line needs: an address with
+# its own settings (?tier=regional&radar=on) holds characters the desktop
+# would otherwise take for its own.
+args=""
+[ "$url" != "$DEFAULT_URL" ] && args=" --url \"${url//%/%%}\""
+[ "$mode" = "window" ] && args="$args --windowed"
 
 # --- the menu entry, the icon, the desktop shortcut ---
 
@@ -79,9 +98,6 @@ desktop_dir="$HOME/Desktop"
 shortcut="$desktop_dir/sitrep.desktop"
 
 if [ "$action" = "install" ]; then
-    args=""
-    [ "$url" != "$DEFAULT_URL" ] && args=" --url $url"
-    [ "$mode" = "window" ] && args="$args --windowed"
     if [ $dry -eq 1 ]; then
         say "would write $entry, the icons under $SHARE/icons/hicolor, and $shortcut"
         exit 0
@@ -118,7 +134,7 @@ EOF
     fi
     command -v update-desktop-database >/dev/null && update-desktop-database "$SHARE/applications" >/dev/null 2>&1
     command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -f -t "$SHARE/icons/hicolor" >/dev/null 2>&1
-    say "SITREP is in the menu${args:+ ($args )}$([ -d "$desktop_dir" ] && echo ", and on the desktop")."
+    say "SITREP is in the menu${args:+ (with$args)}$([ -d "$desktop_dir" ] && echo ", and on the desktop")."
     # The rest of the suite, offered: RAVEN and OP25 (suite/setup.sh).
     if [ -x "$HERE/suite/setup.sh" ] && [ -t 0 ] && [ -t 1 ]; then
         "$HERE/suite/setup.sh" || true
@@ -136,6 +152,54 @@ if [ "$action" = "uninstall" ]; then
     for s in $ICON_SIZES; do rm -f "$SHARE/icons/hicolor/${s}x${s}/apps/sitrep.png"; done
     command -v update-desktop-database >/dev/null && update-desktop-database "$SHARE/applications" >/dev/null 2>&1
     say "SITREP's menu entry, icon and shortcut are gone ($removed files)."
+    exit 0
+fi
+
+# --- opened at login ---
+
+# The desktop (labwc or LXDE on a Pi, GNOME, KDE, XFCE) runs every entry in
+# this folder at login. On the OP25 Pi this entry was written by hand; here
+# it is written the same way, with --wait, so the screen opens only once
+# this machine's SITREP answers, or after 3 minutes whatever it says.
+autostart="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/sitrep-kiosk.desktop"
+
+if [ "$action" = "autostart" ]; then
+    text="[Desktop Entry]
+Type=Application
+Version=1.0
+Name=SITREP display
+Comment=Opens SITREP on this screen at login, once this machine's SITREP answers. launch.sh --no-autostart removes it.
+Exec=\"$HERE/launch.sh\" --wait$args
+Path=$HERE
+Icon=$HERE/sitrep/static/icons/sitrep-128.png
+Terminal=false
+X-GNOME-Autostart-enabled=true"
+    if [ $dry -eq 1 ]; then
+        say "would write $autostart:"
+        echo "$text"
+        exit 0
+    fi
+    mkdir -p "$(dirname "$autostart")"
+    if [ -f "$autostart" ] && [ "$(cat "$autostart")" != "$text" ]; then
+        bak="$autostart.bak-$(date +%Y%m%d-%H%M%S)"
+        mv "$autostart" "$bak"
+        say "$autostart said something else: kept as $(basename "$bak")"
+    fi
+    printf '%s\n' "$text" > "$autostart"
+    say "SITREP opens on this screen at login${args:+ (with$args)}: $autostart"
+    exit 0
+fi
+
+if [ "$action" = "no-autostart" ]; then
+    if [ -f "$autostart" ] && grep -q '^Exec=.*launch\.sh' "$autostart"; then
+        rm -f "$autostart"
+        say "SITREP no longer opens at login."
+    elif [ -f "$autostart" ]; then
+        say "$autostart does not run launch.sh; left as it is" >&2
+        exit 1
+    else
+        say "SITREP was not set to open at login; nothing to remove."
+    fi
     exit 0
 fi
 

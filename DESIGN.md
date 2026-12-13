@@ -1505,6 +1505,44 @@ snow line's blue, and an amber and a red-orange arrival; it is also the
 page's own icon. `tools/make_icon.py` draws it, with Pillow, which SITREP
 itself does not need.
 
+### Back by itself after a reboot
+
+Found on SaintPaul, 2026-12-12, setting up a unit from nothing: after a
+reboot RAVEN came back by itself (`raven.py --install`), but SITREP had
+been started by hand and the screen opened by hand, so the touch screen
+showed the desktop. The OP25 Pi comes back because someone typed a
+system unit and an autostart entry for it. Scott: SITREP full screen at
+login, as the OP25 Pi does, from a user service. A guided setup should be
+able to do this for an operator in two commands, with no file edited and
+no root.
+
+`sitrep.py --install` writes `~/.config/systemd/user/sitrep.service`, the
+same shape as RAVEN's: the Python that ran it, `sitrep.py` where it is,
+the `--config` and `--port` given, `Restart=on-failure`. A user unit, not
+a system one: no root, and `[listen] service` already drives RAVEN's
+unit with `systemctl --user`. It names no dependency on RAVEN, because
+SITREP copes with a RAVEN that is not up yet and a unit with no radio
+must start all the same. It enables and starts the unit, waits for
+`/api/settings` to answer, and ends with the sentence RAVEN's ends with:
+whether it starts at boot (lightdm's autologin user, or linger), and the
+one `loginctl enable-linger` command when it would only start at login.
+It never runs sudo. A unit already there that differs is kept as
+`.bak-<time>`; a SITREP already serving the port, started by hand or by a
+system unit like the OP25 Pi's, is named and left running. On Windows it
+says to copy the Start Menu shortcut into the Startup folder.
+
+`launch.sh --autostart` writes `~/.config/autostart/sitrep-kiosk.desktop`,
+which the desktop (labwc and LXDE on a Pi, and GNOME, KDE and XFCE alike)
+runs at login: `launch.sh --wait`, with the `--url` and `--windowed`
+given. The same entry the OP25 Pi has, written by the program. An entry
+already there that differs is moved to `.bak-<time>`, a name that no
+longer ends in `.desktop`, so the desktop does not run both.
+`--no-autostart` removes the entry only if it runs `launch.sh`. Both
+entries `launch.sh` writes now quote the address and double its `%`: an
+address carrying a view (`?tier=regional&radar=on`) holds characters a
+desktop entry's Exec line reserves, and `--install` used to write it
+bare. An address holding `"`, `` ` ``, `$` or `\` is refused.
+
 ## Windows: SITREP.exe, the installer and the portable zip
 
 Scott, 2026-12-12: "We should build a launch icon to deploy with the
