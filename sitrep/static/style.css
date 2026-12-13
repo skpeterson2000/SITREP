@@ -389,7 +389,10 @@ main { flex: 1; display: flex; min-height: 0; }
   filter: drop-shadow(1px 1px 1px rgba(0, 0, 0, 0.6)); }
 :is(#rxmeter, #ravenwin) .rx-peak { stroke: #ff7a45; stroke-width: 1.5; opacity: 0.45; stroke-dasharray: 4 4;
   transition: transform 0.9s ease-out; }
-:is(#rxmeter, #ravenwin) .meter.vu .rx-needle { transition: transform 0.12s linear; }
+/* No glide: the level needle moves five times a second, by the station's
+   own ballistics (vuDraw). A glide between readings kept the SVG
+   repainting every frame, about 60 a second, on a Pi. */
+:is(#rxmeter, #ravenwin) .meter.vu .rx-needle { transition: none; }
 :is(#rxmeter, #ravenwin) .meter.off .rx-face { fill: #111827; }
 :is(#rxmeter, #ravenwin) .meter.off .rx-scale { opacity: 0.4; }
 /* The site's frequencies: five states, five brightnesses, no color of

@@ -645,6 +645,10 @@ function stationBusy() {
   return (audio.on && !!np.shown) || due || queued || now < OPENER.until || now < duckUntil;
 }
 
+// Ten times a second: the turn-down under P25, smooth. The window and its
+// needle are drawn every other tick, five times a second: at ten, with
+// the needle gliding between readings, the OP25 Pi's kiosk browser ran
+// at 70% of a core while the station played (2026-12-12).
 function stationTick() {
   const now = Date.now();
   if (stationBusy()) station.hold = now + DUCK_HOLD_MS;
@@ -652,12 +656,18 @@ function stationTick() {
   if (station.level > target) station.level = Math.max(target, station.level * Math.pow(DUCK, 0.1 / DUCK_DOWN_S));
   else if (station.level < target) station.level = Math.min(target, station.level / Math.pow(DUCK, 0.1 / DUCK_UP_S));
   station.el.volume = station.level * station.vol;
-  stationDraw();
+  station.ticks = (station.ticks || 0) + 1;
+  if (station.ticks % 2 === 0) stationDraw();
 }
 
+// Said ten times a second while the station plays (stationTick), so
+// written only when it changes: each write was a layout and a repaint of
+// the panel over the map, 17 of the 22 points the station cost the page
+// on the dev box, and most of the 70% of a core the OP25 Pi's kiosk ran
+// at (2026-12-12).
 function stationSay(text) {
   const s = document.getElementById("station-say");
-  if (s) s.textContent = text;
+  if (s) setText(s, text);
 }
 
 function stationDraw() {
@@ -3229,29 +3239,34 @@ function rxAge(s) {
 }
 
 // One meter: v the reading, or null for none (idle, or a reason in value).
+// Each part of a meter is written only when it changes: the station's
+// needle is drawn five times a second, and on a Pi every write is a
+// layout or a repaint (2026-12-12).
 function rxShow(key, spec, v, name, value, title) {
   const card = rxCard(key, spec);
   const el = card.el;
+  const was = el._rx || (el._rx = {});
+  const put = (k, x, write) => { if (was[k] !== x) { was[k] = x; write(x); } };
   const needle = el.querySelector(".rx-needle");
   const peak = el.querySelector(".rx-peak");
   const now = Date.now();
-  el.classList.toggle("off", v === null);
-  el.querySelector(".m-name").textContent = name;
-  el.querySelector(".m-value").textContent = value;
-  el.title = title || "";
+  put("off", v === null, (x) => el.classList.toggle("off", x));
+  put("name", name, (x) => { el.querySelector(".m-name").textContent = x; });
+  put("value", value, (x) => { el.querySelector(".m-value").textContent = x; });
+  put("title", title || "", (x) => { el.title = x; });
   if (v === null) {
-    needle.style.transform = "rotate(" + rxAngle(spec, spec.min - 100) + "deg)";
-    peak.style.visibility = "hidden";
+    put("needle", "rotate(" + rxAngle(spec, spec.min - 100) + "deg)", (x) => { needle.style.transform = x; });
+    put("peakShown", "hidden", (x) => { peak.style.visibility = x; });
     RX.peaks.delete(key);
     return el;
   }
-  needle.style.transform = "rotate(" + rxAngle(spec, v) + "deg)";
+  put("needle", "rotate(" + rxAngle(spec, v).toFixed(1) + "deg)", (x) => { needle.style.transform = x; });
   const seen = (RX.peaks.get(key) || []).filter((p) => now - p[0] <= RX_PEAK_MS);
   seen.push([now, v]);
   RX.peaks.set(key, seen);
   const high = Math.max(...seen.map((p) => p[1]));
-  peak.style.transform = "rotate(" + rxAngle(spec, high) + "deg)";
-  peak.style.visibility = high > v + 1 ? "visible" : "hidden";
+  put("peak", "rotate(" + rxAngle(spec, high).toFixed(1) + "deg)", (x) => { peak.style.transform = x; });
+  put("peakShown", high > v + 1 ? "visible" : "hidden", (x) => { peak.style.visibility = x; });
   return el;
 }
 

@@ -36,7 +36,10 @@ Proves:
   the product"): the station's S/N needle, moved there from the meters,
   beside a VU needle on the audio the page plays. A tone at -18 dBFS
   reads 0 VU at full volume, at 40%, and turned down under P25, since the
-  needle reads the station, not the slider. With the station's needle
+  needle reads the station, not the slider. The needle steps five times
+  a second with no glide, and a meter shown again as it was writes
+  nothing: drawn ten times a second with a glide, the OP25 Pi's kiosk
+  browser ran at 70% of a core while the station played (2026-12-12). With the station's needle
   gone, no empty meter box is left beside the map.
 - The needles at the meter bar's brightnesses (Scott, 2026-12-12: off
   "should go down to the Standby level of brightness. It can then
@@ -345,6 +348,22 @@ new Promise(async resolve => {
   for (let i = 0; i < 30 && !(vu() || "").endsWith(" VU"); i++) await nap();
   await nap(1200);
   out.vu_on = vu();
+  // What a Pi pays for (2026-12-12): the VU needle steps, with no glide;
+  // a meter shown again as it was writes nothing; the window is drawn
+  // every other tick, five times a second.
+  const vuNeedle = document.querySelector("#ravenwin .meter.vu .rx-needle");
+  out.vu_glide = getComputedStyle(vuNeedle).transitionDuration;
+  const card = rxShow("t-steady", SPEC_VU, -6, "Steady", "-6 VU");
+  const text = card.querySelector(".m-value").firstChild, look = card.querySelector(".rx-needle").style.transform;
+  rxShow("t-steady", SPEC_VU, -6, "Steady", "-6 VU");
+  out.steady = [card.querySelector(".m-value").firstChild === text, card.querySelector(".rx-needle").style.transform === look];
+  card.remove();
+  let draws = 0;
+  const was = stationDraw;
+  stationDraw = () => { draws++; was(); };
+  await new Promise((r) => setTimeout(r, 2000));
+  stationDraw = was;
+  out.draws = draws;
   out.meters = [q("rw-meters").hidden, [...q("rw-meters").children].map(m => m.querySelector(".m-name").textContent),
                 [...q("rw-meters").children].map(m => m.querySelector(".m-value").textContent.split(" ")[0])];
   out.lv_on = lv();
@@ -433,6 +452,9 @@ if _browser.available():
     check("  playing, each needle with a reading active", got.get("lv_on"), [["active", 1], ["active", 1]])
     check("  not playing, off", got.get("lv_bad"), [["off", 0.36], ["off", 0.36]])
     check("  a tone at -18 dBFS reads 0 VU", got.get("vu_on") in ("+0 VU", "\u22120 VU"), True)
+    check("  the VU needle steps, with no glide between readings", got.get("vu_glide"), "0s")
+    check("  a meter shown again as it was writes nothing", got.get("steady"), [True, True])
+    check("  the window drawn about five times a second, not ten", 7 <= (got.get("draws") or 0) <= 12, True)
     check("  the volume slider sets this display's level, and it is remembered",
           got.get("vol"), [0.4, "40%", "0.4"])
     check("    and the VU needle still reads the station, not the slider", got.get("vu_vol") in ("+0 VU", "\u22120 VU"), True)

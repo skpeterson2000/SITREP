@@ -2231,8 +2231,18 @@ feeds it refers to, and put the RAVEN window up there, above the meters."
     sound by that much.
   - 0 VU is a sine at -18 dBFS RMS, the usual broadcast reference.
     Above it the scale is red. The needle integrates over 0.3 s, as a
-    VU meter does, and moves in 0.12 s steps, where the S/N needle
-    swings and settles.
+    VU meter does, and steps five times a second with no glide, where
+    the S/N needle swings and settles. It first moved ten times a second
+    with a 0.12 s glide between readings, so it was always moving, and a
+    browser repaints an SVG transform in motion every frame. On the OP25
+    Pi the kiosk browser ran at 70% of a core while the station played
+    (renderer 35%, GPU 25%; 11% without the station). Measured from the
+    dev box on the same page, the station cost 22% against 3% without
+    it: 10 points the glide, 4 the drawing at ten a second rather than
+    five, a little the meter's text written when unchanged. Without
+    them, 8%. The turn-down under P25 still moves ten times a second;
+    only the drawing is five. A meter writes each part only when it
+    changes (`rxShow`), and so does the station's line in the panel.
   - Chromium applies the element's volume before the analyser, measured
     on 2026-12-10 (a quarter of the volume read 12 dB lower), so the
     reading is divided by it. The needle shows the station's own level,
