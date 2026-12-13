@@ -788,8 +788,11 @@ function vuDraw() {
     const dt = Math.min(1, Math.max(0.02, (now - VU.at) / 1000));
     VU.p += (p - VU.p) * (1 - Math.exp(-dt / VU_TAU_S));
     v = 10 * Math.log10(VU.p + 1e-12) - VU_REF_DBFS;
+    // Rounded before the sign is chosen: a level a hair under 0 VU reads
+    // "0 VU", not "−0", and a steady one does not flicker between them.
+    const r = Math.round(v);
     text = v < SPEC_VU.min ? "below " + "\u2212" + Math.abs(SPEC_VU.min) + " VU"
-      : (v >= 0 ? "+" : "\u2212") + Math.abs(v).toFixed(0) + " VU";
+      : (r > 0 ? "+" : r < 0 ? "\u2212" : "") + Math.abs(r) + " VU";
   }
   VU.at = now;
   const el = rxShow("vu", SPEC_VU, v, "Station audio", text,

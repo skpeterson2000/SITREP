@@ -55,6 +55,7 @@ It fails, rather than skips, when no Chromium or Chrome is on the machine.
 
 import io
 import json
+import re
 import logging
 import math
 import shutil
@@ -443,26 +444,30 @@ if _browser.available():
     check("  named by its RDS name, with the RadioText and the frequency; off; tunable here",
           got.get("off"), [False, "Off", "The Word", "O Holy Night", "102.7 MHz WFM", "On", False])
     check("On plays it, and the map panel's switch follows", got.get("on"), [True, "Playing", "Off", True])
+    # The VU's value is read again here, 2 s after vu_on, from a live level:
+    # it is checked for being a reading, not for matching the first to the dB.
+    meters = got.get("meters") or [None, None, [None, ""]]
     check("under the controls: the station's S/N needle, moved from the meters, beside its VU needle",
-          got.get("meters"), [False, ["102.700 MHz WFM", "Station audio"], ["S/N", got.get("vu_on", "").split(" ")[0]]])
+          [meters[0], meters[1], meters[2][0], bool(re.fullmatch(r"[+\u2212]?\d+", meters[2][1] or ""))],
+          [False, ["102.700 MHz WFM", "Station audio"], "S/N", True])
     check("  with the station's needle gone, no empty meter box is left beside the map", got.get("rail"), [True, 0])
     check("its needles at the bar's brightnesses (Scott, 2026-12-12): off, standby",
           got.get("lv_off"), [["standby", 0.58], ["standby", 0.58]])
     check("  starting, monitoring", got.get("lv_wake"), [["monitoring", 0.8], ["monitoring", 0.8]])
     check("  playing, each needle with a reading active", got.get("lv_on"), [["active", 1], ["active", 1]])
     check("  not playing, off", got.get("lv_bad"), [["off", 0.36], ["off", 0.36]])
-    check("  a tone at -18 dBFS reads 0 VU", got.get("vu_on") in ("+0 VU", "\u22120 VU"), True)
+    check("  a tone at -18 dBFS reads 0 VU, with no sign on the zero", got.get("vu_on"), "0 VU")
     check("  the VU needle steps, with no glide between readings", got.get("vu_glide"), "0s")
     check("  a meter shown again as it was writes nothing", got.get("steady"), [True, True])
     check("  the window drawn about five times a second, not ten", 7 <= (got.get("draws") or 0) <= 12, True)
     check("  the volume slider sets this display's level, and it is remembered",
           got.get("vol"), [0.4, "40%", "0.4"])
-    check("    and the VU needle still reads the station, not the slider", got.get("vu_vol") in ("+0 VU", "\u22120 VU"), True)
+    check("    and the VU needle still reads the station, not the slider", got.get("vu_vol") == "0 VU", True)
     check("  the ducking works on top of it", got.get("ducked"), [0.048, "Down for P25"])
     check("    the needles back to monitoring while it is turned down", got.get("lv_duck"),
           [["monitoring", 0.8], ["monitoring", 0.8]])
     check("    and the VU needle still reads the station, not the turn-down",
-          got.get("vu_duck") in ("+0 VU", "\u22120 VU", "\u22121 VU", "+1 VU"), True)
+          got.get("vu_duck") in ("0 VU", "\u22121 VU", "+1 VU"), True)
     check("two steps up show at once, and tune once", got.get("stepped"), "103.1")
     check("  the unit tunes, and the window and the map panel's row follow",
           got.get("tuned"), [103.1, "103.1 MHz WFM", "103.1"])
