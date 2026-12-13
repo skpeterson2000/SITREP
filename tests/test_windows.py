@@ -169,6 +169,16 @@ check("  the program, its launcher, the installer and the launcher's source",
       all(n in names for n in ("sitrep.py", "sitrep/server.py", "sitrep/desktop.py", "sitrep.cmd", "install.ps1",
                                "tools/launcher/SITREP.cs", "sitrep/static/icons/sitrep.ico", "BUILD.json",
                                "sitrep.example.toml", "python/python.exe")), True)
+check("  the license and the notice with it (Scott, 2026-12-12: GPLv3, with the NOTICE)",
+      ("LICENSE" in names, "NOTICE" in names,
+       zipfile.ZipFile(zpath).read("LICENSE").decode("utf-8").split("\n")[:2] if "LICENSE" in names else None),
+      (True, True, ["                    GNU GENERAL PUBLIC LICENSE", "                       Version 3, 29 June 2007"]))
+check("  nor the planning notes, the program's own documents kept",
+      ([build_windows_zip.wanted(n) for n in ("P25-SEQUENCING-PLAN.md", "BOOT-SETUP-PLAN.md", "planning",
+                                               "SETUP-LOG-SAINTPAUL.md")],
+       [build_windows_zip.wanted(n) for n in ("DESIGN.md", "install.ps1", "launch.sh")],
+       [n for n in names if "/" not in n and build_windows_zip.NOTES.search(n)]),
+      ([False] * 4, [True] * 3, []))
 check("  not the tests, nor the other tools", (any(n.startswith("tests/") for n in names),
                                                sorted(n for n in names if n.startswith("tools/"))),
       (False, ["tools/launcher/SITREP.cs"]))

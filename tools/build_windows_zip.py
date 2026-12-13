@@ -31,6 +31,7 @@ BUILD.json in the zip names the commit it was made from.
 import argparse
 import io
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -50,6 +51,10 @@ CACHE = Path.home() / ".cache" / "sitrep-build"
 # since install.ps1 builds SITREP.exe from it.
 DROP = ("tests", ".github")
 KEEP_TOOLS = ("tools/launcher",)
+# Notes for whoever works on it, not for whoever runs it (Scott,
+# 2026-12-12: "leave the planning notes out of the zips"): a file at the
+# top of the checkout whose name says plan, or a setup log.
+NOTES = re.compile(r"plan|setup-log", re.IGNORECASE)
 
 
 def git(*args):
@@ -58,10 +63,10 @@ def git(*args):
 
 
 def wanted(name):
-    """Whether a file of the checkout goes in: not the tests, and of the
-    tools only the launcher's source."""
+    """Whether a file of the checkout goes in: not the tests, nor the
+    planning notes, and of the tools only the launcher's source."""
     top = name.split("/")[0]
-    if top in DROP:
+    if top in DROP or ("/" not in name and NOTES.search(name)):
         return False
     return top != "tools" or any(name.startswith(k + "/") for k in KEEP_TOOLS)
 

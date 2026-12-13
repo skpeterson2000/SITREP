@@ -186,4 +186,12 @@ Chrome, and fail rather than skip when none is installed.
   `tools/guideshots.py` takes them again after a change.
 - **DESIGN.md**: the reasons behind each decision, and the measurements
   they rest on.
-- **P25-SEQUENCING-PLAN.md**: how the P25 calls are ordered.
+- **P25-SEQUENCING-PLAN.md**, in the repository (the Windows zip leaves the
+  planning notes out): how the P25 calls are ordered.
+
+## License
+
+SITREP is free software under the GNU General Public License, version 3
+or later (LICENSE). Copyright 2026 Scott Peterson (KC9SP). NOTICE says
+what the license does not cover: Leaflet, the map data, the demo's saved
+government feeds, and the Python in the Windows zip.

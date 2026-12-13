@@ -1,0 +1,101 @@
+SITREP - what is covered by which terms
+=======================================
+
+SITREP ships government data, a map library and, in its Windows zip, a
+Python, alongside its own code. The LICENSE (the GNU General Public
+License, version 3) applies only to the parts this project wrote.
+
+
+Under the GNU General Public License, version 3 or later (see LICENSE)
+----------------------------------------------------------------------
+
+    sitrep.py, sitrep/          the program: its code, pages, styles and scripts
+    launch.sh, sitrep.cmd,
+    install.ps1, tools/         its launchers, installer and build tools
+    sitrep/static/icons/        the SITREP icon
+    tests/                      the tests
+    the documents               ReadMe.md, USER-GUIDE.md, DESIGN.md and
+                                the guide's figures under docs/guide/
+
+    Copyright 2026 Scott Peterson (KC9SP)
+
+    SITREP is free software: you can redistribute it and/or modify it
+    under the terms of the GNU General Public License as published by the
+    Free Software Foundation, either version 3 of the License, or (at your
+    option) any later version. It is distributed in the hope that it will
+    be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+    of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+    General Public License for more details.
+
+    Some of it began in ELMER, by the same author, which carries its own
+    license: the radar (sitrep/radar.py), the dark map
+    (sitrep/static/darkmap.js) and the NWS alerts' reading
+    (sitrep/sources/nws.py). As they are in SITREP, their author licenses
+    them under the GPL with the rest; ELMER's own copies keep ELMER's terms.
+
+    SITREP talks to OP25, RAVEN, GhostNet, Switchboard and the other
+    programs it shows over the network. It contains none of their code,
+    and none of them is covered by this notice.
+
+
+Not covered by the GPL
+----------------------
+
+Leaflet, the map library (sitrep/static/vendor/leaflet/)
+    BSD 2-Clause License. Copyright (c) 2010-2023, Volodymyr Agafonkin;
+    Copyright (c) 2010-2011, CloudMade. Its license is beside it, in
+    sitrep/static/vendor/leaflet/LICENSE.
+
+The dark map's land, coasts, borders, water and shaded relief
+(sitrep/static/maps/, all but the county files)
+    Natural Earth, naturalearthdata.com. Public domain.
+
+The counties: their points and their outlines (sitrep/data/counties.csv,
+sitrep/static/maps/borders-counties.json, county-areas.json)
+    US Census Bureau, the 2024 county Gazetteer and the 2024 cartographic
+    boundary file at 1:20m (tools/build_counties.py and
+    tools/build_county_areas.py say where). Public domain.
+
+The demo's saved feeds (sitrep/data/demo/) and the tests' saved answers
+(tests/data/), each kept as its provider sent it:
+    usgs.json            US Geological Survey earthquakes. Public domain.
+    volcano.json         USGS Volcano Hazards Program. Public domain.
+    nws.json, tests/data/nws_alerts_text_2026-12-08.json
+                         National Weather Service alerts. Public domain.
+    temperature.png      NWS National Digital Forecast Database. Public domain.
+    clouds.jpg           GOES-East and West infrared, from NOAA nowCOAST.
+                         Public domain.
+    kp.json, swpc_alerts.json
+                         NOAA Space Weather Prediction Center. Public domain.
+    ims*.asc.gz, ims_listing.html
+                         US National Ice Center's IMS snow and ice
+                         analysis, from the National Snow and Ice Data
+                         Center. Public domain; NSIDC asks that it be cited.
+    eonet.json           NASA's Earth Observatory Natural Event Tracker.
+    gdacs.xml            GDACS, the Global Disaster Alert and Coordination
+                         System (the United Nations and the European
+                         Commission).
+    gvp.xml              The Smithsonian Institution's Global Volcanism
+                         Program and USGS, the Weekly Volcanic Activity Report.
+    roads_iowa.json.gz, roads_midwest.json.gz
+                         Each state DOT's winter road conditions, gathered
+                         by the Iowa Department of Transportation.
+    tests/data/ptype_2026-12-09.json
+                         Airport weather reports (METAR) from NOAA's
+                         Aviation Weather Center, beside the NWS's MRMS
+                         precipitation type colors, saved for a test.
+                         Public domain.
+    Each is the property, or the public record, of its provider, and is
+    used under that provider's terms. SITREP credits each on its screen
+    when it is shown. The made-up news stations, radio, incidents and
+    traffic of the demo are this project's.
+
+Python (python/, in the Windows zip only)
+    The Python Software Foundation's embeddable build of Python, unchanged.
+    Python Software Foundation License; its license, and those of what it
+    bundles, are in python/LICENSE.txt.
+
+The maps and pictures SITREP fetches while it runs (OpenStreetMap's
+tiles, the radar, the clouds, the temperature, snow and ice, road
+conditions, the feeds) are not part of SITREP and are not covered here.
+Each is credited on the map or the list where it is shown.
