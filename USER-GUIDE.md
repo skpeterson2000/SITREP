@@ -254,6 +254,20 @@ an event's popup, or a dialog. **Hold** keeps the map where it is until
 you press **Go on**. With Rotate off, the map shows the panel's switches
 again, as you left them.
 
+![The roads map in the turn, for a made-up winter storm warning](docs/guide/roads-turn.png)
+
+The **roads map** is not one of the standard maps. It joins the turn only
+while the roads near you call for it: a winter storm, blizzard, ice,
+freezing rain or drizzle, snow squall, dense or freezing fog, or flash
+flood alert from the National Weather Service inside your Regional ring,
+or a highway in that ring reported Completely Covered or worse. It comes
+up next when it joins, goes first in every turn after that, and stays
+twice as long as the others. The caption says what brought it in, the
+nearest alert first, and gives the road key. When the alerts end and the
+roads clear, it leaves the turn by itself. It draws the same state DOT
+reports as the Street map, on the Dark map where you are. Turn it off in
+Settings if you never want it.
+
 #### The Street map, and the roads
 
 ![The Street map round Des Moines, with winter road conditions](docs/guide/street-roads.png)
@@ -262,7 +276,8 @@ On the Street map, SITREP draws the state DOTs' winter road reports for
 Iowa, Minnesota, Wisconsin, Illinois, the Dakotas, Nebraska, Kansas and
 Missouri: each highway colored by its condition. Touch a road for its
 report. The whole region is asked for, never just the roads round you,
-and only while a display shows the Street map.
+and only while a display shows the Street map, or rotates with the roads
+map chosen.
 
 #### The remote monitor
 
@@ -503,6 +518,8 @@ the server's address. Those are hand edits in the file.
 - **Now and then, one suggestion**: off, and there are no suggestions.
 - **Rotation**: the maps a display with Rotate on shows in turn (Radar,
   Clouds, Temperature), and how many seconds each stays up, 5 to 600.
+  **Roads, when called for** lets the roads map join the turn while a
+  winter or flood alert, or bad roads, are in your Regional ring.
 
 #### The public feeds
 
@@ -725,8 +742,9 @@ Every feed is a fetch from your unit, with a plain User-Agent and
 nothing about your station. Feeds that cover an area are asked for the
 whole of it, never the area round you, so no request says where you are.
 The radar, the clouds, the temperature, the snow and ice, the Street map
-and the road conditions are fetched only while a display shows them. DESIGN.md, under *What leaves a
-unit*, lists every address.
+and the road conditions are fetched only while a display shows them; the
+road conditions also while a display rotates with the roads map chosen.
+DESIGN.md, under *What leaves a unit*, lists every address.
 
 ---
 

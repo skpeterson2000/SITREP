@@ -56,7 +56,20 @@ const CLOUD_RAMP = (() => {
 const OVER_REFRESH_MS = 5 * 60 * 1000;
 const TEMP_BUCKET_MS = 30 * 60 * 1000;      // the unit asks the NWS every 30 minutes
 const ROT_HOLD_MS = 60 * 1000;              // a touch, a key or an alert holds the rotation this long
-const ROT_NAMES = { radar: "Radar", clouds: "Clouds", temperature: "Temperature" };
+const ROT_NAMES = { roads: "Roads", radar: "Radar", clouds: "Clouds", temperature: "Temperature" };
+// The roads map joins the turn while the roads round the station are bad
+// or about to be (Scott, 2026-12-12: "when there is a pertinent road
+// condition alert, warning, watch, or the like within the region of the
+// station, it should be included in the cycle"): one of these NWS alerts
+// inside the Regional ring, or a highway in the ring reported Completely
+// Covered or worse. Winter, ice, fog that hides the road, and water over it.
+const ROAD_ALERTS = ["Blizzard Warning", "Winter Storm Warning", "Winter Storm Watch", "Ice Storm Warning",
+                     "Winter Weather Advisory", "Snow Squall Warning", "Lake Effect Snow Warning",
+                     "Freezing Rain Advisory", "Freezing Drizzle Advisory", "Freezing Fog Advisory",
+                     "Dense Fog Advisory", "Flash Flood Warning"];
+const ROAD_BAD = 3;                          // Completely Covered, Travel Not Advised, Impassable
+const ROADS_WATCH_MS = 5 * 60 * 1000;        // the unit asks the DOTs every 10 minutes
+const ROADS_DWELL = 2;                       // the roads map stays up this many times as long
 
 const over = {
   info: null, timer: null,
@@ -64,7 +77,8 @@ const over = {
   temperature: { on: false, shown: false, layer: null, key: "" },
   temps: { key: "", f: null },              // the temperature read out of its picture
 };
-const rot = { on: false, slides: [], i: 0, timer: null, holdUntil: 0, held: false };
+const rot = { on: false, slides: [], i: 0, timer: null, holdUntil: 0, held: false,
+              watch: { bad: [], timer: null } };
 
 function irClear(f) {
   if (f <= IR_CLEAR[0][0]) return IR_CLEAR[0][1];
@@ -173,21 +187,24 @@ function layersNow() {
   if (rotRunning()) {
     const s = rot.slides[rot.i];
     return { radar: s === "radar", snow: s === "radar" && snow.on,
-             clouds: s === "clouds", temperature: s === "temperature" };
+             clouds: s === "clouds", temperature: s === "temperature", roads: s === "roads" };
   }
-  return { radar: radar.on, snow: snow.on, clouds: over.clouds.on, temperature: over.temperature.on };
+  return { radar: radar.on, snow: snow.on, clouds: over.clouds.on, temperature: over.temperature.on,
+           roads: false };
 }
 
 // Sets what is shown and asks only for what changed.
 function applyLayers() {
   const want = layersNow();
-  const r = radar.shown !== want.radar, s = snow.shown !== want.snow;
+  const r = radar.shown !== want.radar, s = snow.shown !== want.snow, rd = rot.roadsShown !== want.roads;
   radar.shown = want.radar;
   snow.shown = want.snow;
   over.clouds.shown = want.clouds;
   over.temperature.shown = want.temperature;
+  rot.roadsShown = want.roads;
   if (r) radarRefresh();
   if (s) snowRefresh();
+  if (rd) roadsRefresh();
   overRefresh();
 }
 
@@ -347,20 +364,94 @@ function layersReset() {
   snow.shown = want.snow;
   over.clouds.shown = want.clouds;
   over.temperature.shown = want.temperature;
+  rot.roadsShown = want.roads;
   radarRefresh();
   snowRefresh();
   overRefresh();
   rotSay();
   clearTimeout(rot.timer);
-  if (rotRunning()) rot.timer = setTimeout(rotStep, rotMs());
+  if (rot.on) rot.timer = setTimeout(rotStep, rotMs());
   captionDraw();
+}
+
+// The road conditions are drawn on Street always, and on the Dark map
+// while the turn is on the roads map.
+function roadsShown() {
+  return !!settings.roads && (basemap === "street" || (rotRunning() && rot.slides[rot.i] === "roads"));
+}
+
+// Why the roads map is in the turn now, or null when it is not: the NWS's
+// road alerts inside the Regional ring, nearest first, and the bad roads
+// in it (roadsWatch).
+function roadsSituation() {
+  const r = settings.rotation || {};
+  if (!r.roads || !settings.roads || !picture || !picture.station) return null;
+  const alerts = picture.events
+    .filter((e) => e.source === "nws" && (e.tier === "local" || e.tier === "regional") &&
+                   ROAD_ALERTS.some((name) => (e.title || "").startsWith(name)))
+    .sort((a, b) => (a.distance_km ?? 1e9) - (b.distance_km ?? 1e9));
+  const bad = rot.watch.bad;
+  return alerts.length || bad.length ? { alerts, bad } : null;
+}
+
+// Of a roads answer, the stretches inside the Regional ring that are
+// Completely Covered or worse, on a report the state has kept fresh.
+function roadsBad(info, st, km) {
+  if (!info || !info.available) return [];
+  const home = L.latLng(st.lat, st.lon);
+  return info.segments.filter((s) => s.c >= ROAD_BAD && !s.stale &&
+    s.line.some((part) => part.some((p) => home.distanceTo(p) <= km * 1000)));
+}
+
+// While this display rotates with the roads map chosen: the Regional
+// ring's roads worse than seasonal, every 5 minutes, asked of the unit
+// zoomed out, so it answers with those alone. The unit asks the DOTs for
+// the whole region, as it does for Street, never the ring.
+async function roadsWatch() {
+  clearTimeout(rot.watch.timer);
+  const r = settings.rotation || {};
+  if (!rot.on || !r.roads || !settings.roads || !picture || !picture.station) {
+    rot.watch.bad = [];
+    return;
+  }
+  const st = picture.station, km = settings.regional_km;
+  const dLat = km / 111.2, dLon = km / (111.2 * Math.max(0.05, Math.cos(st.lat * Math.PI / 180)));
+  const q = new URLSearchParams({ s: (st.lat - dLat).toFixed(3), n: (st.lat + dLat).toFixed(3),
+                                  w: (st.lon - dLon).toFixed(3), e: (st.lon + dLon).toFixed(3), z: "5" });
+  let busy = false;
+  try {
+    const info = await (await fetch("api/roads?" + q, { cache: "no-store" })).json();
+    if (info.available) rot.watch.bad = roadsBad(info, st, km);
+    else busy = !!info.busy;
+  } catch (e) { /* the last answer kept; asked again */ }
+  rot.watch.timer = setTimeout(roadsWatch, busy ? 5000 : ROADS_WATCH_MS);
+}
+
+// What the caption says the roads map joined for.
+function roadsWhy(sit) {
+  if (!sit) return "";
+  const parts = [];
+  if (sit.alerts.length) {
+    const a = sit.alerts[0];
+    parts.push(a.title + (a.distance_km !== null && a.distance_km !== undefined ? ", " + distance(a.distance_km) : "") +
+               (sit.alerts.length > 1 ? ", and " + (sit.alerts.length - 1) + " more" : ""));
+  }
+  if (sit.bad.length) {
+    const worst = Math.max(...sit.bad.map((s) => s.c));
+    parts.push(sit.bad.length + (sit.bad.length === 1 ? " stretch " : " stretches ") +
+               (worst > ROAD_BAD ? "covered or worse, the worst " + ROAD_CLASS[worst][0] : "Completely Covered"));
+  }
+  return "In the turn for: " + parts.join("; ");
 }
 
 // --- the rotation ---
 
+// The turn: the roads map first while something calls for it, then the
+// standard maps chosen in Settings.
 function rotSlides() {
   const r = settings.rotation || {};
-  return ["radar", "clouds", "temperature"].filter((k) => r[k] && (k === "radar" || settings.overlays));
+  const standard = ["radar", "clouds", "temperature"].filter((k) => r[k] && (k === "radar" || settings.overlays));
+  return (roadsSituation() ? ["roads"] : []).concat(standard);
 }
 
 function rotRunning() {
@@ -376,12 +467,15 @@ function rotSet(on) {
   clearTimeout(rot.timer);
   rotSay();
   applyLayers();
-  if (rotRunning()) rot.timer = setTimeout(rotStep, rotMs());
+  roadsWatch();
+  if (rot.on) rot.timer = setTimeout(rotStep, rotMs());
   captionDraw();
 }
 
+// How long the map up now stays: the roads map twice the rest.
 function rotMs() {
-  return Math.max(5, (settings.rotation && settings.rotation.seconds) || 20) * 1000;
+  const each = Math.max(5, (settings.rotation && settings.rotation.seconds) || 20) * 1000;
+  return rotRunning() && rot.slides[rot.i] === "roads" ? each * ROADS_DWELL : each;
 }
 
 // Held: by the Hold button, a touch or a key in the last minute, an alert
@@ -391,18 +485,25 @@ function rotHeld() {
          !!document.querySelector("dialog[open]") || !!(map._popup && map.hasLayer(map._popup));
 }
 
+// The next map in the turn, the turn worked out again each time: the
+// roads map comes up next when it joins, and leaves once nothing calls
+// for it. With no map to show, it looks again every 15 s.
 function rotStep() {
   clearTimeout(rot.timer);
-  if (!rotRunning()) return;
-  if (rotHeld() || document.hidden) {
+  if (!rot.on) return;
+  if (rotRunning() && (rotHeld() || document.hidden)) {
     captionDraw();
     rot.timer = setTimeout(rotStep, 1000);
     return;
   }
-  rot.i = (rot.i + 1) % rot.slides.length;
+  const was = rot.slides[rot.i], joined = !rot.slides.includes("roads");
+  rot.slides = rotSlides();
+  const at = rot.slides.indexOf(was);
+  rot.i = !rot.slides.length || at < 0 || (joined && rot.slides[0] === "roads") ? 0 : (at + 1) % rot.slides.length;
+  rotSay();
   applyLayers();
   captionDraw();
-  rot.timer = setTimeout(rotStep, rotMs());
+  rot.timer = setTimeout(rotStep, rotRunning() ? rotMs() : 15000);
 }
 
 function rotTouched(e) {
@@ -434,6 +535,13 @@ function captionDraw() {
   const kinds = ["clouds", "temperature"].filter((k) => now[k] && basemap === "dark" && settings.overlays);
   if (!running && !kinds.length) { cap.hidden = true; return; }
   cap.hidden = false;
+  // Centred, and never under the map's panel: as wide as the room left of it.
+  const panel = document.querySelector(".mapctl");
+  if (panel) {
+    const m = map.getContainer().getBoundingClientRect(), p = panel.getBoundingClientRect();
+    const room = Math.floor(2 * (p.left - (m.left + m.width / 2)) - 16);
+    cap.style.maxWidth = room > 0 ? Math.max(240, Math.min(560, room)) + "px" : "";
+  }
   const head = cap.querySelector(".rc-head");
   const body = cap.querySelector(".rc-body");
   head.replaceChildren();
@@ -454,14 +562,32 @@ function captionDraw() {
     });
     head.append(b);
   }
+  const onRoads = running && rot.slides[rot.i] === "roads";
+  const why = onRoads ? roadsWhy(roadsSituation()) : "";
   const sig = kinds.join(",") + "|" + (running ? rot.slides[rot.i] : "") + "|" +
-              kinds.map((k) => overText(k) || "").join("|") + "|" + settings.units;
+              kinds.map((k) => overText(k) || "").join("|") + "|" + settings.units + "|" + why;
   if (body.dataset.sig === sig) return;
   body.dataset.sig = sig;
   body.replaceChildren();
   if (running && rot.slides[rot.i] === "radar") {
     const r = document.getElementById("radar-say");
     body.append(el("div", "rc-say", r ? r.textContent : ""));
+  }
+  if (onRoads) {
+    body.append(el("div", "rc-say rc-why", why));
+    const key = el("div", "rc-key");
+    for (const c of [1, 2, 3, 4, 5]) {
+      const [label, color, , short] = ROAD_CLASS[c];
+      const sw = el("i");
+      sw.style.background = color;
+      const row = el("span", "rk");
+      row.title = label;
+      row.append(sw, el("span", null, short));
+      key.append(row);
+    }
+    key.title = "Each state DOT's winter report of its highways, gathered by Iowa DOT. Zoomed out, only " +
+                "the roads worse than seasonal are drawn.";
+    body.append(key);
   }
   for (const k of kinds) {
     body.append(el("div", "rc-say", overText(k) || ROT_NAMES[k] + ": asking for the picture"));

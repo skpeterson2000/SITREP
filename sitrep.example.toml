@@ -294,10 +294,18 @@ roads = true
 # minutes, about 200 KB, and the NWS's forecast temperature every 30,
 # about 550 KB. A touch, a key or an alert holds the rotation for a
 # minute.
+#
+# The roads map is not a standard map: it joins the turn, first and for
+# twice as long, only while a winter, ice, fog or flash flood alert from
+# the NWS is in the Regional ring, or a highway in the ring is reported
+# Completely Covered or worse, and it leaves when that clears. It needs
+# [roads] switched on; while a display rotates, it asks this unit for the
+# ring's roads every 5 minutes.
 seconds = 20
 radar = true
 clouds = true
 temperature = true
+roads = true
 
 [server]
 host = "0.0.0.0"

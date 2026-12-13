@@ -1457,7 +1457,7 @@ function roadsRefresh() {
   clearTimeout(roads.timer);
   roads.asked = null;
   const key = document.getElementById("roads-key");
-  if (!settings.roads || basemap !== "street") {
+  if (!roadsShown()) {
     roadsDraw(null);
     roadsSay("");
     if (key) key.hidden = true;
@@ -1478,7 +1478,7 @@ function roadsView() {
 }
 
 async function roadsAsk(force) {
-  if (!settings.roads || basemap !== "street") return;
+  if (!roadsShown()) return;
   const v = roadsView();
   const inner = map.getBounds();
   const a = roads.asked;
@@ -1495,7 +1495,7 @@ async function roadsAsk(force) {
   } catch (e) {
     roadsSay("Roads: SITREP did not answer");
   }
-  if (basemap !== "street") return;     // the map changed while asking
+  if (!roadsShown()) return;            // the map changed while asking
   if (info && info.available) {
     roads.info = info;
     roadsDraw(info);
@@ -2901,6 +2901,7 @@ const SETUP_INPUTS = {
   "rotation.radar": ["s-rot-radar", "bool"],
   "rotation.clouds": ["s-rot-clouds", "bool"],
   "rotation.temperature": ["s-rot-temperature", "bool"],
+  "rotation.roads": ["s-rot-roads", "bool"],
   "rotation.seconds": ["s-rot-seconds", "int"],
   "sources.ghost.enabled": ["s-ghost-on", "bool"],
   "sources.ghost.url": ["s-ghost-url", "text"],
@@ -3111,7 +3112,7 @@ async function poll() {
       return;
     }
     lastOk = Date.now();
-    if (firstPoll) { firstPoll = false; overSayNow(); captionDraw(); }     // their ages, by SITREP's clock
+    if (firstPoll) { firstPoll = false; overSayNow(); captionDraw(); roadsWatch(); }    // ages by SITREP's clock; the station known
     document.getElementById("stale").hidden = true;
     document.getElementById("emergency").hidden = !picture.emergency;
     const first = !stationMarker && picture.station;

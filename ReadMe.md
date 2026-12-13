@@ -18,7 +18,9 @@ distance is worked out on the unit, and your position is never sent anywhere.
     so it works with no internet. The weather radar, the clouds, the
     forecast temperature and the snow and ice cover are drawn on it, each
     switched on by the display. With Rotate on, a display shows the radar,
-    the clouds and the temperature in turn, and a touch holds it.
+    the clouds and the temperature in turn, and a touch holds it. The
+    roads map joins the turn while a winter or flood alert, or a covered
+    highway, is in the Regional ring.
   - **Street** uses a tile server (OpenStreetMap). It shows the state DOTs'
     winter road conditions; touch a road for its report.
 - **A list** beside the map, filtered by tier, newest first. Severe

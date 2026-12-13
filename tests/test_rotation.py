@@ -24,6 +24,12 @@ and temperature are saved pictures of 2026-12-12):
   shown, a dialog open or an event's popup; Hold holds it until Go on.
 - Off, the map is the panel's choices again. On Street it does not run,
   and the panel says why; with no maps chosen, it says that.
+- The roads map joins the turn, comes up next and stays twice as long,
+  while a winter, ice, fog or flash flood alert is inside the Regional
+  ring, or a highway in it is Completely Covered or worse; it says why,
+  and leaves when that clears. An alert farther out, one not about the
+  roads, or Roads off in Settings does not bring it in. (The demo's
+  saved day has neither, so one is made up here.)
 
 It fails, rather than skips, when no Chromium or Chrome is on the machine.
 # runtests: alone - it times the rotation's seconds.
@@ -149,6 +155,60 @@ ROTATE = """(async () => {""" + PRELUDE + """
 })()"""
 
 
+ROADS = """(async () => {""" + PRELUDE + """
+  const cap = $("#rot-cap");
+  const st = picture.station, home = L.latLng(st.lat, st.lon);
+  // A point this many km north of the station.
+  const north = (km) => [st.lat + km / 111.2, st.lon];
+  const storm = { id: "test-wsw", source: "nws", tier: "regional", title: "Winter Storm Warning",
+                  distance_km: 120, severity: 3 };
+  // The page asks for new events every few seconds: put it back each time.
+  const inject = () => { if (!picture.events.some((e) => e.id === storm.id)) picture.events.push(storm); };
+  const clear = () => { picture.events = picture.events.filter((e) => e.id !== storm.id); };
+  const out = {};
+  rotSet(true);
+  await until(() => rot.watch.timer !== null, 15000);
+  out.calm = { slides: rot.slides.slice(), bad: rot.watch.bad.length };
+  rotStep();                               // now on the clouds
+  out.from = rot.slides[rot.i];
+  inject(); rotStep();
+  out.joined = { slides: rot.slides.slice(), slide: rot.slides[rot.i], radar: radar.shown,
+                 clouds: over.clouds.shown, temps: over.temperature.shown, shown: roadsShown(),
+                 ms: rotMs(), head: cap.querySelector(".rc-head").textContent };
+  await until(() => roads.group && map.hasLayer(roads.group), 15000);
+  out.drawn = true;
+  const why = cap.querySelector(".rc-why");
+  out.why = why ? why.textContent : null;
+  out.key = Array.from(cap.querySelectorAll(".rc-key .rk")).map((e) => e.textContent);
+  inject(); rotStep();
+  out.next = { slide: rot.slides[rot.i], shown: roadsShown(), group: !!roads.group, ms: rotMs() };
+  // Only an alert inside the Regional ring counts, and only the road ones.
+  storm.tier = "national"; inject();
+  out.national = roadsSituation();
+  storm.tier = "regional"; storm.title = "Frost Advisory";
+  out.frost = roadsSituation();
+  storm.title = "Winter Storm Warning";
+  settings.rotation.roads = false;
+  out.switchedOff = roadsSituation();
+  settings.rotation.roads = true;
+  // It clears: out of the turn.
+  clear(); rotStep();
+  out.cleared = { slides: rot.slides.slice(), shown: roadsShown(), group: !!roads.group };
+  // Bad roads alone bring it in.
+  rot.watch.bad = [{ c: 4, line: [[north(30)]] }];
+  rotStep();
+  out.bad = { slide: rot.slides[rot.i], why: (cap.querySelector(".rc-why") || {}).textContent };
+  rot.watch.bad = [];
+  // Which stretches count: Completely Covered or worse, fresh, in the ring.
+  const seg = (c, km, stale) => ({ c, stale: !!stale, line: [[north(km + 5), north(km)]] });
+  const info = { available: true, segments: [seg(3, 40), seg(3, settings.regional_km + 60), seg(2, 10),
+                                             seg(4, 20, true), seg(5, 100)] };
+  out.filter = roadsBad(info, st, settings.regional_km).map((x) => x.c);
+  out.notAnswered = roadsBad({ available: false }, st, 100).length;
+  return JSON.stringify(out);
+})()"""
+
+
 def start(toml_text):
     port = _browser._free_port()
     toml = Path(tempfile.mkdtemp()) / "sitrep.toml"
@@ -228,6 +288,36 @@ if _browser.available():
         check("back on Dark it runs", (r["dark"]["running"], r["dark"]["say"]), (True, ""))
         check("no maps chosen: it says so", (r["none"]["running"], r["none"]["say"]),
               (False, "Rotate: no maps chosen in Settings"))
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+
+    proc, base = start("[rotation]\nseconds = 5\n")
+    try:
+        r = json.loads(_browser.evaluate(base + "?rotate=on", ROADS, width=1280, height=800) or "{}")
+        check("roads: nothing calling for them, not in the turn, the ring asked after",
+              (r["calm"]["slides"], r["calm"]["bad"]), (["radar", "clouds", "temperature"], 0))
+        j = r["joined"]
+        check("a Winter Storm Warning in the Regional ring: the roads map comes up next, first in the turn",
+              (r["from"], j["slides"], j["slide"]), ("clouds", ["roads", "radar", "clouds", "temperature"], "roads"))
+        check("  alone, on the Dark map, the roads drawn", (j["radar"], j["clouds"], j["temps"], j["shown"], r["drawn"]),
+              (False, False, False, True, True))
+        check("  for twice the seconds", j["ms"], 10000)
+        check("  the map says which and where", j["head"], "Roads1 of 4Hold")
+        check("  and why, nearest first", (r["why"] or "").startswith("In the turn for: Winter Storm Warning, "), True)
+        check("  with the road key", r["key"], ["Normal", "Partly", "Covered", "Not advised", "Impassable"])
+        check("then the standard maps, the roads taken off the map",
+              r["next"], {"slide": "radar", "shown": False, "group": False, "ms": 5000})
+        check("an alert outside the Regional ring does not call for them", r["national"], None)
+        check("nor an alert that is not about the roads", r["frost"], None)
+        check("nor anything, with Roads off in Settings", r["switchedOff"], None)
+        check("cleared: out of the turn", r["cleared"],
+              {"slides": ["radar", "clouds", "temperature"], "shown": False, "group": False})
+        check("bad roads alone call for them, and the map says so",
+              (r["bad"]["slide"], r["bad"]["why"]),
+              ("roads", "In the turn for: 1 stretch covered or worse, the worst Travel Not Advised"))
+        check("the stretches that count: Completely Covered or worse, fresh, in the ring", r["filter"], [3, 5])
+        check("  none when the unit has no answer", r["notAnswered"], 0)
     finally:
         proc.terminate()
         proc.wait(timeout=10)

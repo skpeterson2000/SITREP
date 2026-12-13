@@ -212,7 +212,8 @@ check("no hours listed: nothing to show, saying why", got, "the NWS map service 
 # --- the server ---
 
 cfg = config.parse({})
-check("the rotation's defaults", cfg["rotation"], {"seconds": 20, "radar": True, "clouds": True, "temperature": True})
+check("the rotation's defaults", cfg["rotation"],
+      {"seconds": 20, "radar": True, "clouds": True, "temperature": True, "roads": True})
 
 
 def serve(over):
@@ -234,7 +235,7 @@ httpd, base = serve(o)
 try:
     s = json.loads(get(base + "/api/settings")[2])
     check("the page's settings: overlays, and the rotation", (s["overlays"], s["rotation"]),
-          (True, {"seconds": 20, "radar": True, "clouds": True, "temperature": True}))
+          (True, {"seconds": 20, "radar": True, "clouds": True, "temperature": True, "roads": True}))
     status, ctype, body = get(base + "/api/overlays/clouds.jpg?t=5")
     check("the clouds served", (status, ctype, body[:2]), (200, "image/jpeg", b"\xff\xd8"))
     status, ctype, body = get(base + "/api/overlays/temperature.png?t=5")
@@ -275,7 +276,8 @@ finally:
 for bad, why in [({"seconds": 4}, "rotation.seconds must be a whole number of seconds, 5 to 600"),
                  ({"seconds": 601}, "rotation.seconds must be a whole number of seconds, 5 to 600"),
                  ({"seconds": 20.5}, "rotation.seconds must be a whole number of seconds, 5 to 600"),
-                 ({"clouds": "yes"}, "rotation.clouds must be true or false")]:
+                 ({"clouds": "yes"}, "rotation.clouds must be true or false"),
+                 ({"roads": 1}, "rotation.roads must be true or false")]:
     try:
         config.parse({"rotation": bad})
         got = "taken"
@@ -287,13 +289,14 @@ tmp = Path(tempfile.mkdtemp())
 toml = tmp / "sitrep.toml"
 toml.write_text('[station]\nname = "Test"\n')
 ed = settings.Editor(toml)
-changed = ed.save({"set": {"rotation.seconds": 30, "rotation.radar": False, "rotation.temperature": True}})
+changed = ed.save({"set": {"rotation.seconds": 30, "rotation.radar": False, "rotation.temperature": True,
+                           "rotation.roads": False}})
 back = tomllib.loads(toml.read_text())
 check("the dialog saves the rotation", (changed, back.get("rotation")),
-      (["rotation.radar", "rotation.seconds", "rotation.temperature"],
-       {"seconds": 30, "radar": False, "temperature": True}))
+      (["rotation.radar", "rotation.roads", "rotation.seconds", "rotation.temperature"],
+       {"seconds": 30, "radar": False, "temperature": True, "roads": False}))
 check("  and the page sees it", config.load(toml)["rotation"],
-      {"seconds": 30, "radar": False, "clouds": True, "temperature": True})
+      {"seconds": 30, "radar": False, "clouds": True, "temperature": True, "roads": False})
 for field, value in [("rotation.seconds", 3), ("rotation.clouds", 1), ("rotation.speed", 2)]:
     try:
         ed.save({"set": {field: value}})

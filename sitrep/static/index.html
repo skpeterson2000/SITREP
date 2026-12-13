@@ -192,11 +192,16 @@
     </fieldset>
     <fieldset id="s-rotation"><legend>Rotation</legend>
       <p class="hint">A display with Rotate on, in the map's panel, shows these in turn on the Dark map.
-        A touch, a key or an alert holds it for a minute.</p>
+        A touch, a key or an alert holds it for a minute. Roads joins the turn, first and for twice as long,
+        only while a winter, ice, fog or flash flood alert is in the Regional ring, or a highway in it is
+        Completely Covered or worse.</p>
       <div class="row">
         <label class="check"><input type="checkbox" id="s-rot-radar"> Radar</label>
         <label class="check"><input type="checkbox" id="s-rot-clouds"> Clouds</label>
         <label class="check"><input type="checkbox" id="s-rot-temperature"> Temperature</label>
+      </div>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="s-rot-roads"> Roads, when called for</label>
         <label>Each for (seconds) <input id="s-rot-seconds" type="number" min="5" max="600"></label>
       </div>
     </fieldset>

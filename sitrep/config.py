@@ -152,7 +152,7 @@ DEFAULTS = {
     # A display with Rotate on shows these maps in turn, each for seconds,
     # on the Dark map: the radar, the clouds, the temperature. A touch, a
     # key or an alert holds it for a minute (app.js).
-    "rotation": {"seconds": 20, "radar": True, "clouds": True, "temperature": True},
+    "rotation": {"seconds": 20, "radar": True, "clouds": True, "temperature": True, "roads": True},
     "server": {"host": "0.0.0.0", "port": 8095,
                "state_dir": ""},    # "" is state/ beside sitrep.py
     # The scanner page on a port of its own, for anyone on the network to
@@ -160,7 +160,7 @@ DEFAULTS = {
     "scanner": {"port": 8096},
 }
 
-ROTATION_MAPS = ("radar", "clouds", "temperature")
+ROTATION_MAPS = ("radar", "clouds", "temperature", "roads")
 ROTATION_SECONDS = (5, 600)
 
 FEED_DEFAULTS = {"kind": "news", "tier": "global", "severity": 0, "interval": 900,

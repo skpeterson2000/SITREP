@@ -140,6 +140,25 @@ FIGURES = {
         await until(() => over.temperature.layer && /forecast for/.test($("#rot-cap").textContent), 30000);
         await nap(3000);
         return box([$("#map")]);""", "@rect", 0),
+    # The roads map in the turn. The demo's saved day had no winter alert
+    # and every road near Des Moines seasonal, so the figure makes up a
+    # Winter Storm Warning in the ring and covers the interstates.
+    "roads-turn": ("demo", LAPTOP, "/?rotate=on", """
+        await ready(); tab("regional"); await nap(1500);
+        map.setView([41.8, -93.4], 8, { animate: false });
+        picture.events.push({ id: "figure-wsw", source: "nws", tier: "regional", severity: 3,
+                              title: "Winter Storm Warning", distance_km: 64 });
+        clearTimeout(rot.timer); rotStep(); clearTimeout(rot.timer);
+        await until(() => roads.info && roads.group, 30000);
+        const info = JSON.parse(JSON.stringify(roads.info));
+        for (const s of info.segments) {
+          if (/^I-80/.test(s.route)) s.c = 3;
+          else if (/^I-35/.test(s.route)) s.c = s.line[0][0][0] > 42 ? 4 : 3;
+          else if (/^US ?(30|65|69)\b/.test(s.route)) s.c = 2;
+        }
+        rot.watch.bad = info.segments.filter((s) => s.c >= 3);
+        roadsDraw(info); captionDraw(); await nap(2000);
+        return box([$("#map")]);""", "@rect", 0),
     "street-roads": ("demo", LAPTOP, "/", """
         await ready(); control("map", "street");
         map.setView([41.62, -93.6], 10, { animate: false });
@@ -278,15 +297,35 @@ def smaller(png):
     went from 1.1 MB to 470 kB and the figures from 5.5 MB to 2.4,
     each taken again adding that much to the repository, and side by side
     the two could not be told apart, the radar's colors and the map's
-    shading included. Without Pillow a figure is kept in full color."""
+    shading included. Without Pillow a figure is kept in full color.
+
+    The colors of solid patches are kept exactly: median cut alone merged
+    a color only a key's swatch had into its neighbor, and the roads key
+    came out with Partly grey and Impassable purple (2026-12-12)."""
     try:
         from PIL import Image
     except ImportError:
         return
     with Image.open(png) as im:
-        q = im.convert("RGB").quantize(colors=256, method=Image.Quantize.MEDIANCUT,
-                                       dither=Image.Dither.FLOYDSTEINBERG)
-    q.save(png, optimize=True)
+        rgb = im.convert("RGB")
+    if len(rgb.getcolors(rgb.width * rgb.height) or range(257)) <= 256:
+        rgb.quantize(colors=256).save(png, optimize=True)
+        return
+    rest = rgb.quantize(colors=256 - KEEP, method=Image.Quantize.MEDIANCUT).getpalette()[:3 * (256 - KEEP)]
+    near = [tuple(rest[i:i + 3]) for i in range(0, len(rest), 3)]
+
+    def off(c):
+        return min((c[0] - p[0]) ** 2 + (c[1] - p[1]) ** 2 + (c[2] - p[2]) ** 2 for p in near)
+    solid = [c for n, c in rgb.getcolors(rgb.width * rgb.height) if n >= SOLID_PX]
+    worst = sorted(((off(c), c) for c in solid), reverse=True)[:KEEP]
+    keep = [c for d, c in worst if d > 24 ** 2]
+    palette = [v for c in keep for v in c] + rest
+    pal = Image.new("P", (1, 1))
+    pal.putpalette(palette + palette[-3:] * ((768 - len(palette)) // 3))
+    rgb.quantize(palette=pal, dither=Image.Dither.FLOYDSTEINBERG).save(png, optimize=True)
+
+
+SOLID_PX, KEEP = 50, 32     # a 12 by 10 swatch less its border is 80 pixels
 
 
 def main():

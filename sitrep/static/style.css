@@ -101,6 +101,7 @@ body {
 #setup legend { font-weight: 600; padding: 0 4px; }
 #setup .row > label { flex: 1 1 120px; }
 #setup label.check { margin: 8px 0 3px; }
+#s-rotation .row > label.check { flex: 0 0 auto; white-space: nowrap; }
 #setup .pub label { margin: 3px 0; }
 #s-feed-list { list-style: none; margin: 6px 0; padding: 0; }
 #s-feed-list li { display: flex; align-items: center; gap: 8px; padding: 5px 0;
@@ -583,8 +584,8 @@ path.pulse.hi { stroke-width: 9; stroke-opacity: 0.35; }
 .rot-cap .rc-hold { margin-left: auto; font: inherit; padding: 2px 10px; cursor: pointer; }
 .rot-cap .rc-say { color: var(--muted); font-size: 12px; margin-top: 2px; }
 .rot-cap .rc-say:empty { display: none; }
-.rot-cap .rc-key { display: flex; gap: 12px; align-items: center; font-size: 11px; color: var(--muted); margin-top: 3px; }
-.rot-cap .rc-key .rk { display: flex; align-items: center; gap: 4px; }
+.rot-cap .rc-key { display: flex; flex-wrap: wrap; gap: 3px 12px; align-items: center; font-size: 11px; color: var(--muted); margin-top: 3px; }
+.rot-cap .rc-key .rk { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
 .rot-cap .rc-key i { display: inline-block; width: 12px; height: 10px; border: 1px solid rgba(255,255,255,.25); }
 .rot-cap .rc-temp { position: relative; display: block; width: 300px; height: 26px; margin: 3px 16px 0; }
 .rot-cap .rc-bar { height: 10px; border-radius: 2px; opacity: .8; }

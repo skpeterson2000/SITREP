@@ -438,9 +438,8 @@ panel's switch, or `?rotate=on`) shows the radar, then the clouds alone,
 then the temperature alone, each for 20 seconds, on the Dark map where it
 is. Which maps, and how long, are the unit's (`[rotation]`, in Settings),
 whether to rotate is each display's: a kiosk rotates and a laptop on the
-same unit does not. Stage 2 adds maps that join the turn while something
-calls for them (a road closing alert near the station) and leave when it
-clears.
+same unit does not. Stage 2 is the roads map, which joins the turn while
+something calls for it and leaves when it clears (below).
 
 The rotation changes the layers, never the view. The operator chose that
 area; flying the map about costs the Pi its frames (the All tab at
@@ -464,6 +463,44 @@ says so: its maps are the Dark map's. The caption at the top of the map
 says which map, how old by SITREP's clock (the demo's runs on a saved
 day), its place in the turn, and the key, and is there whenever clouds or
 temperature are shown, rotating or not.
+
+Stage 2, the roads map. Scott: "when there is a pertinent road condition
+alert, warning, watch, or the like within the region of the station, it
+should be included in the cycle." Two things call for it, either one:
+
+- an NWS alert inside the Regional ring (tier local or regional) whose
+  title begins with one of the road alerts (`ROAD_ALERTS` in
+  `overlays.js`): Blizzard, Winter Storm and Ice Storm Warnings, the
+  Winter Storm Watch, the Winter Weather, Freezing Rain, Freezing
+  Drizzle, Freezing Fog and Dense Fog Advisories, the Snow Squall and
+  Lake Effect Snow Warnings, and the Flash Flood Warning. The NWS has no
+  "road" alerts of its own; these are the ones whose warning is, in
+  effect, about driving. A Frost Advisory or a Flood Warning on a river
+  is not.
+- a highway inside the Regional ring that the state DOT reports
+  Completely Covered or worse, on a report it has kept fresh. That is
+  what catches the morning after the storm, when the alerts have expired
+  and the roads have not.
+
+The Regional ring and not the Local, since a driver's trip runs that far
+and a storm coming arrives from there; the operator sizes the ring. The
+roads map comes up at the next turn when it joins, rather than after the
+rest have had their turn, then goes first in each turn and stays twice
+the seconds, since it carries news and the standard maps do not. The
+caption says what brought it in, nearest alert first, and how many
+stretches are covered or worse. Nothing is fetched to decide but what
+the unit already has: the alerts are on the page, and the roads are the
+unit's own answer, asked of it every 5 minutes zoomed out
+(`roadsWatch`), so it answers with only the roads not seasonal, a few
+kilobytes. The unit's fetch from the DOTs is the one Street uses, the
+whole region, at most every 10 minutes; it now runs also while a display
+rotates with `rotation.roads` on, so What leaves a unit says so.
+
+The map draws the road conditions on the Dark map, in the same pane and
+colors as Street, and keeps the view like every map in the turn; at
+regional zoom only the roads worse than seasonal come back, which is
+what the map is for. `rotation.roads` (on by default) turns it off for a
+unit that never wants it; with `map.roads` off it never joins.
 
 ## Severity
 
@@ -1579,8 +1616,9 @@ list must change in the same commit as it does.
   year's listing of the National Ice Center's IMS 24 km files at most once
   an hour, and the newest day's file when it is new. The same file for
   everyone, and nothing about the station
-- road conditions, only while a display shows the Street map with
-  `map.roads` on (`sitrep/roads.py` builds these URLs):
+- road conditions, only while a display shows the Street map, or rotates
+  with `rotation.roads` on, with `map.roads` on (`sitrep/roads.py` builds
+  these URLs):
   `services.arcgis.com`, Iowa DOT's two winter road condition layers,
   every segment of each (where 1=1, in pages of 2,000), at most every 10
   minutes. The same request for everyone, and nothing about the station
