@@ -566,7 +566,7 @@ function captionDraw() {
   const why = onRoads ? roadsWhy(roadsSituation()) : "";
   const sig = kinds.join(",") + "|" + (running ? rot.slides[rot.i] : "") + "|" +
               kinds.map((k) => overText(k) || "").join("|") + "|" + settings.units + "|" + why;
-  if (body.dataset.sig === sig) return;
+  if (body.dataset.sig === sig) { captionPlace(cap); return; }
   body.dataset.sig = sig;
   body.replaceChildren();
   if (running && rot.slides[rot.i] === "radar") {
@@ -593,6 +593,25 @@ function captionDraw() {
     body.append(el("div", "rc-say", overText(k) || ROT_NAMES[k] + ": asking for the picture"));
     body.append(k === "clouds" ? cloudKey() : tempKey());
   }
+  captionPlace(cap);
+}
+
+// Where the caption would reach under the map's panel (a narrow map, the
+// panel folded to its button on a 7-inch screen), it moves left into the
+// room between the zoom buttons and the panel, as wide as that room.
+function captionPlace(cap) {
+  const panel = document.querySelector(".mapctl");
+  cap.style.left = "";
+  cap.style.transform = "";
+  if (!panel) return;
+  const m = map.getContainer().getBoundingClientRect(), p = panel.getBoundingClientRect();
+  if (cap.getBoundingClientRect().right <= p.left - 8) return;
+  const zoom = map.getContainer().querySelector(".leaflet-control-zoom");
+  const lo = (zoom ? zoom.getBoundingClientRect().right : m.left) + 8 - m.left;
+  const hi = p.left - 8 - m.left;
+  cap.style.maxWidth = Math.max(160, hi - lo) + "px";
+  cap.style.transform = "none";
+  cap.style.left = Math.max(lo, hi - cap.getBoundingClientRect().width) + "px";
 }
 
 function cloudKey() {

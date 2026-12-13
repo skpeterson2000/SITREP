@@ -8,6 +8,11 @@ on touch screens"):
   tall with 20 px buttons (13 and 20 with a mouse), the zoom buttons
   44 px, the buttons on the bar 40 px, the source chips 32 px, and the
   bar still takes two rows, not three.
+- The map's switches, which on this small map would cover its top right
+  (SaintPaul, 2026-12-12), are folded to one fingertip-sized button that
+  names the map and what is on; a tap opens them, a switch changed there
+  shows on the button, and a tap on the map folds them again. The
+  rotation's caption stands beside the button, not under it.
 - A tap on a source chip shows what a mouse reads in its tooltip, and
   the tip goes when tapped; a radio chip still opens the Radio tab.
 - With kiosk=1, as launch.sh opens it, the bar has an Exit button that
@@ -56,10 +61,25 @@ new Promise(async resolve => {
   const wide = sel => Math.min(...[...document.querySelectorAll(sel)].filter(e => e.offsetParent)
     .map(e => Math.round(e.getBoundingClientRect().width)));
   out.touch = [matchMedia("(pointer: coarse)").matches, TOUCH];
+  // The map's switches, folded to one button on this small map; a tap opens them.
+  const box = document.querySelector(".mapctl"), fold = box.querySelector(".mc-fold");
+  const body = box.querySelector(".mc-body"), rect = e => e.getBoundingClientRect();
+  const mr = rect(document.getElementById("map")), br = rect(box);
+  out.folded = [box.classList.contains("folded"), !body.offsetParent, Math.round(br.height)];
+  out.fold_says = box.querySelector(".mc-on").textContent;
+  out.fold_share = br.width * br.height / (mr.width * mr.height);
+  fold.click(); await nap();
+  out.opened = [box.classList.contains("open"), !!body.offsetParent, fold.getAttribute("aria-expanded")];
+  const was = out.fold_says;
+  document.querySelector('input[name="mapctl-monitor"][value="on"]').click(); await nap();
+  out.fold_follows = [was.includes("Monitor"), box.querySelector(".mc-on").textContent.includes("Monitor")];
+  document.querySelector('input[name="mapctl-monitor"][value="off"]').click(); await nap();
   out.sizes = [tall(".mapctl label"), wide(".mapctl input"), tall(".leaflet-control-zoom a"),
                tall("#bar button:not([hidden])"), tall("#sources .src")];
   const chips = [...document.querySelectorAll("#sources .src")].map(c => Math.round(c.getBoundingClientRect().top));
   out.bar_rows = new Set([Math.round(document.getElementById("brand").getBoundingClientRect().top), ...chips]).size;
+  map.fire("click", { latlng: map.getCenter() }); await nap();
+  out.map_folds = [box.classList.contains("open"), !body.offsetParent];
 
   // A tap on a chip that is not the radio's: its tooltip, shown.
   const chip = [...document.querySelectorAll("#sources .src")].find(c => !c.classList.contains("radio"));
@@ -96,6 +116,21 @@ new Promise(async resolve => {
 })
 """
 
+# The rotation's caption on the same small map: beside the folded switches,
+# not under them (SaintPaul, 2026-12-12).
+CAPTION = """
+new Promise(async resolve => {
+  const nap = ms => new Promise(r => setTimeout(r, ms || 250));
+  const cap = () => document.getElementById("rot-cap");
+  for (let i = 0; i < 80 && !(picture && cap() && !cap().hidden); i++) await nap();
+  await nap(500);
+  const c = cap().getBoundingClientRect(), b = document.querySelector(".mapctl").getBoundingClientRect();
+  const z = document.querySelector(".leaflet-control-zoom").getBoundingClientRect();
+  resolve(JSON.stringify({shown: !cap().hidden, folded: document.querySelector(".mapctl").classList.contains("folded"),
+                          clear: c.right <= b.left - 4 || c.top >= b.bottom, right_of_zoom: c.left >= z.right}));
+})
+"""
+
 check("chromium is on this machine", bool(_browser.available()), True)
 if _browser.available():
     port = _browser._free_port()
@@ -115,6 +150,16 @@ if _browser.available():
         kiosk = json.loads(_browser.evaluate(base + "?kiosk=1", LOOK, 1024, 600) or "{}")
         check("a touchscreen and no mouse, as the page sees it", kiosk.get("touch"), [True, True])
         sizes = kiosk.get("sizes") or [0] * 5
+        folded = kiosk.get("folded") or [None, None, 0]
+        check("1024 by 600: the map's switches folded to one button, the switches hidden",
+              folded[:2], [True, True])
+        check("  the button fingertip-sized, and covering little of the map",
+              (folded[2] >= 44, (kiosk.get("fold_share") or 1) < 0.08), (True, True))
+        check("  it says the map and what is on", (kiosk.get("fold_says") or "").split(" \u00b7 ")[0] in ("Dark", "Street"),
+              True)
+        check("  a tap opens them all", kiosk.get("opened"), [True, True, "true"])
+        check("  a switch changed there shows on the button", kiosk.get("fold_follows"), [False, True])
+        check("  a tap on the map folds them again", kiosk.get("map_folds"), [False, True])
         check("fingertip-sized: panel switches 40 px with 20 px buttons, zoom 44, bar buttons 40, chips 32",
               [sizes[0] >= 40, sizes[1] >= 20, sizes[2] >= 44, sizes[3] >= 40, sizes[4] >= 32],
               [True] * 5)
@@ -128,6 +173,11 @@ if _browser.available():
         check("  a long press opens no browser menu", kiosk.get("menu_blocked"), True)
         check("  no link out of a popup", kiosk.get("popup_link"), False)
         check("  nor out of the news dialog", kiosk.get("news_link"), False)
+
+        cap = json.loads(_browser.evaluate(base + "?kiosk=1&rotate=on", CAPTION, 1024, 600) or "{}")
+        check("the rotation's caption, with the switches folded: beside them, right of the zoom buttons",
+              (cap.get("shown"), cap.get("folded"), cap.get("clear"), cap.get("right_of_zoom")),
+              (True, True, True, True))
 
         plain = json.loads(_browser.evaluate(base, LOOK, 1024, 600) or "{}")
         check("without kiosk=1: no Exit button, and a popup keeps its link",

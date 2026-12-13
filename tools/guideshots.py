@@ -100,7 +100,10 @@ FIGURES = {
                   ["#newscol", 4, 330, 8], [".mapctl", 5, -40, 0], ["#tiers", 6, 46, 10],
                   ["#list li", 7, w("#list li") - 50, 44], ["#pins-l", 8, 2, -8], ["#rxmeter", 9, 2, -4]]);
         await nap(300);""", None, 0),
-    "screen-touch": ("demo", TOUCH, "/", "await ready();", None, 0),
+    # A 7-inch kiosk on a wall unit's view: the map's switches folded to
+    # their button, the rotation's caption beside it.
+    "screen-touch": ("demo", TOUCH, "/?tier=regional&snow=on&rotate=on", """
+        await ready(); await until(() => !$("#rot-cap").hidden); await nap(1500);""", None, 0),
     "list-entries": ("demo", WIDE, "/", """
         await ready();
         return box($$("#list li").slice(0, 4));""", "@rect", 4),

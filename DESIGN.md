@@ -1468,6 +1468,20 @@ three; and a tap on a chip shows its tooltip under the bar for 8 s (a
 radio chip still opens the Radio tab). The page's chrome does not select
 as text on a long press. With a mouse nothing changes.
 
+The map's switches fold to one button where the map is small (SaintPaul,
+2026-12-12). On its 7-inch screen, with the radar and snow on, the panel
+stood open over the top right of the map, faded until touched, and the
+rotation's caption ran under it. Now, when the open panel would cover
+more than an eighth of the map, it folds to a button that names the map
+and what is on ("Map  Dark · Radar · Snow · Rotate"); a tap opens the
+switches under it, and a tap on the map, on the button again, or 30
+seconds untouched folds them. The fold is measured again whenever the map
+or the panel changes size (a ResizeObserver), so it follows a rotated
+screen or a panel that grows a line, and a 1280 by 720 laptop or larger
+keeps the panel open as before. The rotation's caption, centered on the
+map, moves left between the zoom buttons and the panel wherever it would
+otherwise reach under the panel (`captionPlace`).
+
 `launch.sh` opens SITREP full screen. It starts this machine's SITREP
 when nothing answers (and stops it when the window closes), or opens
 another unit's with `--url`. Chromium gets a profile of its own under

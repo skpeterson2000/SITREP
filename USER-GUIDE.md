@@ -175,7 +175,11 @@ source's own page. On a unit set up to send reports, it also has
 
 ![The map panel](docs/guide/map-panel.png)
 
-Each switch is this display's own, and remembered by it.
+Each switch is this display's own, and remembered by it. On a small
+screen, such as a 7-inch touch screen, the switches fold to one button at
+the top right of the map that says what is on, for example **Map  Dark ·
+Snow · Rotate**. Tap it to open the switches; tap the map, or the button
+again, to fold them. They fold by themselves after 30 seconds.
 
 - **Map: Dark or Street.** Dark is the default. It is drawn from map
   files that come with SITREP, so it works with no internet at all.
@@ -608,7 +612,9 @@ Otherwise each display remembers how it was left.
 ![The demo on a 7-inch touch screen](docs/guide/screen-touch.png)
 
 On a touch screen the buttons and switches grow to fit a finger, and a
-tap on a source chip shows what a mouse would read in its tooltip.
+tap on a source chip shows what a mouse would read in its tooltip. On a
+screen this small the map's switches fold to the one button at the top
+right of the map, so they do not cover it.
 
     ./launch.sh                   # this unit's SITREP, full screen
     ./launch.sh --url http://<other unit>:8095/    # another unit's

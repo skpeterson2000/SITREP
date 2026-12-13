@@ -307,6 +307,64 @@ const roads = { info: null, group: null, timer: null, asked: null, credit: null 
 const ROADS_REFRESH_MS = 5 * 60 * 1000;   // the unit asks the DOTs every 10 minutes
 const ROADS_FULL_ZOOM = 7;                // zoomed out past this, only the roads not Seasonal (roads.py)
 
+
+// The map's switches folded into one button where they would cover too
+// much of the map: on a 7-inch Pi screen (1024 by 600) they took the top
+// right of it and sat across the rotation's caption (SaintPaul,
+// 2026-12-12). Folded when the open panel would cover more than an eighth
+// of the map, measured again whenever the map or the panel changes size,
+// so a wide screen keeps them open as before. The button says what is on;
+// a tap opens them all, and a tap on the map, the button again, or 30
+// seconds untouched folds them again.
+function mapctlFold(map) {
+  const box = document.querySelector(".mapctl");
+  const body = box.querySelector(".mc-body"), btn = box.querySelector(".mc-fold");
+  let idle = 0;
+  const summary = () => {
+    const on = [];
+    const m = box.querySelector('input[name="mapctl-map"]:checked');
+    if (m) on.push(m.value === "street" ? "Street" : "Dark");
+    for (const r of box.querySelectorAll('input[value="on"]:checked')) {
+      const row = r.closest(".row");
+      if (row && !row.classList.contains("dim")) on.push(row.querySelector("span").textContent);
+    }
+    box.querySelector(".mc-on").textContent = on.join(" \u00b7 ");
+  };
+  const wake = () => {
+    clearTimeout(idle);
+    if (box.classList.contains("open")) idle = setTimeout(() => open(false), 30000);
+  };
+  const open = (yes) => {
+    box.classList.toggle("open", yes);
+    btn.setAttribute("aria-expanded", String(yes));
+    summary();
+    wake();
+    if (typeof captionDraw === "function") captionDraw();
+  };
+  const fit = () => {
+    const was = box.classList.contains("folded");
+    box.classList.remove("folded");
+    const m = map.getContainer();
+    const fold = box.offsetWidth * box.offsetHeight > m.clientWidth * m.clientHeight / 8;
+    box.classList.toggle("folded", fold);
+    summary();
+    if (fold !== was) {
+      if (!fold) open(false);
+      if (typeof captionDraw === "function") captionDraw();
+    }
+  };
+  btn.addEventListener("click", () => open(!box.classList.contains("open")));
+  box.addEventListener("change", () => { summary(); wake(); });
+  box.addEventListener("pointerdown", wake);
+  map.on("click", () => { if (box.classList.contains("open")) open(false); });
+  const ro = new ResizeObserver(fit);
+  ro.observe(map.getContainer());
+  ro.observe(body);
+  fit();
+  requestAnimationFrame(summary);     // the switches are set after this runs
+  return { fit, open, summary };
+}
+
 function setupMap() {
   const params = new URLSearchParams(location.search);
   const pick = (param, stored, values, dflt) => {
@@ -336,6 +394,8 @@ function setupMap() {
     onAdd() {
       const box = L.DomUtil.create("div", "leaflet-bar mapctl");
       box.innerHTML =
+        '<button type="button" class="mc-fold" aria-expanded="false" title="The map\'s switches">' +
+        '<b>Map</b><span class="mc-on"></span></button><div class="mc-body">' +
         '<div class="row"><span>Map</span>' +
         '<label><input type="radio" name="mapctl-map" value="dark"> Dark</label>' +
         '<label><input type="radio" name="mapctl-map" value="street"> Street</label></div>' +
@@ -379,13 +439,14 @@ function setupMap() {
         '<span>Monitor</span>' +
         '<label><input type="radio" name="mapctl-monitor" value="off"> Off</label>' +
         '<label><input type="radio" name="mapctl-monitor" value="on"> On</label></div>' +
-        '<div id="monitor-say"></div>';
+        '<div id="monitor-say"></div></div>';
       L.DomEvent.disableClickPropagation(box);
       L.DomEvent.disableScrollPropagation(box);
       return box;
     },
   });
   new Ctl().addTo(map);
+  mapctlFold(map);
   for (const r of document.querySelectorAll('input[name="mapctl-map"]')) {
     r.checked = r.value === basemap;
     r.addEventListener("change", () => {

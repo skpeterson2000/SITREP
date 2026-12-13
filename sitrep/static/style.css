@@ -561,6 +561,19 @@ path.pulse.hi { stroke-width: 9; stroke-opacity: 0.35; }
 .mapctl .row span { width: 44px; color: var(--muted); }
 .mapctl label { cursor: pointer; white-space: nowrap; }
 .mapctl input { margin: 0 2px 0 0; vertical-align: -1px; }
+/* Folded (app.js mapctlFold): one button saying what is on, the switches
+   under it when it is tapped. */
+.mapctl .mc-fold { display: none; }
+.mapctl.folded { opacity: .75; }
+.mapctl.folded.open, .mapctl.folded:hover { opacity: 1; }
+.mapctl.folded .mc-fold { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px;
+  font: inherit; color: inherit; background: none; border: 0; padding: 2px 0; cursor: pointer; text-align: left; }
+.mapctl.folded .mc-fold::after { content: "\25be"; margin-left: auto; color: var(--muted); }
+.mapctl.folded.open .mc-fold::after { content: "\25b4"; }
+.mapctl.folded .mc-on { color: var(--muted); max-width: 210px; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; }
+.mapctl.folded:not(.open) .mc-body { display: none; }
+.mapctl.folded.open .mc-fold { border-bottom: 1px solid var(--line); margin-bottom: 2px; }
 #radar-say { color: var(--muted); font-size: 12px; max-width: 220px; margin-top: 2px; }
 #radar-key { font-size: 11px; color: var(--muted); margin-top: 3px; display: flex; gap: 10px; }
 #radar-key[hidden] { display: none; }
@@ -619,6 +632,7 @@ path.pulse.hi { stroke-width: 9; stroke-opacity: 0.35; }
   .mapctl .row span { width: 64px; }
   .mapctl label { display: inline-flex; align-items: center; min-height: 40px; padding: 0 6px; }
   .mapctl input { width: 20px; height: 20px; margin-right: 6px; }
+  .mapctl.folded .mc-fold { min-height: 44px; }
   .rot-cap .rc-hold { min-height: 40px; padding: 4px 16px; }
   .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; font-size: 24px; }
   .leaflet-container a.leaflet-popup-close-button { width: 36px; height: 36px; font: 28px/36px Tahoma, Verdana, sans-serif; }
