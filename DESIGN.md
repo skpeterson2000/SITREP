@@ -1646,9 +1646,19 @@ nothing is installed. Run again, a script changes nothing that is
 already right: packages present are not reinstalled (dpkg -s), a clean
 checkout is pulled, one with changes of its own is left alone and said.
 A dry run reads what is there (packages, checkouts, changes of their
-own, the services) and runs nothing that changes it; where Switchboard
+own, the services, whether op25.target is enabled and the user lingers)
+and runs nothing that changes it; where Switchboard
 is not on the unit yet, it says the copies it would make, and that the
-suite's OP25 would wait for the password. A checkout counts as Switchboard's when it is at the base commit and
+suite's OP25 would wait for the password. Switchboard's programs and services are put in only where they differ
+from Switchboard's, and a unit's own copy that differs is kept beside
+it as `.bak-suite`; op25.target already enabled and linger already on
+are said, not asked. Run dry on the OP25 Pi (2026-12-13), the unit the
+suite's OP25 is taken from, it found everything in place but
+`op25_dongle.py`, the hand-run layout tool: before these fixes it called
+that checkout foreign, since a dry run had not read the base commit, and
+a real run would have copied every service over the Pi's own.
+
+A checkout counts as Switchboard's when it is at the base commit and
 changed only in the files the patch changes, so the operator's password
 in op25.liq does not make it look foreign. The build is offered when OP25
 has never been built or its checkout moved, and not otherwise: with

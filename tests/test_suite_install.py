@@ -58,7 +58,10 @@ STUBS = {
     "sudo": 'echo "sudo $*" >> "$STUB_LOG"\n[ "$1" = apt-get ] && exec apt-get "${@:2}"\nexit 0\n',
     "apt-get": 'echo "apt-get $*" >> "$STUB_LOG"\nfor p in "$@"; do case "$p" in -*|install) ;; *) echo "$p" >> "$STUB_INSTALLED" ;; esac; done\n',
     "dpkg": '[ "$1" = -s ] && grep -qx "$2" "$STUB_INSTALLED"\n',
-    "systemctl": 'echo "systemctl $*" >> "$STUB_LOG"\n',
+    # systemctl remembers what it enabled, and says so when asked.
+    "systemctl": ('echo "systemctl $*" >> "$STUB_LOG"\n'
+                  'case "$*" in *"enable --now "*) echo "${@: -1}" >> "$STUB_INSTALLED.enabled" ;;\n'
+                  '  *is-enabled*) grep -qx "${@: -1}" "$STUB_INSTALLED.enabled" 2>/dev/null; exit ;; esac\n'),
     "loginctl": 'echo "loginctl $*" >> "$STUB_LOG"\n[ "$1" = show-user ] && echo Linger=no\nexit 0\n',
 }
 for name, body in STUBS.items():
@@ -236,6 +239,31 @@ check("  the unit's armer.json kept", (apps / "armer.json").read_text(), '{"icec
 check("  OP25 started, now and at boot", "systemctl --user enable --now op25.target" in calls, True)
 check("  and let run with no one logged in", any(c.startswith("sudo loginctl enable-linger") for c in calls), True)
 check("  not built a second time", [c for c in calls if c.startswith("install.sh")], [])
+code, said, calls = run("install-op25.sh", "--source", "kc9sp", "--yes", home=home)
+check("  run once more: OP25 already starts at boot, not enabled again",
+      ("starts at boot already" in said, [c for c in calls if "enable --now" in c]), (True, []))
+check("  the services, Switchboard's already, not touched",
+      ("are Switchboard's already" in said, sorted(p.name for p in units.iterdir())),
+      (True, ["op25-rx.service", "op25.target"]))
+check("  the programs, Switchboard's already, not copied again",
+      "has Switchboard's programs already" in said, True)
+(units / "op25-rx.service").write_text("[Service]\n# the unit's own edit\n")
+(apps / "op25_meta.py").write_text("# the unit's own edit\n")
+code, said, calls = run("install-op25.sh", "--source", "kc9sp", "--yes", home=home)
+check("a service and a program the unit changed: put back to Switchboard's",
+      ((units / "op25-rx.service").read_text().endswith("gr-op25_repeater/apps\n"),
+       (apps / "op25_meta.py").read_text()), (True, "# relay\n"))
+check("  the unit's own kept beside them",
+      ((units / "op25-rx.service.bak-suite").read_text(), (apps / "op25_meta.py.bak-suite").read_text()),
+      ("[Service]\n# the unit's own edit\n", "# the unit's own edit\n"))
+
+# A dry run on a unit that is the suite's already (the OP25 Pi, 2026-12-13,
+# where an unread base commit made it look foreign).
+code, said, calls = run("install-op25.sh", "--source", "kc9sp", "--dry-run", home=home)
+READS = ("is-enabled", "is-active", "show-user")
+check("a dry run on a unit already the suite's: finishes, sees it patched, changes nothing",
+      (code, "at Switchboard's commit with its patch" in said, [c for c in calls if not any(r in c for r in READS)]),
+      (0, True, []))
 
 home = TMP / "home-changed"
 home.mkdir()

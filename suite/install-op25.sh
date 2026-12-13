@@ -78,14 +78,14 @@ fi
 BASE=""
 if [ "$SOURCE" = "kc9sp" ]; then
     checkout "$SB" "$SUITE_BASE/Switchboard.git" "Switchboard" || exit 1
-    if [ "$DRY" -eq 0 ]; then
-        if [ ! -f "$SB/op25/boatbod.patch" ] || [ ! -f "$SB/op25/boatbod.base.txt" ]; then
-            bad "$SB has no op25/boatbod.patch and boatbod.base.txt; it is not Switchboard"
-            exit 1
-        fi
+    if [ -f "$SB/op25/boatbod.patch" ] && [ -f "$SB/op25/boatbod.base.txt" ]; then
         BASE="$(tr -d '[:space:]' < "$SB/op25/boatbod.base.txt")"
-    else
+    elif [ "$DRY" -eq 1 ]; then
+        # Not cloned yet, in a dry run: name it rather than read it.
         BASE="(the commit in $SB/op25/boatbod.base.txt)"
+    else
+        bad "$SB has no op25/boatbod.patch and boatbod.base.txt; it is not Switchboard"
+        exit 1
     fi
 fi
 
@@ -174,9 +174,13 @@ else
                     armer.json|dongles.json) ok "$name: this unit's own, kept"; continue ;;
                 esac
                 cmp -s "$f" "$APPS/$name" && continue
+                # A unit's copy that differs is kept beside the new one.
+                run cp -p "$APPS/$name" "$APPS/$name.bak-suite" || exit 1
             fi
             run cp -p "$f" "$APPS/$name" || exit 1
+            replaced=1
         done
+        [ "${replaced:-0}" -eq 0 ] && ok "OP25's folder has Switchboard's programs already"
     else
         bad "$APPS is missing; the checkout is not OP25"
         exit 1
@@ -185,18 +189,40 @@ else
     # The services, with the home folder they were written for made this
     # user's.
     echo ""
+    # Only those that differ from Switchboard's are put in, and a unit's
+    # own that differs is kept beside it, so a unit whose services are
+    # Switchboard's already is not touched.
     UNITS="$HOME/.config/systemd/user"
-    if ask "Put OP25's and Switchboard's services in $UNITS?"; then
-        run mkdir -p "$UNITS"
-        if [ "$DRY" -eq 1 ] && [ ! -d "$SB/systemd/user" ]; then
-            echo "  +  cp each of $SB/systemd/user/* into $UNITS, with /home/pi/ made $HOME/"
+    changed=""
+    for f in "$SB"/systemd/user/*; do
+        [ -f "$f" ] || continue
+        t="$UNITS/$(basename "$f")"
+        [ -f "$t" ] && sed "s#/home/pi/#$HOME/#g" "$f" | cmp -s - "$t" && continue
+        changed="$changed $(basename "$f")"
+    done
+    if [ "$DRY" -eq 1 ] && [ ! -d "$SB/systemd/user" ]; then
+        changed=" (each of $SB/systemd/user/*)"
+    fi
+    if [ -z "$changed" ]; then
+        ok "the services in $UNITS are Switchboard's already"
+    else
+        say "Services to put in $UNITS:$changed"
+        if ask "Put them in, with /home/pi/ made $HOME/ (a unit's own that differs kept as .bak-suite)?"; then
+            run mkdir -p "$UNITS"
+            if [ "$DRY" -eq 1 ] && [ ! -d "$SB/systemd/user" ]; then
+                echo "  +  cp each of $SB/systemd/user/* into $UNITS, with /home/pi/ made $HOME/"
+            fi
+            for name in $changed; do
+                [ -f "$SB/systemd/user/$name" ] || continue
+                [ -f "$UNITS/$name" ] && { run cp -p "$UNITS/$name" "$UNITS/$name.bak-suite" || exit 1; }
+                run cp "$SB/systemd/user/$name" "$UNITS/$name" || exit 1
+                run sed -i "s#/home/pi/#$HOME/#g" "$UNITS/$name" || exit 1
+            done
+            run systemctl --user daemon-reload || true
+            if [ "$DRY" -eq 1 ] || systemctl --user is-active --quiet op25.target 2>/dev/null; then
+                say "OP25 is running the old ones until:  systemctl --user restart op25.target"
+            fi
         fi
-        for f in "$SB"/systemd/user/*; do
-            [ -f "$f" ] || continue
-            run cp "$f" "$UNITS/" || exit 1
-            run sed -i "s#/home/pi/#$HOME/#g" "$UNITS/$(basename "$f")" || exit 1
-        done
-        run systemctl --user daemon-reload || true
     fi
     if [ "$ARCHIVE" -eq 1 ]; then
         say "The nightly archive pushes the day's calls to Scott's private op25-archive"
@@ -265,11 +291,17 @@ else
         say "  armer.json: every \"icecastPass\"     op25.liq: password = \"...\""
         say "Set armer.json's talk groups, channels and dongle serial numbers for this unit too."
         say "Then run this again, and it starts OP25 at boot."
-    elif ask "Start OP25 now and at every boot (systemctl --user enable --now op25.target)?"; then
-        run systemctl --user daemon-reload || true
-        run systemctl --user enable --now op25.target || bad "systemd could not start op25.target; journalctl --user -u op25-rx says why"
-        if [ "$DRY" -eq 1 ] || ! loginctl show-user "$(id -un)" -p Linger 2>/dev/null | grep -q "=yes"; then
-            say "So it runs without anyone logged in, as on the OP25 Pi:"
+    else
+        if systemctl --user is-enabled --quiet op25.target 2>/dev/null; then
+            ok "OP25 starts at boot already (op25.target)"
+        elif ask "Start OP25 now and at every boot (systemctl --user enable --now op25.target)?"; then
+            run systemctl --user daemon-reload || true
+            run systemctl --user enable --now op25.target || bad "systemd could not start op25.target; journalctl --user -u op25-rx says why"
+        fi
+        if loginctl show-user "$(id -un)" -p Linger 2>/dev/null | grep -q "=yes"; then
+            ok "this user's services run from boot, logged in or not (linger)"
+        else
+            say "So OP25 runs without anyone logged in, as the OP25 Pi's does:"
             if ask "Let this user's services run from boot (sudo loginctl enable-linger)?"; then
                 run sudo loginctl enable-linger "$(id -un)" || true
             fi
