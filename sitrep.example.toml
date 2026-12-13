@@ -78,6 +78,16 @@ enabled = false
 days = 14
 interval = 10800          # S2 rebuilds it once a day
 
+[sources.s2_maps]
+# A copy of every map in S2 Underground's GhostMaps kept on this unit,
+# never shown: the master exports, the 90-day pull, the reference layers
+# and the incident products. A map S2 changes is downloaded again over the
+# old copy; a map S2 removes is kept. About 160 MB on the first sync, then
+# only what changed. Off by default. CC BY-NC-SA 4.0.
+enabled = false
+interval = 21600          # asks GitHub "changed?"; a map comes only when it has
+folder = ""               # "" is state/ghostmaps; or a path, e.g. a USB drive
+
 [sources.ghost]
 # GhostNet traffic heard by this station's own JS8Call, through GHOST
 # (github.com/skpeterson2000/GHOST). Needs GHOST and JS8Call running, with

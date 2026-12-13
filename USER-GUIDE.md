@@ -545,6 +545,15 @@ off what you will never want: a feed that is off is never asked for.
 | US volcanoes (USGS) | volcanoes above normal |
 | World volcanoes, weekly (Smithsonian) | the week's eruptions |
 | The Wire, Incidents (S2 Underground) | a news brief, and an incident map |
+| Keep a copy of every GhostMaps map (S2 Underground) | nothing on the screen: every map S2 publishes, kept on this unit (below) |
+
+The GhostMaps copy goes in the `state/ghostmaps` folder beside SITREP,
+in S2's own folders, unless `folder` under `[sources.s2_maps]` in
+sitrep.toml names another place, such as a USB drive. The first sync
+downloads about 160 MB, starting two minutes after SITREP starts. After
+that, every six hours SITREP asks whether anything changed. A map S2
+changes is downloaded again over the old copy. A map S2 takes down stays
+in your copy. Each one opens in ATAK or Google Earth.
 
 #### Your radio sources
 

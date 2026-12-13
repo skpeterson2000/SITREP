@@ -31,7 +31,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from sitrep import (busy, catalog, config, demo, desktop, dongles, incidents, listen, op25, overlays, playlog, radar,
+from sitrep import (busy, catalog, config, demo, desktop, dongles, ghostmaps, incidents, listen, op25, overlays, playlog, radar,
                     receiver, relay, report, roads, server, settings, sites, snowice, talkgroups, voice)
 from sitrep.events import Store
 
@@ -198,6 +198,13 @@ def main(argv=None):
         log.info("%s every %ds: %s", s.name, s.interval, s.url)
     if watch is not None:
         watch.start()
+    # A copy of every map in S2's GhostMaps (sitrep/ghostmaps.py), kept on
+    # this unit and never shown. The demo fetches nothing.
+    sm = cfg["sources"]["s2_maps"]
+    if sm["enabled"] and not args.demo:
+        folder = Path(str(sm["folder"])).expanduser() if sm["folder"] else state / "ghostmaps"
+        ghostmaps.Backup(folder, sm["interval"]).start()
+        log.info("GhostMaps backup every %ds into %s", max(3600, int(sm["interval"])), folder)
 
     book = incidents.Incidents(None if args.demo else state / "incidents.json", store, clock=clock,
                                seed=demo.demo_incidents() if args.demo else ())

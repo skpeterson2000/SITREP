@@ -57,7 +57,8 @@ The public feeds need no key and are on by default:
 | Iowa DOT | road conditions on the Street map, for Iowa, Minnesota, Wisconsin, Illinois, the Dakotas, Nebraska, Kansas and Missouri |
 
 S2 Underground's news brief and incident map are there too, off by
-default. Any RSS or Atom feed can be added, and a local station's feed
+default, and SITREP can keep a copy of every map S2 publishes in
+GhostMaps. Any RSS or Atom feed can be added, and a local station's feed
 can be kept to its breaking news.
 
 Your own receivers, each off until you set it up:

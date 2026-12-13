@@ -1047,6 +1047,27 @@ The marker's text comes from the ArcGIS attribute table in its description,
 as plain text; the description itself is HTML with a script in it, and it
 is never shown. The KMZ is fetched only when it has changed.
 
+**The GhostMaps backup** (`sitrep/ghostmaps.py`, `sources.s2_maps`) keeps
+a copy of every map in GhostMaps on the unit, shown nowhere. Scott,
+2026-12-13: "We don't need to display all of those, BUT, we DO want to
+keep them," so that a later feature can remember where things happened
+before. On 2026-12-13 GhostMaps held 139 KMZ files and S2's zip of map
+icons, 157 MB; the largest, the 2020 census layer, is 62 MB. Each sync
+asks GitHub's API for the repository's file list, conditionally, so an
+unchanged repository costs one 304. The list carries each file's git hash,
+so only a map whose hash differs from the copy here is downloaded. It is
+streamed to a `.part` file, checked against that hash, and only then put
+in the old copy's place, so a copy is never half-written and a bad
+download never replaces a good one. A map S2 removes stays: keeping it is
+the point. Downloads go one at a time, two seconds apart, starting two
+minutes after startup, and a download that would leave less than 200 MB
+free on the disk stops the sync. The ETag is kept only after a sync that
+saved every map, so one that failed partway gets the whole list next time.
+`manifest.json` in the folder records each map's hash; if it is lost, a
+copy already on the disk is recognized by its hash, not downloaded again.
+Off by default, like the other two. A path that could leave the folder,
+or that Windows cannot hold, is refused, and the log names it.
+
 ## "New"
 
 A source's first fetch is the picture as SITREP found it, so none of it is
@@ -1750,6 +1771,9 @@ list must change in the same commit as it does.
   asked only whether it has changed until it has
 - `raw.githubusercontent.com`, S2's GhostMaps Common Intelligence Picture
   (the 30-day KMZ), when `sources.s2_cip` is on, the same way
+- `api.github.com`, GhostMaps' list of files, and `raw.githubusercontent.com`,
+  each map in it that has changed, when `sources.s2_maps` is on: the list
+  every six hours by default, asked only whether it has changed
 - each `[[feeds]]` URL the operator lists, in sitrep.toml or the Settings
   dialog
 - GHOST's `/api/js8/heard`, when `sources.ghost` is on: a neighbor on this
