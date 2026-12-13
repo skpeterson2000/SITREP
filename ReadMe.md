@@ -16,9 +16,11 @@ distance is worked out on the unit, and your position is never sent anywhere.
   draws its own polygon. There are two grounds:
   - **Dark**, the default, is drawn from map files that ship with SITREP,
     so it works with no internet. The weather radar, the clouds, the
-    forecast temperature and the snow and ice cover are drawn on it, each
-    switched on by the display. With Rotate on, a display shows the radar,
-    the clouds and the temperature in turn, and a touch holds it. The
+    forecast temperature (the NWS's in the US, Environment Canada's
+    beyond it), the forecast wind and the snow and ice cover are drawn on
+    it, each switched on by the display. With Rotate on, a display shows
+    the radar, the clouds, the temperature and the wind in turn, and a
+    touch holds it. The
     roads map joins the turn while a winter or flood alert, or a covered
     highway, is in the Regional ring.
   - **Street** uses a tile server (OpenStreetMap). It shows the state DOTs'
@@ -53,6 +55,7 @@ The public feeds need no key and are on by default:
 | NASA EONET, GDACS | wildfires, storms and disasters |
 | NOAA nowCOAST, NWS MRMS, RainViewer | the radar, when a display turns it on |
 | NOAA nowCOAST (GOES), NWS NDFD | the clouds and the forecast temperature, when a display shows them |
+| Environment and Climate Change Canada (MSC GeoMet) | the forecast temperature beyond the US, and the forecast wind, when a display shows them |
 | National Ice Center (NSIDC) | snow and ice, when a display turns it on |
 | Iowa DOT | road conditions on the Street map, for Iowa, Minnesota, Wisconsin, Illinois, the Dakotas, Nebraska, Kansas and Missouri |
 

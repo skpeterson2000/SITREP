@@ -299,11 +299,13 @@ roads = true
 [rotation]
 # A display with Rotate switched on (the map's panel, or ?rotate=on in its
 # address) shows these maps in turn on the Dark map, each for this long.
-# The clouds and the temperature cover the lower 48, each asked for whole
-# while a display shows it: GOES infrared from NOAA nowCOAST every 5
-# minutes, about 200 KB, and the NWS's forecast temperature every 30,
-# about 550 KB. A touch, a key or an alert holds the rotation for a
-# minute.
+# The clouds, the temperature and the wind cover the lower 48 and southern
+# Canada to 60 N, each asked for whole while a display shows it: GOES
+# infrared from NOAA nowCOAST every 5 minutes, about 200 KB (it stops at
+# 50.5 N); the NWS's forecast temperature every 30, about 600 KB, with
+# Environment Canada's beyond the US every hour, about 280 KB; and
+# Environment Canada's forecast wind every hour, about 560 KB. A touch, a
+# key or an alert holds the rotation for a minute.
 #
 # The roads map is not a standard map: it joins the turn, first and for
 # twice as long, only while a winter, ice, fog or flash flood alert from
@@ -315,6 +317,7 @@ seconds = 20
 radar = true
 clouds = true
 temperature = true
+wind = true
 roads = true
 
 [server]

@@ -85,7 +85,7 @@ class SitrepServer(_Server):
         # Road conditions for the Street map, a roads.Roads, or None (map.roads
         # off): asked for outside only while a page shows Street.
         self.roads = roads
-        # Clouds and temperature over the lower 48, an overlays.Overlays, or
+        # Clouds, temperature and wind, an overlays.Overlays, or
         # None: asked for outside only while a page shows one (the demo's
         # from a saved copy).
         self.overlays = overlays
@@ -491,7 +491,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"available": False, "why": "not on this unit"})
         if path == "/api/overlays":
             return self._json(o.status())
-        m = re.fullmatch(r"/api/overlays/([a-z]+)\.(?:jpg|png)", path)
+        m = re.fullmatch(r"/api/overlays/([a-z]+)\.(?:jpg|png|json)", path)
         if not m:
             return self.send_error(404)
         try:

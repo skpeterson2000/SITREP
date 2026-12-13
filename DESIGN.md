@@ -358,17 +358,19 @@ once 16 pixels wide and invisible, to be touched. The demo has the real
 reports of 2026-12-11 round Des Moines, all Seasonal that day, their times
 moved back to the demo's.
 
-### Clouds and temperature
+### Clouds, temperature and wind
 
 Scott, 2026-12-12: "a temperature map that shows a visual overlay of
 temperature variations, a cloud cover map that shows the clouds and
 types as an overlay." Two more switches on the Dark map, off until a
 display turns them on, and the second and third of the maps a display
-shows in turn (below). Both cover the lower 48, and both are asked for
-whole (`sitrep/overlays.py`): the same box, -130 to -60 and 20 to 50.5
-degrees, at the same size, 2000 by 1093, in Web Mercator, so they lie
-straight on the map, line up pixel for pixel, and a request names the box
-and nothing about the station. Public domain, both.
+shows in turn (below). Both are asked for whole (`sitrep/overlays.py`):
+the same box, -130 to -60 and 20 to 60 degrees, at the same size, 2000
+by 1572, in Web Mercator, so they lie straight on the map, line up pixel
+for pixel, and a request names the box and nothing about the station.
+Public domain, both. The box reached 50.5 N, the top of the clouds'
+picture, until 2026-12-13, when the temperature went into Canada
+(below).
 
 - **Clouds**: nowCOAST's `goes_longwave_imagery`, GOES-East and West's
   band 14 (11.2 um) composite, a picture every five minutes, the radar's
@@ -376,8 +378,10 @@ and nothing about the station. Public domain, both.
   nowCOAST has a newer one. nowCOAST draws it white for cold and black
   for warm; it is asked for as JPEG, about 190 KB where PNG is 1.16 MB,
   since the page reads its grey levels and nothing else. The composite
-  stops at 50.55 N, the box's top, which covers a 300 km Regional ring
-  round central Minnesota (to about 49.3 N) but not Canada beyond it.
+  stops at 50.55 N, which covers a 300 km Regional ring round central
+  Minnesota (to about 49.3 N) but not Canada beyond it. North of that the
+  picture nowCOAST sends is black, warm ground, so no cloud is drawn
+  there: the clouds end at 50.5 N, as they always did.
 - **Temperature**: the National Digital Forecast Database's air
   temperature, 2.5 km, from the NWS's map service
   (`mapservices.weather.noaa.gov`, `NDFD/NDFD_temp`). Its 0 to 24 hour
@@ -409,6 +413,58 @@ the temperature picture at all, a fixed stand-in (clear ground at about
 25 F) is used and the map says the clouds are a rough guess. The cost,
 honestly: fog and stratus about as warm as the ground under them are not
 told from it, and are not drawn.
+
+#### Beyond the US: Environment Canada's temperature
+
+Scott, 2026-12-13: "is no temperature data available for Canada, or do
+they really exist in a vacuum?" The NWS's forecast is the US's alone.
+Environment and Climate Change Canada publishes its models through MSC
+GeoMet (`geo.weather.gc.ca`), free and with no key. Its 2.5 km model
+(HRDPS) stops on a curve through the middle of the US, so it could not
+fill the box; its 10 km one (RDPS) covers the whole of it, Canada,
+Mexico and the sea, every hour four days out. Scott chose, of two ways:
+the NWS's in the US, as fine as before, and RDPS only where the NWS's
+picture is empty, over replacing the NWS's with RDPS everywhere, which
+would have had no seam but been coarser in the US.
+
+GeoMet draws its pictures only in its own styles, which step 5 C, and
+refused a style sent with the request (an SLD: one with the NWS's 140
+colors was too long for an address, and a short grey ramp was ignored,
+2026-12-13). So the unit asks its coverage service (WCS) for numbers: a
+TIFF of 32-bit floats in degrees C, on a 0.2 degree grid over the box
+(350 by 200, about 15 by 22 km at 46 N), 280 KB, read with the standard
+library (`read_tiff`). RDPS's own 10 km would be 1.4 MB a fetch; 0.2
+degrees is ample for a fill beyond the border. The unit asks for the
+hour the NWS's picture is for, so the two meet as one forecast hour (the
+NWS's nearest hour is often two or three ahead of the clock, and a fill
+two hours off showed). It goes to the page as JSON, tenths of a degree
+as 16-bit whole numbers in base64, and the page blends between grid
+points and paints each empty pixel in the NWS's color for its degree
+Fahrenheit (`fillTemps`), so one key reads both. The clouds then have a
+real air temperature over Canada too, where before they took the
+nearest US one. On 2026-12-13 at 7 PM the border close up showed no
+seam.
+
+#### Wind
+
+Scott, 2026-12-13: "The maps should include a wind map." RDPS's wind 10 m
+above the ground, from the same service the same way: two grids, the
+speed (m/s) and the direction it blows from (degrees true; GeoMet's own
+arrows at 47 N 100 W pointed east where the grid said 262). The unit
+turns them into the wind's east and north parts, so the page can blend
+between grid points without the direction wrapping at north. The page
+draws its own arrows, one every 46 screen pixels, again after each move:
+GeoMet's arrow picture, stretched over the box, would be a few huge
+blurred arrows at a Local zoom, and its styles key the wind in km/h or
+knots, never mph. Each arrow points the way the wind blows and is
+colored by its speed in six bands of the display's units; a ring is
+calm. Asked for at the hour nearest now, at most every 30 minutes, and
+fetched again only for a new hour: 560 KB an hour while a display shows
+it. In the turn after the temperature.
+
+Environment Canada's data is under the Open Government Licence - Canada,
+which asks for its words in the credit, and the map's credit line says
+them.
 
 The kind of cloud is the grey alone, which is how cold its top is: below
 148 (warmer than about -20 C) low, from 148 to 203 middle, above 203
@@ -1822,14 +1878,18 @@ list must change in the same commit as it does.
   lower 48 `opengeo.ncep.noaa.gov`, MRMS's precipitation type: its
   capabilities and the whole lower 48's picture, with each new nowCOAST
   picture, never the station's position
-- clouds and temperature, only while a display shows one, switched on or
-  in its turn (`sitrep/overlays.py` builds these URLs): for the clouds
-  `nowcoast.noaa.gov`, the GOES infrared layer's capabilities at most
-  every 5 minutes and its picture of the whole lower 48 when there is a
+- clouds, temperature and wind, only while a display shows one, switched
+  on or in its turn (`sitrep/overlays.py` builds these URLs): for the
+  clouds `nowcoast.noaa.gov`, the GOES infrared layer's capabilities at
+  most every 5 minutes and its picture of the whole box when there is a
   newer one; for the temperature `mapservices.weather.noaa.gov`, the
-  forecast's list of hours at most every 30 minutes and the whole lower
-  48's picture for the hour nearest now when that changes. The same
-  requests for everyone, and nothing about the station
+  forecast's list of hours at most every 30 minutes and the whole box's
+  picture for the hour nearest now when that changes, and
+  `geo.weather.gc.ca`, Environment Canada's temperature grid over the
+  box for that hour when it changes; for the wind `geo.weather.gc.ca`,
+  its speed and direction grids over the box for the hour nearest now
+  when that changes. The same requests for everyone, and nothing about
+  the station
 - snow and ice, only while a display has it switched on
   (`sitrep/snowice.py` builds these URLs): `noaadata.apps.nsidc.org`, the
   year's listing of the National Ice Center's IMS 24 km files at most once

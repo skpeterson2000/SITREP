@@ -138,10 +138,19 @@ FIGURES = {
         await until(() => over.clouds.painted && /old|just now/.test($("#rot-cap").textContent), 30000);
         captionDraw(); await nap(2500);
         return box([$("#map")]);""", "@rect", 0),
+    # Out far enough to show the NWS's forecast meeting Environment
+    # Canada's at the border, one key for both.
     "temperature": ("demo", LAPTOP, "/?temps=on", """
         await ready(); tab("regional");
-        await until(() => over.temperature.layer && /forecast for/.test($("#rot-cap").textContent), 30000);
+        map.setView([46.5, -95], 5, { animate: false });
+        await until(() => over.temperature.layer && over.temps.filled && /beyond the US/.test($("#rot-cap").textContent), 30000);
         await nap(3000);
+        return box([$("#map")]);""", "@rect", 0),
+    "wind": ("demo", LAPTOP, "/?wind=on", """
+        await ready(); tab("regional");
+        await until(() => over.wind.layer && Object.values(over.wind.layer._layers || {}).some((l) => l.drawn > 0) &&
+                          /10 m up/.test($("#rot-cap").textContent), 30000);
+        await nap(2500);
         return box([$("#map")]);""", "@rect", 0),
     # The roads map in the turn. The demo's saved day had no winter alert
     # and every road near Des Moines seasonal, so the figure makes up a

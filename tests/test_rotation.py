@@ -1,4 +1,4 @@
-"""The map's clouds and temperature, and a display that shows its maps in turn.
+"""The map's clouds, temperature and wind, and a display that shows its maps in turn.
 
 Scott, 2026-12-12: "something that is flexible and adapts to situations
 in addition to a few 'standard' maps that provide awareness. Something
@@ -16,6 +16,14 @@ and temperature are saved pictures of 2026-12-12):
   by SITREP's clock (the demo's runs on a saved day), with a key: the
   three kinds of cloud, and the NWS's colors from -20 to 100 F, in
   Celsius on a unit set to kilometers.
+- Beyond the US the temperature is filled from Environment Canada's
+  grid in the NWS's colors, and only where the NWS's picture is empty;
+  a grid's value between its points is blended from the four round it
+  (Scott, 2026-12-13). The map says so and credits it.
+- With Wind on, Environment Canada's wind is drawn as arrows across the
+  map, the way it blows, colored by speed with a key in mph, or km/h on
+  a unit set to kilometers, said and credited; it joins the turn when
+  chosen.
 - With Rotate on, the map shows the maps chosen in Settings in turn on
   the Dark map, each for its seconds: the radar, then the clouds alone,
   then the temperature alone, then the radar again; and says which and
@@ -80,6 +88,20 @@ PAINT = """(async () => {""" + PRELUDE + """
   const row = [];
   for (let x = 0; x < 24; x++) row.push(...(x < 8 ? rgba(c32) : [0, 0, 0, 0]));
   out.gap = Array.from(readTemps(new Uint8ClampedArray(row), 24, 1)).slice(20);
+  // A 2 by 2 grid of tenths, centred on its points: blended between them,
+  // the corner point's own value at the corner, none outside, and the
+  // nearest where a neighbour is missing.
+  const g = { cols: 2, rows: 2, west: 0, north: 2, dx: 1, dy: 1, t: new Int16Array([0, 100, 200, 300]) };
+  out.grid = [gridAt(g, "t", 1.5, 0.5), gridAt(g, "t", 1, 1), gridAt(g, "t", 3, 0.5)];
+  const gm = Object.assign({}, g, { t: new Int16Array([0, GRID_MISSING, 200, 300]) });
+  out.gridMissing = [gridAt(gm, "t", 1.4, 0.6), gridAt(gm, "t", 0.6, 1.4)];
+  // Filling: a pixel the NWS left empty takes Environment Canada's 0 C as
+  // the NWS's 32 F color; a pixel of the NWS's own is left as it is.
+  const flat = { cols: 2, rows: 2, west: -130, north: 60, dx: 35, dy: 20, t: new Int16Array([0, 0, 0, 0]) };
+  const px2 = new Uint8ClampedArray([...rgba(c75), 0, 0, 0, 0]);
+  const n = fillTemps(px2, 2, 1, [-130, -60, 20, 60], flat);
+  out.fill = [n, Array.from(px2.slice(0, 4)).join(","), Array.from(px2.slice(4, 8)).join(",")];
+  out.fillWant = [rgba(c75).join(","), rgba(c32).join(",")];
   return JSON.stringify(out);
 })()"""
 
@@ -99,6 +121,31 @@ PANEL = """(async () => {""" + PRELUDE + """
     panel: $("#over-say").textContent,
     credit: document.querySelector(".leaflet-control-attribution").textContent,
   });
+})()"""
+
+WIND = """(async () => {""" + PRELUDE + """
+  await until(() => over.info && over.info.wind && over.info.wind.time && over.wind.layer &&
+                    Object.values(over.wind.layer._layers || {}).some((l) => l.drawn > 0) &&
+                    over.temps.filled && over.info.canada && over.info.canada.time);
+  await nap(500);
+  const cap = $("#rot-cap");
+  const arrows = Object.values(over.wind.layer._layers)[0];
+  const out = {
+    row: !!document.getElementById("row-wind"),
+    drawn: arrows.drawn,
+    says: Array.from(cap.querySelectorAll(".rc-say")).map((e) => e.textContent),
+    keys: Array.from(cap.querySelectorAll(".rc-key")).map((k) => Array.from(k.querySelectorAll(".rk")).map((e) => e.textContent)),
+    credit: document.querySelector(".leaflet-control-attribution").textContent,
+  };
+  map.setView([46, -95], 8, { animate: false });
+  await nap(800);
+  out.zoomed = arrows.drawn;
+  settings.units = "km";
+  captionDraw();
+  out.metric = Array.from(cap.querySelectorAll(".rc-key")).map((k) => Array.from(k.querySelectorAll(".rk")).map((e) => e.textContent)).at(-1);
+  settings.rotation.wind = true;
+  out.slides = rotSlides();
+  return JSON.stringify(out);
 })()"""
 
 ROTATE = """(async () => {""" + PRELUDE + """
@@ -228,7 +275,7 @@ def start(toml_text):
 
 check("chromium is on this machine", bool(_browser.available()), True)
 if _browser.available():
-    proc, base = start("[rotation]\nseconds = 5\n")
+    proc, base = start("[rotation]\nseconds = 5\nwind = false\n")
     try:
         p = json.loads(_browser.evaluate(base, PAINT, width=1280, height=800) or "{}")
         check("clear ground, warm: left out", p["warmClear"][:2], ["clear", "left out"])
@@ -241,6 +288,29 @@ if _browser.available():
         check("no temperature: a rough stand-in, a cold grey drawn and a warmer not", p["noTemps"], [False, True])
         check("the NWS's colors read back", p["read"], [32, 75])
         check("a gap filled from the nearest known", p["gap"], [32, 32, 32, 32])
+        check("a grid blended between its points; its own value at a point; none outside",
+              [p["grid"][0], p["grid"][1], p["grid"][2]], [0, 15, None])
+        check("  a missing neighbour: the nearest point's value", p["gridMissing"], [0, 30])
+        check("the NWS's empty pixel filled from Environment Canada's 0 C, in the NWS's 32 F color; its own kept",
+              p["fill"], [1] + [p["fillWant"][0], p["fillWant"][1]])
+
+        wd = json.loads(_browser.evaluate(base + "?wind=on&temps=on", WIND, width=1280, height=800) or "{}")
+        check("the panel has Wind", wd["row"], True)
+        check("the wind drawn as arrows across the map", wd["drawn"] > 50, True)
+        check("  drawn again, as many, zoomed in close", wd["zoomed"] > 50, True)
+        check("the map says the temperature beyond the US and the wind, and their hours",
+              [any(x.startswith("Temperature: NWS forecast for ") and x.endswith("beyond the US, Environment Canada's")
+                   for x in wd["says"]),
+               any(x.startswith("Wind: Environment Canada forecast for ") and x.endswith(", 10 m up") for x in wd["says"])],
+              [True, True])
+        check("the wind's key, in mph with miles", wd["keys"][-1], ["0\u20135", "5\u201315", "15\u201325", "25\u201335",
+                                                                     "35\u201350", "50+", "mph"])
+        check("  in km/h with kilometers", wd["metric"], ["0\u201310", "10\u201325", "25\u201340", "40\u201355",
+                                                          "55\u201380", "80+", "km/h"])
+        check("Environment Canada credited, with its licence",
+              ("Environment and Climate Change Canada" in wd["credit"], "Open Government Licence" in wd["credit"]),
+              (True, True))
+        check("chosen in Settings, the wind joins the turn", wd["slides"], ["radar", "clouds", "temperature", "wind"])
 
         w = json.loads(_browser.evaluate(base + "?clouds=on&temps=on", PANEL, width=1280, height=800) or "{}")
         check("the panel has Clouds, Temps and Rotate", w["rows"], [True, True, True])
@@ -248,7 +318,7 @@ if _browser.available():
         pa = w["painted"]
         check("the saved clouds painted from the temperature", pa["temps"], True)
         check("  every kind of cloud on it, and clear ground left out",
-              (pa["low"] > 0, pa["middle"] > 0, pa["high"] > 0, pa["low"] + pa["middle"] + pa["high"] < 2000 * 1093),
+              (pa["low"] > 0, pa["middle"] > 0, pa["high"] > 0, pa["low"] + pa["middle"] + pa["high"] < 2000 * 1572),
               (True, True, True, True))
         check("the map says which, how old by SITREP's clock, and the hour forecast",
               (w["capHidden"], w["says"][0].startswith("Clouds: GOES infrared, "), w["says"][0].endswith(" min old"),
@@ -292,7 +362,7 @@ if _browser.available():
         proc.terminate()
         proc.wait(timeout=10)
 
-    proc, base = start("[rotation]\nseconds = 5\n")
+    proc, base = start("[rotation]\nseconds = 5\nwind = false\n")
     try:
         r = json.loads(_browser.evaluate(base + "?rotate=on", ROADS, width=1280, height=800) or "{}")
         check("roads: nothing calling for them, not in the turn, the ring asked after",

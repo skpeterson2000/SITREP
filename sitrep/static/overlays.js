@@ -1,5 +1,8 @@
-// Clouds and temperature over the lower 48 (sitrep/overlays.py), and the
-// rotation: a display that shows its maps in turn (Scott, 2026-12-12).
+// Clouds, temperature and wind (sitrep/overlays.py), and the rotation: a
+// display that shows its maps in turn (Scott, 2026-12-12). The
+// temperature is the NWS's over the US and Environment Canada's beyond
+// it, painted in the NWS's colors; the wind is Environment Canada's,
+// drawn here as arrows (Scott, 2026-12-13).
 // Loaded before app.js; everything here runs after app.js has started.
 
 // The NWS's own colors for its forecast temperature, a degree Fahrenheit
@@ -56,7 +59,16 @@ const CLOUD_RAMP = (() => {
 const OVER_REFRESH_MS = 5 * 60 * 1000;
 const TEMP_BUCKET_MS = 30 * 60 * 1000;      // the unit asks the NWS every 30 minutes
 const ROT_HOLD_MS = 60 * 1000;              // a touch, a key or an alert holds the rotation this long
-const ROT_NAMES = { roads: "Roads", radar: "Radar", clouds: "Clouds", temperature: "Temperature" };
+const ROT_NAMES = { roads: "Roads", radar: "Radar", clouds: "Clouds", temperature: "Temperature", wind: "Wind" };
+const MODEL_BUCKET_MS = 60 * 60 * 1000;     // Environment Canada's grids are by the hour
+const GRID_MISSING = -32768;
+// The wind's arrows: one every WIND_GAP screen pixels, colored by speed in
+// the display's units, the bands' upper edges (the last has none).
+const WIND_GAP = 46;
+const WIND_BANDS = {
+  mph: [[5, "#7f8ea8"], [15, "#5fb3ff"], [25, "#3fe08a"], [35, "#ffd23f"], [50, "#ff8c2e"], [Infinity, "#ff4d6d"]],
+  "km/h": [[10, "#7f8ea8"], [25, "#5fb3ff"], [40, "#3fe08a"], [55, "#ffd23f"], [80, "#ff8c2e"], [Infinity, "#ff4d6d"]],
+};
 // The roads map joins the turn while the roads round the station are bad
 // or about to be (Scott, 2026-12-12: "when there is a pertinent road
 // condition alert, warning, watch, or the like within the region of the
@@ -75,7 +87,8 @@ const over = {
   info: null, timer: null,
   clouds: { on: false, shown: false, layer: null, key: "", painted: null },
   temperature: { on: false, shown: false, layer: null, key: "" },
-  temps: { key: "", f: null },              // the temperature read out of its picture
+  wind: { on: false, shown: false, layer: null, key: "" },
+  temps: { key: "", job: null, filled: false },   // the temperature picture, painted, and read
 };
 const rot = { on: false, slides: [], i: 0, timer: null, holdUntil: 0, held: false,
               watch: { bad: [], timer: null } };
@@ -187,10 +200,10 @@ function layersNow() {
   if (rotRunning()) {
     const s = rot.slides[rot.i];
     return { radar: s === "radar", snow: s === "radar" && snow.on,
-             clouds: s === "clouds", temperature: s === "temperature", roads: s === "roads" };
+             clouds: s === "clouds", temperature: s === "temperature", wind: s === "wind", roads: s === "roads" };
   }
   return { radar: radar.on, snow: snow.on, clouds: over.clouds.on, temperature: over.temperature.on,
-           roads: false };
+           wind: over.wind.on, roads: false };
 }
 
 // Sets what is shown and asks only for what changed.
@@ -201,6 +214,7 @@ function applyLayers() {
   snow.shown = want.snow;
   over.clouds.shown = want.clouds;
   over.temperature.shown = want.temperature;
+  over.wind.shown = want.wind;
   rot.roadsShown = want.roads;
   if (r) radarRefresh();
   if (s) snowRefresh();
@@ -213,19 +227,20 @@ function applyLayers() {
 async function overRefresh() {
   clearTimeout(over.timer);
   const dark = basemap === "dark";
-  const any = (over.clouds.shown || over.temperature.shown) && dark && settings.overlays;
+  const any = (over.clouds.shown || over.temperature.shown || over.wind.shown) && dark && settings.overlays;
   if (!any) {
     overShow("clouds", null, null);
     overShow("temperature", null, null);
-    overSay(settings.overlays && (over.clouds.on || over.temperature.on) && !dark
-            ? "Clouds and temperature: on the Dark map" : "");
+    overShow("wind", null, null);
+    overSay(settings.overlays && (over.clouds.on || over.temperature.on || over.wind.on) && !dark
+            ? "Clouds, temperature and wind: on the Dark map" : "");
     captionDraw();
     return;
   }
   try {
     over.info = await (await fetch("api/overlays", { cache: "no-store" })).json();
   } catch (e) {
-    overSay("Clouds and temperature: SITREP did not answer");
+    overSay("Clouds, temperature and wind: SITREP did not answer");
   }
   overPlace();
   over.timer = setTimeout(overRefresh, OVER_REFRESH_MS);
@@ -237,13 +252,16 @@ function overPlace() {
   if (!info.available) {
     overShow("clouds", null, null);
     overShow("temperature", null, null);
-    overSay("Clouds and temperature: " + (info.why || "not available"));
+    overShow("wind", null, null);
+    overSay("Clouds, temperature and wind: " + (info.why || "not available"));
     return;
   }
   const now = Date.now();
   const cb = Math.floor(now / OVER_REFRESH_MS), tb = Math.floor(now / TEMP_BUCKET_MS);
-  overShow("temperature", over.temperature.shown ? "t:" + tb : null, () => temperatureLayer(info, tb));
-  overShow("clouds", over.clouds.shown ? "c:" + cb + ":" + tb : null, () => cloudsLayer(info, cb, tb));
+  const mb = Math.floor(now / MODEL_BUCKET_MS);
+  overShow("temperature", over.temperature.shown ? "t:" + tb + ":" + mb : null, () => temperatureLayer(info, tb, mb));
+  overShow("clouds", over.clouds.shown ? "c:" + cb + ":" + tb + ":" + mb : null, () => cloudsLayer(info, cb, tb, mb));
+  overShow("wind", over.wind.shown ? "w:" + mb : null, () => windLayer(info, mb));
   overSayNow();
   captionDraw();
 }
@@ -263,31 +281,207 @@ function overShow(kind, key, make) {
   o.key = key || "";
 }
 
-function temperatureLayer(info, tb) {
-  const img = L.imageOverlay("api/overlays/temperature.png?t=" + tb, overBounds(info),
-                             { pane: "temperature", opacity: 0.55, interactive: false,
-                               attribution: info.temperature.credit });
-  img.on("load", overStatus);
-  img.on("error", () => overSay("Temperature: no picture yet"));
-  return img;
+// A grid from the unit (sitrep/overlays.py): its shape, and each named
+// field as an Int16Array of tenths.
+async function gridGet(kind, mb, fields) {
+  const g = await (await fetch("api/overlays/" + kind + ".json?t=" + mb)).json();
+  if (!g || !g.cols || g.error) throw new Error((g && g.error) || "no grid");
+  for (const k of fields) {
+    const bytes = Uint8Array.from(atob(g[k]), (c) => c.charCodeAt(0));
+    g[k] = new Int16Array(bytes.buffer);
+  }
+  return g;
+}
+
+// A field of a grid at a place, blended between the four grid points
+// round it, in its own units; NaN outside the grid or where it has none.
+function gridAt(g, field, lat, lon) {
+  const gx = (lon - g.west) / g.dx - 0.5, gy = (g.north - lat) / g.dy - 0.5;
+  if (gx < 0 || gy < 0 || gx > g.cols - 1 || gy > g.rows - 1) return NaN;
+  const x0 = Math.floor(gx), y0 = Math.floor(gy);
+  const x1 = Math.min(x0 + 1, g.cols - 1), y1 = Math.min(y0 + 1, g.rows - 1);
+  const a = g[field], tx = gx - x0, ty = gy - y0;
+  const q = [a[y0 * g.cols + x0], a[y0 * g.cols + x1], a[y1 * g.cols + x0], a[y1 * g.cols + x1]];
+  if (q.includes(GRID_MISSING)) {
+    const v = q[(ty < 0.5 ? 0 : 2) + (tx < 0.5 ? 0 : 1)];
+    return v === GRID_MISSING ? NaN : v / 10;
+  }
+  return ((q[0] * (1 - tx) + q[1] * tx) * (1 - ty) + (q[2] * (1 - tx) + q[3] * tx) * ty) / 10;
+}
+
+// Fills, in place, every pixel of the NWS's picture it left empty (Canada,
+// Mexico, the sea) from Environment Canada's temperature, in the NWS's
+// colors. Returns how many it filled.
+function fillTemps(data, w, h, box, g) {
+  const R = 6378137, rad = Math.PI / 180;
+  const [west, east, south, north] = box;
+  const y0 = R * Math.log(Math.tan(Math.PI / 4 + south * rad / 2));
+  const y1 = R * Math.log(Math.tan(Math.PI / 4 + north * rad / 2));
+  const lons = new Float64Array(w);
+  for (let x = 0; x < w; x++) lons[x] = west + (east - west) * (x + 0.5) / w;
+  let filled = 0;
+  for (let y = 0; y < h; y++) {
+    const lat = Math.atan(Math.sinh((y1 - (y + 0.5) / h * (y1 - y0)) / R)) / rad;
+    for (let x = 0, i = y * w * 4; x < w; x++, i += 4) {
+      if (data[i + 3] >= 200) continue;
+      const c = gridAt(g, "t", lat, lons[x]);
+      if (c !== c) continue;
+      const k = Math.max(0, Math.min(NWS_TEMP.length - 1, Math.round(c * 9 / 5 + 32) - NWS_TEMP_F0));
+      const rgb = NWS_TEMP[k];
+      data[i] = rgb >> 16; data[i + 1] = (rgb >> 8) & 255; data[i + 2] = rgb & 255; data[i + 3] = 255;
+      filled++;
+    }
+  }
+  return filled;
+}
+
+// The temperature picture: the NWS's over the US, Environment Canada's
+// beyond it, painted once and kept, with the temperature read out of it
+// for the clouds. Either source alone still makes a picture.
+function tempPicture(info, tb, mb) {
+  const key = "t:" + tb + ":" + mb;
+  if (over.temps.key === key && over.temps.job) return over.temps.job;
+  const job = (async () => {
+    const [w, h] = info.size;
+    const [img, g] = await Promise.all([
+      loadImage("api/overlays/temperature.png?t=" + tb).catch(() => null),
+      gridGet("canada", tb + "-" + mb, ["t"]).catch(() => null)]);
+    if (!img && !g) return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (img && img.naturalWidth === w && img.naturalHeight === h) ctx.drawImage(img, 0, 0);
+    const data = ctx.getImageData(0, 0, w, h);
+    const filled = g ? fillTemps(data.data, w, h, info.box, g) : 0;
+    ctx.putImageData(data, 0, 0);
+    over.temps.filled = filled > 0;
+    return { canvas, f: readTemps(data.data, w, h) };
+  })();
+  over.temps = { key, job, filled: false };
+  return job;
+}
+
+function temperatureLayer(info, tb, mb) {
+  const group = L.layerGroup();
+  (async () => {
+    const pic = await tempPicture(info, tb, mb);
+    if (!pic) { overSay("Temperature: no picture yet"); return; }
+    group.addLayer(new CanvasOverlay(pic.canvas, overBounds(info),
+                                     { pane: "temperature", opacity: 0.55, interactive: false,
+                                       attribution: info.temperature.credit +
+                                         (over.temps.filled ? "; " + info.canada.credit : "") }));
+    await overStatus();
+  })();
+  return group;
 }
 
 // The temperature read out of its picture, kept while the picture is.
-async function tempsFor(tb, w, h) {
-  if (over.temps.key === "t:" + tb) return over.temps.f;
-  try {
-    const img = await loadImage("api/overlays/temperature.png?t=" + tb);
-    if (img.naturalWidth !== w || img.naturalHeight !== h) return null;
-    over.temps = { key: "t:" + tb, f: readTemps(pixelsOf(img)[2].data, w, h) };
-    return over.temps.f;
-  } catch (e) {
-    return null;
-  }
+async function tempsFor(info, tb, mb, w, h) {
+  const pic = await tempPicture(info, tb, mb);
+  return pic && pic.canvas.width === w && pic.canvas.height === h ? pic.f : null;
+}
+
+// The wind's speed in the display's units, from m/s.
+function windUnits() {
+  return settings.units === "km" ? "km/h" : "mph";
+}
+function windSpeed(ms) {
+  return ms * (settings.units === "km" ? 3.6 : 2.23694);
+}
+function windColor(v) {
+  for (const [top, color] of WIND_BANDS[windUnits()]) if (v < top) return color;
+  return WIND_BANDS[windUnits()].at(-1)[1];
+}
+
+// Arrows the way the wind blows, one every WIND_GAP pixels of the screen,
+// drawn again after every move, so they stay sharp and evenly spaced at
+// any zoom. Hidden while the map zooms.
+const WindLayer = L.Layer.extend({
+  initialize(grid, opts) { this._g = grid; L.setOptions(this, opts); },
+  onAdd(m) {
+    this._c = L.DomUtil.create("canvas", "wind-arrows");
+    this._c.style.pointerEvents = "none";
+    this.getPane().appendChild(this._c);
+    m.on("moveend zoomend resize viewreset", this._draw, this);
+    m.on("zoomstart", this._hide, this);
+    this._draw();
+  },
+  onRemove(m) {
+    m.off("moveend zoomend resize viewreset", this._draw, this);
+    m.off("zoomstart", this._hide, this);
+    this._c.remove();
+  },
+  getAttribution() { return this.options.attribution; },
+  _hide() { this._c.style.visibility = "hidden"; },
+  _draw() {
+    const m = this._map, c = this._c, g = this._g;
+    if (!m) return;
+    const size = m.getSize(), dpr = window.devicePixelRatio || 1;
+    c.width = Math.round(size.x * dpr); c.height = Math.round(size.y * dpr);
+    c.style.width = size.x + "px"; c.style.height = size.y + "px";
+    L.DomUtil.setPosition(c, m.containerPointToLayerPoint([0, 0]));
+    const ctx = c.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    // Not under the map's panel or its caption, whose words the lines
+    // would cross: their boxes, in the map's own pixels, with room for an arrow.
+    const at = m.getContainer().getBoundingClientRect();
+    const keepOut = [...document.querySelectorAll(".mapctl, #rot-cap")]
+      .filter((e) => !e.hidden && e.offsetParent)
+      .map((e) => e.getBoundingClientRect())
+      .map((r) => [r.left - at.left - 18, r.top - at.top - 18, r.right - at.left + 18, r.bottom - at.top + 18]);
+    let n = 0;
+    for (let y = WIND_GAP / 2; y < size.y; y += WIND_GAP) {
+      for (let x = WIND_GAP / 2; x < size.x; x += WIND_GAP) {
+        if (keepOut.some(([l, t, r, b]) => x > l && x < r && y > t && y < b)) continue;
+        const ll = m.containerPointToLatLng([x, y]);
+        const u = gridAt(g, "u", ll.lat, ll.lng), v = gridAt(g, "v", ll.lat, ll.lng);
+        if (u !== u || v !== v) continue;
+        const speed = windSpeed(Math.hypot(u, v));
+        ctx.strokeStyle = ctx.fillStyle = windColor(speed);
+        n++;
+        if (speed < 1) {                       // calm: a ring, no way to point
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(x, y, 3, 0, 2 * Math.PI); ctx.stroke();
+          continue;
+        }
+        // Web Mercator keeps angles: east is +x, north is -y.
+        const a = Math.atan2(-v, u), len = Math.min(34, 16 + speed * 0.5);
+        const dx = Math.cos(a) * len / 2, dy = Math.sin(a) * len / 2;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x - dx, y - dy); ctx.lineTo(x + dx, y + dy); ctx.stroke();
+        const hx = x + dx, hy = y + dy, s = 6;
+        ctx.beginPath();
+        ctx.moveTo(hx, hy);
+        ctx.lineTo(hx - s * Math.cos(a - 0.45), hy - s * Math.sin(a - 0.45));
+        ctx.lineTo(hx - s * Math.cos(a + 0.45), hy - s * Math.sin(a + 0.45));
+        ctx.closePath(); ctx.fill();
+      }
+    }
+    this.drawn = n;
+    c.style.visibility = "";
+  },
+});
+
+function windLayer(info, mb) {
+  const group = L.layerGroup();
+  (async () => {
+    let g;
+    try { g = await gridGet("wind", mb, ["u", "v"]); } catch (e) {
+      overSay("Wind: no forecast yet");
+      return;
+    }
+    const arrows = new WindLayer(g, { pane: "wind", attribution: info.wind.credit });
+    group.addLayer(arrows);
+    await overStatus();
+    arrows._draw();             // again, clear of the caption now drawn
+  })();
+  return group;
 }
 
 // Nothing shows until the clouds are painted, so they never change color
 // under the eye.
-function cloudsLayer(info, cb, tb) {
+function cloudsLayer(info, cb, tb, mb) {
   const group = L.layerGroup();
   (async () => {
     let img;
@@ -296,7 +490,7 @@ function cloudsLayer(info, cb, tb) {
       return;
     }
     const [canvas, g, data] = pixelsOf(img);
-    const temps = await tempsFor(tb, canvas.width, canvas.height);
+    const temps = await tempsFor(info, tb, mb, canvas.width, canvas.height);
     const t0 = performance.now();
     over.clouds.painted = Object.assign(paintClouds(data.data, temps), { temps: !!temps });
     g.putImageData(data, 0, 0);
@@ -337,12 +531,18 @@ function overText(kind) {
            (o.error ? " (could not get a newer one)" : "") +
            (over.clouds.painted && !over.clouds.painted.temps ? "; without the temperature, so a rough guess" : "");
   }
-  return "Temperature: NWS forecast for " + hourName(o.time) + (o.error ? " (could not get a newer one)" : "");
+  if (kind === "wind") {
+    return "Wind: Environment Canada forecast for " + hourName(o.time) + ", 10 m up" +
+           (o.error ? " (could not get a newer one)" : "");
+  }
+  const ca = info.canada && info.canada.time && over.temps.filled
+    ? "; beyond the US, Environment Canada's" : "";
+  return "Temperature: NWS forecast for " + hourName(o.time) + ca + (o.error ? " (could not get a newer one)" : "");
 }
 
 function overSayNow() {
   const lines = [];
-  for (const k of ["clouds", "temperature"]) {
+  for (const k of ["clouds", "temperature", "wind"]) {
     if (!over[k].shown || rotRunning()) continue;
     lines.push(overText(k) || ROT_NAMES[k] + ": asking for the picture");
   }
@@ -364,6 +564,7 @@ function layersReset() {
   snow.shown = want.snow;
   over.clouds.shown = want.clouds;
   over.temperature.shown = want.temperature;
+  over.wind.shown = want.wind;
   rot.roadsShown = want.roads;
   radarRefresh();
   snowRefresh();
@@ -450,7 +651,7 @@ function roadsWhy(sit) {
 // standard maps chosen in Settings.
 function rotSlides() {
   const r = settings.rotation || {};
-  const standard = ["radar", "clouds", "temperature"].filter((k) => r[k] && (k === "radar" || settings.overlays));
+  const standard = ["radar", "clouds", "temperature", "wind"].filter((k) => r[k] && (k === "radar" || settings.overlays));
   return (roadsSituation() ? ["roads"] : []).concat(standard);
 }
 
@@ -532,7 +733,7 @@ function captionDraw() {
   if (!cap) return;
   const running = rotRunning();
   const now = layersNow();
-  const kinds = ["clouds", "temperature"].filter((k) => now[k] && basemap === "dark" && settings.overlays);
+  const kinds = ["clouds", "temperature", "wind"].filter((k) => now[k] && basemap === "dark" && settings.overlays);
   if (!running && !kinds.length) { cap.hidden = true; return; }
   cap.hidden = false;
   // Centred, and never under the map's panel: as wide as the room left of it.
@@ -591,7 +792,7 @@ function captionDraw() {
   }
   for (const k of kinds) {
     body.append(el("div", "rc-say", overText(k) || ROT_NAMES[k] + ": asking for the picture"));
-    body.append(k === "clouds" ? cloudKey() : tempKey());
+    body.append(k === "clouds" ? cloudKey() : k === "wind" ? windKey() : tempKey());
   }
   captionPlace(cap);
 }
@@ -653,6 +854,24 @@ function tempKey() {
     marks.append(m);
   }
   key.append(bar, marks);
-  key.title = "The NWS's forecast air temperature, its own colors";
+  key.title = "The NWS's forecast air temperature, its own colors; beyond the US, Environment Canada's in them";
+  return key;
+}
+
+// The arrows' colors, each band's speeds in the display's units.
+function windKey() {
+  const key = el("div", "rc-key");
+  let lo = 0;
+  for (const [top, color] of WIND_BANDS[windUnits()]) {
+    const sw = el("i");
+    sw.style.background = color;
+    const row = el("span", "rk");
+    row.append(sw, el("span", null, top === Infinity ? lo + "+" : lo + "\u2013" + top));
+    key.append(row);
+    lo = top;
+  }
+  key.append(el("span", "rk", windUnits()));
+  key.title = "Environment Canada's forecast wind 10 m above the ground: each arrow points the way " +
+              "the wind blows, colored by its speed; a ring is calm";
   return key;
 }

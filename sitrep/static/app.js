@@ -376,6 +376,7 @@ function setupMap() {
   snow.on = pick("snow", "sitrep-snow", ["on", "off"], "off") === "on";
   over.clouds.on = pick("clouds", "sitrep-clouds", ["on", "off"], "off") === "on";
   over.temperature.on = pick("temps", "sitrep-temps", ["on", "off"], "off") === "on";
+  over.wind.on = pick("wind", "sitrep-wind", ["on", "off"], "off") === "on";
   rot.on = pick("rotate", "sitrep-rotate", ["on", "off"], "off") === "on";
   rot.slides = rotSlides();
   map.createPane("temperature").style.zIndex = 330;   // over the ground, under the snow
@@ -384,6 +385,8 @@ function setupMap() {
   map.getPane("snow").style.pointerEvents = "none";
   map.createPane("clouds").style.zIndex = 345;  // over the snow, under the radar
   map.getPane("clouds").style.pointerEvents = "none";
+  map.createPane("wind").style.zIndex = 347;    // over the clouds, under the radar
+  map.getPane("wind").style.pointerEvents = "none";
   map.createPane("radar").style.zIndex = 350;   // over the ground, under the events
   map.getPane("radar").style.pointerEvents = "none";
   map.createPane("areas").style.zIndex = 360;   // over the radar, under the events' dots
@@ -412,9 +415,12 @@ function setupMap() {
           ? '<div class="row" id="row-clouds" title="Clouds over the lower 48, from GOES infrared"><span>Clouds</span>' +
             '<label><input type="radio" name="mapctl-clouds" value="off"> Off</label>' +
             '<label><input type="radio" name="mapctl-clouds" value="on"> On</label></div>' +
-            '<div class="row" id="row-temps" title="The NWS\'s forecast air temperature over the lower 48"><span>Temps</span>' +
+            '<div class="row" id="row-temps" title="The forecast air temperature: the NWS\'s over the US, Environment Canada\'s beyond it"><span>Temps</span>' +
             '<label><input type="radio" name="mapctl-temps" value="off"> Off</label>' +
             '<label><input type="radio" name="mapctl-temps" value="on"> On</label></div>' +
+            '<div class="row" id="row-wind" title="Environment Canada\'s forecast wind, 10 m above the ground, as arrows"><span>Wind</span>' +
+            '<label><input type="radio" name="mapctl-wind" value="off"> Off</label>' +
+            '<label><input type="radio" name="mapctl-wind" value="on"> On</label></div>' +
             '<div id="over-say"></div>'
           : "") +
         '<div class="row" id="row-rotate" title="Show the maps chosen in Settings in turn"><span>Rotate</span>' +
@@ -471,7 +477,7 @@ function setupMap() {
       applyLayers();
     });
   }
-  for (const [name, o] of [["clouds", over.clouds], ["temps", over.temperature]]) {
+  for (const [name, o] of [["clouds", over.clouds], ["temps", over.temperature], ["wind", over.wind]]) {
     for (const r of document.querySelectorAll('input[name="mapctl-' + name + '"]')) {
       r.checked = (r.value === "on") === o.on;
       r.addEventListener("change", () => {
@@ -1168,7 +1174,7 @@ function setGround() {
   if (picture && picture.station) drawStation();
   // The radar and the snow are the Dark map's: dimmed on Street, their
   // choice kept for the way back.
-  for (const id of ["row-radar", "row-snow", "row-clouds", "row-temps", "row-rotate"]) {
+  for (const id of ["row-radar", "row-snow", "row-clouds", "row-temps", "row-wind", "row-rotate"]) {
     const row = document.getElementById(id);
     if (!row) continue;
     row.classList.toggle("dim", !dark);
@@ -2989,6 +2995,7 @@ const SETUP_INPUTS = {
   "rotation.radar": ["s-rot-radar", "bool"],
   "rotation.clouds": ["s-rot-clouds", "bool"],
   "rotation.temperature": ["s-rot-temperature", "bool"],
+  "rotation.wind": ["s-rot-wind", "bool"],
   "rotation.roads": ["s-rot-roads", "bool"],
   "rotation.seconds": ["s-rot-seconds", "int"],
   "sources.ghost.enabled": ["s-ghost-on", "bool"],

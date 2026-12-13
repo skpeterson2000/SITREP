@@ -187,8 +187,9 @@ again, to fold them. They fold by themselves after 30 seconds.
 - **Radar: Off or On.** The weather radar, on the Dark map.
 - **Snow: Off or On.** Snow cover and sea ice, on the Dark map.
 - **Clouds: Off or On.** The clouds over the lower 48, on the Dark map.
-- **Temps: Off or On.** The forecast temperature over the lower 48, on
-  the Dark map.
+- **Temps: Off or On.** The forecast temperature over the lower 48 and
+  southern Canada, on the Dark map.
+- **Wind: Off or On.** The forecast wind, as arrows, on the Dark map.
 - **Rotate: Off or On.** Shows the maps chosen in Settings in turn; see
   [Showing the maps in turn](#showing-the-maps-in-turn).
 - **Monitor: Off or On.** The remote monitor, below.
@@ -235,21 +236,41 @@ cannot be told from the ground, and may not be drawn. The clouds stop at
 
 #### Temperature
 
-![The forecast temperature round Des Moines](docs/guide/temperature.png)
+![The forecast temperature from Iowa into Canada, the NWS's meeting Environment Canada's at the border](docs/guide/temperature.png)
 
 The National Weather Service's forecast air temperature, in its own
 colors, a degree a step. It is a forecast, not a measurement: the line
 on the map says which hour it is for, the nearest one the NWS has made.
 On a unit set to kilometers the key reads in Celsius.
 
-Both are fetched only while a display shows one: the clouds about 200 KB
-every five minutes, the temperature about 550 KB every half hour.
+The NWS forecasts only the US. Beyond it (Canada to 60 degrees north,
+Mexico and the sea) the map is filled from Environment and Climate
+Change Canada's forecast for the same hour, painted in the same colors,
+so one key reads both. Theirs is on a grid about 20 km apart, coarser
+than the NWS's 2.5 km, so it is smoother; where the two forecasts meet
+at the border they can differ by a degree or two.
+
+#### Wind
+
+![The forecast wind round Des Moines](docs/guide/wind.png)
+
+Environment and Climate Change Canada's forecast wind, 10 meters above
+the ground, for the hour nearest now, over the US and southern Canada.
+Each arrow points the way the wind is blowing, and its color is the
+speed, in mph, or km/h on a unit set to kilometers; a ring is calm. The
+arrows are drawn by your display, a finger's width apart, so they stay
+sharp and as many at any zoom.
+
+All of these are fetched only while a display shows one: the clouds
+about 200 KB every five minutes, the NWS's temperature about 600 KB
+every half hour, and Environment Canada's temperature (about 280 KB)
+and wind (about 560 KB) once an hour.
 
 #### Showing the maps in turn
 
 With Rotate on, the display shows its maps one after another on the
 Dark map: the radar, then the clouds alone, then the temperature alone,
-each for 20 seconds. Settings chooses which maps and how long, for every
+then the wind, each for 20 seconds. Settings chooses which maps and how long, for every
 display of the unit; Rotate is each display's own. The caption at the
 top of the map says which map it is, how old, where it is in the turn,
 and gives the key.
@@ -528,7 +549,7 @@ the server's address. Those are hand edits in the file.
   country larger or smaller than the lower 48, may want them otherwise.
 - **Now and then, one suggestion**: off, and there are no suggestions.
 - **Rotation**: the maps a display with Rotate on shows in turn (Radar,
-  Clouds, Temperature), and how many seconds each stays up, 5 to 600.
+  Clouds, Temperature, Wind), and how many seconds each stays up, 5 to 600.
   **Roads, when called for** lets the roads map join the turn while a
   winter or flood alert, or bad roads, are in your Regional ring.
 
@@ -612,7 +633,7 @@ wall screen or a bookmark:
 | `?tier=local` | on that tab (`regional`, `national`, `global`, `radio`, `all`) |
 | `?map=street` | on the Street map |
 | `?radar=on`, `?snow=on` | with the radar, or the snow and ice |
-| `?clouds=on`, `?temps=on` | with the clouds, or the temperature |
+| `?clouds=on`, `?temps=on`, `?wind=on` | with the clouds, the temperature, or the wind |
 | `?rotate=on` | showing its maps in turn |
 | `?monitor=on` | with the remote monitor on |
 | `?audio=on` | with the P25 audio on |

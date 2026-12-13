@@ -1,4 +1,4 @@
-"""Clouds and temperature over the lower 48, and the rotation's settings, with no network.
+"""Clouds, temperature and wind for the map, and the rotation's settings, with no network.
 
 Scott, 2026-12-12: "a temperature map that shows a visual overlay of
 temperature variations, a cloud cover map that shows the clouds and types
@@ -20,8 +20,25 @@ as an overlay", shown in turn with the radar. Proves:
 - The page's settings carry the rotation; [rotation] takes whole seconds
   from 5 to 600 and true or false for each map, and the Settings dialog
   may change them and nothing near them.
-- The demo answers from its saved pictures, timed to its own clock.
+- Beyond the US (Scott, 2026-12-13: "is no temperature data available
+  for Canada, or do they really exist in a vacuum?"), Environment
+  Canada's temperature, and its wind, come as numbers on a 0.2 degree
+  grid over the same box, a TIFF of 32-bit floats read here with the
+  standard library, either byte order, its no-data value kept out. The
+  temperature is asked for at the hour the NWS's picture is for, so the
+  two meet at the border as one hour; the wind at the nearest hour. The
+  wind's speed and the direction it blows from become its east and
+  north parts: from the west is toward the east. A grid is not fetched
+  again for the same hour; GeoMet's error is said in its own words.
+- The server serves the grids as JSON, tenths in base64.
+- The demo answers from its saved pictures and grids, timed to its own clock.
 """
+
+import base64
+import gzip
+import math
+import struct
+from array import array
 
 import json
 import logging
@@ -94,13 +111,13 @@ class Clock:
 cu = overlays.request("clouds", "2026-12-12T23:03:00Z")
 tu = overlays.request("temperature", 1797120000000)
 box = lambda u: u.split("bbox=")[1].split("&")[0]
-check("the box: the lower 48 to 50.5 N", overlays.BOX, (-130.0, -60.0, 20.0, 50.5))
+check("the box: the lower 48 and southern Canada to 60 N", overlays.BOX, (-130.0, -60.0, 20.0, 60.0))
 check("the clouds asked for in Web Mercator, as JPEG", ("crs=EPSG:3857" in cu, "format=image/jpeg" in cu),
       (True, True))
 check("the temperature in Web Mercator", ("bboxSR=3857" in tu, "imageSR=3857" in tu), (True, True))
-check("both the same box, in meters", (box(cu), box(tu)), ("-14471534,2273031,-6679169,6533322",) * 2)
-check("both the same size", ("width=2000&height=1093" in cu, "size=2000,1093" in tu), (True, True))
-check("the size follows the projection", overlays.size(), (2000, 1093))
+check("both the same box, in meters", (box(cu), box(tu)), ("-14471534,2273031,-6679169,8399738",) * 2)
+check("both the same size", ("width=2000&height=1572" in cu, "size=2000,1572" in tu), (True, True))
+check("the size follows the projection", overlays.size(), (2000, 1572))
 check("the clouds at nowCOAST's time", cu.endswith("time=2026-12-12T23:03:00Z"), True)
 check("the temperature at its hour", tu.endswith("time=1797120000000,1797120000000&f=image"), True)
 check("the station's position in neither", any(s in u for u in (cu, tu) for s in ("46.6", "94.2", "41.58")),
@@ -209,11 +226,167 @@ except overlays.Unavailable as e:
     got = str(e)
 check("no hours listed: nothing to show, saying why", got, "the NWS map service lists no forecast hours")
 
+# --- Environment Canada's grids ---
+
+
+def tiff(values, cols, rows, west=-130.0, north=60.0, step=0.2, end="<", nodata=None):
+    """A one-band TIFF of 32-bit floats, in two strips, as GeoMet sends it."""
+    data = struct.pack(end + "%df" % len(values), *values)
+    half = (rows // 2) * cols * 4
+    strips = [data[:half], data[half:]]
+    tags = [(256, 3, [cols]), (257, 3, [rows]), (258, 3, [32]), (259, 3, [1]), (277, 3, [1]),
+            (339, 3, [3]), (273, 4, None), (279, 4, [len(x) for x in strips]),
+            (33550, 12, [step, step, 0.0]), (33922, 12, [0.0, 0.0, 0.0, west, north, 0.0])]
+    if nodata is not None:
+        tags.append((42113, 2, None))
+    tags.sort()
+    head = (b"II*\x00" if end == "<" else b"MM\x00*")
+    ifd_at = 8
+    extra_at = ifd_at + 2 + 12 * len(tags) + 4
+    extra = b""
+    entries = b""
+    strip_at = None
+    blobs = {}
+    for tag, typ, vals in tags:
+        if tag == 42113:
+            blobs[tag] = (str(nodata).encode() + b"\x00", 2)
+        elif tag == 273:
+            continue
+        else:
+            code = {3: "H", 4: "I", 12: "d"}[typ]
+            raw = struct.pack(end + code * len(vals), *vals)
+            blobs[tag] = (raw, typ)
+    # Strips go after the extra data; their offsets are known once it is laid out.
+    layout = {}
+    for tag, typ, vals in tags:
+        if tag == 273:
+            continue
+        raw, typ = blobs[tag]
+        if len(raw) > 4:
+            layout[tag] = extra_at + len(extra)
+            extra += raw + (b"\x00" if len(raw) % 2 else b"")
+    strip_at = extra_at + len(extra) + 8           # room for the strip offsets, two LONGs
+    offsets = [strip_at, strip_at + len(strips[0])]
+    off_raw = struct.pack(end + "II", *offsets)
+    layout[273] = extra_at + len(extra)
+    extra += off_raw
+    for tag, typ, vals in tags:
+        if tag == 273:
+            entries += struct.pack(end + "HHII", 273, 4, 2, layout[273])
+            continue
+        raw, typ = blobs[tag]
+        n = len(raw) // {2: 1, 3: 2, 4: 4, 12: 8}[typ]
+        if len(raw) > 4:
+            entries += struct.pack(end + "HHII", tag, typ, n, layout[tag])
+        else:
+            entries += struct.pack(end + "HHI", tag, typ, n) + raw.ljust(4, b"\x00")
+    return (head + struct.pack(end + "I", ifd_at) + struct.pack(end + "H", len(tags)) + entries +
+            struct.pack(end + "I", 0) + extra + strips[0] + strips[1])
+
+
+vals = [float(i) - 3.5 for i in range(12)]
+for end, name in (("<", "little-endian"), (">", "big-endian")):
+    got = overlays.read_tiff(tiff(vals, 4, 3, end=end))
+    check("a %s grid read: its shape, corner, step and values" % name,
+          (got[:6], [round(v, 2) for v in got[6]]), ((4, 3, -130.0, 60.0, 0.2, 0.2), vals))
+got = overlays.read_tiff(tiff([1.0, -9999.0, 2.0, 3.0], 2, 2, nodata=-9999.0))[6]
+check("  its no-data value read as none", [v if v == v else None for v in got], [1.0, None, 2.0, 3.0])
+for body, why in [(b'<ows:ExceptionReport><ows:Exception><ows:ExceptionText>msWCSParseTimeOrScalar20(): '
+                   b'WCS server error.\nmore</ows:ExceptionText></ows:Exception></ows:ExceptionReport>',
+                   "GeoMet: msWCSParseTimeOrScalar20(): WCS server error."),
+                  (b"<html>busy</html>", "GeoMet sent something other than a grid"),
+                  (b"II*\x00\x08\x00\x00\x00", None)]:
+    try:
+        overlays.read_tiff(body)
+        got = "read"
+    except ValueError as e:
+        got = str(e)
+    check("not a grid refused: %r" % body[:20], got if why is None else got, why or got)
+check("  and a TIFF cut short is refused, not read", got.startswith("a TIFF this does not read"), True)
+
+gu = overlays.grid_request(overlays.GRID_TEMP, 1797123600000)
+check("a grid asked for over the box, on a 0.2 degree grid, at its hour, as a TIFF",
+      ["subset=lat(20,60)" in gu, "subset=long(-130,-60)" in gu, "scalesize=long(350),lat(200)" in gu,
+       "time=2026-12-13T01:00:00Z" in gu, "format=image/tiff" in gu, "coverageid=RDPS_10km_AirTemp_2m" in gu],
+      [True] * 6)
+check("  naming nothing about the station", any(x in gu for x in ("46.6", "94.2", "41.58")), False)
+check("the model's hour nearest now", overlays.nearest_model_hour(T0 + 1799), int(T0 * 1000))
+check("  past the half hour, the next", overlays.nearest_model_hour(T0 + 1801), int((T0 + 3600) * 1000))
+check("tenths in base64, none as the missing mark",
+      list(array("h", base64.b64decode(overlays.pack([1.25, -40.0, math.nan, 99999.0])))),
+      [12, -400, overlays.MISSING, overlays.MISSING])
+
+
+class GridNet(Net):
+    """Net, with GeoMet's grids: the temperature 5 C everywhere; the wind
+    5 m/s from the west."""
+    def __init__(self):
+        super().__init__()
+        self.grid_down = False
+
+    def __call__(self, url, headers=None, timeout=30.0, **_):
+        if url.startswith("https://geo.weather.gc.ca/"):
+            self.asked.append(url)
+            if self.grid_down:
+                raise fetch.FetchError("cannot reach geo.weather.gc.ca: down")
+            if "AirTemp" in url:
+                return tiff([5.0] * 12, 4, 3)
+            if "WindSpeed" in url:
+                return tiff([5.0] * 12, 4, 3)
+            return tiff([270.0] * 12, 4, 3)
+        return super().__call__(url, headers, timeout)
+
+
+net, clock = GridNet(), Clock()
+o = overlays.Overlays(getter=net, clock=clock)
+doc = json.loads(o.picture("canada")[0])
+check("the temperature beyond the US: the NWS's hour asked of the NWS first, then the grid at it",
+      [("query" in u, "export" in u, "GetCoverage" in u) for u in net.asked],
+      [(True, False, False), (False, True, False), (False, False, True)])
+check("  the grid at the NWS's hour, not the nearest whole one",
+      (doc["time"], net.asked[-1].split("time=")[1].split("&")[0]), ("2026-12-13T00:00:00Z",) * 2)
+check("  its shape and tenths", (doc["cols"], doc["rows"], doc["west"], doc["north"],
+                                 list(array("h", base64.b64decode(doc["t"])))[:2]),
+      (4, 3, -130.0, 60.0, [50, 50]))
+check("  JSON", o.picture("canada")[1], "application/json")
+net.asked.clear()
+clock.t += 1801
+o.picture("canada")
+check("  the same hour again: no grid fetched", [u for u in net.asked if "GetCoverage" in u], [])
+net.valid = [T0 + 3600 * k for k in (2, 3, 4)]
+clock.t += 1801
+net.asked.clear()
+o.picture("canada")
+check("  the NWS on to a new hour: the grid at it", net.asked[-1].split("time=")[1].split("&")[0],
+      "2026-12-13T01:00:00Z")
+net.grid_down = True
+clock.t += 7200                                  # the NWS on to 02:00, a grid needed
+o.picture("canada")
+check("  a failure keeps the last grid and says so",
+      (json.loads(o.picture("canada")[0])["time"], o.status()["canada"]["error"]),
+      ("2026-12-13T01:00:00Z", "cannot reach geo.weather.gc.ca: down"))
+check("  and credits the licence", "Open Government Licence" in o.status()["canada"]["credit"], True)
+
+net, clock = GridNet(), Clock()
+clock.t = T0 - 1700                              # nearest 23:00 now, and after 30 minutes
+o = overlays.Overlays(getter=net, clock=clock)
+doc = json.loads(o.picture("wind")[0])
+u = list(array("h", base64.b64decode(doc["u"])))
+v = list(array("h", base64.b64decode(doc["v"])))
+check("the wind: speed and direction asked for at the nearest hour",
+      [(("WindSpeed" in x), ("WindDir" in x), x.split("time=")[1].split("&")[0]) for x in net.asked],
+      [(True, False, "2026-12-12T23:00:00Z"), (False, True, "2026-12-12T23:00:00Z")])
+check("  5 m/s from the west is 5 m/s toward the east", (u[0], v[0]), (50, 0))
+net.asked.clear()
+clock.t += 1801
+o.picture("wind")
+check("  the same hour again: nothing fetched", net.asked, [])
+
 # --- the server ---
 
 cfg = config.parse({})
 check("the rotation's defaults", cfg["rotation"],
-      {"seconds": 20, "radar": True, "clouds": True, "temperature": True, "roads": True})
+      {"seconds": 20, "radar": True, "clouds": True, "temperature": True, "wind": True, "roads": True})
 
 
 def serve(over):
@@ -235,14 +408,14 @@ httpd, base = serve(o)
 try:
     s = json.loads(get(base + "/api/settings")[2])
     check("the page's settings: overlays, and the rotation", (s["overlays"], s["rotation"]),
-          (True, {"seconds": 20, "radar": True, "clouds": True, "temperature": True, "roads": True}))
+          (True, {"seconds": 20, "radar": True, "clouds": True, "temperature": True, "wind": True, "roads": True}))
     status, ctype, body = get(base + "/api/overlays/clouds.jpg?t=5")
     check("the clouds served", (status, ctype, body[:2]), (200, "image/jpeg", b"\xff\xd8"))
     status, ctype, body = get(base + "/api/overlays/temperature.png?t=5")
     check("the temperature served", (status, ctype, body[:4]), (200, "image/png", b"\x89PNG"))
     st = json.loads(get(base + "/api/overlays")[2])
     check("the status: box, size, both times", (st["box"], st["size"], st["clouds"]["time"], st["temperature"]["time"]),
-          ([-130.0, -60.0, 20.0, 50.5], [2000, 1093], "2026-12-12T23:03:00Z", "2026-12-13T00:00:00Z"))
+          ([-130.0, -60.0, 20.0, 60.0], [2000, 1572], "2026-12-12T23:03:00Z", "2026-12-13T00:00:00Z"))
     check("  and what to credit", st["clouds"]["credit"].startswith("Clouds: GOES"), True)
     check("anything else: not found", [get(base + p)[0] for p in ("/api/overlays/radar.png", "/api/overlays/x")],
           [404, 404])
@@ -277,7 +450,8 @@ for bad, why in [({"seconds": 4}, "rotation.seconds must be a whole number of se
                  ({"seconds": 601}, "rotation.seconds must be a whole number of seconds, 5 to 600"),
                  ({"seconds": 20.5}, "rotation.seconds must be a whole number of seconds, 5 to 600"),
                  ({"clouds": "yes"}, "rotation.clouds must be true or false"),
-                 ({"roads": 1}, "rotation.roads must be true or false")]:
+                 ({"roads": 1}, "rotation.roads must be true or false"),
+                 ({"wind": "on"}, "rotation.wind must be true or false")]:
     try:
         config.parse({"rotation": bad})
         got = "taken"
@@ -296,7 +470,7 @@ check("the dialog saves the rotation", (changed, back.get("rotation")),
       (["rotation.radar", "rotation.roads", "rotation.seconds", "rotation.temperature"],
        {"seconds": 30, "radar": False, "temperature": True, "roads": False}))
 check("  and the page sees it", config.load(toml)["rotation"],
-      {"seconds": 30, "radar": False, "clouds": True, "temperature": True, "roads": False})
+      {"seconds": 30, "radar": False, "clouds": True, "temperature": True, "wind": True, "roads": False})
 for field, value in [("rotation.seconds", 3), ("rotation.clouds", 1), ("rotation.speed", 2)]:
     try:
         ed.save({"set": {field: value}})
@@ -316,5 +490,28 @@ h = overlays.nearest_hour(json.loads(demo.overlay_answer(overlays.TEMP_HOURS, no
 check("  its forecast hours the next three, made an hour ago", (h[0] / 1000 - T0, h[1] / 1000 - T0), (3600.0, -3600.0))
 check("  its saved temperature a PNG", demo.overlay_answer(overlays.request("temperature", h[0]), now)[:4],
       b"\x89PNG")
+
+
+def picture_size(b):
+    """A PNG's or a baseline JPEG's width and height, from its header."""
+    if b.startswith(b"\x89PNG"):
+        return struct.unpack(">II", b[16:24])
+    i = 2
+    while i < len(b):
+        marker, length = b[i + 1], struct.unpack(">H", b[i + 2:i + 4])[0]
+        if marker in (0xC0, 0xC1, 0xC2):
+            h_, w_ = struct.unpack(">HH", b[i + 5:i + 9])
+            return w_, h_
+        i += 2 + length
+    return None
+
+
+check("  its saved pictures the box's size",
+      [picture_size(demo.overlay_answer(u, now))
+       for u in (overlays.request("clouds", "x"), overlays.request("temperature", h[0]))], [overlays.size()] * 2)
+for cov in (overlays.GRID_TEMP, overlays.GRID_SPEED, overlays.GRID_DIR):
+    g = overlays.read_tiff(demo.overlay_answer(overlays.grid_request(cov, h[0]), now))
+    check("  its saved %s grid covers the box" % cov, tuple(round(x, 6) for x in g[:6]),
+          (350, 200, -130.0, 60.0, 0.2, 0.2))
 
 finish()

@@ -297,8 +297,16 @@ def roads_page(url):
 
 def overlay_answer(url, now):
     """nowCOAST's and the NWS's answers for the clouds and temperature,
-    from the saved pictures, timed to the demo's clock: the clouds made
-    in the last five minutes, the forecast hours the next three."""
+    and Environment Canada's grids for the temperature beyond the US and
+    the wind, from the saved ones (2026-12-13), timed to the demo's clock:
+    the clouds made in the last five minutes, the forecast hours the next
+    three, a grid for whatever hour is asked."""
+    if "GetCoverage" in url:
+        for coverage, name in (("AirTemp_2m", "canada"), ("WindSpeed_10m", "wind-speed"),
+                               ("WindDir_10m", "wind-dir")):
+            if coverage in url:
+                return gzip.decompress((DIR / ("%s.tif.gz" % name)).read_bytes())
+        raise FetchError("the demo has no saved grid for %s" % url)
     if "GetCapabilities" in url:
         when = time.strftime("%Y-%m-%dT%H:%M:00Z", time.gmtime((now // 300) * 300 - 120))
         return ('<WMS_Capabilities><Layer><Name>goes_longwave_imagery</Name><Dimension name="time" '
@@ -328,7 +336,7 @@ def make_getter(clock):
             return news_feed(url[len(NEWS_URL):].split(".")[0], clock())
         if any(needle in url for needle, _ in ROADS):
             return roads_page(url)
-        if "/geoserver/satellite/" in url or "/NDFD/NDFD_temp/" in url:
+        if "/geoserver/satellite/" in url or "/NDFD/NDFD_temp/" in url or "geo.weather.gc.ca" in url:
             return overlay_answer(url, clock())
         return getter(url, headers)
     return get
