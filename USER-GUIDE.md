@@ -624,6 +624,25 @@ pages in front of the display, where nobody could dismiss them.
 A wall screen that nobody stands at may want its maps in turn and the
 remote monitor: `./launch.sh --url "http://localhost:8095/?rotate=on&monitor=on"`.
 
+### On a Windows computer
+
+SITREP runs on a Windows laptop or desktop as well, in the browser. The
+radio parts (OP25, RAVEN, GhostNet) stay on their Pis, and Settings points
+SITREP at them over the network.
+
+From the portable zip, unzip it anywhere and double-click `sitrep.cmd`.
+To give SITREP its icon and a place on the Start Menu and the desktop, open
+PowerShell in its folder and run:
+
+    powershell -ExecutionPolicy Bypass -File install.ps1
+
+It finds Python (and offers to install it, if there is none), builds
+`SITREP.exe`, and asks before making the shortcuts. Double-click either
+one and SITREP opens in your browser; double-click again while it runs and
+it opens the same one. The first start may ask Windows Firewall whether
+SITREP may answer other machines: allow it for private networks only. The
+full-screen kiosk is for a Linux unit.
+
 ---
 
 ## 5. What your unit can do

@@ -112,6 +112,24 @@ zoom of the page, no swipe back, and an Exit button in place of links out.
 It keeps a browser profile of its own, and an update to the browser cannot
 put its welcome, sign-in or "what's new" pages in front of the display.
 
+### On Windows
+
+SITREP runs on Windows too, as a server and a display. OP25, RAVEN and
+GhostNet stay on their own Pis, reached over the network.
+
+- **The portable zip**, made with `python3 tools/build_windows_zip.py`:
+  SITREP with Python's embeddable build, nothing to install. Unzip it
+  anywhere and double-click `sitrep.cmd`.
+- **install.ps1**, in a checkout or the zip:
+  `powershell -ExecutionPolicy Bypass -File install.ps1` finds Python 3.11
+  or newer (and offers it through winget), builds `SITREP.exe` with
+  SITREP's icon, and offers SITREP on the Start Menu and the desktop.
+  `-Remove` takes them away again.
+
+Either way SITREP opens in the browser (`./sitrep.py --open` does the same
+anywhere); started again while it runs, it opens the one running.
+`tools/make_icon.py` draws the icon, the PNGs and `sitrep.ico`.
+
 ## Settings
 
 Everything is in `sitrep.toml`; `sitrep.example.toml` explains each line.

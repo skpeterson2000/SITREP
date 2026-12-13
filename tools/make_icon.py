@@ -4,7 +4,10 @@ A radar scope in the display's colors: the night-blue ground, the rings
 round the station (Local, Regional, National), a sweep in the sky blue of
 the snow line, the station at the middle, and two arrivals - an amber one
 (moderate) and a red-orange one (severe). Drawn once at 1024 px and
-scaled down, so the small sizes stay clean, into sitrep/static/icons/.
+scaled down, so the small sizes stay clean, into sitrep/static/icons/:
+the PNGs for the Linux menu and the page, and sitrep.ico for Windows
+(SITREP.exe, the Start Menu and the desktop shortcut), which holds every
+size Explorer asks for, 16 px to 256.
 
     python3 tools/make_icon.py
 
@@ -20,6 +23,7 @@ from PIL import Image, ImageDraw, ImageFilter
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "sitrep" / "static" / "icons"
 SIZES = (48, 64, 128, 192, 256, 512)
+ICO_SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
 N = 1024
 
 GROUND = (11, 18, 32)           # --bg
@@ -81,7 +85,8 @@ def main():
     big = draw()
     for size in SIZES:
         big.resize((size, size), Image.LANCZOS).save(OUT / f"sitrep-{size}.png", optimize=True)
-    print("drew", ", ".join(f"sitrep-{s}.png" for s in SIZES), "in", OUT.relative_to(ROOT))
+    big.resize((256, 256), Image.LANCZOS).save(OUT / "sitrep.ico", sizes=[(s, s) for s in ICO_SIZES])
+    print("drew", ", ".join(f"sitrep-{s}.png" for s in SIZES), "and sitrep.ico in", OUT.relative_to(ROOT))
 
 
 if __name__ == "__main__":

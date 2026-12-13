@@ -7,3 +7,8 @@ state/
 # station position, like sitrep.toml.
 sitrep.toml.bak
 sitrep.toml.*.new
+
+# The Windows build: the portable zip, and SITREP.exe, which install.ps1
+# builds on the machine it runs on from tools/launcher/SITREP.cs.
+dist/
+SITREP.exe

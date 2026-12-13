@@ -1505,6 +1505,56 @@ snow line's blue, and an amber and a red-orange arrival; it is also the
 page's own icon. `tools/make_icon.py` draws it, with Pillow, which SITREP
 itself does not need.
 
+## Windows: SITREP.exe, the installer and the portable zip
+
+Scott, 2026-12-12: "We should build a launch icon to deploy with the
+program, and probably an .exe file for Windows installers." SITREP needs
+only Python's standard library, so on Windows the whole of it is Python
+and a way to double-click. The pieces are ELMER's, which ships the same
+way on Windows:
+
+- `sitrep.cmd` starts SITREP from its own folder with the bundled Python
+  (`python\`, in the portable zip), else the py launcher, else `python`,
+  and keeps the console open on an error so the message can be read.
+- `SITREP.exe` carries SITREP's icon, which a .cmd cannot, and only starts
+  sitrep.cmd beside it (`tools/launcher/SITREP.cs`). `install.ps1` builds
+  it with the C# compiler that ships with the .NET Framework on every
+  Windows, so the source is in the repository and the .exe never is.
+- `install.ps1` finds Python 3.11 or newer and offers it through winget,
+  builds SITREP.exe, and offers shortcuts on the Start Menu and the desktop;
+  `-Remove` takes them away. No virtual environment: there is nothing for
+  pip to install.
+- `tools/build_windows_zip.py` makes the portable zip: the program as
+  committed (no sitrep.toml, no state, no tests), python.org's embeddable
+  Python with its `._pth` told to look in SITREP's folder, sitrep.cmd and
+  install.ps1. It runs on Linux too, so a zip can be made here; it fetches
+  the embeddable Python once from python.org into ~/.cache/sitrep-build/,
+  on the machine that builds, never on a unit.
+
+No .exe is downloaded. An unsigned .exe from the internet meets Windows'
+"unrecognized app" screen, whose way past is hidden on purpose, in front of
+exactly the person a launcher is for; one compiled on the machine is that
+machine's own, and the embeddable Python is signed by the Python Software
+Foundation.
+
+`--open` opens the display in the machine's browser once SITREP serves (on
+a thread, so a slow browser never holds the server, and a missing one is a
+line in the log). Started again while one runs on the port, it opens that
+one and exits, so a second double-click is not "address in use". Saving in
+Settings starts SITREP again: on Linux with `os.execv`, the same process;
+Windows has no exec, and `os.execv` there starts a new process and ends the
+old one, which sitrep.cmd's console takes for SITREP stopping, so on
+Windows the old one starts the new and waits for it. The restart leaves
+`--open` out, so the browser showing the page does not get a second one.
+
+Tried under Wine on the dev box (2026-12-12), with the zip's own Windows
+Python 3.12: the demo served its page, its events and the clouds, and a real
+start saved a setting from `/api/config` and came back with it in 2 s, the
+first process still waiting. What Wine cannot show is the C# compiler, the
+shortcuts and the Firewall's question, which want a real Windows. The
+kiosk (`launch.sh`) stays Linux's; OP25, RAVEN and GhostNet stay on their
+Pis, reached over the network as from any unit.
+
 ## The user's guide and its figures
 
 2026-12-12. Scott: "a user guide to show users how to maximize the

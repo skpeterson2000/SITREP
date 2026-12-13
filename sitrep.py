@@ -10,18 +10,23 @@ Weather Radio and a station through RAVEN, P25 through OP25).
     ./sitrep.py --port N        serve on N instead of [server] port (8095)
     ./sitrep.py --receive-only  never transmit, whatever sitrep.toml says
     ./sitrep.py --verbose       debug lines in the log
+    ./sitrep.py --open          and open it in this machine's browser (the
+                                Windows launcher's way); a SITREP already
+                                running on the port is opened instead
 
 Saving in the Settings dialog starts the same process again (os.execv at
-the foot of main), so a service manager sees nothing stop.
+the foot of main), so a service manager sees nothing stop. Windows has no
+exec, so there the new process is started and waited for.
 """
 
 import argparse
 import logging
 import os
+import subprocess
 import sys
 from pathlib import Path
 
-from sitrep import (busy, catalog, config, demo, dongles, incidents, listen, op25, overlays, playlog, radar,
+from sitrep import (busy, catalog, config, demo, desktop, dongles, incidents, listen, op25, overlays, playlog, radar,
                     receiver, relay, report, roads, server, settings, sites, snowice, talkgroups, voice)
 from sitrep.events import Store
 
@@ -37,6 +42,7 @@ def main(argv=None):
     ap.add_argument("--receive-only", action="store_true",
                     help="never transmit, whatever sitrep.toml says")
     ap.add_argument("--verbose", action="store_true")
+    ap.add_argument("--open", action="store_true", help="open the display in this machine's browser")
     args = ap.parse_args(argv)
 
     logging.basicConfig(
@@ -49,6 +55,13 @@ def main(argv=None):
     except (ValueError, OSError) as e:
         log.error("cannot use %s: %s", args.config, e)
         return 2
+    if args.open:
+        # Double-clicked again while it runs: the page, not "address in use".
+        url = desktop.local_url(cfg["server"]["host"], args.port or int(cfg["server"]["port"]))
+        if desktop.answering(url):
+            log.info("SITREP is already running at %s: opening it", url)
+            desktop.open_page(url).join(15)
+            return 0
     station = config.station(cfg)
     getter = clock = None
     if args.demo:
@@ -225,6 +238,8 @@ def main(argv=None):
                                 playlog=(playlog.PlayLog(state / "p25-played", clock=clock)
                                          if cfg["sources"]["op25"]["switchboard"] and not args.demo else None))
     log.info("display at http://%s:%d/", "localhost" if host == "0.0.0.0" else host, port)
+    if args.open:
+        desktop.open_page(desktop.local_url(host, port))
     # The scanner page on its own port, for listeners on the network.
     scan = server.start_scanner(httpd, host, int(cfg["scanner"]["port"])) if not args.demo else None
     try:
@@ -247,8 +262,14 @@ def main(argv=None):
         # sees nothing stop. The new settings are read as at any start.
         log.info("settings saved: starting again to take them up")
         logging.shutdown()
-        argv = sys.argv[1:] if argv is None else list(argv)
-        os.execv(sys.executable, [sys.executable, str(HERE / "sitrep.py")] + argv)
+        argv = desktop.restart_argv(sys.argv[1:] if argv is None else list(argv))
+        again = [sys.executable, str(HERE / "sitrep.py")] + argv
+        if os.name == "nt":
+            # Windows has no exec: os.execv there starts a new process and
+            # ends this one, and sitrep.cmd's console takes that for SITREP
+            # stopping. This one waits for the new one instead.
+            return subprocess.call(again)
+        os.execv(sys.executable, again)
     return 0
 
 
