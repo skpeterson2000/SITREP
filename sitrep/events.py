@@ -25,9 +25,14 @@ CRAWL_LENGTH = 25
 
 
 def pinned(ev):
-    """Whether an event from the snapshot stays at the top of the list: in
-    the Local ring, and severe or extreme, or moderate and a hazard."""
-    return ev["tier"] == "local" and (ev["severity"] >= 3 or (ev["severity"] >= 2 and ev["kind"] in HAZARD_KINDS))
+    """Whether an event from the snapshot is kept in sight (the bar under
+    the map, or the top of the list): in the Local or Regional ring, and
+    severe or extreme, or moderate and a hazard. Regional too since
+    2026-12-12 (Scott: "move the Regional advisories to the flanks too"):
+    the advisories and statements of the counties round the station
+    belonged with the station's own, not in the list among the calls."""
+    return (ev["tier"] in ("local", "regional")
+            and (ev["severity"] >= 3 or (ev["severity"] >= 2 and ev["kind"] in HAZARD_KINDS)))
 
 
 def crawl(events, min_severity=1, length=CRAWL_LENGTH):

@@ -14,6 +14,8 @@ P25 emergency, severe, is. The crawl puts the local statement first, where
 by time alone it was behind the country's small craft advisories. Its
 marker sits among its counties, on the one nearest their middle, while the
 county nearest the station still sets its distance and tier (2026-12-09).
+The Regional ring's moderate hazards and anything severe in it are pinned
+too, since 2026-12-12; nothing farther out is.
 """
 
 import json
@@ -24,7 +26,7 @@ from _check import check, finish
 from pathlib import Path
 
 from sitrep import fetch, geo
-from sitrep.events import Event, Store, crawl
+from sitrep.events import Event, Store, crawl, pinned
 from sitrep.sources import nws
 from sitrep.sources import Source
 
@@ -179,6 +181,15 @@ check("a P25 talkgroup, local and newer: not pinned; its emergency, severe: pinn
 check("moderate local news: not pinned", by["Local news"]["pinned"], False)
 check("the statement is the only alert pinned", [e["title"] for e in snap if e["pinned"] and e["source"] == "nws"],
       ["Special Weather Statement"])
+# The Regional ring's advisories and statements too (Scott, 2026-12-12:
+# "move the Regional advisories to the flanks too"), and nothing farther.
+ring = lambda tier, sev, kind: pinned({"tier": tier, "severity": sev, "kind": kind})
+check("Regional: a moderate advisory pinned, a severe anything pinned",
+      (ring("regional", 2, "weather"), ring("regional", 3, "radio")), (True, True))
+check("  a minor advisory not, nor moderate news or a moderate call",
+      (ring("regional", 1, "weather"), ring("regional", 2, "news"), ring("regional", 2, "radio")), (False, False, False))
+check("National and Global: not, even severe",
+      (ring("national", 2, "weather"), ring("national", 4, "weather"), ring("global", 4, "quake")), (False, False, False))
 order = crawl(snap, min_severity=1)
 keys = [e["key"] for e in order]
 first_far = next(n for n, e in enumerate(order) if e["tier"] != "local")

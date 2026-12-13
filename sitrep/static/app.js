@@ -64,8 +64,8 @@ function isRadio(ev) {
   return picture && picture.awareness.radio.includes(ev.source);
 }
 
-// Kept at the top of the list: within the Local ring, severe or extreme, or
-// moderate and a hazard (the server's events.pinned).
+// Kept in sight: within the Regional ring, severe or extreme, or moderate
+// and a hazard (the server's events.pinned).
 function pinned(ev) {
   return ev.pinned ? 1 : 0;
 }

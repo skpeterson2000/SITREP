@@ -94,6 +94,15 @@ a NOAA radio alert, a quake, a volcano, a hazard, a disaster, an incident
 decides (`events.pinned`, sent as each event's `pinned`), so the rule is
 tested where it is made.
 
+Then the Regional ring too (Scott, 2026-12-12, once the pinned had their
+own place beside the meters: "move the Regional advisories to the flanks
+too"). On the OP25 Pi that evening nothing was Local, and a Special
+Weather Statement 90 km out and two Winter Weather Advisories at 124 and
+169 km sat in the list among the P25 calls. The same rule, a ring wider:
+severe and up, or moderate and a hazard, inside Regional; nothing
+farther out. On a unit with the default 1000 km Regional ring that is
+more cards, which the bar's "+N more" holds.
+
 A pinned alert's row gives its summary, the NWS's own line on what it is
 about, under its name (Scott, 2026-12-09): "Special Weather Statement" and
 a list of counties said nothing of what the statement was for. Other rows
@@ -765,7 +774,7 @@ happening round the station now, and choosing Regional or National to
 look farther out took them away. The map still frames the tab's own ring,
 and each tab's count is what its ring takes in. The Radio tab is the radio
 and the warnings that are immediately pertinent - those pinned, inside the
-Local ring and severe, or moderate and a hazard - on the map and in the
+Regional ring and severe, or moderate and a hazard - on the map and in the
 list, and its count is what it shows. Now and then,
 one suggestion: a minute after the page opens and then every twenty
 minutes, shown for two minutes, one at a time, each with why it would

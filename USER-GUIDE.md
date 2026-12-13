@@ -111,10 +111,11 @@ Touch an entry and the map flies to it and opens its popup.
 ![The bar under the map on a unit with P25 meters alone: the pinned warnings either side of the meters](docs/guide/pinned-row.png)
 
 Some warnings matter for hours, and should never be lost under the
-traffic: anything severe or extreme inside the Local ring, and anything
-moderate inside it that is a hazard to the people round you (weather, a
-NOAA radio alert, an earthquake, a volcano, an incident). These are
-**pinned** for as long as they are live.
+traffic: anything severe or extreme inside the Regional ring, and
+anything moderate inside it that is a hazard to the people round you
+(weather, a NOAA radio alert, an earthquake, a volcano, an incident), so
+the advisories and statements for the counties round you as well as your
+own. These are **pinned** for as long as they are live.
 
 On a wide screen they leave the list for the bar under the map, on every
 tab, worst first. Each card gives the severity, how far and how long ago,
