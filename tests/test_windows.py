@@ -131,6 +131,9 @@ check("  the bundled Python first, then py -3, then python, each with --open",
                                  "python sitrep.py --open %*")) and "-1" not in str(
           [text.find(s) for s in ('"python\\python.exe" sitrep.py', "py -3 sitrep.py", "python sitrep.py")]), True)
 check("  the window kept open on an error", ("if errorlevel 1" in text, "pause" in text), (True, True))
+attr = subprocess.run(["git", "-C", str(ROOT), "check-attr", "text", "sitrep.cmd"], capture_output=True, text=True).stdout
+check("  and git keeps it byte for byte, so a checkout or the zip has CRLF too (.gitattributes)",
+      attr.strip().endswith("text: unset"), True)
 cs = (ROOT / "tools/launcher/SITREP.cs").read_text()
 check("SITREP.cs starts sitrep.cmd beside it, and names no other program",
       ('"sitrep.cmd"' in cs, "elmer" in cs.lower()), (True, False))

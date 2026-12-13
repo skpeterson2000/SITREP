@@ -4,3 +4,7 @@
 *.docx binary
 *.zip binary
 *.png binary
+# A Windows batch file is kept byte for byte, CRLF and all: cmd.exe misreads
+# labels and blocks in a file with LF alone, sitrep.cmd runs on Windows only,
+# and the portable zip is built from what is committed.
+*.cmd -text
