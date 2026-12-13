@@ -208,7 +208,7 @@ if _browser.available():
     conf = Path(tempfile.mkdtemp()) / "sitrep.toml"
     conf.write_text('[sources.op25]\nenabled = true\nstream_url = "http://127.0.0.1:%d/stream"\n' % ice.port)
     port = _browser._free_port()
-    server = subprocess.Popen([sys.executable, str(ROOT / "sitrep.py"), "--demo", "--port", str(port),
+    server = subprocess.Popen([sys.executable, str(ROOT / "sitrep.py"), "--demo", "--demo-town", "Des Moines, IA", "--port", str(port),
                                "--config", str(conf)],
                               cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:

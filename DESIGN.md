@@ -1555,6 +1555,26 @@ shortcuts and the Firewall's question, which want a real Windows. The
 kiosk (`launch.sh`) stays Linux's; OP25, RAVEN and GhostNet stay on their
 Pis, reached over the network as from any unit.
 
+## The demo's towns
+
+Scott, 2026-12-12: "I'd like to make a random list of towns to use as
+dummy placements": Pine City, MN; Sierra Vista, AZ; Montezuma, IA; St.
+Cloud, MN; Austin, MN; Owatonna, MN; Lake Panasoffkee, FL; Virginia Beach,
+VA; Corpus Christi, TX; Orlando, FL; North Chicago, IL; Philadelphia, PA;
+and New York, NY (`demo.TOWNS`, each town's middle). The demo stands at one
+of them, picked at each start, and the bar names it as the station, so the
+rings, distances and tiers come out from somewhere new each time. It never
+stands at the station sitrep.toml names (before, a configured station
+won), so a real position cannot reach a demo's screen.
+
+The saved day stays the same wherever it stands: the alerts, clouds and
+temperature cover the country, so every town has its own Local and
+Regional; the road conditions are the Midwest's alone, and the news and
+the made-up radio keep their Iowa names. Des Moines is not among the
+towns picked, but `--demo-town "Des Moines, IA"` names it: the tests that
+count the saved day's alerts round Des Moines, and the guide's figures
+(which never show a real station), stand there.
+
 ## The user's guide and its figures
 
 2026-12-12. Scott: "a user guide to show users how to maximize the

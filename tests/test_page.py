@@ -474,7 +474,7 @@ if _browser.available():
     port = _browser._free_port()
     empty = Path(tempfile.mkdtemp()) / "sitrep.toml"
     empty.write_text("")
-    server = subprocess.Popen([sys.executable, str(ROOT / "sitrep.py"), "--demo", "--port", str(port),
+    server = subprocess.Popen([sys.executable, str(ROOT / "sitrep.py"), "--demo", "--demo-town", "Des Moines, IA", "--port", str(port),
                                "--config", str(empty)],
                               cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:

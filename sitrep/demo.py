@@ -25,6 +25,7 @@ import gzip
 import json
 import logging
 import math
+import random
 import time
 from pathlib import Path
 
@@ -35,6 +36,41 @@ log = logging.getLogger("sitrep.demo")
 DIR = Path(__file__).resolve().parent / "data" / "demo"
 SAVED_AT = 1794114057.0        # USGS's "generated" stamp on the saved feed
 STATION = (41.5868, -93.6250)  # Des Moines: puts the Iowa flood warnings near
+HOME = "Des Moines, IA"        # the saved day's own place: the tests and the guide's figures
+# Where the demo stands, a town picked at random at each start (Scott,
+# 2026-12-12: "a random list of towns to use as dummy placements"), so a
+# demo shows the rings, distances and tiers from somewhere new each time
+# and never from a real station. The saved feeds are the same day's
+# wherever it stands: the alerts, clouds and temperature cover the
+# country, the road conditions only the Midwest, and the made-up radio
+# keeps its own names. --demo-town names one instead, Des Moines too.
+TOWNS = {
+    "Pine City, MN": (45.8261, -92.9685),
+    "Sierra Vista, AZ": (31.5455, -110.2773),
+    "Montezuma, IA": (41.5856, -92.5277),
+    "St. Cloud, MN": (45.5579, -94.1632),
+    "Austin, MN": (43.6666, -92.9746),
+    "Owatonna, MN": (44.0839, -93.2260),
+    "Lake Panasoffkee, FL": (28.7556, -82.0948),
+    "Virginia Beach, VA": (36.8529, -75.9780),
+    "Corpus Christi, TX": (27.8006, -97.3964),
+    "Orlando, FL": (28.5384, -81.3789),
+    "North Chicago, IL": (42.3256, -87.8412),
+    "Philadelphia, PA": (39.9526, -75.1652),
+    "New York, NY": (40.7128, -74.0060),
+}
+
+
+def town(name=None, rng=random):
+    """The demo's place: (name, (lat, lon)), the town named (any case, Des
+    Moines too) or one of TOWNS at random. ValueError for one not known."""
+    if name is None:
+        name = rng.choice(sorted(TOWNS))
+    known = dict(TOWNS, **{HOME: STATION})
+    match = next((k for k in known if k.lower() == name.strip().lower()), None)
+    if match is None:
+        raise ValueError("no demo town %r; the towns are %s, and %s" % (name, "; ".join(sorted(TOWNS)), HOME))
+    return match, known[match]
 FILES = [
     ("earthquake.usgs.gov", "usgs.json"),
     ("api.weather.gov/alerts", "nws.json"),

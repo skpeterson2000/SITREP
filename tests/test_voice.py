@@ -171,7 +171,7 @@ cfg_file.write_text('[voice]\npiper = "%s"\nmodel = "%s"\n' % (PIPER.as_posix(),
 
 def start(conf):
     port = _browser._free_port()
-    proc = subprocess.Popen([sys.executable, str(ROOT / "sitrep.py"), "--demo=web", "--port", str(port),
+    proc = subprocess.Popen([sys.executable, str(ROOT / "sitrep.py"), "--demo=web", "--demo-town", "Des Moines, IA", "--port", str(port),
                              "--config", str(conf)], cwd=str(ROOT), stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL)
     base = "http://127.0.0.1:%d/" % port

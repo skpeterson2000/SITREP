@@ -754,7 +754,7 @@ if _browser.available():
     empty.write_text("")
     for kind in ("radio", "web"):
         port = _browser._free_port()
-        cmd = [sys.executable, str(ROOT / "sitrep.py"), "--demo=" + kind, "--port", str(port), "--config", str(empty)]
+        cmd = [sys.executable, str(ROOT / "sitrep.py"), "--demo=" + kind, "--demo-town", "Des Moines, IA", "--port", str(port), "--config", str(empty)]
         proc = subprocess.Popen(cmd, cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             base = "http://127.0.0.1:%d/" % port

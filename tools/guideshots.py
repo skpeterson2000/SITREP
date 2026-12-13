@@ -260,7 +260,7 @@ def start(where):
     toml = tmp / "sitrep.toml"
     if where == "demo":
         toml.write_text("")
-        demo = ["--demo"]
+        demo = ["--demo", "--demo-town", "Des Moines, IA"]   # the saved day's own place, never a real one
     else:
         toml.write_text(WEB_TOML % {"port": port, "state": (tmp / "state").as_posix()})
         demo = []

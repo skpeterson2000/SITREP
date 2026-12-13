@@ -8,8 +8,10 @@ what more a unit can do with a receiver or two added.
 
 The ReadMe says how to install and start it. DESIGN.md says why each
 part works the way it does. Every picture here was taken from the demo
-(`./sitrep.py --demo`), whose station is in Iowa and whose radio is made
-up, so you can open the demo beside this guide and try each step.
+standing at Des Moines (`./sitrep.py --demo --demo-town "Des Moines, IA"`),
+with its radio made up, so you can open the demo beside this guide and try
+each step. Started without `--demo-town`, the demo stands at a town picked
+at random each time, and the bar says which.
 
 **Contents**
 

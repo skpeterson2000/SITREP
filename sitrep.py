@@ -6,6 +6,8 @@ Weather Radio and a station through RAVEN, P25 through OP25).
     ./sitrep.py                 fetch the live feeds and serve the display
     ./sitrep.py --demo          saved feeds and a made-up radio, no network
     ./sitrep.py --demo=web      saved feeds only: a unit with no radio
+    ./sitrep.py --demo --demo-town "Austin, MN"
+                                the demo stands at that town, not one at random
     ./sitrep.py --config FILE   settings from FILE instead of sitrep.toml
     ./sitrep.py --port N        serve on N instead of [server] port (8095)
     ./sitrep.py --receive-only  never transmit, whatever sitrep.toml says
@@ -38,6 +40,8 @@ def main(argv=None):
     ap.add_argument("--config", default=HERE / "sitrep.toml", type=Path)
     ap.add_argument("--demo", nargs="?", const="radio", choices=["radio", "web"],
                     help="saved feeds, no network; --demo=web leaves out the made-up radio")
+    ap.add_argument("--demo-town", metavar="TOWN",
+                    help="where the demo stands, e.g. \"Austin, MN\" (default: one of its towns at random)")
     ap.add_argument("--port", type=int, help="web port (default 8095)")
     ap.add_argument("--receive-only", action="store_true",
                     help="never transmit, whatever sitrep.toml says")
@@ -62,17 +66,27 @@ def main(argv=None):
             log.info("SITREP is already running at %s: opening it", url)
             desktop.open_page(url).join(15)
             return 0
+    if args.demo_town and not args.demo:
+        log.error("--demo-town is for the demo: give --demo too")
+        return 2
     station = config.station(cfg)
     getter = clock = None
     if args.demo:
-        station = station or demo.STATION
+        # The demo stands at a town of its own, never at the station the
+        # settings name, so no real position is ever on a demo's screen.
+        try:
+            where, station = demo.town(args.demo_town)
+        except ValueError as e:
+            log.error("%s", e)
+            return 2
+        cfg["station"]["name"] = where
         cfg["feeds"] = demo.news_feeds(config.FEED_DEFAULTS)
         clock = demo.Clock()
         getter = demo.make_getter(clock)
         if args.demo == "radio":
             cfg["sources"]["ghost"].update(enabled=True, url=demo.GHOST_URL, interval=60)
             cfg["sources"]["raven"].update(enabled=True, url=demo.RAVEN_URL, interval=60, meter=True)
-        log.info("demo: saved feeds from 2026-11-08, no network")
+        log.info("demo: saved feeds from 2026-11-08, no network, standing at %s", where)
     if station is None:
         log.warning("no station position in %s: everything shows as Global", args.config)
 

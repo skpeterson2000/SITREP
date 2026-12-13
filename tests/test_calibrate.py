@@ -140,7 +140,7 @@ empty = Path(tempfile.mkdtemp()) / "sitrep.toml"
 empty.write_text("")
 port = _browser._free_port()
 errlog = empty.with_name("sitrep.log")
-proc = subprocess.Popen([sys.executable, str(ROOT / "sitrep.py"), "--demo=radio", "--port", str(port),
+proc = subprocess.Popen([sys.executable, str(ROOT / "sitrep.py"), "--demo=radio", "--demo-town", "Des Moines, IA", "--port", str(port),
                          "--config", str(empty)], cwd=str(ROOT), stdout=subprocess.DEVNULL,
                         stderr=errlog.open("w"))
 base = "http://127.0.0.1:%d/" % port

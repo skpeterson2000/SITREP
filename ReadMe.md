@@ -82,8 +82,14 @@ library.
 
     ./sitrep.py --demo            # saved feeds and a made-up radio, no network
     ./sitrep.py --demo=web        # saved feeds only: a unit with no radio
+    ./sitrep.py --demo --demo-town "Austin, MN"   # the demo at that town
     cp sitrep.example.toml sitrep.toml   # then set your station's lat and lon
     ./sitrep.py                   # live
+
+The demo stands at a town picked at random at each start, from Pine City,
+MN to New York, NY, and the bar names it; it never uses the station in
+sitrep.toml. `--demo-town` names one, or `"Des Moines, IA"`, the saved
+day's own place.
 
 Then open `http://<this machine>:8095/`. Other options: `--config FILE`,
 `--port N`, `--receive-only` and `--verbose`.
