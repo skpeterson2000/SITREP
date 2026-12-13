@@ -5,13 +5,16 @@
 #   suite/setup.sh                       says what is here, asks what to add
 #   suite/setup.sh --raven               RAVEN, without asking which
 #   suite/setup.sh --op25 boatbod|kc9sp  OP25 from that source
+#   suite/setup.sh --dump1090 --dump978  the ADS-B decoders DarkStar reads
 #   suite/setup.sh --yes                 answers yes to every question
 #   suite/setup.sh --dry-run             says every step, runs none
 #
 # RAVEN is the receiver: a station, NOAA Weather Radio, GhostNet's
 # frequencies, on a HackRF or an RTL-SDR dongle. OP25 is the P25 trunking
-# receiver. Each has its own script beside this one, which can be run by
-# itself (--help on either says how).
+# receiver. dump1090 and dump978 decode the aircraft on 1090 and 978 MHz
+# for DarkStar, each on a dongle of its own. Each has its own script
+# beside this one, which can be run by itself (--help on any says how,
+# and --serial gives a decoder its dongle).
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
@@ -19,12 +22,16 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 RAVEN=0
 OP25=""
+D1090=0
+D978=0
 PASS=()
 while [ $# -gt 0 ]; do
     case "$1" in
         --yes|-y) YES=1; PASS+=("$1") ;;
         --dry-run) DRY=1; PASS+=("$1") ;;
         --raven) RAVEN=1 ;;
+        --dump1090) D1090=1 ;;
+        --dump978) D978=1 ;;
         --op25)
             OP25="${2:-}"; shift
             case "$OP25" in boatbod|kc9sp) ;; *) echo "setup.sh: --op25 is boatbod or kc9sp" >&2; exit 2 ;; esac ;;
@@ -55,13 +62,33 @@ else
     miss "OP25 is not here"
     have_op25=0
 fi
+if dpkg -s dump1090-mutability >/dev/null 2>&1; then
+    ok "dump1090 is installed (dump1090-mutability)"
+    have_1090=1
+elif command -v dump1090-fa >/dev/null 2>&1 || command -v readsb >/dev/null 2>&1; then
+    ok "a 1090 MHz decoder of another kind is installed (dump1090-fa or readsb); DarkStar reads it the same"
+    have_1090=1
+else
+    miss "dump1090 is not here"
+    have_1090=0
+fi
+if dpkg -s dump978-fa >/dev/null 2>&1; then
+    ok "dump978 is installed (dump978-fa)"
+    have_978=1
+else
+    miss "dump978 is not here"
+    have_978=0
+fi
+n="$(dongles | grep -c .)"
+[ "$n" -gt 0 ] && say "RTL-SDR dongles plugged in: $n ($(dongles | tr '\n' ' ' | sed 's/ $//'))"
 echo ""
 
 chosen=0
-if [ "$RAVEN" -eq 1 ] || [ -n "$OP25" ]; then
+if [ "$RAVEN" -eq 1 ] || [ -n "$OP25" ] || [ "$D1090" -eq 1 ] || [ "$D978" -eq 1 ]; then
     chosen=1
 elif [ "$YES" -eq 1 ] || [ "$DRY" -eq 1 ] || [ ! -t 0 ]; then
     say "Nothing chosen. Say which:  suite/setup.sh --raven   suite/setup.sh --op25 boatbod|kc9sp"
+    say "                             suite/setup.sh --dump1090 --dump978"
     exit 0
 fi
 
@@ -80,6 +107,12 @@ if [ "$chosen" -eq 0 ]; then
             read -r -p "  ?  1 or 2: " a
             case "$a" in 1) OP25=boatbod ;; 2) OP25=kc9sp ;; *) say "Neither; OP25 left out." ;; esac ;;
     esac
+    if [ "$have_1090" -eq 1 ]; then q="Look over dump1090's settings?"; else q="Add dump1090, 1090 MHz aircraft, for DarkStar?"; fi
+    read -r -p "  ?  $q [y/N] " a
+    case "$a" in [yY]*) D1090=1 ;; esac
+    if [ "$have_978" -eq 1 ]; then q="Look over dump978's settings?"; else q="Add dump978, 978 MHz aircraft, for DarkStar?"; fi
+    read -r -p "  ?  $q [y/N] " a
+    case "$a" in [yY]*) D978=1 ;; esac
 fi
 
 status=0
@@ -89,7 +122,13 @@ fi
 if [ -n "$OP25" ]; then
     "$HERE/install-op25.sh" --source "$OP25" ${PASS[@]+"${PASS[@]}"} || status=1
 fi
-if [ "$RAVEN" -eq 0 ] && [ -z "$OP25" ]; then
+if [ "$D1090" -eq 1 ]; then
+    "$HERE/install-dump1090.sh" ${PASS[@]+"${PASS[@]}"} || status=1
+fi
+if [ "$D978" -eq 1 ]; then
+    "$HERE/install-dump978.sh" ${PASS[@]+"${PASS[@]}"} || status=1
+fi
+if [ "$RAVEN" -eq 0 ] && [ -z "$OP25" ] && [ "$D1090" -eq 0 ] && [ "$D978" -eq 0 ]; then
     say "Nothing added. Run suite/setup.sh again any time."
 fi
 exit $status

@@ -1640,6 +1640,12 @@ the receivers run; the Windows zip leaves them out.
   and ffmpeg come with it, for the stream, and pulseaudio-utils and
   libpulse0, through which Switchboard plays.
 
+- `install-dump1090.sh` and `install-dump978.sh` (2026-12-13) put on the
+  ADS-B decoders DarkStar reads, each on a dongle chosen by serial
+  number and kept from starting on the first dongle while it installs;
+  DarkStar's DESIGN.md holds their reasoning. setup.sh lists the dongles
+  plugged in, read from sysfs, which opens none of them.
+
 Every step is said ("+ the command") and asked first. `--yes` answers
 yes and `--dry-run` runs nothing; with no keyboard and no `--yes`,
 nothing is installed. Run again, a script changes nothing that is

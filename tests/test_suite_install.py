@@ -55,9 +55,25 @@ BIN.mkdir()
 STUBS = {
     # sudo writes itself down and hands apt-get to its stand-in; nothing
     # else it is given runs, so /etc is never touched.
-    "sudo": 'echo "sudo $*" >> "$STUB_LOG"\n[ "$1" = apt-get ] && exec apt-get "${@:2}"\nexit 0\n',
-    "apt-get": 'echo "apt-get $*" >> "$STUB_LOG"\nfor p in "$@"; do case "$p" in -*|install) ;; *) echo "$p" >> "$STUB_INSTALLED" ;; esac; done\n',
-    "dpkg": '[ "$1" = -s ] && grep -qx "$2" "$STUB_INSTALLED"\n',
+    # What is piped to tee or debconf-set-selections is kept, to be read.
+    "sudo": ('echo "sudo $*" >> "$STUB_LOG"\n'
+             'while [[ "$1" == *=* ]]; do shift; done\n'
+             '[ "$1" = apt-get ] && exec apt-get "${@:2}"\n'
+             'case "$1" in tee|debconf-set-selections) cat >> "$STUB_LOG.in" ;; esac\n'
+             'exit 0\n'),
+    # A .deb installed is remembered with its version, for dpkg-query.
+    "apt-get": ('echo "apt-get $*" >> "$STUB_LOG"\n'
+                'for p in "$@"; do case "$p" in -*|install|Dpkg::*) ;;\n'
+                '  *.deb) b=$(basename "$p" .deb); echo "${b%%_*}" >> "$STUB_INSTALLED";'
+                ' v=${b#*_}; echo "${b%%_*} ${v%%_*}" >> "$STUB_INSTALLED.versions" ;;\n'
+                '  *) echo "$p" >> "$STUB_INSTALLED" ;; esac; done\n'),
+    "dpkg": ('[ "$1" = --print-architecture ] && { echo arm64; exit 0; }\n'
+             '[ "$1" = -s ] && grep -qx "$2" "$STUB_INSTALLED"\n'),
+    "dpkg-query": 'v=$(grep "^${@: -1} " "$STUB_INSTALLED.versions" 2>/dev/null | tail -1 | cut -d" " -f2)\n[ -n "$v" ] && printf %s "$v"\n',
+    # bookworm's name for SoapySDR's RTL-SDR module, and not the other.
+    "apt-cache": '[ "$1" = show ] && [ "$2" = soapysdr0.8-module-rtlsdr ]\n',
+    "dpkg-buildpackage": ('echo "dpkg-buildpackage $* in $(pwd)" >> "$STUB_LOG"\n'
+                          'v=$(git describe --tags); touch "../dump978-fa_${v#v}_arm64.deb"\n'),
     # systemctl remembers what it enabled, and says so when asked.
     "systemctl": ('echo "systemctl $*" >> "$STUB_LOG"\n'
                   'case "$*" in *"enable --now "*) echo "${@: -1}" >> "$STUB_INSTALLED.enabled" ;;\n'
@@ -137,12 +153,32 @@ repo("Switchboard.git", {
 })
 
 
+# dump978's source, at a release tag.
+d978 = repo("dump978.git", {"Makefile": "all:\n", "debian/control": "Source: dump978-fa\n"})
+git(d978, "tag", "v11.1")
+git(d978, "push", "-q", "--tags", str(REPOS / "dump978.git"))
+
+# The system's settings, and the USB devices: two dongles and a keyboard.
+ETC = TMP / "etc"
+(ETC / "default").mkdir(parents=True)
+SYSFS = TMP / "usb"
+for name, (vendor, product, serial) in {"1-1": ("0bda", "2838", "00001090"), "1-2": ("0bda", "2838", "00000978"),
+                                        "1-3": ("046d", "c31c", "KEYBOARD")}.items():
+    d = SYSFS / name
+    d.mkdir(parents=True)
+    (d / "idVendor").write_text(vendor + "\n")
+    (d / "idProduct").write_text(product + "\n")
+    (d / "serial").write_text(serial + "\n")
+
+
 def run(script, *args, home, base=None, stdin=subprocess.DEVNULL):
     env = {"PATH": "%s:%s" % (BIN, os.environ["PATH"]), "HOME": str(home),
            "STUB_LOG": str(LOG), "STUB_INSTALLED": str(INSTALLED),
            "SUITE_GIT_BASE": str(base or REPOS), "SUITE_BOATBOD_URL": str(REPOS / "op25.git"),
+           "SUITE_DUMP978_URL": str(REPOS / "dump978.git"), "SUITE_ETC": str(ETC), "SUITE_SYSFS": str(SYSFS),
            "LANG": "C", **GIT_ENV}
     LOG.write_text("")
+    Path(str(LOG) + ".in").write_text("")
     out = subprocess.run(["bash", str(SUITE / script), *args], env=env, stdin=stdin,
                          capture_output=True, text=True, timeout=120)
     return out.returncode, out.stdout + out.stderr, LOG.read_text().splitlines()
@@ -307,14 +343,114 @@ check("setup.sh --raven --op25 kc9sp --dry-run: both, steps only",
 code, said, calls = run("setup.sh", "--op25", "sideways", home=home)
 check("setup.sh: an unknown OP25 refused", code, 2)
 
+# --- dump1090 ---
+
+FED = Path(str(LOG) + ".in")
+CONF1090 = ETC / "default" / "dump1090-mutability"
+INSTALLED.write_text("git\n")
+home = TMP / "home-1090"
+home.mkdir()
+code, said, calls = run("install-dump1090.sh", "--yes", home=home)
+fed = FED.read_text()
+check("dump1090, fresh, no dongle given: finishes", code, 0)
+check("  the package told not to start until it has a dongle, and to keep to this machine",
+      ("auto-start boolean false" in fed, "net-bind-address string 127.0.0.1" in fed), (True, True))
+check("  installed with its questions answered and without its web server",
+      [c for c in calls if c.startswith("apt-get")],
+      ["apt-get install -y --no-install-recommends dump1090-mutability rtl-sdr"])
+check("  not started", [c for c in calls if "systemctl" in c and ("enable" in c or "restart" in c)], [])
+check("  says why, and names the dongles plugged in, not the keyboard",
+      ("will not start" in said, "00001090" in said and "00000978" in said, "KEYBOARD" in said), (True, True, False))
+
+CONF1090.write_text('START_DUMP1090="no"\nDEVICE=""\nNET_BIND_ADDRESS="127.0.0.1"\n')
+code, said, calls = run("install-dump1090.sh", "--yes", "--serial", "00001090", home=home)
+check("given a dongle: its serial set, started and enabled; the address left as it was",
+      [c for c in calls if c.startswith("sudo")],
+      ['sudo sed -i s|^DEVICE=.*|DEVICE="00001090"| %s' % CONF1090,
+       'sudo sed -i s|^START_DUMP1090=.*|START_DUMP1090="yes"| %s' % CONF1090,
+       "sudo systemctl enable dump1090-mutability", "sudo systemctl restart dump1090-mutability"])
+
+CONF1090.write_text('START_DUMP1090="yes"\nDEVICE="00001090"\nNET_BIND_ADDRESS="127.0.0.1"\n')
+code, said, calls = run("install-dump1090.sh", "--yes", "--serial", "00001090", home=home)
+check("run again, as it should be: nothing changed, nothing restarted",
+      ([c for c in calls if c.startswith("sudo")], "decodes on dongle 00001090" in said), ([], True))
+code, said, calls = run("install-dump1090.sh", "--yes", "--lan", home=home)
+check("--lan: open to the network, and restarted for it",
+      [c for c in calls if c.startswith("sudo")],
+      ['sudo sed -i s|^NET_BIND_ADDRESS=.*|NET_BIND_ADDRESS=""| %s' % CONF1090,
+       "sudo systemctl restart dump1090-mutability"])
+(home / ".config/systemd/user").mkdir(parents=True)
+(home / ".config/systemd/user/raven.service").write_text("ExecStart=raven.py --radio rtl:00001090\n")
+code, said, calls = run("install-dump1090.sh", "--yes", home=home)
+check("a dongle RAVEN is set for too: said", "set for RAVEN too" in said, True)
+code, said, calls = run("install-dump1090.sh", "--dry-run", "--serial", "00000978", home=home)
+check("a dry run: says the change, makes none",
+      ("DEVICE=\"00000978\"" in said, [c for c in calls if c.startswith("sudo")]), (True, []))
+
+# --- dump978 ---
+
+CONF978 = ETC / "default" / "dump978-fa"
+INSTALLED.write_text("git\n")
+home = TMP / "home-978"
+home.mkdir()
+code, said, calls = run("install-dump978.sh", "--yes", "--serial", "00000978", home=home)
+fed = FED.read_text()
+check("dump978, fresh, given a dongle: finishes", code, 0)
+check("  the build's packages, with bookworm's name for SoapySDR's RTL-SDR module",
+      [c for c in calls if c.startswith("apt-get")][0],
+      "apt-get install -y build-essential fakeroot debhelper libboost-program-options-dev libboost-regex-dev "
+      "libboost-filesystem-dev libsoapysdr-dev soapysdr0.8-module-rtlsdr rtl-sdr")
+check("  FlightAware's source at the release", git(home / "dump978" / "source", "describe", "--tags"), "v11.1")
+check("  built as FlightAware's package", [c for c in calls if c.startswith("dpkg-buildpackage")],
+      ["dpkg-buildpackage -b -uc -us in %s" % (home / "dump978" / "source")])
+check("  its settings written first: the dongle by serial, this machine only, enabled",
+      ("ENABLED=yes" in fed, 'RECEIVER_OPTIONS="--sdr driver=rtlsdr,serial=00000978 --format CS8"' in fed,
+       'NET_OPTIONS="--raw-port 127.0.0.1:30978 --json-port 127.0.0.1:30979"' in fed), (True, True, True))
+sudo = [c for c in calls if c.startswith("sudo") and "build-essential" not in c]
+check("  then the package, keeping those settings, then started",
+      (sudo[0] == "sudo tee %s" % CONF978, sudo[1:],),
+      (True, ["sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "
+              "-o Dpkg::Options::=--force-confold %s" % (home / "dump978" / "dump978-fa_11.1_arm64.deb"),
+              "sudo systemctl enable dump978-fa", "sudo systemctl restart dump978-fa"]))
+
+CONF978.write_text(fed)
+code, said, calls = run("install-dump978.sh", "--yes", home=home)
+check("run again, as it should be: no build, no install, no rewrite, no restart",
+      ([c for c in calls if c.startswith(("sudo", "apt-get", "dpkg-buildpackage"))],
+       "runs on dongle 00000978" in said), ([], True))
+
+INSTALLED.write_text("git\n")
+Path(str(INSTALLED) + ".versions").write_text("")
+CONF978.unlink()
+home = TMP / "home-978-none"
+home.mkdir()
+code, said, calls = run("install-dump978.sh", "--yes", "--lan", home=home)
+fed = FED.read_text()
+check("no dongle given: installed, not enabled, and says so",
+      ("ENABLED=no" in fed, [c for c in calls if "systemctl" in c], "will not start" in said), (True, [], True))
+check("  --lan: its ports open to the network", 'NET_OPTIONS="--raw-port 30978 --json-port 30979"' in fed, True)
+
+# --- setup.sh, with the decoders ---
+
+home = TMP / "home-setup-adsb"
+home.mkdir()
+code, said, calls = run("setup.sh", home=home)
+check("setup.sh names the dongles plugged in, and the decoders",
+      ("dongles plugged in: 2 (00001090 00000978)" in said, "dump978 is installed" in said), (True, True))
+code, said, calls = run("setup.sh", "--dump1090", "--dump978", "--dry-run", home=home)
+check("setup.sh --dump1090 --dump978 --dry-run: both, steps only",
+      (code, "1090 MHz ADS-B, for DarkStar" in said, "978 MHz UAT, for DarkStar" in said,
+       [c for c in calls if c.startswith(("sudo", "apt-get", "dpkg-buildpackage"))]), (0, True, True, []))
+
 # --- shipped the same in both programs ---
 
-for f in ("lib.sh", "setup.sh", "install-raven.sh", "install-op25.sh"):
+SCRIPTS = ("setup.sh", "install-raven.sh", "install-op25.sh", "install-dump1090.sh", "install-dump978.sh")
+for f in ("lib.sh",) + SCRIPTS:
     check("suite/%s is there" % f, (SUITE / f).is_file(), True)
-for f in ("setup.sh", "install-raven.sh", "install-op25.sh"):
+for f in SCRIPTS:
     check("suite/%s can be run" % f, os.access(SUITE / f, os.X_OK), True)
 check("the suite's scripts keep Unix line ends", any(b"\r\n" in (SUITE / f).read_bytes() for f in
-                                                     ("lib.sh", "setup.sh", "install-raven.sh", "install-op25.sh")), False)
+                                                     ("lib.sh",) + SCRIPTS), False)
 
 shutil.rmtree(TMP, ignore_errors=True)
 finish()

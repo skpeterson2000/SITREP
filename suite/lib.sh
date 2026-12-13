@@ -10,6 +10,11 @@
 
 SUITE_BASE="${SUITE_GIT_BASE:-https://github.com/skpeterson2000}"
 BOATBOD_URL="${SUITE_BOATBOD_URL:-https://github.com/boatbod/op25}"
+DUMP978_URL="${SUITE_DUMP978_URL:-https://github.com/flightaware/dump978}"
+# Where the system's settings and the USB devices are read; the test
+# points these at folders of its own.
+ETC="${SUITE_ETC:-/etc}"
+SYSFS="${SUITE_SYSFS:-/sys/bus/usb/devices}"
 DRY=0
 YES=0
 
@@ -46,15 +51,33 @@ missing_packages() {
     done
 }
 
-# Install the packages named that are missing, asking first.
+# Of the package names given, the first apt has: a package that is named
+# differently in different releases (soapysdr-module-rtlsdr, which
+# bookworm calls soapysdr0.8-module-rtlsdr).
+first_available() {
+    local p
+    for p in "$@"; do
+        if apt-cache show "$p" >/dev/null 2>&1; then echo "$p"; return 0; fi
+    done
+    echo "$1"
+}
+
+# Install the packages named that are missing, asking first. APT_QUIET=1
+# answers the packages' own questions with their defaults, for a package
+# whose settings the script makes itself; APT_LEAN=1 leaves out what it
+# only recommends (dump1090's web server: DarkStar is the map).
+APT_QUIET=0
+APT_LEAN=0
 packages() {
-    local want
+    local want env=() opts=(-y)
     want="$(missing_packages "$@")"
     if [ -z "$want" ]; then ok "packages: $* already installed"; return 0; fi
     miss "packages not installed: $want"
+    [ "$APT_QUIET" -eq 1 ] && env=(DEBIAN_FRONTEND=noninteractive)
+    [ "$APT_LEAN" -eq 1 ] && opts+=(--no-install-recommends)
     if ask "Install them with apt (sudo)?"; then
         # shellcheck disable=SC2086
-        run sudo apt-get install -y $want || { bad "apt could not install $want"; return 1; }
+        run sudo ${env[@]+"${env[@]}"} apt-get install "${opts[@]}" $want || { bad "apt could not install $want"; return 1; }
     else
         say "Left out. Install them yourself: sudo apt-get install $want"
         return 1
@@ -111,4 +134,60 @@ common_option() {
         --dry-run) DRY=1 ;;
         *) return 1 ;;
     esac
+}
+
+# --- the dongles ---
+
+# The RTL-SDR dongles plugged in, a serial number to a line, read from
+# what the kernel says of them: no dongle is opened, so one in use by OP25
+# or RAVEN is not disturbed.
+dongles() {
+    local d
+    for d in "$SYSFS"/*; do
+        [ -f "$d/idVendor" ] && [ -f "$d/idProduct" ] || continue
+        [ "$(cat "$d/idVendor")" = "0bda" ] || continue
+        case "$(cat "$d/idProduct")" in 2832|2838) ;; *) continue ;; esac
+        cat "$d/serial" 2>/dev/null || echo "(no serial)"
+    done
+}
+
+# What on this unit is set to use a dongle: RAVEN's service, OP25's
+# dongles, the two ADS-B decoders. Read from their settings, never asked
+# of the dongle.
+dongle_user() {
+    local s="$1" but="${2:-}" users="" u out=""
+    [ -n "$s" ] || return 0
+    grep -qs "rtl:$s" "$HOME/.config/systemd/user/raven.service" && users="$users, RAVEN"
+    grep -qs "\"$s\"" "$HOME/op25/op25/gr-op25_repeater/apps/dongles.json" && users="$users, OP25's dongles.json"
+    grep -qs "^DEVICE=\"\{0,1\}$s\"\{0,1\}\$" "$ETC/default/dump1090-mutability" && users="$users, dump1090"
+    grep -qs "serial=$s[ \",]" "$ETC/default/dump978-fa" && users="$users, dump978"
+    # Leave out the program asking (the second argument).
+    IFS=',' read -r -a u <<< "${users#, }"
+    for users in ${u[@]+"${u[@]}"}; do
+        users="${users# }"
+        [ -n "$users" ] && [ "$users" != "$but" ] && out="$out, $users"
+    done
+    echo "${out#, }"
+}
+
+# The dongle for a decoder: the serial given, else one asked for from those
+# plugged in, else none (the caller says what to do about it).
+choose_dongle() {
+    local what="$1" given="$2" list n=0 s a
+    if [ -n "$given" ]; then echo "$given"; return 0; fi
+    list="$(dongles)"
+    if [ "$YES" -eq 1 ] || [ "$DRY" -eq 1 ] || [ ! -t 0 ] || [ -z "$list" ]; then return 0; fi
+    {
+        echo "     The dongles plugged in, for $what:"
+        while read -r s; do
+            n=$((n + 1))
+            u="$(dongle_user "$s")"
+            echo "       $n  $s${u:+   (set for $u)}"
+        done <<< "$list"
+    } >&2
+    read -r -p "  ?  Which (a number, or Enter for none): " a
+    case "$a" in
+        ''|*[!0-9]*) return 0 ;;
+    esac
+    sed -n "${a}p" <<< "$list"
 }

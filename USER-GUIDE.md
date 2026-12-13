@@ -718,6 +718,9 @@ the installer says where. Run it again afterward and it starts OP25.
 RAVEN and Switchboard come from private repositories, so the unit must
 be signed in to a GitHub account that can read them.
 
+It offers dump1090 and dump978 too, the aircraft decoders DarkStar
+shows; SITREP does not use them.
+
 ### A local news feed
 
 The quickest gain for any unit. Find your TV or radio station's RSS feed

@@ -142,6 +142,7 @@ and offers the rest; `launch.sh --install` offers it at the end.
     suite/install-raven.sh [--rtl]        # RAVEN: packages, ~/RAVEN, its doctor, boot service, menu icon
     suite/install-op25.sh --source boatbod   # boatbod's OP25 as published, built with his install.sh
     suite/install-op25.sh --source kc9sp     # the suite's: boatbod's at Switchboard's commit, its patch and services
+    suite/install-dump1090.sh / install-dump978.sh   # the aircraft decoders, for DarkStar
 
 Each asks before every step and says the command; `--dry-run` shows them
 all and runs none, and `--yes` answers yes. Run again, they bring what is
