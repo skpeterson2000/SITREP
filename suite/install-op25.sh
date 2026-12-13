@@ -124,7 +124,7 @@ else
 fi
 
 if [ "$SOURCE" = "boatbod" ]; then
-    if [ "$DRY" -eq 0 ] && dirty; then
+    if dirty; then
         miss "$DIR has changes of its own (Switchboard's patch, perhaps); left as it is"
         say "To go back to boatbod's own:  git -C $DIR checkout -- .   then run this again."
     elif [ "$MOVED" -eq 0 ] && ask "Bring OP25 up to boatbod's master (git fetch, checkout, pull)?"; then
@@ -133,11 +133,12 @@ if [ "$SOURCE" = "boatbod" ]; then
         run git -C "$DIR" checkout master || exit 1
         run git -C "$DIR" pull --ff-only origin master || exit 1
         [ "$DRY" -eq 0 ] && [ "$(git -C "$DIR" rev-parse HEAD)" != "$before" ] && MOVED=1
+        [ "$DRY" -eq 1 ] && say "(if the pull brings anything new, the build is offered after it)"
     fi
 else
-    if [ "$DRY" -eq 0 ] && patched; then
+    if patched; then
         ok "OP25 is at Switchboard's commit with its patch"
-    elif [ "$DRY" -eq 0 ] && dirty; then
+    elif dirty; then
         bad "$DIR has changes of its own, not Switchboard's patch; left as it is"
         say "Look at them (git -C $DIR status), keep what you need, and run this again."
         exit 1
@@ -158,7 +159,10 @@ else
     # unit that has them keeps them.
     echo ""
     say "Switchboard's programs, into $APPS:"
-    if [ "$DRY" -eq 1 ] || [ -d "$APPS" ]; then
+    if [ "$DRY" -eq 1 ] && [ ! -d "$SB/op25" ]; then
+        echo "  +  cp -p each of $SB/op25/* (not test_*, the patch or its base) into $APPS,"
+        echo "     keeping this unit's armer.json and dongles.json if it has them"
+    elif [ "$DRY" -eq 1 ] || [ -d "$APPS" ]; then
         for f in "$SB"/op25/*; do
             [ -f "$f" ] || continue
             name="$(basename "$f")"
@@ -184,6 +188,9 @@ else
     UNITS="$HOME/.config/systemd/user"
     if ask "Put OP25's and Switchboard's services in $UNITS?"; then
         run mkdir -p "$UNITS"
+        if [ "$DRY" -eq 1 ] && [ ! -d "$SB/systemd/user" ]; then
+            echo "  +  cp each of $SB/systemd/user/* into $UNITS, with /home/pi/ made $HOME/"
+        fi
         for f in "$SB"/systemd/user/*; do
             [ -f "$f" ] || continue
             run cp "$f" "$UNITS/" || exit 1
@@ -244,9 +251,15 @@ if [ "$SOURCE" = "boatbod" ]; then
 else
     waiting=""
     for f in "$APPS/armer.json" "$APPS/op25.liq"; do
-        [ -f "$f" ] && grep -q "$PLACEHOLDER" "$f" && waiting="$waiting $(basename "$f")"
+        if [ "$DRY" -eq 1 ] && ! patched && ! { [ "$(basename "$f")" = armer.json ] && [ -f "$f" ]; }; then
+            # The patch has not been applied yet: it, or Switchboard's
+            # copy, brings the placeholder.
+            waiting="$waiting $(basename "$f")"
+        elif [ -f "$f" ]; then
+            grep -q "$PLACEHOLDER" "$f" && waiting="$waiting $(basename "$f")"
+        fi
     done
-    if [ "$DRY" -eq 0 ] && [ -n "$waiting" ]; then
+    if [ -n "$waiting" ]; then
         miss "the Icecast source password is still $PLACEHOLDER in:$waiting"
         say "Put in the source password from /etc/icecast2/icecast.xml (<source-password>):"
         say "  armer.json: every \"icecastPass\"     op25.liq: password = \"...\""

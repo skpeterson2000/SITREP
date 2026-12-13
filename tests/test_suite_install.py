@@ -96,8 +96,12 @@ def repo(name, files):
 
 # RAVEN: its doctor and --install only write down that they ran.
 repo("RAVEN.git", {
-    "raven.py": "import sys\nopen(%r, 'a').write('raven ' + ' '.join(sys.argv[1:]) + '\\n')\n" % str(LOG),
-    "launch.sh": '#!/bin/bash\necho "launch.sh $*" >> "$STUB_LOG"\n',
+    "raven.py": ("import os, sys\nopen(%r, 'a').write('raven ' + ' '.join(sys.argv[1:]) + '\\n')\n"
+                 "if '--install' in sys.argv:\n"
+                 "    d = os.path.expanduser('~/.config/systemd/user'); os.makedirs(d, exist_ok=True)\n"
+                 "    open(os.path.join(d, 'raven.service'), 'w').write('[Service]\\n')\n") % str(LOG),
+    "launch.sh": ('#!/bin/bash\necho "launch.sh $*" >> "$STUB_LOG"\n'
+                  'mkdir -p ~/.local/share/applications && touch ~/.local/share/applications/raven.desktop\n'),
 })
 
 # boatbod's OP25: a first commit (Switchboard's base), then a later one.
@@ -157,6 +161,9 @@ check("  runs its doctor, then its boot service and menu icon",
 check("  says where it answers", "http://localhost:7283/" in said, True)
 
 code, said, calls = run("install-raven.sh", "--yes", "--rtl", home=home)
+check("  run again: a boot service already there is kept, not written over",
+      [c for c in calls if c.startswith(("raven --install", "launch.sh"))], [])
+check("  and says so", "already starts at boot" in said, True)
 check("run again with --rtl: only rtl-sdr is installed",
       [c for c in calls if c.startswith("apt-get")], ["apt-get install -y rtl-sdr"])
 check("  the checkout is brought up to date, not cloned again", "git -C %s pull --ff-only" % (home / "RAVEN") in said, True)
@@ -240,6 +247,17 @@ check("  and is left as it is", (home / "op25" / APPS_REL / "multi_rx.py").read_
 code, said, calls = run("install-op25.sh", "--source", "boatbod", "--yes", home=home)
 check("  boatbod's too leaves it, and says how to go back", "checkout -- ." in said, True)
 check("  still as it was", (home / "op25" / APPS_REL / "multi_rx.py").read_text(), "# the operator's own change\n")
+
+code, said, calls = run("install-op25.sh", "--source", "boatbod", "--dry-run", home=home)
+check("  a dry run sees the changes too", "has changes of its own" in said, True)
+
+home = TMP / "home-dry-op25"
+home.mkdir()
+code, said, calls = run("install-op25.sh", "--source", "kc9sp", "--dry-run", home=home)
+check("a dry run of the suite's OP25: finishes, runs nothing", (code, calls, sorted(home.iterdir())), (0, [], []))
+check("  names the copies it would make", ("cp -p each of" in said, "with /home/pi/ made" in said), (True, True))
+check("  and says OP25 would wait for the password, not start",
+      ("SET-ON-THE-UNIT" in said, "enable --now" in said), (True, False))
 
 code, said, calls = run("install-op25.sh", home=home)
 check("no source given: refused", code, 2)

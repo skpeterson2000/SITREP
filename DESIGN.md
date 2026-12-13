@@ -1572,7 +1572,10 @@ the receivers run; the Windows zip leaves them out.
 - `install-raven.sh` follows RAVEN's README: the four packages (rtl-sdr
   too with `--rtl`), the checkout, its doctor (reported, not fatal: a
   radio not yet plugged in is normal), then `raven.py --install` and
-  `launch.sh --install`, each offered.
+  `launch.sh --install`, each offered. A unit whose raven.service is
+  already there keeps it: `--install` with no options would write over
+  the radio and the watch it was given (the dry run on SaintPaul,
+  2026-12-12, showed it would have).
 - `install-op25.sh --source boatbod` is his master and his install.sh;
   nothing of ours is added, and starting it is left to his README, since
   his configuration is the operator's own system. `--source kc9sp` is
@@ -1590,7 +1593,10 @@ yes and `--dry-run` runs nothing; with no keyboard and no `--yes`,
 nothing is installed. Run again, a script changes nothing that is
 already right: packages present are not reinstalled (dpkg -s), a clean
 checkout is pulled, one with changes of its own is left alone and said.
-A checkout counts as Switchboard's when it is at the base commit and
+A dry run reads what is there (packages, checkouts, changes of their
+own, the services) and runs nothing that changes it; where Switchboard
+is not on the unit yet, it says the copies it would make, and that the
+suite's OP25 would wait for the password. A checkout counts as Switchboard's when it is at the base commit and
 changed only in the files the patch changes, so the operator's password
 in op25.liq does not make it look foreign. The build is offered when OP25
 has never been built or its checkout moved, and not otherwise: with

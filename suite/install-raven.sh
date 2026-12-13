@@ -62,10 +62,19 @@ if ! run python3 "$DIR/raven.py" --doctor; then
 fi
 
 echo ""
-if ask "Start RAVEN at boot, as this user's service (raven.py --install)?"; then
+# A unit whose RAVEN already starts at boot keeps its service as it is:
+# raven.py --install with no options would write over the radio and the
+# watch it was given (SaintPaul's: --radio rtl:73795933 --watch noaa).
+UNIT="$HOME/.config/systemd/user/raven.service"
+if [ -f "$UNIT" ]; then
+    ok "RAVEN already starts at boot ($UNIT); left as it is"
+    say "To change its radio or watch:  python3 $DIR/raven.py --install --radio ... --watch ..."
+elif ask "Start RAVEN at boot, as this user's service (raven.py --install)?"; then
     run python3 "$DIR/raven.py" --install || bad "raven.py --install did not finish; its message is above"
 fi
-if { [ "$DRY" -eq 1 ] || [ -x "$DIR/launch.sh" ]; } && ask "Put RAVEN's console in the menu, with its icon (launch.sh --install)?"; then
+if [ -f "$HOME/.local/share/applications/raven.desktop" ]; then
+    ok "RAVEN's console is in the menu already"
+elif { [ "$DRY" -eq 1 ] || [ -x "$DIR/launch.sh" ]; } && ask "Put RAVEN's console in the menu, with its icon (launch.sh --install)?"; then
     run "$DIR/launch.sh" --install || bad "launch.sh --install did not finish"
 fi
 
