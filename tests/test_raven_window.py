@@ -209,7 +209,8 @@ now = [1000.0]
 heard = {"listening": True, "freq_mhz": 102.7, "mode": "wfm",
          "rds": {"ps": "The Word", "rt": "O Holy Night", "call": "KTIG", "pty_name": "Religious Talk", "pi": "4302"}}
 mem = {"memories": [{"name": "NOAA WX1", "mhz": 162.55, "mode": "nfm"}, {"name": "Odd", "mhz": 99.0, "mode": "fm"},
-                    {"name": "No number", "mhz": None, "mode": "nfm"}, {"name": "Air guard", "mhz": 121.5, "mode": "am"}]}
+                    {"name": "No number", "mhz": None, "mode": "nfm"}, {"name": "Air guard", "mhz": 121.5, "mode": "am"},
+                    {"name": "The Word", "mhz": 102.7, "mode": "wfm", "added": 1765650000.0}]}
 asks = []
 
 
@@ -224,8 +225,10 @@ st = listen.Station("http://raven.test", 102.7, "wfm", folder=TMP / "b", asker=a
 got = st.about()
 check("the RDS name and RadioText of the station RAVEN is playing",
       got["rds"], {"ps": "The Word", "rt": "O Holy Night", "call": "KTIG", "pty_name": "Religious Talk"})
-check("  RAVEN's memory channels in the modes SITREP knows", got["presets"],
-      [{"name": "NOAA WX1", "mhz": 162.55, "mode": "nfm"}, {"name": "Air guard", "mhz": 121.5, "mode": "am"}])
+check("  RAVEN's memory channels in the modes SITREP knows, the operator's saved one first", got["presets"],
+      [{"name": "The Word", "mhz": 102.7, "mode": "wfm", "saved": True},
+       {"name": "NOAA WX1", "mhz": 162.55, "mode": "nfm", "saved": False},
+       {"name": "Air guard", "mhz": 121.5, "mode": "am", "saved": False}])
 check("  and the modes to choose from", got["modes"], ["am", "disc", "lsb", "nfm", "usb", "wfm"])
 st.about()
 now[0] += listen.RDS_FRESH_S + 0.1
@@ -317,7 +320,7 @@ check("  a tune with a squelch: played, and written to [listen]",
       (code, ans["squelch"], st.squelch, config.load(toml)["listen"]["squelch"]), (200, 6.0, 6.0, 6.0))
 code, ans = post(base, "api/listen", {"freq_mhz": 121.6, "mode": "am"})
 check("  a tune that does not say keeps it", (ans["squelch"], config.load(toml)["listen"]["squelch"]), (6.0, 6.0))
-check("/api/listen/about passes on RAVEN's memory channels", len(get(base, "api/listen/about")["presets"]), 2)
+check("/api/listen/about passes on RAVEN's memory channels", len(get(base, "api/listen/about")["presets"]), 3)
 httpd.shutdown()
 httpd.server_close()
 st.stop()
@@ -396,9 +399,21 @@ new Promise(async resolve => {
   out.stepped = q("rw-mhz").value;
   for (let i = 0; i < 40 && !(station.status && station.status.freq_mhz === 103.1); i++) await nap();
   out.tuned = [station.status.freq_mhz, q("rw-freq").textContent, document.getElementById("station-freq").textContent];
+  const quick = q("rw-quick");
+  out.quick = [quick.hidden, [...quick.children].map(b => [b.textContent, b.classList.contains("on")])];
+  quick.children[0].click();
+  for (let i = 0; i < 40 && !(station.status && station.status.freq_mhz === 102.7); i++) await nap();
+  await nap(300);
+  out.quick_tuned = [station.status.freq_mhz, station.status.mode, quick.children[0].classList.contains("on")];
+  const tunable = station.status;
+  station.status = Object.assign({}, tunable, { can_tune: false });
+  ravenDraw();
+  out.quick_other = quick.hidden;
+  station.status = tunable;
+  ravenDraw();
   const sel = q("rw-preset");
   out.presets = [...sel.options].map(o => o.textContent);
-  sel.value = sel.options[1].value; sel.dispatchEvent(new Event("change"));
+  sel.value = sel.options[2].value; sel.dispatchEvent(new Event("change"));
   for (let i = 0; i < 40 && !(station.status && station.status.mode === "nfm"); i++) await nap();
   out.preset = [station.status.freq_mhz, station.status.mode, q("rw-freq").textContent, q("rw-mode").value,
                 q("rw-mhz").value];
@@ -473,8 +488,12 @@ if _browser.available():
           got.get("tuned"), [103.1, "103.1 MHz WFM", "103.1"])
     check("  RAVEN was asked for 102.7, 103.1 and 162.55: never 102.9, the step between",
           sorted(set(u.split("freq=")[1].split("&")[0] for u in raven.asked)), ["102.7", "103.1", "162.55"])
-    check("RAVEN's memory channels to choose from", got.get("presets"),
-          ["Memories", "NOAA WX1: 162.550 NFM", "Air guard: 121.500 AM"])
+    check("the stations saved in RAVEN, a button each, on a display that may tune; not the one tuned",
+          got.get("quick"), [False, [["The Word", False]]])
+    check("  a tap tunes to it, and its button says so", got.get("quick_tuned"), [102.7, "wfm", True])
+    check("  a display that may not tune has no buttons", got.get("quick_other"), True)
+    check("RAVEN's memory channels to choose from, the saved one first", got.get("presets"),
+          ["Memories", "The Word: 102.7 WFM", "NOAA WX1: 162.550 NFM", "Air guard: 121.500 AM"])
     check("  choosing one tunes to it", got.get("preset"), [162.55, "nfm", "162.550 MHz NFM", "nfm", "162.550"])
     check("the squelch, off, beside the memories, on a display that may tune",
           got.get("sq_before"), ["off", [False, False]])

@@ -2467,6 +2467,14 @@ feeds it refers to, and put the RAVEN window up there, above the meters."
   12.5 kHz on NFM; 10 kHz on AM; 1 kHz on the sidebands), or one of
   RAVEN's memory channels. A run of taps on an arrow is one tune, once
   they stop.
+- The stations the operator saved in RAVEN come first in the memories,
+  and the first six (QUICK_MAX) have a button each, one tap from playing
+  (Scott, 2026-12-13). RAVEN's `added` tells them apart: the time one was
+  saved, 0 for the thirteen channels it seeds. SITREP puts them first
+  itself, so a RAVEN that does not yet order its list gets the same
+  window. Six names of a station's length fit one row on a 7-inch screen
+  (800 by 480) and two in the side panel at 1280 wide; the rest stay in
+  the list.
 - A tune ends SITREP's connection to RAVEN and opens one for the new
   frequency at once. RAVEN holds the radio until it notices the old
   connection has gone, so for 5 s a refusal is asked again every half

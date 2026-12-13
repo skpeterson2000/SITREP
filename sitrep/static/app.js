@@ -672,6 +672,8 @@ const station = { el: new Audio(), on: false, level: 1, hold: 0, tick: null, pol
                   tuneTimer: null, editing: false };
 // A step of the window's arrows, in MHz: the FM broadcast channels, the
 // land-mobile and marine channels, the AM broadcast band and the sidebands.
+// The most saved stations given a button of their own in the RAVEN window.
+const QUICK_MAX = 6;
 const STEP_MHZ = { wfm: 0.2, nfm: 0.0125, disc: 0.0125, am: 0.01, usb: 0.001, lsb: 0.001 };
 station.el.preload = "none";
 const DUCK = 0.12;              // about 18 dB down
@@ -877,6 +879,14 @@ function ravenDraw() {
   setText(power, station.on ? "Off" : "On");
   const can = !!(st && st.can_tune);
   for (const row of document.querySelectorAll("#ravenwin .rw-tune")) if (row.hidden === can) row.hidden = !can;
+  const quick = ravenEl("rw-quick");
+  const showQuick = can && quick.children.length > 0;
+  if (quick.hidden === showQuick) quick.hidden = !showQuick;
+  for (const b of quick.children) {
+    const [f, m] = b.dataset.tune.split("|");
+    const on = m === t.mode && Math.abs(parseFloat(f) - t.freq_mhz) < 0.00005;
+    if (b.classList.contains("on") !== on) b.classList.toggle("on", on);
+  }
   const sq = ravenSquelchSelect();
   if (st && st.squelch !== undefined && document.activeElement !== sq) {
     const want = String(st.squelch);
@@ -911,15 +921,29 @@ async function ravenAbout() {
     return;
   }
   const sel = ravenEl("rw-preset");
-  const want = (station.about.presets || []).map((m) => m.name + "|" + m.mhz + "|" + m.mode).join(";");
+  const presets = station.about.presets || [];
+  const want = presets.map((m) => m.name + "|" + m.mhz + "|" + m.mode + "|" + !!m.saved).join(";");
   if (sel.dataset.have !== want) {
     sel.dataset.have = want;
     sel.length = 1;
-    for (const m of station.about.presets || []) {
+    for (const m of presets) {
       const o = document.createElement("option");
       o.value = m.mhz + "|" + m.mode;
       o.textContent = (m.name ? m.name + ": " : "") + fmtMhz(m.mhz, m.mode) + " " + m.mode.toUpperCase();
       sel.append(o);
+    }
+    // The stations saved in RAVEN, a button each, a tap from playing
+    // (Scott, 2026-12-13). The rest stay in the list.
+    const quick = ravenEl("rw-quick");
+    quick.textContent = "";
+    for (const m of presets.filter((p) => p.saved).slice(0, QUICK_MAX)) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.tune = m.mhz + "|" + m.mode;
+      b.textContent = m.name || fmtMhz(m.mhz, m.mode);
+      b.title = "Tune to " + (m.name ? m.name + ", " : "") + fmtMhz(m.mhz, m.mode) + " MHz " + m.mode.toUpperCase();
+      b.addEventListener("click", () => ravenTune(m.mhz, m.mode));
+      quick.append(b);
     }
   }
   ravenModes(station.about.modes);

@@ -258,6 +258,10 @@ main { flex: 1; display: flex; min-height: 0; }
 #ravenwin .rw-pct { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
 #ravenwin .rw-mhz { width: 5.4em; font-variant-numeric: tabular-nums; }
 #ravenwin .rw-preset { flex: 1; min-width: 0; }
+#ravenwin .rw-quick { flex-wrap: wrap; }
+#ravenwin .rw-quick button { flex: 0 1 auto; max-width: 11em; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; }
+#ravenwin .rw-quick button.on { border-color: var(--ok); color: var(--fg); }
 /* Under the controls: the signal RAVEN hears (its S/N needle, moved here
    from the meters) beside the audio it makes of it (the VU needle). */
 #ravenwin .rw-meters { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }

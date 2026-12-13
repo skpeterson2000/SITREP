@@ -463,10 +463,14 @@ class Station:
             if r.get("ps") or r.get("rt") or r.get("call"):
                 rds = {k: r.get(k) for k in ("ps", "rt", "call", "pty_name")}
         mem = self._asking("/api/memories", PRESETS_FRESH_S) or {}
-        presets = [{"name": str(m.get("name") or ""), "mhz": float(m["mhz"]), "mode": m["mode"]}
+        # The operator's own memories first (RAVEN's "added" is the time one
+        # was saved, 0 for its seeded channels), whatever order RAVEN gives.
+        presets = [{"name": str(m.get("name") or ""), "mhz": float(m["mhz"]), "mode": m["mode"],
+                    "saved": isinstance(m.get("added"), (int, float)) and m["added"] > 0}
                    for m in mem.get("memories") or []
                    if isinstance(m, dict) and isinstance(m.get("mhz"), (int, float))
                    and m.get("mode") in MODES]
+        presets.sort(key=lambda m: not m["saved"])
         return {"rds": rds, "presets": presets, "modes": list(MODES)}
 
     def buffered_s(self):

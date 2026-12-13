@@ -446,6 +446,11 @@ amber turned down for a call, red not playing, with the reason. Its
 volume is this display's own. Tuning changes the station for every
 display, so it is for the unit's own screen.
 
+On that screen, the stations you saved in RAVEN have a button each, up
+to six, under the tuning controls: one tap tunes to it, and the button
+of the station playing is outlined in green. They also come first in the
+Memories list, above the channels RAVEN starts with.
+
 ### The meters
 
 ![The receiver meters: P25 channels in the middle, RAVEN's at the right](docs/guide/meters.png)
