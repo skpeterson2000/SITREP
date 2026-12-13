@@ -80,7 +80,7 @@ else
     have_978=0
 fi
 n="$(dongles | grep -c .)"
-[ "$n" -gt 0 ] && say "RTL-SDR dongles plugged in: $n ($(dongles | tr '\n' ' ' | sed 's/ $//'))"
+[ "$n" -gt 0 ] && say "RTL-SDR dongles plugged in: $n: $(dongles_said)"
 echo ""
 
 chosen=0

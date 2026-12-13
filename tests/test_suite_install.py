@@ -436,7 +436,15 @@ home = TMP / "home-setup-adsb"
 home.mkdir()
 code, said, calls = run("setup.sh", home=home)
 check("setup.sh names the dongles plugged in, and the decoders",
-      ("dongles plugged in: 2 (00001090 00000978)" in said, "dump978 is installed" in said), (True, True))
+      ("dongles plugged in: 2: 00001090 (dump1090), 00000978" in said, "dump978 is installed" in said), (True, True))
+(home / ".config/systemd/user").mkdir(parents=True)
+(home / ".config/systemd/user/raven.service").write_text("ExecStart=raven.py --radio rtl:00000978\n")
+code, said, calls = run("setup.sh", home=home)
+check("  with what each is set for (SaintPaul's RAVEN, 2026-12-13)",
+      "dongles plugged in: 2: 00001090 (dump1090), 00000978 (RAVEN)" in said, True)
+code, said, calls = run("install-dump978.sh", "--dry-run", home=home)
+check("  and a decoder given no dongle says so too",
+      "Plugged in now: 00001090 (dump1090), 00000978 (RAVEN)" in said, True)
 code, said, calls = run("setup.sh", "--dump1090", "--dump978", "--dry-run", home=home)
 check("setup.sh --dump1090 --dump978 --dry-run: both, steps only",
       (code, "1090 MHz ADS-B, for DarkStar" in said, "978 MHz UAT, for DarkStar" in said,

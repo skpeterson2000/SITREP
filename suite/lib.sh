@@ -170,6 +170,18 @@ dongle_user() {
     echo "${out#, }"
 }
 
+# The dongles plugged in, on one line, each with what is set to use it:
+# "73795933 (RAVEN), 56308745". The second argument is left out as a user.
+dongles_said() {
+    local s u out=""
+    while read -r s; do
+        [ -n "$s" ] || continue
+        u="$(dongle_user "$s" "${1:-}")"
+        out="$out, $s${u:+ ($u)}"
+    done <<< "$(dongles)"
+    echo "${out#, }"
+}
+
 # The dongle for a decoder: the serial given, else one asked for from those
 # plugged in, else none (the caller says what to do about it).
 choose_dongle() {

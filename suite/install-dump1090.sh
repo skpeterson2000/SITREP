@@ -80,8 +80,8 @@ changed=0
 if [ -z "$DEVICE" ]; then
     miss "no dongle given; dump1090 is installed but will not start"
     say "Give it one by serial number:  suite/install-dump1090.sh --serial <serial>"
-    list="$(dongles)"
-    [ -n "$list" ] && say "Plugged in now: $(echo "$list" | tr '\n' ' ')"
+    list="$(dongles_said dump1090)"
+    [ -n "$list" ] && say "Plugged in now: $list"
 else
     users="$(dongle_user "$DEVICE" dump1090)"
     [ -n "$users" ] && miss "dongle $DEVICE is set for $users too; two programs cannot share one"

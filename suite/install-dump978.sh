@@ -109,8 +109,8 @@ if [ -n "$DEVICE" ]; then
 else
     miss "no dongle given; dump978 will be installed but will not start"
     say "Give it one by serial number:  suite/install-dump978.sh --serial <serial>"
-    list="$(dongles)"
-    [ -n "$list" ] && say "Plugged in now: $(echo "$list" | tr '\n' ' ')"
+    list="$(dongles_said dump978)"
+    [ -n "$list" ] && say "Plugged in now: $list"
     RECEIVER="--sdr driver=rtlsdr --format CS8"
 fi
 WANT="# dump978-fa's settings, written by suite/install-dump978.sh.
