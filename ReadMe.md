@@ -118,6 +118,26 @@ zoom of the page, no swipe back, and an Exit button in place of links out.
 It keeps a browser profile of its own, and an update to the browser cannot
 put its welcome, sign-in or "what's new" pages in front of the display.
 
+### Adding RAVEN and OP25
+
+The receivers SITREP listens to are programs of their own. On Debian,
+Ubuntu or Raspberry Pi OS, `suite/setup.sh` says which are on the unit
+and offers the rest; `launch.sh --install` offers it at the end.
+
+    suite/setup.sh                        # what is here, and what to add
+    suite/install-raven.sh [--rtl]        # RAVEN: packages, ~/RAVEN, its doctor, boot service, menu icon
+    suite/install-op25.sh --source boatbod   # boatbod's OP25 as published, built with his install.sh
+    suite/install-op25.sh --source kc9sp     # the suite's: boatbod's at Switchboard's commit, its patch and services
+
+Each asks before every step and says the command; `--dry-run` shows them
+all and runs none, and `--yes` answers yes. Run again, they bring what is
+there up to date and leave alone a checkout with changes of its own.
+RAVEN and Switchboard are private repositories: the unit needs a GitHub
+sign-in that may read them (`gh auth login`, then `gh auth setup-git`).
+The Icecast password is never handled by the scripts: the suite's OP25
+waits to start until it is set in armer.json and op25.liq. The same
+`suite/` folder ships with DarkStar.
+
 ### On Windows
 
 SITREP runs on Windows too, as a server and a display. OP25, RAVEN and

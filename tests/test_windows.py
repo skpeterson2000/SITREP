@@ -179,6 +179,8 @@ check("  nor the planning notes, the program's own documents kept",
        [build_windows_zip.wanted(n) for n in ("DESIGN.md", "install.ps1", "launch.sh")],
        [n for n in names if "/" not in n and build_windows_zip.NOTES.search(n)]),
       ([False] * 4, [True] * 3, []))
+check("  not the suite's installers, which are for Debian and Raspberry Pi OS",
+      any(n.startswith("suite/") for n in names), False)
 check("  not the tests, nor the other tools", (any(n.startswith("tests/") for n in names),
                                                sorted(n for n in names if n.startswith("tools/"))),
       (False, ["tools/launcher/SITREP.cs"]))

@@ -67,6 +67,8 @@ code, said = run("--install")
 entry = share / "applications/sitrep.desktop"
 text = entry.read_text() if entry.exists() else ""
 check("--install: done, and says so", (code, "SITREP is in the menu" in said), (0, True))
+check("  and, with no keyboard to ask on, says how to add RAVEN and OP25",
+      "suite/setup.sh" in said, True)
 check("  the menu entry runs launch.sh from where SITREP is, full screen",
       ('Exec="%s"\n' % LAUNCH in text, "Name=SITREP" in text, "Icon=sitrep" in text, "Path=%s" % ROOT in text),
       (True, True, True, True))

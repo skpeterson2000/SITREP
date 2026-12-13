@@ -675,6 +675,28 @@ what it serves: switch it on in Settings, or in sitrep.toml, with its
 address. Running it on the same machine as SITREP is simplest; any
 machine on your network will do.
 
+### RAVEN and OP25, from SITREP's folder
+
+On a Pi, or any Debian or Ubuntu machine, SITREP brings installers for
+the two receivers it listens to. In a terminal, in SITREP's folder:
+
+    suite/setup.sh
+
+It says which are on the unit already and asks which to add. For OP25 it
+asks which one: **boatbod's**, as he publishes it, which you then set up
+for your own county's system; or **the suite's**, boatbod's with
+Switchboard added, which brings the calls' audio, the dongle scheduler
+and the services that start it all at boot. Every step is asked first,
+and the command is shown. Building OP25 takes most of an hour on a Pi,
+and the unit needs one restart afterward.
+
+The suite's OP25 does not start until you have put the Icecast source
+password (from `/etc/icecast2/icecast.xml`) in armer.json and op25.liq,
+and set armer.json's talk groups, channels and dongles for your system;
+the installer says where. Run it again afterward and it starts OP25.
+RAVEN and Switchboard come from private repositories, so the unit must
+be signed in to a GitHub account that can read them.
+
 ### A local news feed
 
 The quickest gain for any unit. Find your TV or radio station's RSS feed

@@ -1555,6 +1555,57 @@ shortcuts and the Firewall's question, which want a real Windows. The
 kiosk (`launch.sh`) stays Linux's; OP25, RAVEN and GhostNet stay on their
 Pis, reached over the network as from any unit.
 
+## The suite's installers
+
+Scott, 2026-12-12: "embed additional installation scripts so that all the
+dependencies (RAVEN, OP25, etc) are offered on each unit setting up one of
+the programs from the suite. The OP25 should give the option to use
+Boatbod's fork, or this one." `suite/` holds them, and is kept the same in
+SITREP and DarkStar, so a unit set up for either is offered the same
+companions. They are bash, for Debian, Ubuntu and Raspberry Pi OS, where
+the receivers run; the Windows zip leaves them out.
+
+- `setup.sh` says what is on the unit (~/RAVEN, ~/op25 and whether it is
+  Switchboard's and built) and asks what to add, or takes `--raven` and
+  `--op25 SOURCE`. `launch.sh --install` runs it at the end when there is
+  a keyboard to answer, and names it when there is not.
+- `install-raven.sh` follows RAVEN's README: the four packages (rtl-sdr
+  too with `--rtl`), the checkout, its doctor (reported, not fatal: a
+  radio not yet plugged in is normal), then `raven.py --install` and
+  `launch.sh --install`, each offered.
+- `install-op25.sh --source boatbod` is his master and his install.sh;
+  nothing of ours is added, and starting it is left to his README, since
+  his configuration is the operator's own system. `--source kc9sp` is
+  "this one": boatbod's at the commit in Switchboard's `boatbod.base.txt`,
+  `boatbod.patch` checked and applied, Switchboard's programs copied
+  beside OP25's (not its tests; the unit's own armer.json and
+  dongles.json kept), and the user units with `/home/pi/` made this
+  user's home. The nightly archive's system units only with `--archive`,
+  since they push to Scott's private op25-archive repository. icecast2
+  and ffmpeg come with it, for the stream, and pulseaudio-utils and
+  libpulse0, through which Switchboard plays.
+
+Every step is said ("+ the command") and asked first. `--yes` answers
+yes and `--dry-run` runs nothing; with no keyboard and no `--yes`,
+nothing is installed. Run again, a script changes nothing that is
+already right: packages present are not reinstalled (dpkg -s), a clean
+checkout is pulled, one with changes of its own is left alone and said.
+A checkout counts as Switchboard's when it is at the base commit and
+changed only in the files the patch changes, so the operator's password
+in op25.liq does not make it look foreign. The build is offered when OP25
+has never been built or its checkout moved, and not otherwise: with
+`--yes` it would mean an hour's compile on every run.
+
+Private repositories are read with the unit's own GitHub sign-in, as on
+the OP25 Pi (gh, with `gh auth setup-git`). Before cloning, `git
+ls-remote` asks whether the unit may, with git's password prompt off; if
+not, the script says how to sign in and stops. The Icecast password is
+never read, written or printed: the suite's OP25 is enabled only once
+armer.json and op25.liq no longer hold `SET-ON-THE-UNIT`, and until then
+the script says where it goes. `SUITE_GIT_BASE` and `SUITE_BOATBOD_URL`
+point the scripts at other repositories; the test uses local ones, with
+stand-ins for apt, dpkg, sudo, systemctl and loginctl.
+
 ## The demo's towns
 
 Scott, 2026-12-12: "I'd like to make a random list of towns to use as
@@ -1692,6 +1743,11 @@ list must change in the same commit as it does.
   `services.arcgis.com`, Iowa DOT's two winter road condition layers,
   every segment of each (where 1=1, in pages of 2,000), at most every 10
   minutes. The same request for everyone, and nothing about the station
+
+The installers in `suite/` are not SITREP: they run only when the
+operator runs them, and fetch with git from `github.com` (boatbod's OP25,
+and RAVEN and Switchboard with the unit's own GitHub sign-in) and
+packages through apt. Each says the command before it runs it.
 
 A fetch that fails ends in the last good picture, a "stale" or "down" chip
 on the bar, and a line in the log.

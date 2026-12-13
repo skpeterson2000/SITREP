@@ -119,6 +119,12 @@ EOF
     command -v update-desktop-database >/dev/null && update-desktop-database "$SHARE/applications" >/dev/null 2>&1
     command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -f -t "$SHARE/icons/hicolor" >/dev/null 2>&1
     say "SITREP is in the menu${args:+ ($args )}$([ -d "$desktop_dir" ] && echo ", and on the desktop")."
+    # The rest of the suite, offered: RAVEN and OP25 (suite/setup.sh).
+    if [ -x "$HERE/suite/setup.sh" ] && [ -t 0 ] && [ -t 1 ]; then
+        "$HERE/suite/setup.sh" || true
+    else
+        say "RAVEN and OP25, the receivers SITREP listens to, are added with suite/setup.sh."
+    fi
     exit 0
 fi
 
