@@ -221,6 +221,11 @@ FIGURES = {
     "settings-radio": ("web", TALL, "/", """
         await ready(); await until(() => !$("#open-setup").hidden);
         $("#open-setup").click(); await until(() => $("#setup").open); await nap(800);
+        // Two RAVENs heard on the network, made up, whatever this one hears.
+        setup.ravens = {using: "http://192.0.2.31:7283", error: null, heard: [
+          {machine: "Brainerd", url: "http://192.0.2.31:7283", state: "watching NOAA 162.550 MHz for alerts", busy: false},
+          {machine: "Bemidji", url: "http://192.0.2.47:7283", state: "97.1000 MHz WFM · squelch open", busy: true}]};
+        drawRavenChoice(); ravenChoiceShown(); await nap(200);
         return box([$("#s-ghost"), $("#s-raven"), $("#s-op25")]);""", "@rect", 6),
     "settings-feeds": ("web", TALL, "/", """
         await ready(); await until(() => !$("#open-setup").hidden);

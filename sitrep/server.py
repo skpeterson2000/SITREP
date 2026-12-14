@@ -70,8 +70,11 @@ class SitrepServer(_Server):
     def __init__(self, address, store, sources, cfg, clock=None, demo=False, reporter=None,
                  relay=None, incidents=None, editor=None, restart=False, radar=None, snow=None,
                  receiver=None, station=None, voice=None, p25busy=None, playlog=None, roads=None,
-                 dongles=None, overlays=None):
+                 dongles=None, overlays=None, ravens=None):
         super().__init__(address, Handler)
+        # The RAVENs heard greeting on this network, a ravens.Finder, or
+        # None (the demo). Settings lists them by machine name.
+        self.ravens = ravens
         # The dongle scheduler's calibration suggestions, a dongles.Dongles,
         # or None. Answered only from the unit's own screen (dongles.local).
         self.dongles = dongles
@@ -685,7 +688,8 @@ class Handler(BaseHTTPRequestHandler):
             view = self.server.editor.view()
         except (ValueError, OSError) as e:
             return self._json({"can_edit": False, "why": "cannot read the settings: %s" % e})
-        return self._json(dict(view, can_edit=True, restart=self.server.restart))
+        heard = self.server.ravens.status() if self.server.ravens is not None else {"heard": [], "error": None}
+        return self._json(dict(view, can_edit=True, restart=self.server.restart, ravens=heard))
 
     def _config_post(self):
         if not self._can_edit():

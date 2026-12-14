@@ -6,6 +6,8 @@ lists them all."""
 import functools
 import re
 
+from . import ravens
+from .fetch import FetchError
 from .sources import Source, eonet, ghost, nws, raven, rss, s2, swpc, usgs, volcano
 
 NWS_LEVEL = {"unknown": 0, "minor": 1, "moderate": 2, "severe": 3, "extreme": 4}
@@ -19,7 +21,21 @@ BUILTIN = {"usgs", "nws", "swpc", "swpc_kp", "eonet", "gdacs", "ghost", "raven",
            "s2_wire", "s2_cip"}
 
 
-def build(cfg, store, getter=None, clock=None, watchers=None):
+def raven_url(where):
+    """RAVEN's alerts address, or a function that answers it at each fetch
+    when the RAVEN is the one heard on the network (sitrep/ravens.py)."""
+    if not callable(where):
+        return raven.url(where)
+
+    def now():
+        try:
+            return raven.url(ravens.resolve(where))
+        except ravens.NotHeard as e:
+            raise FetchError(str(e))
+    return now
+
+
+def build(cfg, store, getter=None, clock=None, watchers=None, finder=None):
     watchers = watchers or {}
     s = cfg["sources"]
     out = []
@@ -81,9 +97,10 @@ def build(cfg, store, getter=None, clock=None, watchers=None):
         add("ghost", "GhostNet", ghost.url(base), ghost.parse, s["ghost"]["interval"])
     if s["raven"]["enabled"]:
         base = str(s["raven"]["url"])
-        if not base.startswith(("http://", "https://")):
-            raise ValueError("sources.raven.url must start with http:// or https://")
-        add("raven", "NOAA radio", raven.url(base), raven.parse, s["raven"]["interval"])
+        if base.strip() != ravens.AUTO and not base.startswith(("http://", "https://")):
+            raise ValueError("sources.raven.url must be \"auto\" or start with http:// or https://")
+        add("raven", "NOAA radio", raven_url(ravens.address(base, cfg["raven"]["from"], finder)),
+            raven.parse, s["raven"]["interval"])
     for f in cfg["feeds"]:
         if not f["enabled"]:
             continue

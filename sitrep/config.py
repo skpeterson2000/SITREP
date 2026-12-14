@@ -99,8 +99,14 @@ DEFAULTS = {
         # is listening to stands above the noise (sitrep/receiver.py), the
         # [listen] station's RAVEN too when it is another. It reads RAVEN at
         # url whether or not the alerts are on.
-        "raven": {"enabled": False, "url": "http://127.0.0.1:7283", "interval": 60, "meter": False},
+        # url "auto" is the RAVEN [raven] chooses (sitrep/ravens.py); an
+        # address is used as it is.
+        "raven": {"enabled": False, "url": "auto", "interval": 60, "meter": False},
     },
+    # Which RAVEN "auto" means (sitrep/ravens.py): from "network", one heard
+    # greeting on this network, the one on machine when that is named; from
+    # "unit", RAVEN on this machine, which [listen] service may start.
+    "raven": {"from": "network", "machine": ""},
     # The monitor's voice: each alert it shows, its type and place, read
     # aloud by Piper (a program on this unit) with a voice model; the page
     # adds a little reverb. Both paths empty is no voice.
@@ -109,7 +115,7 @@ DEFAULTS = {
     # on the unit (sitrep/listen.py) and played by any display that switches
     # it on, turned down under the P25 audio. Off until set; freq_mhz 0 is
     # none. It holds RAVEN's radio while it is on.
-    "listen": {"enabled": False, "url": "http://127.0.0.1:7283", "freq_mhz": 0.0, "mode": "wfm",
+    "listen": {"enabled": False, "url": "auto", "freq_mhz": 0.0, "mode": "wfm",
                "volume": 0.5, "buffer_s": 120, "folder": "", "squelch": "off", "service": ""},
     # Reporting an event on GhostNet through GHOST. Always a person pressing
     # send; see sitrep/report.py. Off until set.
@@ -242,6 +248,14 @@ def parse(data, path=None):
                          'e.g. "127.0.0.1:12000", or ""')
     if not isinstance(op.get("history"), str):
         raise ValueError('sources.op25.history must be an address, e.g. "http://127.0.0.1:8000/op25/rec", or ""')
+    rn = cfg["raven"]
+    if rn.get("from") not in ("network", "unit"):
+        raise ValueError('raven.from must be "network" or "unit"')
+    if not isinstance(rn.get("machine"), str) or len(rn["machine"]) > 64:
+        raise ValueError('raven.machine must be a machine\'s name, e.g. "Duluth", or ""')
+    for where, u in (("sources.raven.url", cfg["sources"]["raven"].get("url")), ("listen.url", cfg["listen"].get("url"))):
+        if not (isinstance(u, str) and (u.strip() == "auto" or u.startswith(("http://", "https://")))):
+            raise ValueError('%s must be "auto" or an http:// address' % where)
     if not isinstance(cfg["map"].get("roads"), bool):
         raise ValueError("map.roads must be true or false")
     sp = cfg["scanner"].get("port")

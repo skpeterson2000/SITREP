@@ -69,7 +69,7 @@ Your own receivers, each off until you set it up:
 | Program | What it adds | Setting |
 | --- | --- | --- |
 | [GHOST](https://github.com/skpeterson2000/GHOST) with JS8Call | GhostNet traffic, placed by grid | `[sources.ghost]` |
-| RAVEN | NOAA Weather Radio alerts with no internet, a station to listen to, and its signal meter | `[sources.raven]`, `[listen]` |
+| RAVEN | NOAA Weather Radio alerts with no internet, a station to listen to, and its signal meter, from a RAVEN found on the network or this unit's own | `[sources.raven]`, `[listen]`, `[raven]` |
 | OP25 (boatbod's, or KC9SP's fork) | P25 talk groups, emergency presses, encrypted calls, and a meter for each of the site's frequencies | `[sources.op25]` |
 | Switchboard, beside OP25 | each P25 call's audio, played a conversation at a time in order of importance, on the display and on the scanner page | `[sources.op25] switchboard` |
 | Switchboard's dongle scheduler, on the same Pi | its suggestions to calibrate a dongle, on the P25 meters: answered on the unit's own screen, and flagged to it from any other | `[sources.op25] dongles` |

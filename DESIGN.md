@@ -1835,8 +1835,8 @@ list must change in the same commit as it does.
 - GHOST's `/api/js8/heard`, when `sources.ghost` is on: a neighbor on this
   network (127.0.0.1 by default), never the internet
 - RAVEN's `/api/alerts`, when `sources.raven` is on: a neighbor on this
-  network (127.0.0.1 by default), never the internet. The alerts in it
-  came over the air from NOAA Weather Radio
+  network, by default the RAVEN heard greeting on it (below), never the
+  internet. The alerts in it came over the air from NOAA Weather Radio
 - RAVEN's `/api/audio`, one stream held open for as long as `[listen]` is
   on: the station, recorded into the buffer every display plays from. A
   neighbor on this network, never the internet
@@ -1901,6 +1901,10 @@ list must change in the same commit as it does.
   `services.arcgis.com`, Iowa DOT's two winter road condition layers,
   every segment of each (where 1=1, in pages of 2,000), at most every 10
   minutes. The same request for everyone, and nothing about the station
+
+SITREP also listens on udp/12348 for the greetings RAVENs broadcast to
+the suite's room (`sitrep/ravens.py`), to find a RAVEN on this network.
+Listening sends nothing.
 
 The installers in `suite/` are not SITREP: they run only when the
 operator runs them, and fetch with git from `github.com` (boatbod's OP25,
@@ -2091,6 +2095,46 @@ GHOST, and never talks to the radio itself.
 - The same warning can arrive from both the NWS feed and the radio. They
   are left as two events, from two sources: which one arrived, and when,
   is the point of having both.
+
+### Which RAVEN: one on the network, or this unit's own
+
+2026-12-13. Scott: "when a remote unit on the network is using RAVEN,
+that should be the RAVEN feed employed by SITREP by default. There can be
+a switch for local raven ... That's the system design and splitting up
+the heat-generators and power consumers across multiple cores and
+systems. SITREP should serve the information more than create it." A
+RAVEN streaming holds a dongle and about half a Pi 5 core. The machine
+with the dongle does the receiving, and SITREP shows what it hears.
+
+So `url` under `[sources.raven]` and under `[listen]` is `"auto"` by
+default, and `[raven] from` says what auto means:
+
+- `"network"`, the default: a RAVEN already running on this network.
+  Every RAVEN with a radio greets the suite's room (HallPass) on
+  udp/12348 every 5 s, by broadcast, with its address and machine name; a
+  RAVEN with no radio says nothing. SITREP listens on that port, shared,
+  so HallPass on the same machine still hears it. It uses the RAVEN on
+  `[raven] machine` when that names one, otherwise the one it is using
+  while that is still heard (20 s), otherwise the first heard. When the
+  one in use goes quiet, the NOAA chip, the station and the meter say "no
+  RAVEN heard on the network" and SITREP moves to another heard RAVEN.
+  A RAVEN on SITREP's own machine counts too, if it is already running.
+  SITREP never starts one in this mode: `[listen] service` is not used.
+- `"unit"`: this machine's RAVEN, at 127.0.0.1:7283, which `[listen]
+  service` may start when a display plays the station and stop after.
+
+The switch is always in Settings. I first had it offered only when
+SITREP thought a dongle here was free, and Scott: "you're busy telling me
+we have free dongles while we are yet to monitor everything I'm trying to
+put into the unit." A remote RAVEN may be busy with signal sampling and
+other work, and that is when the station is wanted from this unit's own.
+Which dongles are spare is the operator's plan, not something SITREP can
+see. Settings lists the RAVENs heard by machine name, with what each is
+doing, and a machine chosen before but not heard now stays in the list.
+
+An address written out in either `url` is used as it is, as before, and
+`[listen] service` with it. A unit set up before 2026-12-13 has
+127.0.0.1:7283 written there and keeps working as it did.
 
 ## The receiver meters
 

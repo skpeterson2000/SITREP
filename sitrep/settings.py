@@ -124,6 +124,13 @@ def _url_or_empty(v, field):
     return _url(v, field)
 
 
+def _auto_or_url(v, field):
+    """ "auto", or empty, is the RAVEN [raven] chooses; else an address."""
+    if isinstance(v, str) and v.strip() in ("", "auto"):
+        return "auto"
+    return _url(v, field)
+
+
 FIELDS = {
     "station.name": _text(40),
     "display.units": _choice("mi", "km"),
@@ -141,7 +148,10 @@ FIELDS = {
     "sources.op25.switchboard": _url_or_empty,
     "sources.op25.meter": _boolean,
     "sources.raven.enabled": _boolean,
-    "sources.raven.url": _url,
+    "sources.raven.url": _auto_or_url,
+    # Which RAVEN "auto" means (sitrep/ravens.py): one on the network, or this unit's.
+    "raven.from": _choice("network", "unit"),
+    "raven.machine": _text(64),
     "sources.raven.meter": _boolean,
     # Written by the RAVEN window's Tune, which retunes the station live.
     "listen.freq_mhz": _mhz,

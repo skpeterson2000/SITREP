@@ -587,6 +587,15 @@ in your copy. Each one opens in ATAK or Google Earth.
 
 Switch on each receiver your unit has, and give its address. The address
 is where the program answers on your network: 127.0.0.1 is this machine.
+
+RAVEN needs no address. Under **Which RAVEN**, the choice is **One
+already running on the network** or **This unit's own RAVEN**. On the
+network is the default: SITREP finds every RAVEN that has a radio, lists
+them by machine name with what each is doing, and uses the one you pick,
+or whichever it hears first. This keeps the dongle and the work on the
+machine doing the receiving. Choose this unit's own when the network's
+RAVEN is busy with other work, or when there is none. A fixed address,
+if you give one, is used instead of either.
 The meters are a box each. The parts of P25 that need more than an
 address (the order the calls play in, busy days) are in sitrep.toml.
 
@@ -773,7 +782,8 @@ the watch:
     raven.py --serve --watch noaa
 
 and in Settings, switch on **Hear NOAA Weather Radio's alerts over the
-air through RAVEN**, with RAVEN's address. Tick the meter too, to see
+air through RAVEN**. SITREP finds a RAVEN on the network by itself; with
+RAVEN on this machine, choose **This unit's own RAVEN**. Tick the meter too, to see
 how well it hears. Warnings for your counties now arrive even when the
 internet is down.
 
@@ -781,8 +791,9 @@ internet is down.
 
 A second dongle and a second RAVEN, then `[listen]` in sitrep.toml: the
 frequency, the mode (`wfm` for broadcast FM, `nfm` for a repeater or a
-weather channel), and `service` to run that RAVEN only while a display
-plays it, so its dongle rests. Do not use the RAVEN keeping the NOAA
+weather channel), and, for this unit's own RAVEN, `service` to run it
+only while a display plays it, so its dongle rests. SITREP starts no
+RAVEN on another machine. Do not use the RAVEN keeping the NOAA
 watch: while it plays the station, it is not watching.
 
 ### GhostNet

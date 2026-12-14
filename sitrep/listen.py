@@ -50,6 +50,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from . import ravens
 from .fetch import USER_AGENT
 from .receiver import WIDTH_HZ
 
@@ -170,7 +171,9 @@ class Station:
 
     def __init__(self, url, freq_mhz, mode="wfm", volume=0.5, buffer_s=120, folder=None,
                  opener=None, clock=None, asker=None, squelch="off", service="", runner=None):
-        self.base = url.rstrip("/")
+        # An address, or a function answering the RAVEN heard on the
+        # network now (sitrep/ravens.py), asked at each connection.
+        self.where = url if callable(url) else url.rstrip("/")
         self.freq_mhz = float(freq_mhz)
         self.mode = str(mode)
         self.volume = volume
@@ -202,6 +205,14 @@ class Station:
         self.last_listener = None       # when the last one came or went
         self.started_unit = False       # SITREP started the unit, so SITREP may stop it
         self.idle_since = None
+
+    @property
+    def base(self):
+        """The RAVEN's address now; "" when none is heard."""
+        try:
+            return ravens.resolve(self.where).rstrip("/")
+        except ravens.NotHeard:
+            return ""
 
     # --- recording ---
 
@@ -337,7 +348,12 @@ class Station:
 
     def record_once(self):
         """One connection to RAVEN, recorded until it ends; returns why it ended."""
+        try:
+            base = ravens.resolve(self.where).rstrip("/")
+        except ravens.NotHeard as e:
+            return str(e)
         with self._cond:
+            self.url = audio_url(base, self.freq_mhz, self.mode, self.volume, self.squelch)
             url, tuned = self.url, self._tuned
         try:
             resp = self.opener(url)
@@ -348,7 +364,7 @@ class Station:
             except (ValueError, OSError, AttributeError):
                 return "RAVEN would not play: HTTP %d" % e.code
         except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
-            return "cannot reach RAVEN at %s: %s" % (self.base, getattr(e, "reason", e))
+            return "cannot reach RAVEN at %s: %s" % (base, getattr(e, "reason", e))
         self.since = self.clock()
         out = None
         try:
@@ -441,9 +457,13 @@ class Station:
         if had is not None and now - had[0] < fresh_s:
             return had[1]
         try:
-            got = self.asker(self.base + path)
+            got = self.asker(ravens.resolve(self.where).rstrip("/") + path)
             if not isinstance(got, dict):
                 raise ValueError("not a JSON object")
+        except ravens.NotHeard as e:
+            if had is None or had[1] is not None:
+                log.warning("listen: %s", e)
+            got = None
         except (urllib.error.URLError, OSError, ValueError) as e:
             if had is None or had[1] is not None:
                 log.warning("listen: RAVEN's %s did not answer: %s", path, getattr(e, "reason", e))

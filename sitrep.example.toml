@@ -100,10 +100,11 @@ interval = 60
 [sources.raven]
 # NOAA Weather Radio alerts heard over the air by this station's own SDR,
 # through RAVEN keeping a standing watch (raven.py --serve --watch noaa).
-# The warnings arrive with no internet. RAVEN listens on all addresses on
-# port 7283, so it can be on this machine or another on the network.
+# The warnings arrive with no internet. "auto" is the RAVEN [raven]
+# chooses, by default one heard on the network; an address such as
+# "http://127.0.0.1:7283" is used as it is.
 enabled = false
-url = "http://127.0.0.1:7283"
+url = "auto"
 interval = 60
 # The receiver meters: a needle above the list showing how far whatever
 # RAVEN is listening to stands above the noise, with what JS8Call has
@@ -212,9 +213,10 @@ model = ""
 # display turns it down under the P25 audio it is playing. The RAVEN
 # window's Tune writes freq_mhz, mode and squelch here. It holds RAVEN's radio while it is on,
 # so give it a RAVEN of its own, not the one keeping the NOAA watch.
-# mode is one of RAVEN's: wfm, nfm, am, usb, lsb, disc.
+# mode is one of RAVEN's: wfm, nfm, am, usb, lsb, disc. url "auto" is the
+# RAVEN [raven] chooses, as for [sources.raven].
 enabled = false
-url = "http://127.0.0.1:7283"
+url = "auto"
 freq_mhz = 0.0
 mode = "wfm"
 volume = 0.5
@@ -226,7 +228,19 @@ squelch = "off"
 # On demand: RAVEN's systemd user unit (e.g. "raven.service"), started when
 # a display plays the station and stopped about 75 s after the last one
 # stops (15 s, then a minute), so its dongle rests. Empty records all the time, as before.
+# Only for this unit's own RAVEN: [raven] from = "unit", or url written out.
 service = ""
+
+[raven]
+# Which RAVEN "auto" means. "network": one already running on this
+# network, heard greeting the suite's room on udp/12348 (SITREP listens and
+# sends nothing), so the dongle and the work stay on the machine that
+# receives. "unit": RAVEN on this machine, http://127.0.0.1:7283, which
+# [listen] service may start and stop.
+from = "network"
+# On the network, the machine whose RAVEN to use, e.g. "Duluth". Empty
+# uses whichever is heard, keeping it while it is.
+machine = ""
 
 [incidents]
 # The displays that may enter incidents by hand. Entering sends nothing.

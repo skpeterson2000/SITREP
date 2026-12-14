@@ -52,10 +52,12 @@ class Source:
         now = self.clock() if now is None else now
         self.last_try = now
         try:
+            # A function, for an address found as it runs (sitrep/ravens.py).
+            url = self.url() if callable(self.url) else self.url
             if self.validators is None:
-                body = self.getter(self.url, headers=self.headers)
+                body = self.getter(url, headers=self.headers)
             else:
-                body = self.getter(self.url, headers=self.headers, validators=self.validators)
+                body = self.getter(url, headers=self.headers, validators=self.validators)
             events = self.parse(body, now)
         except fetch.NotModified:
             return self._unchanged(now)

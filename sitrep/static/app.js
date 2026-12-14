@@ -3006,7 +3006,9 @@ const SETUP_INPUTS = {
   "sources.op25.switchboard": ["s-op25-switchboard", "text"],
   "sources.op25.meter": ["s-op25-meter", "bool"],
   "sources.raven.enabled": ["s-raven-on", "bool"],
-  "sources.raven.url": ["s-raven-url", "text"],
+  "sources.raven.url": ["s-raven-url", "auto"],
+  "raven.from": ["s-raven-from", "text"],
+  "raven.machine": ["s-raven-machine", "text"],
   "sources.raven.meter": ["s-raven-meter", "bool"],
 };
 
@@ -3020,12 +3022,14 @@ function readInput(id, kind) {
   const e = document.getElementById(id);
   if (kind === "bool") return e.checked;
   if (kind === "int") return e.value === "" ? null : Number(e.value);
+  if (kind === "auto") return e.value.trim() || "auto";   // empty: the RAVEN [raven] chooses
   return e.value.trim();
 }
 
 function writeInput(id, kind, v) {
   const e = document.getElementById(id);
   if (kind === "bool") e.checked = Boolean(v);
+  else if (kind === "auto") e.value = !v || v === "auto" ? "" : String(v);
   else e.value = v === null || v === undefined ? "" : String(v);
 }
 
@@ -3091,6 +3095,38 @@ function addSetupFeed() {
   drawSetupFeeds();
 }
 
+// The RAVEN choice: one already running on the network (the default), or
+// this unit's own. The RAVENs heard greeting are offered by machine name,
+// and a machine chosen before but not heard now stays in the list.
+function drawRavenChoice() {
+  const r = setup.ravens || { heard: [] };
+  const want = (setup.values || {})["raven.machine"] || "";
+  const sel = document.getElementById("s-raven-machine");
+  const opts = [["", "Whichever RAVEN is heard"]];
+  for (const h of r.heard) {
+    opts.push([h.machine, h.machine + (h.busy ? " (in use)" : "") + (h.url === r.using ? " · in use here" : "")]);
+  }
+  if (want && !r.heard.some((h) => h.machine.toLowerCase() === want.toLowerCase())) {
+    opts.push([want, want + " (not heard now)"]);
+  }
+  sel.replaceChildren(...opts.map(([v, label]) => {
+    const o = el("option", "", label);
+    o.value = v;
+    return o;
+  }));
+  const n = r.heard.length;
+  document.getElementById("s-raven-heard").textContent = r.error ? "Cannot listen for RAVENs: " + r.error
+    : n ? n + " RAVEN" + (n === 1 ? "" : "s") + " heard on the network: "
+          + r.heard.map((h) => h.machine + (h.state ? " (" + h.state + ")" : "")).join("; ")
+    : "No RAVEN heard on the network right now.";
+}
+
+function ravenChoiceShown() {
+  const net = document.getElementById("s-raven-from").value === "network";
+  document.getElementById("s-raven-machine-row").hidden = !net;
+  document.getElementById("s-raven-heard").hidden = !net;
+}
+
 async function openSetup(field) {
   await refreshSetup();
   if (!setup.can_edit) return;
@@ -3107,7 +3143,9 @@ async function openSetup(field) {
     l.append(c, " " + p.label);
     return l;
   }));
+  drawRavenChoice();
   for (const [f, [id, kind]] of Object.entries(setupInputs())) writeInput(id, kind, setup.values[f]);
+  ravenChoiceShown();
   setupFeeds = setup.feeds.map((f, i) => Object.assign({}, f, { index: i, was: f.enabled }));
   drawSetupFeeds();
   document.getElementById("s-feed-label").value = "";
@@ -3141,7 +3179,7 @@ async function saveSetup() {
   for (const [f, [id, kind]] of Object.entries(setupInputs())) {
     const v = readInput(id, kind);
     const was = setup.values[f];
-    if (kind === "text" ? v !== String(was === null || was === undefined ? "" : was) : v !== was) {
+    if (kind === "text" || kind === "auto" ? v !== String(was === null || was === undefined ? "" : was) : v !== was) {
       set[f] = v;
     }
   }
@@ -3189,6 +3227,7 @@ function wireSetup() {
   document.getElementById("s-cancel").addEventListener("click", closeSetup);
   document.getElementById("s-save").addEventListener("click", saveSetup);
   document.getElementById("s-feed-add").addEventListener("click", addSetupFeed);
+  document.getElementById("s-raven-from").addEventListener("change", ravenChoiceShown);
   document.getElementById("s-unlock").addEventListener("click", () => setupLock(null));
 }
 

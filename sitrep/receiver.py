@@ -34,7 +34,7 @@ import math
 import threading
 import time
 
-from . import fetch
+from . import fetch, ravens
 
 log = logging.getLogger("sitrep.receiver")
 
@@ -84,7 +84,9 @@ class Receiver:
     """The meter's reading, asked of RAVEN (and GHOST, if given) on demand."""
 
     def __init__(self, raven_url, ghost_url=None, getter=None, clock=None):
-        self.raven_url = raven_url.rstrip("/") + "/api/scope"
+        # An address, or a function answering the RAVEN heard on the
+        # network now (sitrep/ravens.py).
+        self.raven_where = raven_url
         self.ghost_url = ghost_url.rstrip("/") + "/api/js8/heard" if ghost_url else None
         self.getter = getter or fetch.get
         self.clock = clock or time.time
@@ -106,12 +108,18 @@ class Receiver:
                 out["js8"] = self._js8[1]
         return out
 
+    @property
+    def raven_url(self):
+        return ravens.resolve(self.raven_where).rstrip("/") + "/api/scope"
+
     def _get(self, url):
         return json.loads(self.getter(url, headers=PLAIN, timeout=TIMEOUT_S))
 
     def _ask_raven(self):
         try:
             scope = self._get(self.raven_url)
+        except ravens.NotHeard as e:
+            return self._failed("raven", str(e))
         except fetch.FetchError as e:
             # RAVEN answers 404 when it is up and listening to nothing, and
             # for the first second its watch is asked after a quiet spell.

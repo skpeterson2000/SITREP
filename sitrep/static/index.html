@@ -215,7 +215,13 @@
     <fieldset id="s-raven"><legend>RAVEN</legend>
       <label class="check"><input type="checkbox" id="s-raven-on"> Hear NOAA Weather Radio's alerts over the air through RAVEN</label>
       <label class="check"><input type="checkbox" id="s-raven-meter"> Show the receiver meter: how far what RAVEN is listening to stands above the noise</label>
-      <label>RAVEN's address <input id="s-raven-url" placeholder="http://127.0.0.1:7283"></label>
+      <label>Which RAVEN <select id="s-raven-from">
+        <option value="network">One already running on the network</option>
+        <option value="unit">This unit's own RAVEN</option>
+      </select></label>
+      <label id="s-raven-machine-row">On the network <select id="s-raven-machine"></select></label>
+      <p class="hint" id="s-raven-heard"></p>
+      <label>Or a fixed address <input id="s-raven-url" placeholder="empty: the RAVEN chosen above"></label>
     </fieldset>
     <fieldset id="s-op25"><legend>P25</legend>
       <label class="check"><input type="checkbox" id="s-op25-on"> Show P25 activity from OP25</label>

@@ -32,7 +32,7 @@ import sys
 from pathlib import Path
 
 from sitrep import (busy, catalog, config, demo, desktop, dongles, ghostmaps, incidents, listen, op25, overlays, playlog, radar,
-                    receiver, relay, report, roads, server, settings, sites, snowice, talkgroups, voice)
+                    ravens, receiver, relay, report, roads, server, settings, sites, snowice, talkgroups, voice)
 from sitrep.events import Store
 
 HERE = Path(__file__).resolve().parent
@@ -154,8 +154,15 @@ def main(argv=None):
         except listen.Invalid as e:
             log.error("cannot use %s: [listen] squelch: %s", args.config, e)
             return 2
+    # Which RAVEN "auto" means (sitrep/ravens.py): by default one already
+    # running on this network, heard greeting on udp/12348, so the dongle
+    # and the work are on the machine that receives and this one serves.
+    # It listens whichever is chosen, so Settings can name the RAVENs heard.
+    rn, rv = cfg["raven"], cfg["sources"]["raven"]
+    finder = None if args.demo else ravens.Finder(rn["machine"], clock=clock).start()
+    use = finder if rn["from"] == "network" else None
     try:
-        sources = catalog.build(cfg, store, getter=getter, clock=clock, watchers=watchers)
+        sources = catalog.build(cfg, store, getter=getter, clock=clock, watchers=watchers, finder=use)
     except ValueError as e:
         log.error("cannot use %s: %s", args.config, e)
         return 2
@@ -195,7 +202,8 @@ def main(argv=None):
             log.info("P25 busy days: watching Switchboard's calls against %s", p["history"])
     for s in sources:
         s.start()
-        log.info("%s every %ds: %s", s.name, s.interval, s.url)
+        log.info("%s every %ds: %s", s.name, s.interval,
+                 "the RAVEN heard on the network" if callable(s.url) else s.url)
     if watch is not None:
         watch.start()
     # A copy of every map in S2's GhostMaps (sitrep/ghostmaps.py), kept on
@@ -220,26 +228,35 @@ def main(argv=None):
     # the talk group directory above.)
     listening = None
     if ls.get("enabled") and not args.demo:
-        listening = listen.Station(ls["url"], ls["freq_mhz"], ls["mode"], volume=ls["volume"],
-                                 buffer_s=ls["buffer_s"], folder=listen.buffer_dir(ls.get("folder"), port),
-                                 squelch=ls.get("squelch"), service=ls.get("service"))
+        # SITREP starts a RAVEN only on this unit: [listen] service is
+        # used with from = "unit", or an address written out, never for
+        # one found on the network.
+        own = rn["from"] == "unit" or str(ls["url"]).strip() != ravens.AUTO
+        listening = listen.Station(ravens.address(ls["url"], rn["from"], use), ls["freq_mhz"], ls["mode"],
+                                 volume=ls["volume"], buffer_s=ls["buffer_s"],
+                                 folder=listen.buffer_dir(ls.get("folder"), port),
+                                 squelch=ls.get("squelch"), service=ls.get("service") if own else "")
         listening.start()
     # The RAVEN meters: the RAVEN playing the station when there is one, and
     # [sources.raven]'s when it is another (the NOAA watch on a dongle of
     # its own), a needle each; with what JS8Call has decoded, when GHOST is
     # on, beside [sources.raven]'s. Asked only while a page shows them.
-    rv, gh = cfg["sources"]["raven"], cfg["sources"]["ghost"]
+    gh = cfg["sources"]["ghost"]
     meters = []
     if rv.get("meter"):
-        urls = [ls["url"]] if listening is not None else []
-        if rv["url"].rstrip("/") not in [u.rstrip("/") for u in urls]:
-            urls.append(rv["url"])
+        # As written: two "auto"s are the one RAVEN [raven] chooses.
+        urls = [str(ls["url"]).strip()] if listening is not None else []
+        if str(rv["url"]).strip().rstrip("/") not in [u.rstrip("/") for u in urls]:
+            urls.append(str(rv["url"]).strip())
         if args.demo == "radio":
             urls.append(demo.WATCH_URL)     # the made-up NOAA watch, a second RAVEN
         for url in urls:
-            ghost = gh["url"] if gh["enabled"] and url == rv["url"] else None
-            meters.append(receiver.Receiver(url, ghost, getter=getter, clock=clock))
-            log.info("receiver meter: RAVEN at %s%s", url, ", JS8Call's decodes through GHOST" if ghost else "")
+            ghost = gh["url"] if gh["enabled"] and url == str(rv["url"]).strip() else None
+            meters.append(receiver.Receiver(ravens.address(url, rn["from"], use), ghost,
+                                            getter=getter, clock=clock))
+            log.info("receiver meter: RAVEN %s%s",
+                     "heard on the network" if url == ravens.AUTO and use else "at " + ravens.address(url, rn["from"], None),
+                     ", JS8Call's decodes through GHOST" if ghost else "")
     # The monitor's voice: Piper on this unit, when [voice] names it and a model.
     vc, speaker = cfg["voice"], None
     if vc.get("piper") and vc.get("model"):
@@ -271,7 +288,7 @@ def main(argv=None):
                                 roads=(roads.Roads(getter=getter if args.demo else None, clock=clock,
                                                    keep=None if args.demo else state / "roads")
                                        if cfg["map"]["roads"] else None),
-                                receiver=meters, station=listening, voice=speaker, dongles=calibrate,
+                                receiver=meters, ravens=finder, station=listening, voice=speaker, dongles=calibrate,
                                 p25busy=watch,
                                 # What each display played of Switchboard's calls, kept a day a file.
                                 playlog=(playlog.PlayLog(state / "p25-played", clock=clock)
