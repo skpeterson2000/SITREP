@@ -24,6 +24,8 @@ Proves:
 - The NOAA source fetches from the RAVEN in use and fails with the reason
   when none is heard; the station player and the receiver meter do the
   same, and the station starts RAVEN's service only for this unit's own.
+  A station from a RAVEN found on the network is recorded only while a
+  display plays it: another machine's radio, borrowed.
 - Config: [raven] defaults to the network, a bad from or address is
   refused, and the Settings dialog may change [raven] from and machine and
   writes an empty address as "auto".
@@ -160,6 +162,15 @@ with tempfile.TemporaryDirectory() as tmp:
     st2 = listen.Station(f.base, 97.1, "wfm", folder=Path(tmp) / "b", opener=opener)
     st2.record_once()
     check("the station asks the RAVEN in use", opened[-1].startswith("http://192.0.2.39:7283/api/audio?freq=97.1"), True)
+
+    st3 = listen.Station(f.base, 97.1, "wfm", folder=Path(tmp) / "c", opener=opener, on_demand=True)
+    check("a network RAVEN is borrowed only while a display plays", (st3.wanted(), st3.status()["resting"]), (False, True))
+    st3.listening(+1)
+    check("and is while one does", st3.wanted(), True)
+    check("with no service started or stopped", st3._wake(), False)
+    check("this unit's RAVEN with no service still records all the time",
+          listen.Station("http://127.0.0.1:7283", 97.1, "wfm",
+                         folder=Path(tmp) / "d", opener=opener).wanted(), True)
 
 meter = receiver.Receiver(quiet.base, getter=getter)
 check("the meter with none heard gives the reason", meter.reading(),

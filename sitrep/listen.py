@@ -32,7 +32,10 @@ reconnects does not lose it), starting the unit when the first display
 plays; REST_AFTER_S after the recording stops, SITREP stops the unit it
 started, and the dongle rests. A RAVEN somebody else started is left
 running. One display's Off does not take the station from another still
-playing it. Without a service named, it records all the time, as before.
+playing it. Without a service named, it records all the time, as before,
+except from a RAVEN found on the network (2026-12-13), another machine's
+radio: that one is borrowed only while a display plays the station, and
+never started or stopped from here.
 """
 
 import http.client
@@ -170,7 +173,7 @@ class Station:
     segment files, and plays the buffer to whoever asks."""
 
     def __init__(self, url, freq_mhz, mode="wfm", volume=0.5, buffer_s=120, folder=None,
-                 opener=None, clock=None, asker=None, squelch="off", service="", runner=None):
+                 opener=None, clock=None, asker=None, squelch="off", service="", runner=None, on_demand=None):
         # An address, or a function answering the RAVEN heard on the
         # network now (sitrep/ravens.py), asked at each connection.
         self.where = url if callable(url) else url.rstrip("/")
@@ -201,6 +204,10 @@ class Station:
             raise ValueError("[listen] service must be a systemd unit name ending .service, not %r"
                              % self.service)
         self.runner = runner or systemctl
+        # Recorded only while a display plays it: with a service to start,
+        # and always for a RAVEN found on the network, which is another
+        # machine's radio, borrowed (sitrep/ravens.py).
+        self.on_demand = bool(self.service) if on_demand is None else bool(on_demand or self.service)
         self.listeners = 0              # displays playing it now
         self.last_listener = None       # when the last one came or went
         self.started_unit = False       # SITREP started the unit, so SITREP may stop it
@@ -263,7 +270,7 @@ class Station:
             self._cond.notify_all()
 
     def wanted(self):
-        if not self.service:
+        if not self.on_demand:
             return True
         with self._cond:
             return self.listeners > 0 or (self.last_listener is not None
@@ -501,7 +508,7 @@ class Station:
     def status(self):
         return {"ok": self.ok, "reason": self.reason, "freq_mhz": self.freq_mhz, "mode": self.mode,
                 "squelch": self.squelch, "buffered_s": self.buffered_s(),
-                "on_demand": bool(self.service), "resting": bool(self.service) and not self.wanted()}
+                "on_demand": self.on_demand, "resting": self.on_demand and not self.wanted()}
 
     # --- playing ---
 

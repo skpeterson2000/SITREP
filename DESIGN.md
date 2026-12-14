@@ -2120,6 +2120,9 @@ default, and `[raven] from` says what auto means:
   RAVEN heard on the network" and SITREP moves to another heard RAVEN.
   A RAVEN on SITREP's own machine counts too, if it is already running.
   SITREP never starts one in this mode: `[listen] service` is not used.
+  The station is recorded from it only while a display plays it, with or
+  without a service: it is another machine's radio, borrowed, and on
+  SaintPaul the dongle that would play it keeps the NOAA watch.
 - `"unit"`: this machine's RAVEN, at 127.0.0.1:7283, which `[listen]
   service` may start when a display plays the station and stop after.
 

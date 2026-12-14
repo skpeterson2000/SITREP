@@ -235,7 +235,8 @@ def main(argv=None):
         listening = listen.Station(ravens.address(ls["url"], rn["from"], use), ls["freq_mhz"], ls["mode"],
                                  volume=ls["volume"], buffer_s=ls["buffer_s"],
                                  folder=listen.buffer_dir(ls.get("folder"), port),
-                                 squelch=ls.get("squelch"), service=ls.get("service") if own else "")
+                                 squelch=ls.get("squelch"), service=ls.get("service") if own else "",
+                                 on_demand=not own or None)
         listening.start()
     # The RAVEN meters: the RAVEN playing the station when there is one, and
     # [sources.raven]'s when it is another (the NOAA watch on a dongle of
