@@ -556,20 +556,18 @@ path.pulse.hi { stroke-width: 9; stroke-opacity: 0.35; }
   #sources { margin-left: 0; }
 }
 
-/* The map's own control: the ground, and the radar off or on. Faded until
-   a pointer is over it or a key is in it, so it does not sit on the map. */
+/* The map's own control: the ground, the radar off or on, and the rest. */
 .mapctl { background: var(--panel); color: var(--fg); padding: 6px 8px; font-size: 13px;
-  opacity: .3; transition: opacity .25s; }
-.mapctl:hover, .mapctl:focus-within { opacity: 1; }
+  transition: opacity .25s; }
 .mapctl .row { display: flex; gap: 8px; align-items: center; }
 .mapctl .row span { width: 44px; color: var(--muted); }
 .mapctl label { cursor: pointer; white-space: nowrap; }
 .mapctl input { margin: 0 2px 0 0; vertical-align: -1px; }
-/* Folded (app.js mapctlFold): one button saying what is on, the switches
-   under it when it is tapped. */
+/* Folded on every screen (app.js mapctlFold): one button saying what is
+   on, the switches under it when it is tapped. */
 .mapctl .mc-fold { display: none; }
 .mapctl.folded { opacity: .75; }
-.mapctl.folded.open, .mapctl.folded:hover { opacity: 1; }
+.mapctl.folded.open, .mapctl.folded:hover, .mapctl.folded:focus-within { opacity: 1; }
 .mapctl.folded .mc-fold { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px;
   font: inherit; color: inherit; background: none; border: 0; padding: 2px 0; cursor: pointer; text-align: left; }
 .mapctl.folded .mc-fold::after { content: "\25be"; margin-left: auto; color: var(--muted); }

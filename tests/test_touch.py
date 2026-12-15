@@ -179,6 +179,11 @@ if _browser.available():
               (cap.get("shown"), cap.get("folded"), cap.get("clear"), cap.get("right_of_zoom")),
               (True, True, True, True))
 
+        big = json.loads(_browser.evaluate(base, LOOK, 1920, 1080) or "{}")
+        check("1920 by 1080: folded there too, to a button covering little of the map, and a tap opens them",
+              ((big.get("folded") or [None, None])[:2], (big.get("fold_share") or 1) < 0.03, big.get("opened")),
+              ([True, True], True, [True, True, "true"]))
+
         plain = json.loads(_browser.evaluate(base, LOOK, 1024, 600) or "{}")
         check("without kiosk=1: no Exit button, and a popup keeps its link",
               (plain.get("exit_shown"), plain.get("exit_closes"), plain.get("menu_blocked"), plain.get("popup_link")),

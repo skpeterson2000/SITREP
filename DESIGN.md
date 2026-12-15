@@ -22,7 +22,18 @@ most often a dropped connection: on 2026-12-10 S2's feed was reset on
 half of the day's restarts and came back on the next try every time,
 but the next try came twice the interval later, and the chip was red
 for half an hour. Two failures in a row wait twice the interval, and
-three or more four times, so a dead service is not hammered. At startup
+three or more four times, so a dead service is not hammered.
+
+The internet coming back wakes them. On 2026-12-15 RedwoodFalls was
+without it from 10:20 to about 12:38; the weather alerts were through at
+12:41, but the news feeds, asleep for four times their half hour, stayed
+stale until 13:05. So the first source out on the internet to get through
+after a failure asks every other source still waiting out a failure to
+fetch now, a second apart. One that fails again goes back to its own,
+longer wait, and a source woken this way wakes nobody in turn, so a dead
+service is asked once more and not once per source. A source on this unit
+or this network (RAVEN, GhostNet) answering again says nothing about the
+internet and wakes nobody. At startup
 the sources begin two seconds apart rather than all in the same second,
 so twenty connections do not open at once over a Pi's wifi.
 
@@ -1552,10 +1563,12 @@ rotation's caption ran under it. Now, when the open panel would cover
 more than an eighth of the map, it folds to a button that names the map
 and what is on ("Map  Dark · Radar · Snow · Rotate"); a tap opens the
 switches under it, and a tap on the map, on the button again, or 30
-seconds untouched folds them. The fold is measured again whenever the map
-or the panel changes size (a ResizeObserver), so it follows a rotated
-screen or a panel that grows a line, and a 1280 by 720 laptop or larger
-keeps the panel open as before. The rotation's caption, centered on the
+seconds untouched folds them. At first a 1280 by 720 laptop or larger
+kept the panel open, faded to 30 % until a pointer was over it. Faded, it
+still covered what the map showed under it (Scott, 2026-12-15), so the
+switches are folded on every screen and nothing is measured. What a
+switch says under itself (the radar's age, a fetch that failed) is read
+with the switches open. The rotation's caption, centered on the
 map, moves left between the zoom buttons and the panel wherever it would
 otherwise reach under the panel (`captionPlace`).
 

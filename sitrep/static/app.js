@@ -308,17 +308,17 @@ const ROADS_REFRESH_MS = 5 * 60 * 1000;   // the unit asks the DOTs every 10 min
 const ROADS_FULL_ZOOM = 7;                // zoomed out past this, only the roads not Seasonal (roads.py)
 
 
-// The map's switches folded into one button where they would cover too
-// much of the map: on a 7-inch Pi screen (1024 by 600) they took the top
-// right of it and sat across the rotation's caption (SaintPaul,
-// 2026-12-12). Folded when the open panel would cover more than an eighth
-// of the map, measured again whenever the map or the panel changes size,
-// so a wide screen keeps them open as before. The button says what is on;
-// a tap opens them all, and a tap on the map, the button again, or 30
-// seconds untouched folds them again.
+// The map's switches folded into one button at the top right of the map.
+// On a 7-inch Pi screen (1024 by 600) the open panel took the top right
+// of the map and sat across the rotation's caption (SaintPaul,
+// 2026-12-12), and it folded only where it would cover more than an
+// eighth of the map. On a large screen it stood open, faded, and still
+// covered what was under it (Scott, 2026-12-15), so it is folded on every
+// screen. The button says what is on; a tap opens them all, and a tap on
+// the map, the button again, or 30 seconds untouched folds them again.
 function mapctlFold(map) {
   const box = document.querySelector(".mapctl");
-  const body = box.querySelector(".mc-body"), btn = box.querySelector(".mc-fold");
+  const btn = box.querySelector(".mc-fold");
   let idle = 0;
   const summary = () => {
     const on = [];
@@ -341,28 +341,14 @@ function mapctlFold(map) {
     wake();
     if (typeof captionDraw === "function") captionDraw();
   };
-  const fit = () => {
-    const was = box.classList.contains("folded");
-    box.classList.remove("folded");
-    const m = map.getContainer();
-    const fold = box.offsetWidth * box.offsetHeight > m.clientWidth * m.clientHeight / 8;
-    box.classList.toggle("folded", fold);
-    summary();
-    if (fold !== was) {
-      if (!fold) open(false);
-      if (typeof captionDraw === "function") captionDraw();
-    }
-  };
   btn.addEventListener("click", () => open(!box.classList.contains("open")));
   box.addEventListener("change", () => { summary(); wake(); });
   box.addEventListener("pointerdown", wake);
   map.on("click", () => { if (box.classList.contains("open")) open(false); });
-  const ro = new ResizeObserver(fit);
-  ro.observe(map.getContainer());
-  ro.observe(body);
-  fit();
+  box.classList.add("folded");
+  summary();
   requestAnimationFrame(summary);     // the switches are set after this runs
-  return { fit, open, summary };
+  return { open, summary };
 }
 
 function setupMap() {

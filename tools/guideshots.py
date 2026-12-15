@@ -194,7 +194,7 @@ FIGURES = {
     "meters": ("demo", WIDE, "/", """
         await ready(); await until(() => !$("#rxmeter").hidden); await nap(1500);""", "#rxmeter", 0),
     "map-panel": ("demo", LAPTOP, "/", """
-        await ready(); control("monitor", "on"); await nap(800);""", ".mapctl", 4),
+        await ready(); control("monitor", "on"); $(".mapctl .mc-fold").click(); await nap(800);""", ".mapctl", 4),
     "calibrate-unit": ("demo", WIDE, "/", """
         await ready(); await until(() => !$(".rx-cal").hidden); await nap(500);""", ".rx-cal", 4),
     "calibrate-remote": ("demo", WIDE, "/?view=remote", """

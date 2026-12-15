@@ -175,11 +175,12 @@ source's own page. On a unit set up to send reports, it also has
 
 ![The map panel](docs/guide/map-panel.png)
 
-Each switch is this display's own, and remembered by it. On a small
-screen, such as a 7-inch touch screen, the switches fold to one button at
-the top right of the map that says what is on, for example **Map  Dark ·
-Snow · Rotate**. Tap it to open the switches; tap the map, or the button
-again, to fold them. They fold by themselves after 30 seconds.
+Each switch is this display's own, and remembered by it. The switches
+are folded to one button at the top right of the map that says what is
+on, for example **Map  Dark · Snow · Rotate**, so they cover none of the
+map until they are wanted. Tap it to open the switches, as the figure
+shows them; tap the map, or the button again, to fold them. They fold by
+themselves after 30 seconds.
 
 - **Map: Dark or Street.** Dark is the default. It is drawn from map
   files that come with SITREP, so it works with no internet at all.

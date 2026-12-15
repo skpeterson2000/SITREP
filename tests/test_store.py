@@ -128,6 +128,7 @@ check("one failure retries soon, then backs off to four times the interval",
 
 # A source that waits before its first fetch, and stops cleanly while waiting.
 import threading
+import time
 asked = threading.Event()
 late = Source("late", "Late", "https://example.invalid/", parse, 900, st,
               getter=lambda u, headers=None: asked.set() or b"[]", clock=lambda: NOW)
@@ -144,6 +145,72 @@ idle.start()
 idle.stop()
 idle._thread.join(2.0)
 check("stopped while waiting: never fetched", (idle._thread.is_alive(), asked.is_set()), (False, False))
+
+# The internet coming back (RedwoodFalls, 2026-12-15): a source asleep for
+# four times its interval is woken by the first one to get through, where
+# before the news feeds stayed stale for 27 minutes after the alerts were
+# back. A source on this unit answering again wakes nobody.
+from sitrep import sources
+sources.REVIVE_GAP_S = 0.05
+net = {"up": False}
+tries = {"feed": 0}
+woke = threading.Event()
+
+
+def feed_get(u, headers=None):
+    tries["feed"] += 1
+    if not net["up"]:
+        raise fetch.FetchError("no route")
+    woke.set()
+    return b"[1]"
+
+
+def first_get(u, headers=None):
+    if not net["up"]:
+        raise fetch.FetchError("no route")
+    return b"[1]"
+
+
+feed = Source("feed", "Feed", "https://feed.example.invalid/", parse, 900, st, getter=feed_get, clock=lambda: NOW)
+tries["dead"] = 0
+
+
+def dead_get(u, headers=None):
+    tries["dead"] += 1
+    raise fetch.FetchError("gone for good")
+
+
+dead = Source("dead", "Dead", "https://dead.example.invalid/", parse, 900, st, getter=dead_get, clock=lambda: NOW)
+feed.start()
+dead.start()
+for _ in range(100):
+    if feed.failures and dead.failures:
+        break
+    time.sleep(0.02)
+check("a feed that failed is asleep, a minute or more from its next try",
+      (feed.failures, feed.wait_seconds() >= 60, tries["feed"]), (1, True, 1))
+unit = Source("unit", "Unit", "http://127.0.0.1:7283/api/x", parse, 60, st, getter=first_get, clock=lambda: NOW)
+alerts = Source("alerts", "Alerts", "https://alerts.example.invalid/", parse, 60, st, getter=first_get,
+                clock=lambda: NOW)
+unit.poll()
+alerts.poll()
+net["up"] = True
+unit.poll()
+check("a source on this unit answering again wakes nobody", (woke.wait(0.4), tries["feed"]), (False, 1))
+alerts.poll()
+check("the first internet source through wakes the sleeping feed, which fetches at once",
+      (woke.wait(3.0), tries["feed"], feed.failures), (True, 2, 0))
+time.sleep(0.5)
+check("  a dead service is asked once more, not again when the woken feed gets through, and waits longer",
+      (tries["dead"], dead.failures, dead.wait_seconds()), (2, 2, 1800))
+dead.stop()
+feed.stop()
+feed._thread.join(2.0)
+check("  stopped while waiting: the thread ends", feed._thread.is_alive(), False)
+check("far and near: a name out on the internet, this unit, this network, an address found as it runs",
+      [sources._far(u) for u in ("https://api.weather.gov/alerts", "http://127.0.0.1:7283", "http://192.168.1.139:8080",
+                                 "http://pi.local:7283", lambda: "x")],
+      [True, False, False, False, False])
 
 from sitrep import catalog, config
 cfg = config.load(None)
