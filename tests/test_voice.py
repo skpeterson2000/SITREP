@@ -177,6 +177,20 @@ gone = voice.Voice(PIPER, MODEL, runner=lambda p, m, t: b"RIFF" + m.name.encode(
 check("  one that is not there says so, the voice still speaks, and the alerts are read in the other",
       (gone.problem(), gone.alert_problem().startswith("no voice model at"), gone.wav("Flood Warning", alert=True)[4:]),
       ("", True, b"en_US-lessac-medium.onnx"))
+def old_piper(p, m, t):
+    if m.name.startswith("en_US-ryan"):
+        raise voice.VoiceError("Piper could not say it: Phonemes must be one codepoint")
+    return b"RIFF" + m.name.encode()
+
+
+lines.lines.clear()
+newer = voice.Voice(PIPER, MODEL, runner=old_piper, alert=ALERT)
+check("  one that is there but this Piper cannot use: the alert is read in the other, not left silent",
+      [newer.wav("Flood Warning", alert=True)[4:], newer.wav("Wind Advisory", alert=True)[4:]],
+      [b"en_US-lessac-medium.onnx"] * 2)
+check("    and the log says why, once",
+      [(lvl, "Phonemes must be one codepoint with en_US-ryan-medium.onnx" in m) for lvl, m in lines.lines],
+      [("WARNING", True)])
 check("  none named: one voice for both",
       (v.alert, v.alert_problem(), counted.wav("one", alert=True) == counted.wav("one")), (None, "", True))
 lines.lines.clear()

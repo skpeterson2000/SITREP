@@ -211,6 +211,7 @@ class Voice:
         self._clips = collections.OrderedDict()
         self._lock = threading.Lock()
         self._said = None
+        self._alert_said = None
 
     def problem(self):
         """Why this voice cannot speak, or "" when it can."""
@@ -238,7 +239,19 @@ class Voice:
                 self._clips.move_to_end(kept)
                 return clip
             try:
-                clip = self.runner(self.piper, model, text)
+                try:
+                    clip = self.runner(self.piper, model, text)
+                except VoiceError as e:
+                    # The alerts' model is there but Piper cannot use it (a
+                    # model made for a newer Piper stops an older one): the
+                    # alert is still read, in the first voice, never silent.
+                    if model == self.model:
+                        raise
+                    if self._alert_said != str(e):
+                        self._alert_said = str(e)
+                        log.warning("voice: %s with %s: the alerts are read with %s instead",
+                                    e, model.name, self.model.name)
+                    clip = self.runner(self.piper, self.model, text)
             except VoiceError as e:
                 if self._said != str(e):
                     self._said = str(e)
