@@ -842,6 +842,11 @@ such as en_US-lessac-medium. Give both in `[voice]`. The monitor then
 reads each alert's type and place aloud after its tone. Nothing leaves
 the unit.
 
+The alerts can have a voice of their own: name a second model in
+`alert_model`, a man's such as en_US-ryan-medium beside lessac, and an
+alert is told from a P25 announcement by its sound alone. The line said
+as the P25 audio comes on stays in the first voice.
+
 ### More screens
 
 Any browser on your network is a display: `http://<the unit>:8095/`. A

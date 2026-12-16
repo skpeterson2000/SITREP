@@ -109,8 +109,10 @@ DEFAULTS = {
     "raven": {"from": "network", "machine": ""},
     # The monitor's voice: each alert it shows, its type and place, read
     # aloud by Piper (a program on this unit) with a voice model; the page
-    # adds a little reverb. Both paths empty is no voice.
-    "voice": {"piper": "", "model": ""},
+    # adds a little reverb. Both paths empty is no voice. alert_model is
+    # the alerts' own voice, a second model, so an alert is told from a
+    # P25 announcement by ear; empty is one voice for both.
+    "voice": {"piper": "", "model": "", "alert_model": ""},
     # A station to listen to, through RAVEN: recorded into a rolling buffer
     # on the unit (sitrep/listen.py) and played by any display that switches
     # it on, turned down under the P25 audio. Off until set; freq_mhz 0 is

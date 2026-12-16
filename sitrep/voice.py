@@ -7,6 +7,15 @@ system voice. Is it possible to add a bit of reverb to her voice?" The
 voice is Piper's lessac, the one OP25's agency names use on the same Pi
 (his choice, 2026-12-09).
 
+The alerts can have a voice of their own, [voice] alert_model (Scott,
+2026-12-16: "change the alert voices (the ones that are presently using
+reverb) to a male announcer. This separates the OP25 announcements from
+alerts one may wish to monitor acoustically as well as by what's
+communicated."). An alert, and the calibration suggestion said at the
+unit, are read in it; the P25 audio's opening line stays in `model`, with
+the P25 announcements. No alert_model, or one that is not there, is one
+voice for everything.
+
 This unit makes the speech: Piper is a program here, run with the text on
 its standard input, and nothing leaves the unit. The last CACHE_CLIPS
 clips are kept in memory, so the displays showing one alert make it once.
@@ -190,11 +199,14 @@ def _piper(piper, model, text):
 
 
 class Voice:
-    """Piper and a voice model, and the clips made lately."""
+    """Piper and its voice models, and the clips made lately."""
 
-    def __init__(self, piper, model, runner=None):
+    def __init__(self, piper, model, runner=None, alert=None):
         self.piper = Path(os.path.expanduser(str(piper)))
         self.model = Path(os.path.expanduser(str(model)))
+        # The alerts' own voice model, when one is named: the P25 line
+        # keeps `model`. None is one voice for both.
+        self.alert = Path(os.path.expanduser(str(alert))) if alert else None
         self.runner = runner or _piper
         self._clips = collections.OrderedDict()
         self._lock = threading.Lock()
@@ -208,15 +220,25 @@ class Voice:
             return "no voice model at %s" % self.model
         return ""
 
-    def wav(self, text):
-        """The clip for text, made now or kept from before; raises VoiceError."""
+    def alert_problem(self):
+        """Why the alerts cannot have their own voice, or "" when they can
+        or none is named. With a problem the alerts are read in `model`."""
+        if self.alert is not None and not self.alert.is_file():
+            return "no voice model at %s" % self.alert
+        return ""
+
+    def wav(self, text, alert=False):
+        """The clip for text, made now or kept from before; raises
+        VoiceError. alert=True is the alerts' voice, when there is one."""
+        model = self.alert if alert and self.alert is not None and self.alert.is_file() else self.model
+        kept = (str(model), text)
         with self._lock:        # one Piper at a time; a second display asking waits for the first
-            clip = self._clips.get(text)
+            clip = self._clips.get(kept)
             if clip is not None:
-                self._clips.move_to_end(text)
+                self._clips.move_to_end(kept)
                 return clip
             try:
-                clip = self.runner(self.piper, self.model, text)
+                clip = self.runner(self.piper, model, text)
             except VoiceError as e:
                 if self._said != str(e):
                     self._said = str(e)
@@ -225,7 +247,7 @@ class Voice:
             if self._said is not None:
                 self._said = None
                 log.info("voice: Piper speaks again")
-            self._clips[text] = clip
+            self._clips[kept] = clip
             while len(self._clips) > CACHE_CLIPS:
                 self._clips.popitem(last=False)
             return clip

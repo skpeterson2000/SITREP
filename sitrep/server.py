@@ -844,6 +844,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"ok": False, "reason": "no voice is set up"}, 404)
         q = parse_qs(urlsplit(self.path).query)
         what = q.get("what", [""])[0]
+        # An alert is read in the alerts' voice, when [voice] names one;
+        # the P25 line in the voice the P25 announcements have.
+        alert = what != "p25"
         if what == "calibrate":
             # Said on the unit's screen when a display has told it of a
             # calibration suggestion; nobody else's to have.
@@ -860,7 +863,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": False, "reason": "no such event"}, 404)
             text = voice.spoken(ev)
         try:
-            body = v.wav(text)
+            body = v.wav(text, alert=alert)
         except voice.VoiceError as e:
             return self._json({"ok": False, "reason": str(e)}, 503)
         self.send_response(200)

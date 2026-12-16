@@ -1246,6 +1246,17 @@ OP25's agency names already use on the same Pi.
   the visit stops the voice too.
 - The station is turned down for as long as the voice speaks and its
   room rings, as it is for the tone.
+- The alerts can have a voice of their own (2026-12-16). Scott: "change
+  the alert voices (the ones that are presently using reverb) to a male
+  announcer. This separates the OP25 announcements from alerts one may
+  wish to monitor acoustically as well as by what's communicated."
+  `[voice] alert_model` names a second model: an alert, and the
+  calibration suggestion said at the unit, are read in it. The P25
+  audio's opening line stays in `model`, lessac, because it is one of the
+  P25 announcements, though it goes through the same room. A clip is kept
+  by its voice as well as its words, and Piper still runs once at a time.
+  An `alert_model` that is not there is said at start and the alerts are
+  read in `model`; none named is one voice for everything, as before.
 
 ### Sequenced with the P25 audio
 

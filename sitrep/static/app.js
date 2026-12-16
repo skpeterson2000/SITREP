@@ -2410,7 +2410,8 @@ function chime() {
 // --- the monitor's voice ---
 // Scott, 2026-12-10: "have the alert type and location name read by the
 // system voice. Is it possible to add a bit of reverb to her voice?" This
-// unit makes the speech (Piper's lessac voice, sitrep/voice.py) at
+// unit makes the speech (Piper; an alert in [voice] alert_model when one
+// is named, the P25 line in lessac: sitrep/voice.py) at
 // /api/say, asked for as each visit starts so it is ready by the end of
 // the tone; it plays after the tone through a short room of its own: the
 // voice dry, and beside it the same through a convolver whose impulse is

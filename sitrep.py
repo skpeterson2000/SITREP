@@ -261,11 +261,17 @@ def main(argv=None):
     # The monitor's voice: Piper on this unit, when [voice] names it and a model.
     vc, speaker = cfg["voice"], None
     if vc.get("piper") and vc.get("model"):
-        speaker = voice.Voice(vc["piper"], vc["model"])
+        speaker = voice.Voice(vc["piper"], vc["model"], alert=vc.get("alert_model") or None)
         why = speaker.problem()
         if why:
             log.warning("voice: %s: the monitor will not speak", why)
             speaker = None
+        elif speaker.alert_problem():
+            log.warning("voice: %s: the monitor reads its alerts aloud with %s instead",
+                        speaker.alert_problem(), speaker.model.name)
+        elif speaker.alert is not None:
+            log.info("voice: the monitor reads its alerts aloud with %s, and the P25 audio's opening line with %s",
+                     speaker.alert.name, speaker.model.name)
         else:
             log.info("voice: the monitor reads its alerts aloud with %s", speaker.model.name)
     # The dongle scheduler's calibration suggestions, on the P25 meters

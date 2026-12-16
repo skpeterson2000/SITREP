@@ -15,6 +15,11 @@ Proves:
   fails gives its reason, logged once, not once a visit. A clip is made
   once and kept, so the displays showing one alert make it once, and at
   most CACHE_CLIPS are kept. A Piper or a model that is not there says so.
+- The alerts can have a voice model of their own (Scott, 2026-12-16: a
+  male announcer for the alerts, so they are told from the P25
+  announcements by ear): an alert is read in it and the P25 audio's
+  opening line in the other, a clip is kept by its voice, and a model
+  that is not there says so and leaves the alerts in the other.
 - /api/say?key= answers with the clip for that event, as audio/wav; with
   no voice set up, or no such event, a 404 with the reason. /api/settings
   says whether there is one.
@@ -116,13 +121,15 @@ logging.getLogger("sitrep.voice").propagate = False
 # --output_file; "fail" in the text fails.
 PIPER = TMP / "piper"
 PIPER.write_text("""#!%s
-import math, struct, sys, time, wave
+import math, os, struct, sys, time, wave
 text = sys.stdin.read()
 time.sleep(0.8)
 if "fail" in text:
     sys.stderr.write("[error] the model would not load\\n")
     sys.exit(1)
 out = sys.argv[sys.argv.index("--output_file") + 1]
+with open(__file__ + ".models", "a") as f:
+    f.write(os.path.basename(sys.argv[sys.argv.index("--model") + 1]) + "\\n")
 n = int(22050 * (0.6 + 0.01 * len(text)))
 with wave.open(out, "wb") as w:
     w.setnchannels(1); w.setsampwidth(2); w.setframerate(22050)
@@ -151,6 +158,27 @@ for t in ("two", "three", "four"):
 counted.wav("one")
 check("  at most CACHE_CLIPS kept, the oldest let go first", runs, ["one", "two", "three", "four", "one"])
 voice.CACHE_CLIPS = saved
+# The alerts' own voice.
+ALERT = TMP / "en_US-ryan-medium.onnx"
+ALERT.write_bytes(b"not really a model")
+used = []
+two = voice.Voice(PIPER, MODEL, runner=lambda p, m, t: used.append((m.name, t)) or b"RIFF" + m.name.encode(),
+                  alert=ALERT)
+check("an alert's own voice model, there: nothing in the way", (two.problem(), two.alert_problem()), ("", ""))
+check("  an alert is read in it, and the P25 line in the other",
+      (two.wav("Flood Warning", alert=True)[4:], two.wav("One channel listening")[4:]),
+      (b"en_US-ryan-medium.onnx", b"en_US-lessac-medium.onnx"))
+two.wav("Flood Warning", alert=True)
+two.wav("Flood Warning")
+check("  a clip is kept by its voice: the same words in each are two clips, each made once", used,
+      [("en_US-ryan-medium.onnx", "Flood Warning"), ("en_US-lessac-medium.onnx", "One channel listening"),
+       ("en_US-lessac-medium.onnx", "Flood Warning")])
+gone = voice.Voice(PIPER, MODEL, runner=lambda p, m, t: b"RIFF" + m.name.encode(), alert=TMP / "nope.onnx")
+check("  one that is not there says so, the voice still speaks, and the alerts are read in the other",
+      (gone.problem(), gone.alert_problem().startswith("no voice model at"), gone.wav("Flood Warning", alert=True)[4:]),
+      ("", True, b"en_US-lessac-medium.onnx"))
+check("  none named: one voice for both",
+      (v.alert, v.alert_problem(), counted.wav("one", alert=True) == counted.wav("one")), (None, "", True))
 lines.lines.clear()
 errors = []
 for _ in range(3):
@@ -205,6 +233,24 @@ try:
 finally:
     proc.terminate()
     proc.wait(timeout=10)
+# The alerts' own voice, through the server: the stand-in Piper writes down the model it was run with.
+ran = Path(str(PIPER) + ".models")
+both = TMP / "both.toml"
+both.write_text('[voice]\npiper = "%s"\nmodel = "%s"\nalert_model = "%s"\n'
+                % (PIPER.as_posix(), MODEL.as_posix(), ALERT.as_posix()))
+proc3, base3 = start(both)
+try:
+    ran.write_text("")
+    code = fetch(base3 + "api/say?key=" + urllib.request.quote(key))[0]
+    after_alert = ran.read_text().split()
+    code2 = fetch(base3 + "api/say?what=p25")[0]
+    check("with [voice] alert_model, /api/say reads an alert in it",
+          (code, after_alert), (200, ["en_US-ryan-medium.onnx"]))
+    check("  and the P25 audio's opening line in the other",
+          (code2, ran.read_text().split()[1:]), (200, ["en_US-lessac-medium.onnx"]))
+finally:
+    proc3.terminate()
+    proc3.wait(timeout=10)
 empty = TMP / "empty.toml"
 empty.write_text("")
 proc2, base2 = start(empty)

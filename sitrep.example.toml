@@ -204,6 +204,12 @@ system = ""               # one TowerWitch system id, e.g. "3508"; "" is all
 # model = "~/piper/voices/en_US-lessac-medium.onnx"
 piper = ""
 model = ""
+# The alerts in a voice of their own, a second model: a man's, say, so an
+# alert is told from a P25 announcement by its sound. The P25 audio's
+# opening line stays in `model`. Empty, or a path that is not there (said
+# in the log), is `model` for everything.
+# alert_model = "~/piper/voices/en_US-ryan-medium.onnx"
+alert_model = ""
 
 [listen]
 # A station to listen to through RAVEN: an FM broadcaster, a weather
