@@ -210,6 +210,10 @@ model = ""
 # in the log), is `model` for everything.
 # alert_model = "~/piper/voices/en_US-ryan-medium.onnx"
 alert_model = ""
+# How loud the alerts are read, a percent: 100 is the level the P25 line is
+# said at. A deeper voice can sound louder at the same level; 70 is 3 dB
+# down. From 10 to 150.
+alert_level = 100
 
 [listen]
 # A station to listen to through RAVEN: an FM broadcaster, a weather

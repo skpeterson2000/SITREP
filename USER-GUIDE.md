@@ -321,7 +321,32 @@ within the Regional ring, and every incident entered by hand. Minor and
 info alerts never, or the coastal small craft advisories would keep the
 map touring all evening.
 
-Touch the screen, and the visit ends where it is. A reload, a restart of
+A weather alert is shown with its maps. The words of its title choose
+them: a blizzard or winter storm the radar, the wind and the temperature;
+a tornado, severe thunderstorm or flood the radar and the clouds; a
+hurricane the radar, clouds and wind; a wind warning the wind and the
+radar; a cold or heat alert the temperature and the wind. Each map is up
+for at least 10 seconds over the alert's place, the caption saying which
+map and which alert, and then the map goes back to where it was. A
+weather alert is shown this way even when its place is already on the
+map. Clouds, temperature and wind are on the Dark map; on Street the
+radar alone.
+
+While an alert is shown, a bar at the foot of the map names it, with two
+buttons:
+
+- **Ignore** ends this visit: the next alert waiting is shown, or the
+  map goes back. After a weather alert it asks "Ignore updates for this
+  storm too?" Yes, and for 12 hours the storm's later alerts (the same
+  kind of weather in a county it has touched, or within 250 km of it)
+  are not shown or read aloud, the storm followed as it moves; they stay
+  in the list and on the map. Under the **Map** button a line says each
+  storm being ignored and until when, with **Stop**. No, or no answer in
+  30 seconds, and its later alerts are shown as they come.
+- **Monitor off** turns the Monitor switch off, until you turn it on
+  again under the **Map** button.
+
+Touch the map, and the visit ends where it is. A reload, a restart of
 SITREP or a reboot sets off no round of visits: only alerts that arrive
 afterward are shown.
 
@@ -846,6 +871,9 @@ The alerts can have a voice of their own: name a second model in
 `alert_model`, a man's such as en_US-ryan-medium beside lessac, and an
 alert is told from a P25 announcement by its sound alone. The line said
 as the P25 audio comes on stays in the first voice.
+
+A deeper voice can sound louder at the same level. `alert_level` is how
+loud the alerts are read, a percent: 70 is 3 dB down.
 
 ### More screens
 

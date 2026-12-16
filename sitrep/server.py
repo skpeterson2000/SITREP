@@ -246,6 +246,14 @@ class SitrepServer(_Server):
         else:
             log.info("Switchboard is answering")
 
+    def _alert_level(self):
+        """[voice] alert_level, a percent, as the page's factor: 10 to 150."""
+        try:
+            pct = float(self.cfg["voice"].get("alert_level", 100))
+        except (TypeError, ValueError):
+            pct = 100.0
+        return max(10.0, min(150.0, pct)) / 100
+
     def p25_opening(self, stream=False):
         """The line a display's P25 audio opens with, from Switchboard's status now."""
         base = self.switchboard_url()
@@ -315,6 +323,8 @@ class SitrepServer(_Server):
             "op25_meter": self._op25_meter() is not None,
             # The monitor reads each alert it shows aloud (/api/say).
             "voice": self.voice is not None,
+            # How loud the alerts are read, against the page's other sound.
+            "alert_level": self._alert_level(),
             # The station a display can listen to, turned down under P25.
             "listen": ({"freq_mhz": self.station.freq_mhz, "mode": self.station.mode}
                        if self.station is not None else None),

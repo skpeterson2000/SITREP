@@ -197,6 +197,11 @@ function overBounds(info) {
 // What the map shows now: the rotation's map while it runs, the panel's
 // switches otherwise.
 function layersNow() {
+  if (monitor.wx) {       // a weather alert's visit: its maps in turn (app.js)
+    const s = monitor.wx.maps[monitor.wx.i];
+    return { radar: s === "radar", snow: s === "radar" && (snow.on || monitor.wx.family === "winter"),
+             clouds: s === "clouds", temperature: s === "temperature", wind: s === "wind", roads: false };
+  }
   if (rotRunning()) {
     const s = rot.slides[rot.i];
     return { radar: s === "radar", snow: s === "radar" && snow.on,
@@ -731,10 +736,11 @@ function rotSay() {
 function captionDraw() {
   const cap = document.getElementById("rot-cap");
   if (!cap) return;
-  const running = rotRunning();
+  const wx = monitor.wx;          // a weather alert's visit shows its own maps, not the turn's
+  const running = !wx && rotRunning();
   const now = layersNow();
   const kinds = ["clouds", "temperature", "wind"].filter((k) => now[k] && basemap === "dark" && settings.overlays);
-  if (!running && !kinds.length) { cap.hidden = true; return; }
+  if (!running && !kinds.length && !wx) { cap.hidden = true; return; }
   cap.hidden = false;
   // Centred, and never under the map's panel: as wide as the room left of it.
   const panel = document.querySelector(".mapctl");
@@ -746,6 +752,12 @@ function captionDraw() {
   const head = cap.querySelector(".rc-head");
   const body = cap.querySelector(".rc-body");
   head.replaceChildren();
+  if (wx) {
+    head.append(el("b", null, ROT_NAMES[wx.maps[wx.i]]));
+    head.append(el("span", "rc-n", (wx.i + 1) + " of " + wx.maps.length));
+    const ev = picture && picture.events.find((e) => e.key === monitor.visiting);
+    if (ev) head.append(el("span", "rc-held", "for the " + ev.title));
+  }
   if (running) {
     const slide = rot.slides[rot.i];
     head.append(el("b", null, ROT_NAMES[slide]));
@@ -765,12 +777,12 @@ function captionDraw() {
   }
   const onRoads = running && rot.slides[rot.i] === "roads";
   const why = onRoads ? roadsWhy(roadsSituation()) : "";
-  const sig = kinds.join(",") + "|" + (running ? rot.slides[rot.i] : "") + "|" +
+  const sig = kinds.join(",") + "|" + (running ? rot.slides[rot.i] : wx ? "wx " + wx.maps[wx.i] : "") + "|" +
               kinds.map((k) => overText(k) || "").join("|") + "|" + settings.units + "|" + why;
   if (body.dataset.sig === sig) { captionPlace(cap); return; }
   body.dataset.sig = sig;
   body.replaceChildren();
-  if (running && rot.slides[rot.i] === "radar") {
+  if ((running && rot.slides[rot.i] === "radar") || (wx && wx.maps[wx.i] === "radar")) {
     const r = document.getElementById("radar-say");
     body.append(el("div", "rc-say", r ? r.textContent : ""));
   }

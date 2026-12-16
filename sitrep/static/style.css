@@ -586,7 +586,18 @@ path.pulse.hi { stroke-width: 9; stroke-opacity: 0.35; }
 #monitor-say { color: var(--muted); font-size: 12px; max-width: 220px; margin-top: 2px; }
 #over-say, #rot-say { color: var(--muted); font-size: 12px; max-width: 220px; margin-top: 2px; }
 #radar-say:empty, #audio-say:empty, #snow-say:empty, #monitor-say:empty, #station-say:empty,
-#over-say:empty, #rot-say:empty { display: none; }
+#over-say:empty, #rot-say:empty, #storm-say:empty { display: none; }
+#storm-say .storm { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 12px; color: var(--muted); }
+#storm-say button { margin-left: auto; font: inherit; padding: 2px 10px; cursor: pointer; }
+/* The visit's bar: the alert shown, Ignore and Monitor off; and the question about its storm. */
+.mon-bar { position: absolute; bottom: 44px; left: 50%; transform: translateX(-50%); z-index: 800;
+  background: var(--panel); color: var(--fg); border-radius: 6px; padding: 6px 10px;
+  font-size: 14px; box-shadow: 0 1px 6px rgba(0,0,0,.4); max-width: min(760px, 92%); }
+.mon-bar[hidden] { display: none; }
+.mon-bar .mb-row { display: flex; align-items: center; gap: 10px; }
+.mon-bar .mb-row + .mb-row { margin-top: 6px; }
+.mon-bar .mb-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; margin-right: auto; }
+.mon-bar button { font: inherit; padding: 8px 14px; cursor: pointer; white-space: nowrap; }
 /* The map's caption: which map, how old, its key; the rotation's place and Hold. */
 .rot-cap { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 800;
   background: var(--panel); color: var(--fg); border-radius: 6px; padding: 6px 12px;

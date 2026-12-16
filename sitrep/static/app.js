@@ -427,11 +427,11 @@ function setupMap() {
             '<label><input type="radio" name="mapctl-station" value="on"> On</label></div>' +
             '<div id="station-say"></div>'
           : "") +
-        '<div class="row" title="Remote monitor: a new alert off the map is shown for 20 seconds, with a tone">' +
+        '<div class="row" title="Remote monitor: a new alert off the map is shown for 20 seconds, with a tone; a weather alert with its maps in turn">' +
         '<span>Monitor</span>' +
         '<label><input type="radio" name="mapctl-monitor" value="off"> Off</label>' +
         '<label><input type="radio" name="mapctl-monitor" value="on"> On</label></div>' +
-        '<div id="monitor-say"></div></div>';
+        '<div id="monitor-say"></div><div id="storm-say"></div></div>';
       L.DomEvent.disableClickPropagation(box);
       L.DomEvent.disableScrollPropagation(box);
       return box;
@@ -486,7 +486,13 @@ function setupMap() {
   cap.append(el("div", "rc-head"), el("div", "rc-body"));
   L.DomEvent.disableClickPropagation(cap);
   L.DomEvent.disableScrollPropagation(cap);
+  const bar = L.DomUtil.create("div", "mon-bar", map.getContainer());
+  bar.id = "mon-bar";
+  bar.hidden = true;
+  L.DomEvent.disableClickPropagation(bar);
+  L.DomEvent.disableScrollPropagation(bar);
   monitor.on = pick("monitor", "sitrep-monitor", ["on", "off"], "off") === "on";
+  stormsLoad();
   for (const r of document.querySelectorAll('input[name="mapctl-monitor"]')) {
     r.checked = (r.value === "on") === monitor.on;
     r.addEventListener("change", () => {
@@ -2184,6 +2190,12 @@ function showTip(text) {
 const monitor = {
   on: false, seen: null, queue: [], visiting: null, touring: false, home: null,
   timer: null, chimes: 0, visits: 0, visitMs: 20000, ctx: null, voice: null, spoken: 0,
+  wxMs: 10000,          // how long each weather map of a visit is shown, at least
+  wx: null,             // the weather maps of the visit under way: { maps, i, timer, family }
+  ask: null,            // the question after Ignore: { ev }
+  askTimer: null,
+  storms: [],           // the storms whose updates are not shown
+  back: null,           // the view the map is flying back to after a visit
 };
 const MONITOR_ALWAYS = ["manual", "s2_cip"];      // incidents entered by hand, S2's incidents
 
@@ -2198,6 +2210,214 @@ function inView(bounds, ev) {
   return [0, -360, 360].some((k) => bounds.contains([lat, lon + k]));     // the world's copies to each side
 }
 
+// --- a weather alert's maps ---
+// Scott, 2026-12-16: "When weather related alerts arrive, (eg 'Tornado',
+// 'Severe Thunderstorm', 'Blizzard', etc. ) I'd like the map screen to
+// cycle through the pertinent maps before returning to the home page."
+// The alert's kind of weather, by the words of its title, names the maps:
+// the first rule that fits. The visit shows each in turn over the alert's
+// place, monitor.wxMs each or longer, then the map goes back where it was.
+// Clouds, temperature and wind are the Dark map's, on a unit that has
+// them; the radar is anybody's. A weather alert gets its visit even when
+// its place is already on the map, since the maps are what it is for.
+const WX_RULES = [
+  ["winter", /blizzard|winter storm|winter weather|ice storm|snow|lake effect|freezing|sleet/i,
+   ["radar", "wind", "temperature"]],
+  ["cold", /wind chill|cold|freeze|frost|heat/i, ["temperature", "wind"]],
+  ["tropical", /hurricane|tropical|typhoon|storm surge/i, ["radar", "clouds", "wind"]],
+  ["storm", /tornado|thunderstorm|flood|squall|waterspout|special marine/i, ["radar", "clouds"]],
+  ["wind", /wind|gale|storm warning|storm watch|hazardous seas|small craft|red flag|fire weather/i,
+   ["wind", "radar"]],
+];
+
+function wxRule(ev) {
+  if (!ev || ev.kind !== "weather") return null;
+  return WX_RULES.find((r) => r[1].test(ev.title || "")) || null;
+}
+
+function wxMaps(ev) {
+  const r = wxRule(ev);
+  if (!r) return [];
+  return r[2].filter((k) => k === "radar" || (settings.overlays && basemap === "dark"));
+}
+
+function wxStop() {
+  const wx = monitor.wx;
+  if (!wx) return;
+  clearInterval(wx.timer);
+  monitor.wx = null;
+  applyLayers();
+  captionDraw();
+}
+
+// The maps in turn, `each` ms apiece, from when the alert sounds.
+function wxRun(each) {
+  const wx = monitor.wx;
+  if (!wx) return;
+  clearInterval(wx.timer);
+  wx.timer = setInterval(() => {
+    if (monitor.wx !== wx || wx.i >= wx.maps.length - 1) { clearInterval(wx.timer); return; }
+    wx.i += 1;
+    applyLayers();
+    captionDraw();
+  }, each);
+}
+
+// --- the visit's buttons ---
+// Scott, 2026-12-16: "we should add buttons to turn it off (might already
+// have that?), and one to ignore a current warning (returns to home screen
+// and may be asked to ignore updates for this storm front."
+// A bar at the foot of the map while an alert is shown: what it is,
+// Ignore, and Monitor off (the Map button's Monitor switch, one touch
+// away). Ignore ends the visit; of a weather alert it then asks, for
+// MON_ASK_MS, whether this storm's later alerts are to be left out too.
+const MON_ASK_MS = 30000;
+
+function monBarDraw() {
+  const bar = document.getElementById("mon-bar");
+  if (!bar) return;
+  bar.replaceChildren();
+  const button = (text, title, act) => {
+    const b = el("button", null, text);
+    b.type = "button";
+    b.title = title;
+    b.addEventListener("click", act);
+    return b;
+  };
+  const ev = monitor.visiting && picture ? picture.events.find((e) => e.key === monitor.visiting) : null;
+  if (ev) {
+    const row = el("div", "mb-row mb-visit");
+    row.append(el("span", "mb-what", ev.title + (ev.place ? " · " + ev.place : "")),
+               button("Ignore", "Stop showing this alert", () => monitorIgnore(ev)),
+               button("Monitor off", "Show no alerts this way until Monitor is turned on again, under Map",
+                      monitorOff));
+    bar.append(row);
+  }
+  if (monitor.ask) {
+    const asked = monitor.ask.ev;
+    const row = el("div", "mb-row mb-ask");
+    row.append(el("span", "mb-what", "Ignore updates for this storm too? " + asked.title +
+                  (asked.place ? ", " + asked.place : "")),
+               button("Yes", "Later alerts of this storm are not shown or read aloud for " + STORM_HOURS +
+                      " hours; they stay in the list", () => { stormIgnore(asked); monitorAsk(null); }),
+               button("No", "Its later alerts are shown as they come", () => monitorAsk(null)));
+    bar.append(row);
+  }
+  bar.hidden = !bar.childNodes.length;
+}
+
+function monitorAsk(ev) {
+  clearTimeout(monitor.askTimer);
+  monitor.ask = ev ? { ev } : null;
+  if (ev) monitor.askTimer = setTimeout(() => monitorAsk(null), MON_ASK_MS);
+  monBarDraw();
+}
+
+// The next alert waiting, or back to where the map was.
+function monitorIgnore(ev) {
+  if (wxRule(ev)) monitorAsk(ev);
+  monitorNext();
+}
+
+function monitorOff() {
+  monitorAsk(null);
+  for (const r of document.querySelectorAll('input[name="mapctl-monitor"]')) {
+    r.checked = r.value === "off";
+    if (r.checked) r.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+}
+
+// --- a storm whose updates are not shown ---
+// The NWS sends a storm's news as new alerts: the next county, the watch
+// become a warning. An ignored storm is a kind of weather (the rule its
+// title fits) and where it has been: an alert of that kind that shares a
+// county with it, or lies within STORM_KM of an alert of it, is the same
+// storm, and adds its own counties and place, so the storm is followed as
+// it moves. Such an alert gets no visit, tone or voice; it stays in the
+// list and on the map. It ends STORM_HOURS after its last alert, or by
+// Stop under Map, where each ignored storm is said. Kept by this display.
+const STORM_KEY = "sitrep-storms", STORM_KM = 250, STORM_HOURS = 12;
+
+function kmBetween(a, b, c, d) {
+  const rad = Math.PI / 180, x = (d - b) * rad * Math.cos((a + c) / 2 * rad), y = (c - a) * rad;
+  return Math.sqrt(x * x + y * y) * 6371;
+}
+
+function stormsLoad() {
+  try {
+    const got = JSON.parse(localStorage.getItem(STORM_KEY) || "[]");
+    monitor.storms = Array.isArray(got) ? got.filter((s) => s && s.family && Array.isArray(s.counties) &&
+                                                     Array.isArray(s.points) && Number.isFinite(s.until)) : [];
+  } catch (e) { monitor.storms = []; }
+  stormsDraw();
+}
+
+function stormsSave() {
+  localStorage.setItem(STORM_KEY, JSON.stringify(monitor.storms));
+  stormsDraw();
+}
+
+function stormOf(ev) {
+  const r = wxRule(ev);
+  if (!r) return null;
+  const now = Date.now() / 1000;
+  return monitor.storms.find((s) => s.until > now && s.family === r[0] &&
+    ((ev.counties || []).some((c) => s.counties.includes(c)) ||
+     s.points.some((p) => kmBetween(p[0], p[1], ev.lat, ev.lon) <= STORM_KM))) || null;
+}
+
+function stormFollow(s, ev) {
+  for (const c of ev.counties || []) if (!s.counties.includes(c)) s.counties.push(c);
+  if (ev.lat !== null && !s.points.some((p) => p[0] === ev.lat && p[1] === ev.lon)) s.points.push([ev.lat, ev.lon]);
+  s.counties = s.counties.slice(-600);
+  s.points = s.points.slice(-60);
+  s.until = Math.max(s.until, Date.now() / 1000 + STORM_HOURS * 3600);
+}
+
+function stormIgnore(ev) {
+  const r = wxRule(ev);
+  if (!r) return;
+  let s = stormOf(ev);
+  if (!s) {
+    s = { family: r[0], title: ev.title, place: ev.place || "", counties: [], points: [], until: 0 };
+    monitor.storms.push(s);
+  }
+  stormFollow(s, ev);
+  monitor.queue = monitor.queue.filter((k) => {
+    const e = picture.events.find((x) => x.key === k);
+    return !(e && stormOf(e) === s);
+  });
+  stormsSave();
+}
+
+function stormsDraw() {
+  const say = document.getElementById("storm-say");
+  if (!say) return;
+  const now = Date.now() / 1000;
+  const live = monitor.storms.filter((s) => s.until > now);
+  if (live.length !== monitor.storms.length) {
+    monitor.storms = live;
+    localStorage.setItem(STORM_KEY, JSON.stringify(live));
+  }
+  say.replaceChildren();
+  for (const s of live) {
+    const row = el("div", "storm");
+    const until = new Date(s.until * 1000);
+    row.append(el("span", null, "Monitor: ignoring updates for the " + s.title + (s.place ? ", " + s.place : "") +
+                  ", until " + String(until.getHours()).padStart(2, "0") + ":" +
+                  String(until.getMinutes()).padStart(2, "0")));
+    const b = el("button", null, "Stop");
+    b.type = "button";
+    b.title = "Show this storm's alerts again as they come";
+    b.addEventListener("click", () => {
+      monitor.storms = monitor.storms.filter((x) => x !== s);
+      stormsSave();
+    });
+    row.append(b);
+    say.append(row);
+  }
+}
+
 // Each poll: what is new since the page opened, and worth a visit.
 function monitorCheck() {
   const keys = picture.events.map((e) => e.key);
@@ -2207,13 +2427,18 @@ function monitorCheck() {
     return;
   }
   monitor.seen = monitor.seen || new Set();
-  const bounds = monitor.home ? monitor.home.bounds : map.getBounds();
+  const bounds = monitor.home ? monitor.home.bounds : monitor.back ? monitor.back.bounds : map.getBounds();
   let arrived = picture.events.filter((e) => !monitor.seen.has(e.key));
   if (cataloging) arrived = arrived.filter((e) => e.time >= picture.started_at);
   for (const k of keys) monitor.seen.add(k);
+  stormsDraw();
   if (!monitor.on) return;
-  const go = arrived.filter((e) => monitorCounts(e) && !inView(bounds, e))
-    .sort((a, b) => b.severity - a.severity);
+  const go = arrived.filter((e) => {
+    if (!monitorCounts(e)) return false;
+    const s = stormOf(e);
+    if (s) { stormFollow(s, e); stormsSave(); return false; }     // an ignored storm's news
+    return !inView(bounds, e) || wxMaps(e).length > 0;
+  }).sort((a, b) => b.severity - a.severity);
   for (const e of go) if (!monitor.queue.includes(e.key)) monitor.queue.push(e.key);
   if (!monitor.visiting) monitorNext();
   if (!monitor.visiting) {
@@ -2234,12 +2459,20 @@ function monitorNext() {
     return;
   }
   if (!monitor.home) {
-    monitor.home = { center: map.getCenter(), zoom: map.getZoom(), bounds: map.getBounds(), selected };
+    monitor.home = monitor.back || { center: map.getCenter(), zoom: map.getZoom(), bounds: map.getBounds(), selected };
     monitor.touring = true;
   }
   monitor.visiting = ev.key;
   monitor.visits += 1;
   voiceStop();
+  wxStop();
+  const maps = wxMaps(ev);
+  if (maps.length) {
+    monitor.wx = { maps, i: 0, timer: null, family: wxRule(ev)[0] };
+    applyLayers();
+    captionDraw();
+  }
+  monBarDraw();
   if (settings && settings.voice) {
     monitor.voice = { key: ev.key, buf: null, after: null, src: null, failed: null };
     voiceFetch(monitor.voice);
@@ -2259,11 +2492,13 @@ function monitorNext() {
 function monitorEnd(home) {
   clearTimeout(monitor.timer);
   voiceStop();
+  wxStop();
   const was = monitor.home;
   monitor.queue = [];
   monitor.visiting = null;
   monitor.home = null;
   monitorSay("");
+  monBarDraw();
   if (!was) {
     monitor.touring = false;
     return;
@@ -2276,13 +2511,19 @@ function monitorEnd(home) {
     return;
   }
   let done = false;
-  const back = () => { if (!done) { done = true; monitor.touring = false; } };
+  // While the map flies back it passes over places that are not its view:
+  // an alert arriving then is judged against where it is going, and its
+  // visit goes back there too, not to wherever the flight had got to.
+  monitor.back = was;
+  const back = () => { if (!done) { done = true; monitor.touring = false; monitor.back = null; } };
   map.once("moveend", back);
   setTimeout(back, 3000);       // a flight that ends where it began may not say so
   map.flyTo(was.center, was.zoom, { duration: 0.8 });
 }
 
-function monitorTouched() {
+function monitorTouched(e) {
+  // The visit's own buttons are not a touch that ends it where it is.
+  if (e && e.target && e.target.closest && e.target.closest("#mon-bar")) return;
   if (monitor.touring) monitorEnd(false);
 }
 for (const type of ["pointerdown", "wheel", "keydown"]) document.addEventListener(type, monitorTouched, true);
@@ -2355,8 +2596,12 @@ function chimeWhenClear(key, waited) {
   seqUnder();
   chime();
   if (monitor.visiting === key && key !== null) {
+    // A weather alert's visit is as long as its maps take, each monitor.wxMs or more.
+    const wx = monitor.wx;
+    const stay = Math.max(monitor.visitMs, need + 2000, wx ? wx.maps.length * monitor.wxMs : 0);
     clearTimeout(monitor.timer);
-    monitor.timer = setTimeout(monitorNext, Math.max(monitor.visitMs, need + 2000));
+    monitor.timer = setTimeout(monitorNext, stay);
+    if (wx) wxRun(stay / wx.maps.length);
   }
 }
 
@@ -2453,7 +2698,7 @@ function voicePlay(v) {
   const ctx = monitorCtx();
   if (!ctx) return;
   const at = Math.max(ctx.currentTime + 0.05, v.after);
-  v.src = voiceOut(ctx, v.buf, at);
+  v.src = voiceOut(ctx, v.buf, at, settings.alert_level);
   v.startsIn = at - ctx.currentTime;
   monitor.spoken += 1;
   duckUntil = Math.max(duckUntil, Date.now() + (v.startsIn + v.buf.duration + VOICE.roomS) * 1000);
@@ -2461,12 +2706,14 @@ function voicePlay(v) {
 }
 
 // The voice, dry and through its room, from `at` on the context's clock.
-function voiceOut(ctx, buf, at) {
+// `level` is the alerts' own, [voice] alert_level: 1 when not given.
+function voiceOut(ctx, buf, at, level) {
   const src = ctx.createBufferSource();
   src.buffer = buf;
   const dry = ctx.createGain(), wet = ctx.createGain(), room = ctx.createConvolver();
-  dry.gain.value = VOICE.gain;
-  wet.gain.value = VOICE.gain * VOICE.wet;
+  const gain = VOICE.gain * (Number.isFinite(level) ? level : 1);
+  dry.gain.value = gain;
+  wet.gain.value = gain * VOICE.wet;
   room.buffer = voiceRoom(ctx);
   src.connect(dry).connect(ctx.destination);
   src.connect(room).connect(wet).connect(ctx.destination);
@@ -3495,7 +3742,7 @@ async function calSay() {
     const r = await fetch("api/say?what=calibrate", { cache: "no-store" });
     if (!r.ok) return;
     const buf = await ctx.decodeAudioData(await r.arrayBuffer());
-    voiceOut(ctx, buf, ctx.currentTime + VOICE.afterTone);
+    voiceOut(ctx, buf, ctx.currentTime + VOICE.afterTone, settings.alert_level);
   } catch (e) { /* the card is lit either way */ }
 }
 

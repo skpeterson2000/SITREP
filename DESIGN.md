@@ -1258,6 +1258,60 @@ OP25's agency names already use on the same Pi.
   An `alert_model` that is not there is said at start and the alerts are
   read in `model`; none named is one voice for everything, as before.
 
+- The two voices measure the same: five alerts made in each on
+  RedwoodFalls came within 1 dB, and Piper brings every clip's peak to
+  full scale. Scott, 2026-12-16, of Ryan: "It's better, but a bit louder
+  than the rest of the program." So the level is a setting, `[voice]
+  alert_level`, a percent from 10 to 150 that the page applies to the
+  alerts' voice and its room alone; the P25 line keeps the page's level.
+
+### A weather alert's maps, and the visit's buttons
+
+2026-12-16. Scott: "When weather related alerts arrive, (eg 'Tornado',
+'Severe Thunderstorm', 'Blizzard', etc. ) I'd like the map screen to
+cycle through the pertinent maps before returning to the home page. For
+times that this monitoring is not needed or obtrusive, we should add
+buttons to turn it off (might already have that?), and one to ignore a
+current warning (returns to home screen and may be asked to ignore
+updates for this storm front."
+
+- Which maps: the words of the alert's title, the first rule that fits
+  (`WX_RULES` in `app.js`). Winter (blizzard, winter storm, ice, snow,
+  freezing): radar with the snow and ice, wind, temperature. Cold or
+  heat (wind chill, freeze, frost): temperature, wind. Tropical: radar,
+  clouds, wind. Storm (tornado, thunderstorm, flood, squall): radar,
+  clouds. Wind (high wind, gale, red flag): wind, radar. Fog, surf and
+  the rest have no maps and are shown as before. The rules are a first
+  guess to be corrected by use.
+- The visit shows each map in turn over the alert's place, at least 10 s
+  each from when the alert sounds, so a visit is as long as its maps
+  take; the caption says the map, its place in the turn and the alert.
+  The rotation is held, as for any visit, and the map's own layers come
+  back after. Clouds, temperature and wind are the Dark map's, on a unit
+  with them; otherwise the radar alone.
+- A weather alert with maps is visited even when its place is already
+  on the map: the storm overhead is the one the maps matter most for.
+  Other alerts are still visited only off the map.
+- The bar at the foot of the map, while an alert is shown: its title and
+  place, Ignore, Monitor off. The Monitor switch was already under the
+  Map button; the bar puts it one touch away when a visit is in the way.
+  A touch on the bar is not the touch that ends a visit where it is.
+- Ignore goes on to the next alert waiting, or home. After a weather
+  alert the bar asks, for 30 s, whether to ignore the storm's updates.
+  The NWS sends a storm's news as new alerts, so a storm here is a kind
+  of weather (the rule) and where it has been: an alert of that kind
+  that shares a county, or lies within 250 km of one of its alerts, is
+  the same storm, and adds its own counties and place, so it is followed
+  as it moves. Such an alert gets no visit, tone or voice, and stays in
+  the list and on the map. It ends 12 h after the storm's last alert, or
+  by Stop under the Map button, where each ignored storm is said with
+  its hour: nothing is ignored out of sight. Kept by each display, in
+  its browser, like the Monitor switch.
+- Found by the test: an alert arriving in the 0.8 s the map takes to fly
+  back from a visit was judged against the ground the flight was
+  crossing, and its visit then went "back" to there. It is judged
+  against, and goes back to, the view the map was returning to.
+
 ### Sequenced with the P25 audio
 
 2026-12-10. Scott: "we need to sequence alerts that arrive when a

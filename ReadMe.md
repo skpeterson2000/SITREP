@@ -34,7 +34,9 @@ distance is worked out on the unit, and your position is never sent anywhere.
   one.
 - **A remote monitor**, off until switched on: an alert that arrives off
   the map is shown for 20 seconds with a tone, and read aloud if a voice is
-  set up.
+  set up. A weather alert is shown with its maps in turn: radar, clouds,
+  wind or temperature, as its kind calls for. Ignore and Monitor off are
+  on the map while it shows, and a storm's later alerts can be ignored.
 - **Each source's health** on the bar: live, stale or down. A source that
   fails keeps its last picture, marked stale.
 - **The radio**, when you have it: GhostNet messages, NOAA Weather Radio
