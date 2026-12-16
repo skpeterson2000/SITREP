@@ -409,6 +409,7 @@ try:
     s = json.loads(get(base + "/api/settings")[2])
     check("the page's settings: overlays, and the rotation", (s["overlays"], s["rotation"]),
           (True, {"seconds": 20, "radar": True, "clouds": True, "temperature": True, "wind": True, "roads": True}))
+    check("  and how strongly the clouds are lit: as first drawn", s["cloud_relief"], 1.0)
     status, ctype, body = get(base + "/api/overlays/clouds.jpg?t=5")
     check("the clouds served", (status, ctype, body[:2]), (200, "image/jpeg", b"\xff\xd8"))
     status, ctype, body = get(base + "/api/overlays/temperature.png?t=5")

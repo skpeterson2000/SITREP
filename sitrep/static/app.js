@@ -3226,6 +3226,7 @@ const SETUP_INPUTS = {
   "display.regional_km": ["s-regional", "int"],
   "display.national_km": ["s-national", "int"],
   "display.hints": ["s-hints", "bool"],
+  "display.cloud_relief": ["s-relief", "int"],
   "rotation.radar": ["s-rot-radar", "bool"],
   "rotation.clouds": ["s-rot-clouds", "bool"],
   "rotation.temperature": ["s-rot-temperature", "bool"],
@@ -3380,6 +3381,7 @@ async function openSetup(field) {
   drawRavenChoice();
   for (const [f, [id, kind]] of Object.entries(setupInputs())) writeInput(id, kind, setup.values[f]);
   ravenChoiceShown();
+  reliefSay();
   setupFeeds = setup.feeds.map((f, i) => Object.assign({}, f, { index: i, was: f.enabled }));
   drawSetupFeeds();
   document.getElementById("s-feed-label").value = "";
@@ -3400,8 +3402,23 @@ async function openSetup(field) {
   }
 }
 
+// The cloud relief's slider: what it is set to, in words, and the clouds
+// drawn again at it when it is let go, so it is set by eye. Nothing is
+// kept until Save; Cancel puts the clouds back.
+function reliefSay() {
+  const v = Number(document.getElementById("s-relief").value);
+  document.getElementById("s-relief-say").textContent = v === 0 ? "flat" : v + "%";
+}
+
+function reliefTry(v) {
+  if (over.clouds.relief === v) return;
+  over.clouds.relief = v;
+  overRefresh();
+}
+
 function closeSetup() {
   document.getElementById("setup").close();
+  reliefTry(null);
   document.body.classList.remove("picking");
   setupLock(null);
   if (pickMarker) pickMarker.remove();
@@ -3463,6 +3480,9 @@ function wireSetup() {
   document.getElementById("s-feed-add").addEventListener("click", addSetupFeed);
   document.getElementById("s-raven-from").addEventListener("change", ravenChoiceShown);
   document.getElementById("s-unlock").addEventListener("click", () => setupLock(null));
+  const relief = document.getElementById("s-relief");
+  relief.addEventListener("input", reliefSay);
+  relief.addEventListener("change", () => reliefTry(Number(relief.value) / 100));
 }
 
 // --- polling ---

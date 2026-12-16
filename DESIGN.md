@@ -443,6 +443,18 @@ not the real sun's, and the heights are exaggerated: a pixel is about
 paint did (on the development machine 180 ms against 90 for the whole
 picture), once for each new picture, every five minutes at most.
 
+Scott, the same day, with the relief on a unit's screen: "perhaps we
+should add a slider in settings to adjust it to the user's taste?"
+`[display] cloud_relief`, a percent from 0 to 200, 100 as first drawn,
+and **Cloud relief** in the Settings dialog. It multiplies the lighting,
+the shading and the shadows' darkness; 0 skips the relief altogether and
+paints the clouds flat, as they were before. Taste is set by eye, and a
+save restarts SITREP, so the slider does not wait for the save: let go,
+it paints the clouds on the map behind the dialog again at that strength
+(the layer's key carries the strength, so this is the ordinary redraw),
+and closing the dialog without saving puts them back. It is the unit's
+setting, not a display's, like the rotation's.
+
 #### Beyond the US: Environment Canada's temperature
 
 Scott, 2026-12-13: "is no temperature data available for Canada, or do

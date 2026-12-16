@@ -94,6 +94,8 @@ check("OP25's audio stream set", config.load(path)["sources"]["op25"]["stream_ur
       "http://192.0.2.10:8000/op25_stream_0")
 ed.save({"set": {"sources.op25.stream_url": " "}})
 check("and cleared, which offers no switch", config.load(path)["sources"]["op25"]["stream_url"], "")
+ed.save({"set": {"display.cloud_relief": 150}})
+check("the cloud relief set", config.load(path)["display"]["cloud_relief"], 150)
 
 # --- what the page may never change ---
 before = path.read_text()
@@ -114,6 +116,7 @@ for label, body in [
     ("National inside Regional", {"set": {"display.units": "mi", "display.regional_km": 3000}}),
     ("a place off the earth", {"set": {"display.units": "mi", "station.where": "95, 10"}}),
     ("text for a switch", {"set": {"display.units": "mi", "display.hints": "yes"}}),
+    ("a cloud relief past 200", {"set": {"display.units": "mi", "display.cloud_relief": 250}}),
 ]:
     check("refuses " + label, refused(ed, body) is not None, True)
 check("none of the good fields went in either", path.read_text(), before)

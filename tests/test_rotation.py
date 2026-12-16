@@ -94,6 +94,11 @@ PAINT = """(async () => {""" + PRELUDE + """
                  lee: deck[(13 * W + 13) * 4] < plain[(13 * W + 13) * 4],
                  farSame: at(deck, 1, 19).join(",") === at(plain, 1, 19).join(","),
                  alphaSame: deck[(7 * W + 7) * 4 + 3] === plain[(7 * W + 7) * 4 + 3] };
+  const none = block(135), more = block(135);
+  paintClouds(none, air, W, W, 0); paintClouds(more, air, W, W, 2);
+  out.much = { flatAtZero: Array.from(none).join(",") === Array.from(plain).join(","),
+               brighterAtTwo: more[(7 * W + 7) * 4] > deck[(7 * W + 7) * 4],
+               darkerAtTwo: more[(13 * W + 13) * 4] < deck[(13 * W + 13) * 4] };
   const bare = block(62);
   paintClouds(bare, new Float32Array(W * W).fill(80), W, W);
   out.cast = { southeast: at(bare, 15, 15)[3] > 0, black: at(bare, 15, 15).slice(0, 3).join(","),
@@ -128,7 +133,17 @@ PANEL = """(async () => {""" + PRELUDE + """
   await until(() => over.clouds.painted && over.info && over.info.temperature.time);
   await nap(300);
   const cap = $("#rot-cap");
+  const slider = await (async () => { if (!over.clouds.shown) return null;
+  // The Settings dialog's slider, tried and put back: the clouds are
+  // drawn again at each, and nothing is kept.
+  const keys = [over.clouds.key];
+  reliefTry(0); await until(() => over.clouds.key !== keys[0]); keys.push(over.clouds.key);
+  reliefTry(null); await until(() => over.clouds.key === keys[0]); keys.push(over.clouds.key);
+  $("#s-relief").value = 0; reliefSay(); const flatSay = $("#s-relief-say").textContent;
+  $("#s-relief").value = 150; reliefSay();
+    return [keys[0].endsWith(":1"), keys[1].endsWith(":0"), keys[2] === keys[0], flatSay, $("#s-relief-say").textContent]; })();
   return JSON.stringify({
+    slider: slider,
     rows: ["row-clouds", "row-temps", "row-rotate"].map((id) => !!document.getElementById(id)),
     shown: [over.clouds.shown, over.temperature.shown, radar.shown, !!over.clouds.layer, !!over.temperature.layer],
     painted: over.clouds.painted,
@@ -307,6 +322,8 @@ if _browser.available():
         check("no temperature: a rough stand-in, a cold grey drawn and a warmer not", p["noTemps"], [False, True])
         check("the relief: a tall cloud's sunward side brighter, its lee darker, the deck far from it and the opacity unchanged",
               p["relief"], {"sunward": True, "lee": True, "farSame": True, "alphaSame": True})
+        check("  the relief's strength: none at 0, more at 2",
+              p["much"], {"flatAtZero": True, "brighterAtTwo": True, "darkerAtTwo": True})
         check("  its shadow on clear ground: black, to the southeast only",
               p["cast"], {"southeast": True, "black": "0,0,0", "northwest": 0, "away": 0})
         check("the NWS's colors read back", p["read"], [32, 75])
@@ -339,6 +356,7 @@ if _browser.available():
         check("the panel has Clouds, Temps and Rotate", w["rows"], [True, True, True])
         check("both shown, the radar not, both drawn", w["shown"], [True, True, False, True, True])
         pa = w["painted"]
+        check("the cloud relief's slider: the clouds drawn again flat, put back, and what it says", w["slider"], [True, True, True, "flat", "150%"])
         check("the saved clouds painted from the temperature", pa["temps"], True)
         check("  every kind of cloud on it, and clear ground left out",
               (pa["low"] > 0, pa["middle"] > 0, pa["high"] > 0, pa["low"] + pa["middle"] + pa["high"] < 2000 * 1572),

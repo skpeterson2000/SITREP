@@ -85,7 +85,7 @@ const ROADS_DWELL = 2;                       // the roads map stays up this many
 
 const over = {
   info: null, timer: null,
-  clouds: { on: false, shown: false, layer: null, key: "", painted: null },
+  clouds: { on: false, shown: false, layer: null, key: "", painted: null, relief: null },
   temperature: { on: false, shown: false, layer: null, key: "" },
   wind: { on: false, shown: false, layer: null, key: "" },
   temps: { key: "", job: null, filled: false },   // the temperature picture, painted, and read
@@ -200,14 +200,26 @@ function reliefHeights(ir, w, h) {
   return a;
 }
 
+// How strongly the clouds are lit and shaded: the unit's setting
+// ([display] cloud_relief; Scott, 2026-12-16: "a slider in settings to
+// adjust it to the user's taste"), or what the Settings dialog's slider
+// is being tried at. 0 is flat, 1 as first drawn.
+function reliefNow() {
+  const v = over.clouds.relief === null ? settings.cloud_relief : over.clouds.relief;
+  return typeof v === "number" && v >= 0 ? v : 1;
+}
+
 // Paints the infrared (RGBA, grey) in place: clear ground left out, cloud
 // by how high its top is. temps: deg F a pixel, or null. With the
-// picture's width and height the clouds are lit and cast their shadows;
-// without, they are flat.
-function paintClouds(ir, temps, w, h) {
+// picture's width and height the clouds are lit and cast their shadows,
+// `much` times as strongly as RELIEF says; without, or at 0, they are flat.
+function paintClouds(ir, temps, w, h, much) {
   const counts = { low: 0, middle: 0, high: 0 };
-  const relief = w > 2 && h > 2 ? reliefHeights(ir, w, h) : null;
-  const R = RELIEF;
+  if (much === undefined) much = 1;
+  const relief = w > 2 && h > 2 && much > 0 ? reliefHeights(ir, w, h) : null;
+  const R = { reach: RELIEF.reach, drop: RELIEF.drop, slope: RELIEF.slope, ground: RELIEF.ground,
+              lit: RELIEF.lit * much, dark: Math.min(0.9, RELIEF.dark * much),
+              cast: RELIEF.cast * much, castMost: Math.min(0.85, RELIEF.castMost * Math.max(1, much)) };
   for (let i = 0, p = 0; i < ir.length; i += 4, p++) {
     const g = ir[i];
     const f = temps ? temps[p] : NaN;
@@ -322,7 +334,7 @@ function overPlace() {
   const cb = Math.floor(now / OVER_REFRESH_MS), tb = Math.floor(now / TEMP_BUCKET_MS);
   const mb = Math.floor(now / MODEL_BUCKET_MS);
   overShow("temperature", over.temperature.shown ? "t:" + tb + ":" + mb : null, () => temperatureLayer(info, tb, mb));
-  overShow("clouds", over.clouds.shown ? "c:" + cb + ":" + tb + ":" + mb : null, () => cloudsLayer(info, cb, tb, mb));
+  overShow("clouds", over.clouds.shown ? "c:" + cb + ":" + tb + ":" + mb + ":" + reliefNow() : null, () => cloudsLayer(info, cb, tb, mb));
   overShow("wind", over.wind.shown ? "w:" + mb : null, () => windLayer(info, mb));
   overSayNow();
   captionDraw();
@@ -554,7 +566,7 @@ function cloudsLayer(info, cb, tb, mb) {
     const [canvas, g, data] = pixelsOf(img);
     const temps = await tempsFor(info, tb, mb, canvas.width, canvas.height);
     const t0 = performance.now();
-    over.clouds.painted = Object.assign(paintClouds(data.data, temps, canvas.width, canvas.height), { temps: !!temps });
+    over.clouds.painted = Object.assign(paintClouds(data.data, temps, canvas.width, canvas.height, reliefNow()), { temps: !!temps });
     g.putImageData(data, 0, 0);
     over.clouds.paintMs = Math.round(performance.now() - t0);
     group.addLayer(new CanvasOverlay(canvas, overBounds(info),

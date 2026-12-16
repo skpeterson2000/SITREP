@@ -337,6 +337,8 @@ class SitrepServer(_Server):
             "overlays": self.overlays is not None,
             # The maps a display set to rotate shows in turn, and for how long.
             "rotation": dict(self.cfg["rotation"]),
+            # How strongly the clouds are lit and shaded: 0 flat, 1 as first drawn.
+            "cloud_relief": self.cfg["display"]["cloud_relief"] / 100,
         }
 
 

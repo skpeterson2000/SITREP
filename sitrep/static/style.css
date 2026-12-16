@@ -101,6 +101,9 @@ body {
 #setup legend { font-weight: 600; padding: 0 4px; }
 #setup .row > label { flex: 1 1 120px; }
 #setup label.check { margin: 8px 0 3px; }
+#setup label.slide { display: flex; align-items: center; gap: 8px; margin: 8px 0 3px; white-space: nowrap; }
+#setup label.slide input { flex: 1 1 auto; max-width: 260px; }
+#setup label.slide span { min-width: 3.2em; }
 #s-rotation .row > label.check { flex: 0 0 auto; white-space: nowrap; }
 #setup .pub label { margin: 3px 0; }
 #s-feed-list { list-style: none; margin: 6px 0; padding: 0; }

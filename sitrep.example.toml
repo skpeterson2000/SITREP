@@ -25,6 +25,7 @@ max_age_hours = 24        # events with no end time drop off after this
 new_minutes = 10          # how long an arrival pulses and says "new"
 ticker_min_severity = 1   # 0 info, 1 minor, 2 moderate, 3 severe, 4 extreme
 hints = true              # now and then, one suggestion for hearing more; dismissable
+cloud_relief = 100        # how strongly the clouds are lit and shaded, 0 (flat) to 200
 
 [sources.usgs]
 enabled = true

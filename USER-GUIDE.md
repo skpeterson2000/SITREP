@@ -233,7 +233,8 @@ They are drawn in relief, lit as if by a low sun in the northwest: the
 higher a cloud's top, the taller it stands, its sunward side brighter,
 its far side darker, and its shadow laid on the lower cloud and the
 ground to its southeast. The light is the map's, the same at any hour,
-and not where the sun is.
+and not where the sun is. How strong the relief is, or none at all, is
+**Cloud relief** in Settings.
 
 Ground is left out where the satellite sees it about as warm as the air
 there, so snow on a cold clear night is not drawn as cloud. The other
@@ -580,6 +581,11 @@ the server's address. Those are hand edits in the file.
   defaults suit the middle of the US. A station by the coast, or in a
   country larger or smaller than the lower 48, may want them otherwise.
 - **Now and then, one suggestion**: off, and there are no suggestions.
+- **Cloud relief**: how strongly the clouds are lit and shaded, from flat
+  at the left to twice the usual at the right. With the clouds on the
+  map behind Settings, they are drawn again each time you let the slider
+  go, so set it by eye. It is kept when you save; Cancel puts the clouds
+  back as they were.
 - **Rotation**: the maps a display with Rotate on shows in turn (Radar,
   Clouds, Temperature, Wind), and how many seconds each stays up, 5 to 600.
   **Roads, when called for** lets the roads map join the turn while a

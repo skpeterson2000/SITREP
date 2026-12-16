@@ -30,6 +30,9 @@ DEFAULTS = {
         "new_minutes": 10,      # how long an arrival is marked new
         "ticker_min_severity": 1,   # the bottom crawl skips "info" items
         "hints": True,              # now and then, one suggestion for hearing more
+        # How strongly the clouds are lit and shaded, percent: 0 is flat,
+        # 100 as it was first drawn (overlays.js, RELIEF).
+        "cloud_relief": 100,
     },
     "sources": {
         "usgs": {"enabled": True, "feed": "2.5_day", "interval": 120},
@@ -175,6 +178,7 @@ DEFAULTS = {
 
 ROTATION_MAPS = ("radar", "clouds", "temperature", "wind", "roads")
 ROTATION_SECONDS = (5, 600)
+CLOUD_RELIEF = (0, 200)
 
 FEED_DEFAULTS = {"kind": "news", "tier": "global", "severity": 0, "interval": 900,
                  "enabled": True, "label": "",
@@ -273,6 +277,9 @@ def parse(data, path=None):
     for k in ROTATION_MAPS:
         if not isinstance(rot.get(k), bool):
             raise ValueError("rotation.%s must be true or false" % k)
+    cr = cfg["display"].get("cloud_relief")
+    if not isinstance(cr, int) or isinstance(cr, bool) or not CLOUD_RELIEF[0] <= cr <= CLOUD_RELIEF[1]:
+        raise ValueError("display.cloud_relief must be a whole number, %d to %d" % CLOUD_RELIEF)
     if cfg["display"]["units"] not in ("mi", "km"):
         raise ValueError("display.units must be \"mi\" or \"km\"")
     return cfg
