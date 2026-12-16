@@ -229,6 +229,12 @@ tops warmer than about -20 C, fog and stratus and the lower decks;
 **middle** in white; and **high** in pale blue, tops colder than about
 -40 C, cirrus and the tops of storms.
 
+They are drawn in relief, lit as if by a low sun in the northwest: the
+higher a cloud's top, the taller it stands, its sunward side brighter,
+its far side darker, and its shadow laid on the lower cloud and the
+ground to its southeast. The light is the map's, the same at any hour,
+and not where the sun is.
+
 Ground is left out where the satellite sees it about as warm as the air
 there, so snow on a cold clear night is not drawn as cloud. The other
 side of that: fog or a low deck about as warm as the ground under it

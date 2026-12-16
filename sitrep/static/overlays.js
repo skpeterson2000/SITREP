@@ -171,19 +171,76 @@ function readTemps(data, w, h) {
   return f;
 }
 
+// The clouds' relief (Scott, 2026-12-16: "I'd like the cloud screen to
+// appear more volumetric"). The infrared's grey is how cold a top is,
+// which is how high it stands, so it is lit as a hillshade is: the sun
+// low in the northwest, a map's convention, the slopes that face it
+// brighter, the ones turned away darker, and a taller cloud's shadow
+// laid on the lower cloud and the ground to its southeast.
+const RELIEF = { blur: 2, slope: 0.055, lit: 0.34, dark: 0.5,
+                 reach: 7, drop: 5, cast: 0.03, castMost: 0.55, ground: 0.5 };
+
+// The grey, smoothed over a few pixels each way, so the relief follows
+// the clouds and not JPEG's 8-pixel blocks.
+function reliefHeights(ir, w, h) {
+  const n = w * h, r = RELIEF.blur, a = new Float32Array(n), b = new Float32Array(n);
+  for (let p = 0, i = 0; p < n; p++, i += 4) a[p] = ir[i];
+  for (const [src, dst, step, across, along] of [[a, b, 1, w, h], [b, a, w, h, w]]) {
+    for (let line = 0; line < along; line++) {
+      const at = step === 1 ? line * w : line;
+      let sum = 0, k = 0;
+      for (let x = 0; x < Math.min(r, across); x++) { sum += src[at + x * step]; k++; }
+      for (let x = 0; x < across; x++) {
+        if (x + r < across) { sum += src[at + (x + r) * step]; k++; }
+        if (x - r - 1 >= 0) { sum -= src[at + (x - r - 1) * step]; k--; }
+        dst[at + x * step] = sum / k;
+      }
+    }
+  }
+  return a;
+}
+
 // Paints the infrared (RGBA, grey) in place: clear ground left out, cloud
-// by how high its top is. temps: deg F a pixel, or null.
-function paintClouds(ir, temps) {
+// by how high its top is. temps: deg F a pixel, or null. With the
+// picture's width and height the clouds are lit and cast their shadows;
+// without, they are flat.
+function paintClouds(ir, temps, w, h) {
   const counts = { low: 0, middle: 0, high: 0 };
+  const relief = w > 2 && h > 2 ? reliefHeights(ir, w, h) : null;
+  const R = RELIEF;
   for (let i = 0, p = 0; i < ir.length; i += 4, p++) {
     const g = ir[i];
     const f = temps ? temps[p] : NaN;
     const clear = f === f ? irClear(f) : IR_CLEAR_UNKNOWN;
     const past = g - clear - (f === f ? irMargin(f) : 18);
-    if (past <= 0) { ir[i + 3] = 0; continue; }
+    // What stands toward the sun, higher than this pixel by more than
+    // the sun's slope, shades it. Clear ground counts as its own grey.
+    let shadow = 0;
+    if (relief) {
+      const x = p % w, y = (p / w) | 0, here = past > 0 ? relief[p] : clear;
+      for (let s = 1; s <= R.reach && x - s >= 0 && y - s >= 0; s++) {
+        const over = relief[p - s * (w + 1)] - here - s * R.drop;
+        if (over > shadow) shadow = over;
+      }
+      shadow = Math.min(R.castMost, shadow * R.cast);
+    }
+    if (past <= 0) {
+      // The shadow on the ground: black, as dark as the cloud is tall.
+      ir[i] = ir[i + 1] = ir[i + 2] = 0;
+      ir[i + 3] = Math.round(255 * shadow * R.ground);
+      continue;
+    }
     counts[g >= IR_HIGH ? "high" : g >= IR_MIDDLE ? "middle" : "low"]++;
     const c = CLOUD_RAMP[g];
-    ir[i] = c[0]; ir[i + 1] = c[1]; ir[i + 2] = c[2];
+    let k = 1;
+    if (relief) {
+      const x = p % w, y = (p / w) | 0;
+      const dx = relief[x < w - 1 ? p + 1 : p] - relief[x > 0 ? p - 1 : p];
+      const dy = relief[y < h - 1 ? p + w : p] - relief[y > 0 ? p - w : p];
+      const tilt = Math.max(-1, Math.min(1, (dx + dy) * R.slope));   // rising to the southeast faces the sun
+      k = (tilt > 0 ? 1 + tilt * R.lit : 1 + tilt * R.dark) * (1 - shadow);
+    }
+    ir[i] = Math.min(255, c[0] * k); ir[i + 1] = Math.min(255, c[1] * k); ir[i + 2] = Math.min(255, c[2] * k);
     ir[i + 3] = Math.round(255 * c[3] * Math.min(1, past / 25));
   }
   return counts;
@@ -497,7 +554,7 @@ function cloudsLayer(info, cb, tb, mb) {
     const [canvas, g, data] = pixelsOf(img);
     const temps = await tempsFor(info, tb, mb, canvas.width, canvas.height);
     const t0 = performance.now();
-    over.clouds.painted = Object.assign(paintClouds(data.data, temps), { temps: !!temps });
+    over.clouds.painted = Object.assign(paintClouds(data.data, temps, canvas.width, canvas.height), { temps: !!temps });
     g.putImageData(data, 0, 0);
     over.clouds.paintMs = Math.round(performance.now() - t0);
     group.addLayer(new CanvasOverlay(canvas, overBounds(info),

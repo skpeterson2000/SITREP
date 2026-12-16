@@ -79,6 +79,25 @@ PAINT = """(async () => {""" + PRELUDE + """
   const px = new Uint8ClampedArray([140, 140, 140, 255, 160, 160, 160, 255]);
   const counts = paintClouds(px, null);
   out.noTemps = [px[3] > 0, px[7] > 0];
+  // The relief: a tall block of cloud in the middle of a low deck, 21
+  // pixels square, and the same block over clear ground.
+  const W = 21, block = (base) => { const a = new Uint8ClampedArray(W * W * 4);
+    for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+      const g = x >= 8 && x <= 12 && y >= 8 && y <= 12 ? 235 : base;
+      a.set([g, g, g, 255], (y * W + x) * 4); }
+    return a; };
+  const air = new Float32Array(W * W).fill(60);
+  const at = (a, x, y) => Array.from(a.slice((y * W + x) * 4, (y * W + x) * 4 + 4));
+  const deck = block(135), plain = block(135);
+  paintClouds(deck, air, W, W); paintClouds(plain, air);
+  out.relief = { sunward: deck[(7 * W + 7) * 4] > plain[(7 * W + 7) * 4],
+                 lee: deck[(13 * W + 13) * 4] < plain[(13 * W + 13) * 4],
+                 farSame: at(deck, 1, 19).join(",") === at(plain, 1, 19).join(","),
+                 alphaSame: deck[(7 * W + 7) * 4 + 3] === plain[(7 * W + 7) * 4 + 3] };
+  const bare = block(62);
+  paintClouds(bare, new Float32Array(W * W).fill(80), W, W);
+  out.cast = { southeast: at(bare, 15, 15)[3] > 0, black: at(bare, 15, 15).slice(0, 3).join(","),
+               northwest: at(bare, 5, 5)[3], away: at(bare, 2, 18)[3] };
   // The NWS's colors read back: a pixel of its 32 F and its 75 F, and one
   // not of its colors at all, with a gap filled from the nearest known.
   const c32 = NWS_TEMP[32 - NWS_TEMP_F0], c75 = NWS_TEMP[75 - NWS_TEMP_F0];
@@ -286,6 +305,10 @@ if _browser.available():
         check("clear snow on a 0 F night, as cold as a low cloud: left out", p["snowNight"][:2], ["clear", "left out"])
         check("a deck well colder than that night's air: drawn", p["coldDeck"][1], "drawn")
         check("no temperature: a rough stand-in, a cold grey drawn and a warmer not", p["noTemps"], [False, True])
+        check("the relief: a tall cloud's sunward side brighter, its lee darker, the deck far from it and the opacity unchanged",
+              p["relief"], {"sunward": True, "lee": True, "farSame": True, "alphaSame": True})
+        check("  its shadow on clear ground: black, to the southeast only",
+              p["cast"], {"southeast": True, "black": "0,0,0", "northwest": 0, "away": 0})
         check("the NWS's colors read back", p["read"], [32, 75])
         check("a gap filled from the nearest known", p["gap"], [32, 32, 32, 32])
         check("a grid blended between its points; its own value at a point; none outside",

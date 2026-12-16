@@ -425,6 +425,24 @@ the temperature picture at all, a fixed stand-in (clear ground at about
 honestly: fog and stratus about as warm as the ground under them are not
 told from it, and are not drawn.
 
+Scott, 2026-12-16: "I'd like the cloud screen to appear more volumetric
+if possible." The three paints alone were flat, a colored stain on the
+map. The infrared's grey is how cold a top is, which is how high it
+stands, so the page lights it as a map lights hills (`RELIEF`,
+`paintClouds`): the grey, smoothed two pixels each way so the relief
+follows the clouds and not JPEG's blocks, is the height; the sun is low
+in the northwest, a hillshade's convention, so a slope rising to the
+southeast is painted up to a third brighter and one falling as much as
+half darker; and anything up to seven pixels toward the sun that stands
+higher than a pixel by more than five grey levels a pixel shades it,
+darker the taller, black on clear ground at up to about a quarter
+opacity. The kind's color and how opaque a cloud is are as before, so
+the key still reads. The light is the map's, the same day and night,
+not the real sun's, and the heights are exaggerated: a pixel is about
+4 km and a storm's top 12. It costs about as much again as the flat
+paint did (on the development machine 180 ms against 90 for the whole
+picture), once for each new picture, every five minutes at most.
+
 #### Beyond the US: Environment Canada's temperature
 
 Scott, 2026-12-13: "is no temperature data available for Canada, or do
