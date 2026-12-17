@@ -542,6 +542,8 @@ main { flex: 1; display: flex; min-height: 0; }
 #open-update[hidden] { display: none; }
 #s-version-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 #s-version-row span { flex: 1; }
+#s-names { color: var(--muted); font-size: 13px; }
+#s-names[hidden] { display: none; }
 #news h2 { margin: 0 0 6px; font-size: 20px; }
 #news .row { display: flex; margin-top: 10px; }
 #news .grow { flex: 1; }

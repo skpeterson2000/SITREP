@@ -3595,6 +3595,9 @@ async function updateAsk(action) {
 async function setupVersion() {
   const say = document.getElementById("s-version");
   say.textContent = "";
+  // The Names page, where the voice's names are heard and corrected: a
+  // unit with a voice, and never a link on a kiosk, which has no way back.
+  document.getElementById("s-names").hidden = !settings.voice || KIOSK;
   try {
     const u = await (await fetch("api/update", { cache: "no-store" })).json();
     say.textContent = "SITREP " + settings.version + ". " + (u.enabled === false && !u.commit ? (u.why || "") : updateRuns(u));

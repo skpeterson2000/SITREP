@@ -21,7 +21,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, awareness, icons, incidents, listen, overlays, playlog, radar, report, settings, snowice, update, voice
+from . import __version__, awareness, icons, incidents, listen, names, overlays, playlog, radar, report, settings, snowice, update, voice
 from .events import crawl
 from . import dongles as dongles_mod
 
@@ -70,7 +70,7 @@ class SitrepServer(_Server):
     def __init__(self, address, store, sources, cfg, clock=None, demo=False, reporter=None,
                  relay=None, incidents=None, editor=None, restart=False, radar=None, snow=None,
                  receiver=None, station=None, voice=None, p25busy=None, playlog=None, roads=None,
-                 dongles=None, overlays=None, ravens=None, updater=None):
+                 dongles=None, overlays=None, ravens=None, updater=None, names=None):
         super().__init__(address, Handler)
         # The RAVENs heard greeting on this network, a ravens.Finder, or
         # None (the demo). Settings lists them by machine name.
@@ -110,6 +110,9 @@ class SitrepServer(_Server):
         self.playlog = playlog
         # Whether main has a newer SITREP, an update.Updater, or None (the demo).
         self.updater = updater
+        # The names the voices are heard saying, a names.Names, or None:
+        # the Names page, for the displays that may change settings.
+        self.names = names
         # Set as the server closes, so a station being played to a display
         # ends at once instead of holding the close for drain_seconds.
         self.stopping = threading.Event()
@@ -470,6 +473,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._listen()
         if path == "/api/say":
             return self._say()
+        if path == "/api/names":
+            return self._names_get()
+        if path == "/api/names/say":
+            return self._names_say()
         if path.startswith("/api/icons/"):
             return self._icon(path)
         if path == "/":
@@ -619,6 +626,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._config_post()
         if path == "/api/update":
             return self._update_post()
+        if path == "/api/names":
+            return self._names_post()
         if path == "/api/listen":
             return self._tune()
         if path == "/api/incidents" or path.startswith("/api/incidents/"):
@@ -934,6 +943,66 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def _names_why(self):
+        """Why this display cannot hear the names, or "" when it can. The
+        page changes how the unit speaks, and has it speak whatever is
+        typed: for the displays that may change settings."""
+        if self.server.names is None:
+            return "this SITREP keeps no list of names"
+        if self.client_address[0] not in self.server.edit_from:
+            return "settings.allow_from names the displays that may hear and change how names are said"
+        return ""
+
+    def _names_get(self):
+        why = self._names_why()
+        if why:
+            return self._json({"may": False, "why": why})
+        v = self.server.voice
+        return self._json(dict(self.server.names.listing(), may=True,
+                               voice=v is not None,
+                               voices=[] if v is None else
+                               ["alert", "first"] if v.alert is not None and not v.alert_problem() else ["first"],
+                               why="" if v is not None else "no voice is set up on this unit: [voice] in sitrep.toml"))
+
+    def _names_say(self):
+        """A name in an alert's line, spoken: as the table has it, or as
+        the respelling being tried (say=)."""
+        why = self._names_why()
+        if why:
+            return self._json({"ok": False, "reason": why}, 403)
+        v = self.server.voice
+        if v is None:
+            return self._json({"ok": False, "reason": "no voice is set up"}, 404)
+        q = parse_qs(urlsplit(self.path).query, keep_blank_values=True)
+        try:
+            text = self.server.names.line(q.get("name", [""])[0], q.get("state", [""])[0],
+                                          q["say"][0] if "say" in q else None)
+            body = v.wav(text, alert=q.get("voice", ["alert"])[0] != "first")
+        except names.Refused as e:
+            return self._json({"ok": False, "reason": str(e)}, 400)
+        except voice.VoiceError as e:
+            return self._json({"ok": False, "reason": str(e)}, 503)
+        self.send_response(200)
+        self.send_header("Content-Type", "audio/wav")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _names_post(self):
+        why = self._names_why()
+        if why:
+            return self._json({"error": why}, 403)
+        body = self._body()
+        if body is None:
+            return None
+        try:
+            self.server.names.save(body.get("name") or "", str(body.get("mark") or ""),
+                                   body.get("say") or "", self.client_address[0])
+        except names.Refused as e:
+            return self._json({"error": str(e)}, 400)
+        return self._names_get()
 
     def _json(self, obj, code=200):
         body = json.dumps(obj, separators=(",", ":")).encode()

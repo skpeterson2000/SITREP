@@ -175,7 +175,7 @@ check("a place already in the title is not said twice",
 check("a name Piper says wrong is respelled for it: Del Norte, as Scott says it, whatever its case",
       [say({"title": "High Wind Warning", "place": "Del Norte; Humboldt, CA"}),
        voice.for_the_ear("DEL NORTE County"), voice.for_the_ear("Del Nortean")],
-      ["High Wind Warning. Del Nor-tay; Humboldt, California", "Del Nor-tay County", "Del Nortean"])
+      ["High Wind Warning. Del Norté; Humboldt, California", "Del Norté County", "Del Nortean"])
 check("a compass point before a word is said: NW Kenai Peninsula, and the rest",
       [say({"title": "Winter Storm Watch", "place": "NW Kenai Peninsula; Skilak Lake"}),
        say({"title": "Winter Weather Advisory", "place": "Southern Kachemak Bay; SW Kenai Peninsula"}),

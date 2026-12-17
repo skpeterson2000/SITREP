@@ -1,0 +1,361 @@
+name,state,group
+Anoka,MN,native
+Chippewa,MN,native
+Chisago,MN,native
+Dakota,MN,native
+Isanti,MN,native
+Itasca,MN,native
+Kanabec,MN,native
+Kandiyohi,MN,native
+Koochiching,MN,native
+Mahnomen,MN,native
+Minnehaha,SD,native
+Wabasha,MN,native
+Wadena,MN,native
+Waseca,MN,native
+Watonwan,MN,native
+Winona,MN,native
+Yankton,SD,native
+Oglala Lakota,SD,native
+Pembina,ND,native
+Kenosha,WI,native
+Kewaunee,WI,native
+Manitowoc,WI,native
+Menominee,WI,native
+Milwaukee,WI,native
+Oconto,WI,native
+Oneida,WI,native
+Outagamie,WI,native
+Ozaukee,WI,native
+Sauk,WI,native
+Shawano,WI,native
+Sheboygan,WI,native
+Waukesha,WI,native
+Waupaca,WI,native
+Waushara,WI,native
+Winnebago,WI,native
+Sioux,ND,native
+Calumet,WI,native
+Yellow Medicine,MN,native
+Beltrami,MN,french
+Faribault,MN,french
+Le Sueur,MN,french
+Lac qui Parle,MN,french
+Mille Lacs,MN,french
+Nicollet,MN,french
+Roseau,MN,french
+St. Croix,WI,french
+St. Louis,MN,french
+Traverse,MN,french
+Bottineau,ND,french
+Cavalier,ND,french
+Rolette,ND,french
+Mountrail,ND,french
+Bon Homme,SD,french
+Brule,SD,french
+Fond du Lac,WI,french
+Eau Claire,WI,french
+La Crosse,WI,french
+LaMoure,ND,french
+Marquette,WI,french
+Marinette,WI,french
+Racine,WI,french
+Juneau,WI,french
+Langlade,WI,french
+Pepin,WI,french
+Vilas,WI,french
+Deuel,SD,french
+Jerauld,SD,french
+Lafayette,WI,french
+Trempealeau,WI,french
+Hennepin,MN,french
+Del Norte,CA,spanish
+Alameda,CA,spanish
+Alamosa,CO,spanish
+Angelina,TX,spanish
+Aransas,TX,spanish
+Archuleta,CO,spanish
+Atascosa,TX,spanish
+Baca,CO,spanish
+Bandera,TX,spanish
+Bernalillo,NM,spanish
+Bexar,TX,spanish
+Blanco,TX,spanish
+Bosque,TX,spanish
+Brazoria,TX,spanish
+Brazos,TX,spanish
+Buena Vista,IA,spanish
+Calaveras,CA,spanish
+Cerro Gordo,IA,spanish
+Chaves,NM,spanish
+Cibola,NM,spanish
+Concho,TX,spanish
+Conejos,CO,spanish
+Contra Costa,CA,spanish
+Costilla,CO,spanish
+De Baca,NM,spanish
+DeSoto,FL,spanish
+Dolores,CO,spanish
+Doña Ana,NM,spanish
+El Dorado,CA,spanish
+El Paso,CO,spanish
+Escambia,AL,spanish
+Esmeralda,NV,spanish
+Fresno,CA,spanish
+Frio,TX,spanish
+Garza,TX,spanish
+Goliad,TX,spanish
+Gonzales,TX,spanish
+Guadalupe,NM,spanish
+Hernando,FL,spanish
+Hidalgo,NM,spanish
+Huerfano,CO,spanish
+La Paz,AZ,spanish
+La Plata,CO,spanish
+Lampasas,TX,spanish
+Las Animas,CO,spanish
+Lavaca,TX,spanish
+Leon,FL,spanish
+Llano,TX,spanish
+Los Alamos,NM,spanish
+Los Angeles,CA,spanish
+Luna,NM,spanish
+Madera,CA,spanish
+Marin,CA,spanish
+Mariposa,CA,spanish
+Matagorda,TX,spanish
+Medina,OH,spanish
+Mendocino,CA,spanish
+Merced,CA,spanish
+Mesa,CO,spanish
+Monterey,CA,spanish
+Montezuma,CO,spanish
+Mora,NM,spanish
+Navarro,TX,spanish
+Nueces,TX,spanish
+Otero,CO,spanish
+Palo Alto,IA,spanish
+Palo Pinto,TX,spanish
+Pecos,TX,spanish
+Placer,CA,spanish
+Plumas,CA,spanish
+Presidio,TX,spanish
+Pueblo,CO,spanish
+Real,TX,spanish
+Refugio,TX,spanish
+Rio Arriba,NM,spanish
+Rio Blanco,CO,spanish
+Rio Grande,CO,spanish
+Sacramento,CA,spanish
+Saguache,CO,spanish
+San Augustine,TX,spanish
+San Benito,CA,spanish
+San Bernardino,CA,spanish
+San Diego,CA,spanish
+San Jacinto,TX,spanish
+San Joaquin,CA,spanish
+San Juan,CO,spanish
+San Luis Obispo,CA,spanish
+San Mateo,CA,spanish
+San Miguel,CO,spanish
+San Patricio,TX,spanish
+San Saba,TX,spanish
+Sandoval,NM,spanish
+Santa Barbara,CA,spanish
+Santa Clara,CA,spanish
+Santa Cruz,AZ,spanish
+Santa Fe,NM,spanish
+Santa Rosa,FL,spanish
+Sierra,CA,spanish
+Socorro,NM,spanish
+Solano,CA,spanish
+Taos,NM,spanish
+Tulare,CA,spanish
+Uvalde,TX,spanish
+Val Verde,TX,spanish
+Valencia,NM,spanish
+Ventura,CA,spanish
+Zapata,TX,spanish
+Zavala,TX,spanish
+Hermosa Foothills,SD,spanish
+Minot Area,ND,other
+Sturgis,SD,other
+Piedmont Foothills,SD,other
+Rapid City,SD,other
+Black Hills,SD,other
+Adams,ND,other
+Aitkin,MN,other
+Ashland,WI,other
+Aurora,SD,other
+Barnes,ND,other
+Barron,WI,other
+Bayfield,WI,other
+Beadle,SD,other
+Becker,MN,other
+Bennett,SD,other
+Benson,ND,other
+Benton,MN,other
+Big Stone,MN,other
+Billings,ND,other
+Blue Earth,MN,other
+Bowman,ND,other
+Brookings,SD,other
+Brown,MN,other
+Buffalo,SD,other
+Burke,ND,other
+Burleigh,ND,other
+Burnett,WI,other
+Butte,SD,other
+Campbell,SD,other
+Carlton,MN,other
+Carver,MN,other
+Cass,MN,other
+Charles Mix,SD,other
+Clark,SD,other
+Clay,MN,other
+Clearwater,MN,other
+Codington,SD,other
+Columbia,WI,other
+Cook,MN,other
+Corson,SD,other
+Cottonwood,MN,other
+Crawford,WI,other
+Crow Wing,MN,other
+Custer,SD,other
+Dane,WI,other
+Davison,SD,other
+Day,SD,other
+Dewey,SD,other
+Dickey,ND,other
+Divide,ND,other
+Dodge,MN,other
+Door,WI,other
+Douglas,MN,other
+Dunn,ND,other
+Eddy,ND,other
+Edmunds,SD,other
+Emmons,ND,other
+Fall River,SD,other
+Faulk,SD,other
+Fillmore,MN,other
+Florence,WI,other
+Forest,WI,other
+Foster,ND,other
+Freeborn,MN,other
+Golden Valley,ND,other
+Goodhue,MN,other
+Grand Forks,ND,other
+Grant,MN,other
+Green,WI,other
+Green Lake,WI,other
+Gregory,SD,other
+Griggs,ND,other
+Haakon,SD,other
+Hamlin,SD,other
+Hand,SD,other
+Hanson,SD,other
+Harding,SD,other
+Hettinger,ND,other
+Houston,MN,other
+Hubbard,MN,other
+Hughes,SD,other
+Hutchinson,SD,other
+Hyde,SD,other
+Iowa,WI,other
+Iron,WI,other
+Jackson,MN,other
+Jefferson,WI,other
+Jones,SD,other
+Kidder,ND,other
+Kingsbury,SD,other
+Kittson,MN,other
+Lake,MN,other
+Lake of the Woods,MN,other
+Lawrence,SD,other
+Lincoln,MN,other
+Logan,ND,other
+Lyman,SD,other
+Lyon,MN,other
+Marathon,WI,other
+Marshall,MN,other
+Martin,MN,other
+McCook,SD,other
+McHenry,ND,other
+McIntosh,ND,other
+McKenzie,ND,other
+McLean,ND,other
+McLeod,MN,other
+McPherson,SD,other
+Meade,SD,other
+Meeker,MN,other
+Mellette,SD,other
+Mercer,ND,other
+Miner,SD,other
+Monroe,WI,other
+Moody,SD,other
+Morrison,MN,other
+Morton,ND,other
+Mower,MN,other
+Murray,MN,other
+Nelson,ND,other
+Nobles,MN,other
+Norman,MN,other
+Oliver,ND,other
+Olmsted,MN,other
+Otter Tail,MN,other
+Pennington,MN,other
+Perkins,SD,other
+Pierce,ND,other
+Pine,MN,other
+Pipestone,MN,other
+Polk,MN,other
+Pope,MN,other
+Portage,WI,other
+Potter,SD,other
+Price,WI,other
+Ramsey,MN,other
+Ransom,ND,other
+Red Lake,MN,other
+Redwood,MN,other
+Renville,MN,other
+Rice,MN,other
+Richland,ND,other
+Roberts,SD,other
+Rock,MN,other
+Rusk,WI,other
+Sanborn,SD,other
+Sargent,ND,other
+Sawyer,WI,other
+Scott,MN,other
+Sherburne,MN,other
+Sheridan,ND,other
+Sibley,MN,other
+Slope,ND,other
+Spink,SD,other
+Stanley,SD,other
+Stark,ND,other
+Stearns,MN,other
+Steele,MN,other
+Stevens,MN,other
+Stutsman,ND,other
+Sully,SD,other
+Swift,MN,other
+Taylor,WI,other
+Todd,MN,other
+Towner,ND,other
+Traill,ND,other
+Tripp,SD,other
+Turner,SD,other
+Union,SD,other
+Vernon,WI,other
+Walsh,ND,other
+Walworth,SD,other
+Ward,ND,other
+Washburn,WI,other
+Washington,MN,other
+Wells,ND,other
+Wilkin,MN,other
+Williams,ND,other
+Wood,WI,other
+Wright,MN,other
+Ziebach,SD,other

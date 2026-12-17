@@ -32,7 +32,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from sitrep import (busy, catalog, config, demo, desktop, dongles, ghostmaps, incidents, listen, op25, overlays, playlog, radar,
+from sitrep import (busy, catalog, config, demo, desktop, dongles, ghostmaps, incidents, listen, names, op25, overlays, playlog, radar,
                     ravens, receiver, relay, report, roads, server, settings, sites, snowice, talkgroups, update, voice)
 from sitrep.events import Store
 
@@ -307,6 +307,7 @@ def main(argv=None):
                                        if cfg["map"]["roads"] else None),
                                 receiver=meters, ravens=finder, station=listening, voice=speaker, dongles=calibrate,
                                 p25busy=watch, updater=updater,
+                                names=names.Names(None if args.demo else state),
                                 # What each display played of Switchboard's calls, kept a day a file.
                                 playlog=(playlog.PlayLog(state / "p25-played", clock=clock)
                                          if cfg["sources"]["op25"]["switchboard"] and not args.demo else None))

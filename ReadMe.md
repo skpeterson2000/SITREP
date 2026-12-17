@@ -148,6 +148,13 @@ it, and **Go back** returns to the one before. It never overwrites a file
 changed on the unit: it says why and what to run instead. `[updates]` in
 `sitrep.toml`, or the switch in Settings, turns the check off.
 
+### Names the voice says
+
+With a voice set up (`[voice]`), alerts are read aloud. A voice made for
+English says some names wrong, so SITREP keeps a table of names respelled
+for the voice alone, `sitrep/data/pronounce.csv`, and a unit adds its own
+by ear on the Names page, opened from Settings. See the guide.
+
 ### Adding RAVEN and OP25
 
 The receivers SITREP listens to are programs of their own. On Debian,

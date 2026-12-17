@@ -1313,10 +1313,49 @@ OP25's agency names already use on the same Pi.
   already in the title is not said again; at most 240 characters.
 - Piper says some names wrong, and Scott hears them: "Del Norte" came out
   "Del Nort" and "NW" as two letters (2026-12-11). A short table respells
-  a name for the ear ("Del Nor-tay"), and a compass point before a word
+  a name for the ear, and a compass point before a word
   is the word, "northwest Kenai Peninsula". "NM" is New Mexico too, so it
   is nautical miles only as the marine zones write it, "to 60 NM",
   "beyond 20 NM", "within 5 NM"; "Albuquerque, NM" stays New Mexico.
+- The table of names is a file, and the names in it are judged by ear
+  (2026-12-17). Scott: "Ryan needs to recognize and properly enunciate
+  Spanish words that are used in English and American names. There are
+  also other names that I will try zeroing in on which language - quite
+  likely Anishinabe", "possibly Lakota, as well". What was decided, and
+  why:
+  - No rule works a pronunciation out of a spelling. The voices are
+    English ones; a rule for Spanish would turn the English names that
+    look Spanish, and for Ojibwe, Dakota and Lakota names there is no
+    rule to write, local usage being the authority. So a whole name, as
+    written, is given a respelling, and nothing else is touched.
+  - `sitrep/data/pronounce.csv` comes with SITREP: name, say, an
+    optional state the respelling is only for, and a note of who heard
+    it and when. A unit's own, `state/pronounce.csv`, wins over it and is
+    left alone by an update. The longest name is matched first.
+  - A respelling is chosen by listening, never by reading. "Del Norte"
+    is the proof: "Nortay" came out "Nor-day"; "Nor-tay" had the true t
+    but, Scott on the 17th, "the ai pauses or glottal stops at it". He
+    was sent four clips of Ryan saying one alert and chose "Del Norté",
+    which Piper says as one word with a true t (nɔːɹtˈeɪ).
+  - The Names page (`static/names.html`, `sitrep/names.py`, linked from
+    Settings on a unit with a voice) is that listening: each name said in
+    an alert's line, "Frost Advisory. Mille Lacs, in Minnesota", a name
+    alone being said differently from one in a sentence; marked right,
+    or wrong with a respelling tried until it is right. Only a display
+    that may change settings has it: it changes how the unit speaks and
+    has it say what is typed. What is typed must be a name (letters,
+    spaces, periods, apostrophes, hyphens, 60 at most) before any voice
+    program is given it.
+  - The names to hear (`sitrep/data/names-to-hear.csv`, 360) are the
+    county names of Minnesota, the Dakotas and Wisconsin, a few of their
+    forecast zones, and the Spanish county names of the country. Their
+    groups (Ojibwe, Dakota and Lakota; French; Spanish; the rest) were
+    guessed by eye to put the likeliest first, and say nothing of how a
+    name is said. The zone names were read from the Weather Service once,
+    when the list was written; a unit asks nobody for them.
+  - A respelling a unit keeps is that unit's. The ones every unit should
+    have are copied into `sitrep/data/pronounce.csv` by hand, with their
+    note, and go out with the next update.
 - The page asks for the voice as a visit starts, and the tone waits for
   it, up to 5 s, so the two come together: Piper took 2 to 4 s on the Pi
   to make 4 to 10 s of speech. It plays after the tone.

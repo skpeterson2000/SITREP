@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1220">
+<link rel="icon" type="image/png" sizes="64x64" href="icons/sitrep-64.png">
+<title>SITREP · Names the voice says</title>
+<style>
+/* SITREP's own colors (style.css), as the play log has them. Right and
+   wrong are told by their words and marks as well as by color. */
+:root {
+  color-scheme: dark;
+  --bg: #0b1220; --panel: #111a2c; --fg: #e5e9f0; --muted: #94a3b8; --line: #24314a; --sel: #1e3a5f;
+  --right: #00a888; --wrong: #e76624; --accent: #338ced;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f8fa; --panel: #ffffff; --fg: #0d1117; --muted: #57606a; --line: #d0d7de; --sel: #ddf4ff;
+  --right: #00806a; --wrong: #c2410c; --accent: #257de0;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 10px 16px; background: var(--panel);
+         border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 1; }
+header h1 { font-size: 16px; margin: 0 8px 0 0; font-weight: 600; }
+header h1 a { color: inherit; text-decoration: none; }
+header label, #count { color: var(--muted); font-size: 13px; }
+.grow { flex: 1; }
+select, button, input { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line);
+                        border-radius: 6px; padding: 4px 10px; }
+button { cursor: pointer; }
+button:hover, select:hover { border-color: var(--muted); }
+button:disabled { opacity: .5; cursor: default; }
+main { padding: 12px 16px 60px; max-width: 900px; }
+#note, .why { color: var(--muted); margin: 0 0 12px; }
+#error { color: var(--wrong); margin: 0 0 12px; }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 14px 8px; margin-bottom: 14px; }
+h2 { font-size: 14px; font-weight: 600; margin: 10px 0 6px; }
+h2 span { color: var(--muted); font-weight: 400; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+.row .name { min-width: 180px; font-weight: 600; }
+.row .name small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+.row .as { color: var(--muted); font-size: 13px; flex: 1; min-width: 120px; }
+.row .as b { color: var(--fg); font-weight: 600; }
+.row .mark { font-size: 13px; min-width: 64px; }
+.row.right .mark { color: var(--right); }
+.row.wrong .mark { color: var(--wrong); }
+.row.playing { background: var(--sel); }
+.try { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 2px 0 6px; }
+.try input { flex: 1; min-width: 200px; }
+.try .hint { flex-basis: 100%; color: var(--muted); font-size: 13px; }
+button.on { border-color: var(--accent); }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1><a href="./">SITREP</a> · Names the voice says</h1>
+  <label>Show <select id="show">
+    <option value="todo">not yet heard</option>
+    <option value="wrong">marked wrong</option>
+    <option value="right">marked right</option>
+    <option value="all">all</option>
+  </select></label>
+  <label id="voice-pick" hidden>Voice <select id="voice">
+    <option value="alert">the alerts' voice</option>
+    <option value="first">the first voice</option>
+  </select></label>
+  <span class="grow"></span>
+  <span id="count"></span>
+</header>
+<main>
+  <p id="note">Press a name to hear it as an alert would say it. Mark it right, or wrong; for a wrong one, type how
+    it sounds, hear that, and change it until it is right. What you keep is used by this unit from then on. The
+    screen always shows a name as it is written.</p>
+  <p id="why" class="why" hidden></p>
+  <p id="error" hidden></p>
+  <div id="groups"></div>
+</main>
+<script src="names.js"></script>
+</body>
+</html>

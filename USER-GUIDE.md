@@ -927,6 +927,29 @@ as the P25 audio comes on stays in the first voice.
 A deeper voice can sound louder at the same level. `alert_level` is how
 loud the alerts are read, a percent: 70 is 3 dB down.
 
+#### Names the voice says wrong
+
+The voices are made for English, and some place names come out wrong:
+Spanish and French ones, and Ojibwe, Dakota and Lakota ones. SITREP
+comes with a short table of corrections, and you can add your own by
+ear. In Settings, on a display that may change settings, open **Names
+the voice says**.
+
+- **Hear** says a name as an alert would: "Frost Advisory. Mille Lacs,
+  in Minnesota".
+- **Right** marks it heard and correct.
+- **Wrong** opens a box. Type the name as it sounds, in ordinary
+  letters, and press **Hear this**. Change it and listen again until it
+  is right, then **Keep this**. An accent can move the stress ("Norté");
+  a hyphen can put a stop in the middle of a name.
+- **Clear** takes a mark, and your respelling, away again.
+
+What you keep is used at once and stays on this unit through updates,
+in `state/pronounce.csv`. The screen always shows a name as it is
+written; only the voice hears the respelling. The list starts with the
+names most likely to be wrong, and **Show** picks between the ones not
+yet heard and the ones already marked.
+
 ### More screens
 
 Any browser on your network is a display: `http://<the unit>:8095/`. A

@@ -33,6 +33,7 @@ forecast zones is its first three and how many more.
 """
 
 import collections
+import csv
 import logging
 import os
 import re
@@ -83,17 +84,96 @@ class VoiceError(Exception):
     pass
 
 
-# Names Piper's lessac says wrong, respelled for it alone: the screen shows
-# them as written. Each checked against the phonemes Piper uses (piper
-# --debug). Scott, 2026-12-11: Piper said "Del Nort" (dˈɛl nˈɔːɹt), "but
-# the actual pronunciation is more like Del Nor tay"; "Nortay" came out
-# with a flapped t, "Nor-day" (nˈɔːɹɾeɪ), "Nor-tay" as he says it (nˈɔːɹtˈeɪ).
-SAY = {"Del Norte": "Del Nor-tay"}
+# Names the voices say wrong, respelled for them alone: the screen shows
+# them as written. The table is sitrep/data/pronounce.csv, which comes
+# with SITREP, and a unit's own additions beside its other kept things
+# (state/pronounce.csv), which win and which an update leaves alone. One
+# name a line: the name as written, how to say it, a state's letters when
+# the respelling is only for that state's, and a note of who heard it and
+# when. A whole name only, as it is written: nothing is worked out from a
+# spelling, so no rule for Spanish turns an English name. Each is judged
+# by ear (the Names page, sitrep/names.py), since a spelling that reads
+# right can still come out wrong: "Nortay" was "Nor-day", and "Nor-tay"
+# had a stop at its hyphen (Scott, 2026-12-17).
+PRONOUNCE = Path(__file__).parent / "data" / "pronounce.csv"
+NAME_OK = re.compile(r"^[^\W\d_][\w .'\u2019-]{0,59}$")     # letters of any alphabet, spaces, . ' -
+_own = None         # the unit's own additions, a Path, or None
+_table = None       # (pattern, {name: {state or "": row}}), made when first wanted
 
 
-def _for_the_ear(text):
+def _key(name):
+    return " ".join(str(name).lower().split())
+
+
+def read_names(path):
+    """The rows of a pronunciation table that can be used, in order; a
+    file that is not there has none, and a row that is no name is passed
+    over, so one bad line does not silence the rest."""
+    out = []
+    if path is None or not Path(path).is_file():
+        return out
+    try:
+        with Path(path).open(encoding="utf-8", newline="") as f:
+            for r in csv.DictReader(f):
+                name, say = " ".join((r.get("name") or "").split()), " ".join((r.get("say") or "").split())
+                state = (r.get("state") or "").strip().upper()
+                if NAME_OK.match(name) and NAME_OK.match(say) and (not state or state in WHERE):
+                    out.append({"name": name, "say": say, "state": state, "note": (r.get("note") or "").strip()})
+    except (OSError, UnicodeDecodeError, csv.Error) as e:
+        log.warning("voice: cannot read the names in %s: %s", path, e)
+    return out
+
+
+def use_names(own=None):
+    """Read the tables again, the unit's own from `own` (None is none):
+    at start, and after the Names page saves."""
+    global _own, _table
+    _own, _table = (Path(own) if own else None), None
+
+
+def names():
+    """Every respelling in effect, the unit's own over SITREP's for the
+    same name and state, each with where it is from."""
+    return [dict(row, where=where) for by in _names()[1].values() for where, row in by.values()]
+
+
+def _names():
+    global _table
+    if _table is None:
+        table = {}
+        for where, path in (("sitrep", PRONOUNCE), ("unit", _own)):
+            for row in read_names(path):
+                table.setdefault(_key(row["name"]), {})[row["state"]] = (where, row)
+        # The longest first, so "Lac qui Parle" is not taken for a "Lac".
+        alts = "|".join(re.escape(k).replace("\\ ", r"\s+") for k in sorted(table, key=len, reverse=True))
+        _table = (re.compile(r"(?<![^\W\d_])(?:%s)(?![^\W\d_])" % alts, re.I) if alts else None, table)
+    return _table
+
+
+def _respell(text, states=None, trial=None):
+    """text with the table's names as they are to be said. states, an
+    alert's own, choose a respelling kept for one state; trial, a (name,
+    say) being tried on the Names page, is said in place of the table's."""
+    if trial:
+        name, say = trial
+        hit = re.compile(r"(?<![^\W\d_])%s(?![^\W\d_])" % re.escape(name).replace("\\ ", r"\s+"), re.I)
+        return hit.sub(lambda m: say, text)
+    pattern, table = _names()
+    if pattern is None:
+        return text
+
+    def said(m):
+        by = table.get(_key(m.group(0))) or {}
+        for st in states or []:
+            if st in by:
+                return by[st][1]["say"]
+        return by[""][1]["say"] if "" in by else m.group(0)
+    return pattern.sub(said, text)
+
+
+def _for_the_ear(text, states=None, trial=None):
     """Abbreviations a voice would read letter by letter, written out, and
-    the names in SAY respelled."""
+    the names in the pronunciation table respelled."""
     text = re.sub(r"\s*/\s*", ", ", text)
     text = re.sub(r"\s+-\s+", ", ", text)
     text = re.sub(r"(\d)\s*km\b", r"\1 kilometers", text)
@@ -115,8 +195,7 @@ def _for_the_ear(text):
     text = re.sub(r"\b(%s)\b\.?(?=\s|$|,|;)" % "|".join(STREETS), lambda m: STREETS[m.group(1)], text)
     text = re.sub(r"\bCo\.(?=\s|$|,)", "County", text)
     text = re.sub(r"\bMt\.(?=\s)", "Mount", text)
-    for name, said in SAY.items():
-        text = re.sub(r"\b%s\b" % re.escape(name).replace(r"\ ", r"\s+"), said, text, flags=re.I)
+    text = _respell(text, states, trial)
     return re.sub(r"\s{2,}", " ", text).strip()
 
 
@@ -196,7 +275,7 @@ def _in_states(codes):
     return "in " + (names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1])
 
 
-def spoken(ev):
+def spoken(ev, trial=None):
     """What the monitor says for an event: its type, then its place, then
     the state or states it is in when its own wording does not name them.
 
@@ -206,7 +285,7 @@ def spoken(ev):
     codes (Scott, 2026-12-17). Every alert that has them, the unit's own
     state's too. One that names its state already is left as it is, its
     abbreviation said as the name. Said only: the page shows the alert as
-    it was written."""
+    it was written. trial is a (name, say) the Names page is trying."""
     title = str(ev.get("title") or "").strip()
     place = str(ev.get("place") or "").strip()
     m = QUAKE.match(title)
@@ -228,7 +307,7 @@ def spoken(ev):
     if codes or ev.get("source") in ("nws", "raven"):
         place = _spell_states(place)        # a marine zone has no county codes, and "Pt. Arena CA"
     where = _in_states(missing) if missing else ""
-    text = _for_the_ear(title) + (". " + _for_the_ear(place) if place else "")
+    text = _for_the_ear(title, codes, trial) + (". " + _for_the_ear(place, codes, trial) if place else "")
     room = MAX_CHARS - (len(where) + 2 if where else 0)
     if len(text) > room:
         text = text[:room].rsplit(" ", 1)[0]
