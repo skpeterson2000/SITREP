@@ -194,6 +194,7 @@ themselves after 30 seconds.
 - **Rotate: Off or On.** Shows the maps chosen in Settings in turn; see
   [Showing the maps in turn](#showing-the-maps-in-turn).
 - **Monitor: Off or On.** The remote monitor, below.
+- **Reach**: a slider with four stops, how far out the monitor reaches.
 - **Audio** and a **station's frequency**, when your unit has them; see
   [The radio](#3-the-radio).
 
@@ -336,6 +337,15 @@ What it shows: anything severe or extreme anywhere, anything moderate
 within the Regional ring, and every incident entered by hand. Minor and
 info alerts never, or the coastal small craft advisories would keep the
 map touring all evening.
+
+**Reach**, the slider under the switch, sets how far out it looks:
+**Local**, **Regional**, **National** or **Global**, the same rings as
+the tabs. At Local it shows only alerts that arrive inside your Local
+ring; at Global, anywhere in the world, which is where a display starts.
+The line under the slider says how far that is. Whatever the stop, it
+still shows your own incidents and any alert at a place you follow. The
+slider changes only what the monitor visits: the tabs and the list show
+everything they did.
 
 A weather alert is shown with its maps. The words of its title choose
 them: a blizzard or winter storm the radar, the wind and the temperature;
@@ -705,6 +715,7 @@ wall screen or a bookmark:
 | `?clouds=on`, `?temps=on`, `?wind=on` | with the clouds, the temperature, or the wind |
 | `?rotate=on` | showing its maps in turn |
 | `?monitor=on` | with the remote monitor on |
+| `?reach=regional` | with the monitor reaching that far (`local`, `regional`, `national`, `global`) |
 | `?audio=on` | with the P25 audio on |
 | `?theme=light` | in the light theme, for a bright room |
 

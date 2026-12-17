@@ -114,7 +114,7 @@ is served there, nothing else of SITREP. `[scanner] port` moves it, or 0
 turns it off.
 
 A display can be set from its address: `?tier=local`, `?map=street`,
-`?radar=on`, `?snow=on`, `?clouds=on`, `?temps=on`, `?rotate=on`, `?monitor=on`,
+`?radar=on`, `?snow=on`, `?clouds=on`, `?temps=on`, `?rotate=on`, `?monitor=on`, `?reach=regional`,
 `?audio=on` and `?theme=light`.
 Otherwise each display remembers how it was left.
 

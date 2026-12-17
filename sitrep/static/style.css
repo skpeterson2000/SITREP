@@ -597,6 +597,10 @@ path.pulse.hi { stroke-width: 9; stroke-opacity: 0.35; }
 .mapctl .row { display: flex; gap: 8px; align-items: center; }
 .mapctl .row span { width: 44px; color: var(--muted); }
 .mapctl label { cursor: pointer; white-space: nowrap; }
+.mapctl .reach input { flex: 1; min-width: 90px; max-width: 130px; margin: 0; accent-color: var(--accent, #4c8dff); }
+.mapctl .reach b { font-weight: 600; min-width: 62px; }
+.mapctl .reach.idle { opacity: .5; }
+#reach-say { color: var(--muted); font-size: 12px; }
 .mapctl input { margin: 0 2px 0 0; vertical-align: -1px; }
 /* Folded on every screen (app.js mapctlFold): one button saying what is
    on, the switches under it when it is tapped. */

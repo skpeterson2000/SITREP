@@ -1240,6 +1240,18 @@ events, the small craft advisories and gale watches off the coasts would
 keep the map touring all evening. The radio never, since its entries are
 not places and its audio speaks for itself.
 
+- **Reach** (Scott, 2026-12-17: "a switch, or slider with detents for
+  each monitoring level; from global to local"; asked which it sets, "how
+  far out the Monitor reaches"). A slider under the Monitor's switch with
+  four stops, the rings the tabs have: Local, Regional, National, Global.
+  The Monitor shows only what arrives inside the ring chosen. Global is
+  what it did before the slider and where a display starts; each display
+  keeps its own (`?reach=local` and so on in its address). It narrows
+  where an alert may be, never how bad it must be. At any stop: an
+  incident entered by hand, S2's, and an alert at a place the unit
+  follows, since following a place is asking to be told. It is the
+  Monitor's reach only: the tabs, the list and the pinned warnings show
+  what they did.
 - Only what arrives after the page opened. The first picture a page gets
   is what was already there, so a reload never sets off a round of
   visits.

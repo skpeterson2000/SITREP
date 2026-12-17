@@ -463,6 +463,15 @@ function setupMap() {
         '<span>Monitor</span>' +
         '<label><input type="radio" name="mapctl-monitor" value="off"> Off</label>' +
         '<label><input type="radio" name="mapctl-monitor" value="on"> On</label></div>' +
+        '<div class="row reach" title="How far out the Monitor reaches for an alert to show. Your own incidents, ' +
+        'S2\'s, and the places you follow are shown at any setting.">' +
+        '<span>Reach</span>' +
+        '<input type="range" id="monitor-reach" min="0" max="3" step="1" list="reach-stops" ' +
+        'aria-label="How far out the Monitor reaches">' +
+        '<datalist id="reach-stops"><option value="0"></option><option value="1"></option>' +
+        '<option value="2"></option><option value="3"></option></datalist>' +
+        '<b id="reach-name"></b></div>' +
+        '<div id="reach-say"></div>' +
         '<div id="monitor-say"></div><div id="storm-say"></div></div>';
       L.DomEvent.disableClickPropagation(box);
       L.DomEvent.disableScrollPropagation(box);
@@ -525,12 +534,23 @@ function setupMap() {
   L.DomEvent.disableClickPropagation(bar);
   L.DomEvent.disableScrollPropagation(bar);
   monitor.on = pick("monitor", "sitrep-monitor", ["on", "off"], "off") === "on";
+  monitor.reach = pick("reach", "sitrep-reach", RINGS, "global");
+  const reach = document.getElementById("monitor-reach");
+  reach.value = String(RINGS.indexOf(monitor.reach));
+  // "input" as it is dragged, so the name follows the thumb from stop to stop.
+  reach.addEventListener("input", () => {
+    monitor.reach = RINGS[+reach.value] || "global";
+    localStorage.setItem("sitrep-reach", monitor.reach);
+    reachSay();
+  });
+  reachSay();
   stormsLoad();
   for (const r of document.querySelectorAll('input[name="mapctl-monitor"]')) {
     r.checked = (r.value === "on") === monitor.on;
     r.addEventListener("change", () => {
       monitor.on = r.value === "on";
       localStorage.setItem("sitrep-monitor", r.value);
+      reachSay();
       if (!monitor.on) monitorEnd(true);
     });
   }
@@ -2240,9 +2260,32 @@ const monitor = {
 };
 const MONITOR_ALWAYS = ["manual", "s2_cip"];      // incidents entered by hand, S2's incidents
 
+// How far out the Monitor reaches (Scott, 2026-12-17: "a switch, or slider
+// with detents for each monitoring level; from global to local", and,
+// asked which it sets: "how far out the Monitor reaches"). Four stops, the
+// rings the tabs have: at Local it shows only what arrives inside the
+// Local ring, at Global anything in the world, which is what it did before
+// there was a slider and is where a display starts. Each display keeps its
+// own, as it keeps the Monitor's switch. It narrows where an alert may
+// be, never how bad it must be. Whatever the stop: an incident entered by
+// hand, S2's, and an alert at a place the unit follows, since following a
+// place is asking to be told.
+const REACH_NAMES = { local: "Local", regional: "Regional", national: "National", global: "Global" };
+
+function reachSay() {
+  const name = document.getElementById("reach-name"), say = document.getElementById("reach-say");
+  if (!name) return;
+  const r = monitor.reach;
+  name.textContent = REACH_NAMES[r];
+  document.getElementById("monitor-reach").closest(".row").classList.toggle("idle", !monitor.on);
+  const km = settings && settings[r + "_km"];      // the Global ring has no edge
+  say.textContent = !monitor.on ? "" : km ? "Shows new alerts within " + distance(km) : "Shows new alerts anywhere";
+}
+
 function monitorCounts(ev) {
   if (isRadio(ev) || ev.lat === null) return false;
   if (MONITOR_ALWAYS.includes(ev.source)) return true;
+  if (!within(ev, monitor.reach || "global") && !(ev.near && ev.near.length)) return false;
   // The world's weather warnings (sources/wmo.py) are some two hundred
   // severe ones at any hour, each at the middle of its country: visiting
   // every arrival would leave the map no rest. Only the extreme, and
