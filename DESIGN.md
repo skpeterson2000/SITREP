@@ -1339,6 +1339,12 @@ OP25's agency names already use on the same Pi.
   by its voice as well as its words, and Piper still runs once at a time.
   An `alert_model` that is not there is said at start and the alerts are
   read in `model`; none named is one voice for everything, as before.
+- The two voices have names here, so they can be talked about. Ryan is
+  the alerts' voice, by his model's name, en_US-ryan-medium. Lisa is the
+  first voice, en_US-lessac-medium, who reads the P25 audio's opening
+  line (Scott, 2026-12-17: "We'll call her Lisa. That's easier for me to
+  remember"; Lessac is the name of the recordings she was made from, not
+  of a person). A setting or a path still says the model's own name.
 
 - The two voices measure the same: five alerts made in each on
   RedwoodFalls came within 1 dB, and Piper brings every clip's peak to
