@@ -1732,6 +1732,14 @@ profile is ~/snap/chromium/common/sitrep-browser instead. And
 "Restore pages?" bubble after a power cut is now turned off with
 `--hide-crash-restore-bubble`, and `launch.sh` passes both.
 
+Stopping (2026-12-16). `systemctl --user stop sitrep`, `launch.sh` when
+its window closes, and a plain kill all send SIGTERM, which by itself
+ends Python at once: nothing `sitrep.py` does on the way out ran (the
+requests being answered allowed to finish, the sources stopped, the
+station's buffer cleared). `sitrep.py` now takes SIGTERM as it takes
+Ctrl-C, from the moment it serves, and exits 0. A second SIGTERM ends it
+at once, in case the first is slow to take (`tests/test_stop.py`).
+
 `--install` writes a menu entry, the icon at six sizes, and a desktop
 shortcut that is a link to the entry (ELMER's way: the file manager opens
 it without asking whether to run a program). The icon is a radar scope

@@ -27,6 +27,7 @@ exec, so there the new process is started and waited for.
 import argparse
 import logging
 import os
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -305,6 +306,19 @@ def main(argv=None):
         desktop.open_page(desktop.local_url(host, port))
     # The scanner page on its own port, for listeners on the network.
     scan = server.start_scanner(httpd, host, int(cfg["scanner"]["port"])) if not args.demo else None
+    # Stopped by its service (systemctl stop), by launch.sh when its window
+    # closes, or by a plain kill: SIGTERM, which by itself ends Python at
+    # once and skips everything under "finally" below. Taken as Ctrl-C is,
+    # so the requests being answered finish and the station's buffer is
+    # cleared. A second one, if the first is slow to take, ends it at once.
+    def stopped(signum, frame):
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+        log.info("asked to stop: finishing up")
+        raise KeyboardInterrupt
+    try:
+        signal.signal(signal.SIGTERM, stopped)
+    except ValueError:
+        pass                        # not the main thread (a test's): left as it was
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
