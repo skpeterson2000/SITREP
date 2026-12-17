@@ -191,4 +191,41 @@ check("  refused, and nothing written: a list that changed since the dialog open
           {"op": "move", "index": 0})] + [toml.read_text(encoding="utf-8") == before],
       [True] * 6)
 
+
+# --- the page: what the Monitor visits ---
+
+import json  # noqa: E402
+import socket  # noqa: E402
+import threading  # noqa: E402
+
+import _browser  # noqa: E402
+from sitrep import server  # noqa: E402
+
+if not _browser.available():
+    print("skipped: no Chromium here, so the Monitor's rule for world warnings is not looked at")
+else:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    httpd = server.SitrepServer(("127.0.0.1", port), Store(station=(41.59, -93.62)), [], config.load(None))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    LOOK = """
+new Promise(async resolve => {
+  for (let i = 0; i < 60 && !(typeof picture !== "undefined" && picture); i++) await new Promise(r => setTimeout(r, 150));
+  const ev = (o) => Object.assign({ source: "wmo", kind: "weather", lat: 1, lon: 2, tier: "global", near: [] }, o);
+  const here = [{ place: "Casa", distance_km: null, compass: null }];
+  resolve(JSON.stringify([
+    monitorCounts(ev({ severity: 3 })), monitorCounts(ev({ severity: 4 })),
+    monitorCounts(ev({ severity: 2, near: here })), monitorCounts(ev({ severity: 1, near: here })),
+    monitorCounts(ev({ source: "nws", severity: 3 })), monitorCounts(ev({ source: "nws", severity: 2 })),
+    monitorCounts(ev({ source: "nws", severity: 2, near: [{ place: "Lake cabin", distance_km: 30, compass: "N" }] })),
+  ]));
+})
+"""
+    seen = json.loads(_browser.evaluate("http://127.0.0.1:%d/" % port, LOOK, 1000, 700) or "[]")
+    check("the Monitor visits a world warning only when extreme or at a followed place (not the two hundred severe "
+          "of any hour); a followed place's moderate alert as the region's own; the rest as before",
+          seen, [False, True, True, False, True, False, True])
+    httpd.shutdown()
+
 finish()

@@ -2239,6 +2239,12 @@ const MONITOR_ALWAYS = ["manual", "s2_cip"];      // incidents entered by hand, 
 function monitorCounts(ev) {
   if (isRadio(ev) || ev.lat === null) return false;
   if (MONITOR_ALWAYS.includes(ev.source)) return true;
+  // The world's weather warnings (sources/wmo.py) are some two hundred
+  // severe ones at any hour, each at the middle of its country: visiting
+  // every arrival would leave the map no rest. Only the extreme, and
+  // those of a place the unit follows (found 2026-12-17, switching them
+  // on at RedwoodFalls).
+  if (ev.source === "wmo" && !(ev.near && ev.near.length)) return ev.severity >= 4;
   // Near a followed place counts as the station's own country does.
   return ev.severity >= 3 || (ev.severity === 2 && (within(ev, "regional") || (ev.near && ev.near.length > 0)));
 }

@@ -2078,6 +2078,10 @@ minutes, asked "changed since?".
   ones whose area has one of the words, a whole word ("Rhône" is not
   "Bouches-du-Rhône"). Distance is never used for these: the middle of
   France is near nothing in particular.
+- The Monitor visits a world warning only when it is extreme or at a
+  followed place. Found switching the source on at RedwoodFalls,
+  2026-12-17: some two hundred severe warnings are in force at any hour,
+  and a visit and a reading for each arrival would leave the map no rest.
 - The United States' warnings in the file are left out; the Weather
   Service source has them whole, with outlines.
 - A service that writes in two languages lists a warning twice; the first
