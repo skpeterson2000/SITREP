@@ -304,11 +304,22 @@ fi
 mkdir -p "$STATE" "$PROFILE"
 server=""
 if [ $wait_only -eq 1 ]; then
-    for _ in $(seq 1 90); do
-        answers "$url" && break
+    # By the clock, not by a count of tries: a try at an address that takes
+    # the connection and says nothing lasts 2 seconds itself, and 90 of
+    # them with their pauses came to 6 minutes. (SITREP_WAIT_SECONDS is for
+    # the tests, which cannot take 3 minutes.)
+    patience="${SITREP_WAIT_SECONDS:-180}"
+    answered=0
+    until=$((SECONDS + patience))
+    while :; do
+        answers "$url" && { answered=1; break; }
+        [ "$SECONDS" -ge "$until" ] && break
         sleep 2
     done
-    answers "$url" || say "SITREP did not answer at $url in 3 minutes; opening it anyway" >&2
+    if [ $answered -eq 0 ]; then
+        [ "$patience" = 180 ] && took="3 minutes" || took="$patience seconds"
+        say "SITREP did not answer at $url in $took; opening it anyway" >&2
+    fi
 elif [ -n "$local_port" ] && ! answers "$url"; then
     say "starting SITREP on port $local_port (log: $STATE/launch.log)"
     (cd "$HERE" && exec python3 sitrep.py --port "$local_port") >> "$STATE/launch.log" 2>&1 &

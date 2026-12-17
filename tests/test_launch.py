@@ -28,9 +28,11 @@ Runs nothing but launch.sh itself, and touches no network.
 
 import os
 import shutil
+import socket
 import struct
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 from _check import check, finish
@@ -49,9 +51,11 @@ fake.write_text("#!/bin/sh\nexit 0\n")
 fake.chmod(0o755)
 
 
-def run(*args, path=None, wayland=False):
+def run(*args, path=None, wayland=False, wait=None):
     env = {"HOME": str(home), "PATH": path or (str(bin_dir) + os.pathsep + os.environ["PATH"]),
            "LANG": "C.UTF-8"}
+    if wait is not None:
+        env["SITREP_WAIT_SECONDS"] = str(wait)
     if wayland:
         env["WAYLAND_DISPLAY"] = "wayland-0"
     p = subprocess.run([BASH, str(LAUNCH), *args], capture_output=True, text=True, env=env, timeout=30)
@@ -182,6 +186,21 @@ code, said = run("--dry-run", "--wait", "--url", "http://localhost:8095/?radar=o
 check("--wait: this machine's SITREP waited for, none started (a unit where SITREP is a service)",
       (code, "would wait up to 3 minutes" in said, "would start" in said, "--kiosk" in said),
       (0, True, False, True))
+# Found reading launch.sh, 2026-12-16: the wait was 90 tries, and at an
+# address that takes the connection and says nothing each try lasts 2
+# seconds itself, so "3 minutes" was 6. Here the wait is 4 seconds, at a
+# port that is listened on and never answered; counted the old way it
+# would be 8 or more.
+deaf = socket.socket()
+deaf.bind(("127.0.0.1", 0))
+deaf.listen(8)
+began = time.monotonic()
+code, said = run("--wait", "--url", "http://127.0.0.1:%d/" % deaf.getsockname()[1], wait=4)
+took = time.monotonic() - began
+deaf.close()
+check("--wait at an address that never answers: gives up by the clock, says so, and opens it anyway",
+      (code, "did not answer" in said and "in 4 seconds; opening it anyway" in said, 4 <= took < 10),
+      (0, True, True))
 code, said = run("--dry-run", wayland=True)
 check("  under Wayland, the on-screen keyboard", ("--enable-wayland-ime" in said, "--ozone-platform=wayland" in said),
       (True, True))
