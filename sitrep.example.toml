@@ -339,12 +339,18 @@ roads = true
 # Completely Covered or worse, and it leaves when that clears. It needs
 # [roads] switched on; while a display rotates, it asks this unit for the
 # ring's roads every 5 minutes.
+#
+# The world map is the same kind: it joins the turn, first, only for two
+# days after an earthquake of magnitude 6 or more (or one the USGS rates
+# orange or red) or a disaster GDACS rates orange or red, shows the whole
+# world with only those on it, and puts the map back where it was.
 seconds = 20
 radar = true
 clouds = true
 temperature = true
 wind = true
 roads = true
+world = true
 
 [server]
 host = "0.0.0.0"

@@ -386,7 +386,7 @@ check("  the same hour again: nothing fetched", net.asked, [])
 
 cfg = config.parse({})
 check("the rotation's defaults", cfg["rotation"],
-      {"seconds": 20, "radar": True, "clouds": True, "temperature": True, "wind": True, "roads": True})
+      {"seconds": 20, "radar": True, "clouds": True, "temperature": True, "wind": True, "roads": True, "world": True})
 
 
 def serve(over):
@@ -408,7 +408,7 @@ httpd, base = serve(o)
 try:
     s = json.loads(get(base + "/api/settings")[2])
     check("the page's settings: overlays, and the rotation", (s["overlays"], s["rotation"]),
-          (True, {"seconds": 20, "radar": True, "clouds": True, "temperature": True, "wind": True, "roads": True}))
+          (True, {"seconds": 20, "radar": True, "clouds": True, "temperature": True, "wind": True, "roads": True, "world": True}))
     check("  and how strongly the clouds are lit: as first drawn", s["cloud_relief"], 1.0)
     status, ctype, body = get(base + "/api/overlays/clouds.jpg?t=5")
     check("the clouds served", (status, ctype, body[:2]), (200, "image/jpeg", b"\xff\xd8"))
@@ -471,7 +471,7 @@ check("the dialog saves the rotation", (changed, back.get("rotation")),
       (["rotation.radar", "rotation.roads", "rotation.seconds", "rotation.temperature"],
        {"seconds": 30, "radar": False, "temperature": True, "roads": False}))
 check("  and the page sees it", config.load(toml)["rotation"],
-      {"seconds": 30, "radar": False, "clouds": True, "temperature": True, "wind": True, "roads": False})
+      {"seconds": 30, "radar": False, "clouds": True, "temperature": True, "wind": True, "roads": False, "world": True})
 for field, value in [("rotation.seconds", 3), ("rotation.clouds", 1), ("rotation.speed", 2)]:
     try:
         ed.save({"set": {field: value}})

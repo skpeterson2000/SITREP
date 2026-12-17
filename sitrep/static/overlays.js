@@ -59,7 +59,7 @@ const CLOUD_RAMP = (() => {
 const OVER_REFRESH_MS = 5 * 60 * 1000;
 const TEMP_BUCKET_MS = 30 * 60 * 1000;      // the unit asks the NWS every 30 minutes
 const ROT_HOLD_MS = 60 * 1000;              // a touch, a key or an alert holds the rotation this long
-const ROT_NAMES = { roads: "Roads", radar: "Radar", clouds: "Clouds", temperature: "Temperature", wind: "Wind" };
+const ROT_NAMES = { world: "World", roads: "Roads", radar: "Radar", clouds: "Clouds", temperature: "Temperature", wind: "Wind" };
 const MODEL_BUCKET_MS = 60 * 60 * 1000;     // Environment Canada's grids are by the hour
 const GRID_MISSING = -32768;
 // The wind's arrows: one every WIND_GAP screen pixels, colored by speed in
@@ -100,7 +100,8 @@ const over = {
   temps: { key: "", job: null, filled: false },   // the temperature picture, painted, and read
 };
 const rot = { on: false, slides: [], i: 0, timer: null, holdUntil: 0, held: false,
-              watch: { bad: [], timer: null } };
+              watch: { bad: [], timer: null },
+              away: null };     // the view left for the world map, to go back to: { center, zoom }
 
 function irClear(f) {
   if (f <= IR_CLEAR[0][0]) return IR_CLEAR[0][1];
@@ -745,6 +746,7 @@ function layersReset() {
   overRefresh();
   rotSay();
   clearTimeout(rot.timer);
+  worldApply();
   if (rot.on) rot.timer = setTimeout(rotStep, rotMs());
   captionDraw();
 }
@@ -819,6 +821,59 @@ function roadsWhy(sit) {
   return "In the turn for: " + parts.join("; ");
 }
 
+// --- the world map, in the turn while something great is happening ---
+// Scott, 2026-12-17, asked what would bring a global or earthquake map
+// into the turn; nothing did. This is the one map of the rotation that
+// moves the view: the whole world, with only what it is up for on it, an
+// earthquake of magnitude 6 or more (or the USGS's orange or red) or a
+// disaster GDACS rates orange or red, that began in the last two days.
+// Only what is new: on the day this was written GDACS held two orange
+// droughts, months old, that would have kept the map in the turn for
+// good, and the world's weather services ten "extreme" warnings, fog
+// among them, as on any day. It joins the turn while there is one and
+// leaves when there is none, as the roads map does, so a quiet world
+// costs nothing:
+// the view is left and come back to without a flight, since a flight at
+// world zoom is what costs a Pi its frames, and the view the person
+// chose is the one saved for next time, never this one.
+const WORLD_NEW_MS = 48 * 3600 * 1000;
+function worldCounts(ev) {
+  if (ev.lat === null || !picture) return false;
+  if (ev.source !== "usgs" && ev.source !== "gdacs") return false;
+  return ev.severity >= 3 && (picture.time - ev.time) * 1000 <= WORLD_NEW_MS;
+}
+
+function worldSituation() {
+  const r = settings.rotation || {};
+  if (!r.world || !picture) return [];
+  return picture.events.filter(worldCounts).sort((a, b) => b.severity - a.severity || b.time - a.time);
+}
+
+function worldWhy(evs) {
+  if (!evs.length) return "";
+  const first = evs[0];
+  return "In the turn for: " + first.title + (first.country && first.place ? ", " + first.place.split(", ").pop() : "") +
+         (evs.length > 1 ? ", and " + (evs.length - 1) + " more" : "");
+}
+
+// The view for the map now up: the world while its map is, the person's
+// own again after. Called whenever the turn moves or stops.
+function worldApply() {
+  const want = rotRunning() && rot.slides[rot.i] === "world";
+  if (want && !rot.away) {
+    rot.away = { center: map.getCenter(), zoom: map.getZoom() };
+    map.closePopup();
+    map.fitBounds([[-55, -168], [72, 178]], { animate: false });
+  } else if (!want && rot.away) {
+    const back = rot.away;
+    map.setView(back.center, back.zoom, { animate: false });
+    rot.away = null;        // after the move, so the move itself is not saved as the person's view
+  } else {
+    return;
+  }
+  if (picture) { drawMarkers(); drawList(); }
+}
+
 // --- the rotation ---
 
 // The turn: the roads map first while something calls for it, then the
@@ -826,7 +881,7 @@ function roadsWhy(sit) {
 function rotSlides() {
   const r = settings.rotation || {};
   const standard = ["radar", "clouds", "temperature", "wind"].filter((k) => r[k] && (k === "radar" || settings.overlays));
-  return (roadsSituation() ? ["roads"] : []).concat(standard);
+  return (worldSituation().length ? ["world"] : []).concat(roadsSituation() ? ["roads"] : [], standard);
 }
 
 function rotRunning() {
@@ -842,6 +897,7 @@ function rotSet(on) {
   clearTimeout(rot.timer);
   rotSay();
   applyLayers();
+  worldApply();
   roadsWatch();
   if (rot.on) rot.timer = setTimeout(rotStep, rotMs());
   captionDraw();
@@ -874,9 +930,11 @@ function rotStep() {
   const was = rot.slides[rot.i], joined = !rot.slides.includes("roads");
   rot.slides = rotSlides();
   const at = rot.slides.indexOf(was);
-  rot.i = !rot.slides.length || at < 0 || (joined && rot.slides[0] === "roads") ? 0 : (at + 1) % rot.slides.length;
+  rot.i = !rot.slides.length || at < 0 || (joined && rot.slides.includes("roads")) ? Math.max(0, rot.slides.indexOf("roads"))
+    : (at + 1) % rot.slides.length;
   rotSay();
   applyLayers();
+  worldApply();
   captionDraw();
   rot.timer = setTimeout(rotStep, rotRunning() ? rotMs() : 15000);
 }
@@ -945,7 +1003,8 @@ function captionDraw() {
     head.append(b);
   }
   const onRoads = running && rot.slides[rot.i] === "roads";
-  const why = onRoads ? roadsWhy(roadsSituation()) : "";
+  const onWorld = running && rot.slides[rot.i] === "world";
+  const why = onRoads ? roadsWhy(roadsSituation()) : onWorld ? worldWhy(worldSituation()) : "";
   const sig = kinds.join(",") + "|" + (running ? rot.slides[rot.i] : wx ? "wx " + wx.maps[wx.i] : "") + "|" +
               kinds.map((k) => overText(k) || "").join("|") + "|" + settings.units + "|" + why;
   if (body.dataset.sig === sig) { captionPlace(cap); return; }
@@ -955,6 +1014,7 @@ function captionDraw() {
     const r = document.getElementById("radar-say");
     body.append(el("div", "rc-say", r ? r.textContent : ""));
   }
+  if (onWorld) body.append(el("div", "rc-say rc-why", why));
   if (onRoads) {
     body.append(el("div", "rc-say rc-why", why));
     const key = el("div", "rc-key");

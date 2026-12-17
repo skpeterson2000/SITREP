@@ -21,7 +21,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, awareness, icons, incidents, listen, names, overlays, playlog, radar, report, settings, snowice, update, voice
+from . import __version__, awareness, icons, incidents, listen, names, overlays, playlog, quakes, radar, report, settings, snowice, update, voice
 from .events import crawl
 from . import dongles as dongles_mod
 
@@ -70,7 +70,7 @@ class SitrepServer(_Server):
     def __init__(self, address, store, sources, cfg, clock=None, demo=False, reporter=None,
                  relay=None, incidents=None, editor=None, restart=False, radar=None, snow=None,
                  receiver=None, station=None, voice=None, p25busy=None, playlog=None, roads=None,
-                 dongles=None, overlays=None, ravens=None, updater=None, names=None):
+                 dongles=None, overlays=None, ravens=None, updater=None, names=None, shaking=None):
         super().__init__(address, Handler)
         # The RAVENs heard greeting on this network, a ravens.Finder, or
         # None (the demo). Settings lists them by machine name.
@@ -110,6 +110,9 @@ class SitrepServer(_Server):
         self.playlog = playlog
         # Whether main has a newer SITREP, an update.Updater, or None (the demo).
         self.updater = updater
+        # An earthquake's shaking, a quakes.Shaking, or None (the demo):
+        # asked of the USGS only when a display shows an earthquake.
+        self.shaking = shaking
         # The names the voices are heard saying, a names.Names, or None:
         # the Names page, for the displays that may change settings.
         self.names = names
@@ -477,6 +480,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._listen()
         if path == "/api/say":
             return self._say()
+        if path == "/api/quake":
+            return self._quake()
         if path == "/api/names":
             return self._names_get()
         if path == "/api/names/say":
@@ -947,6 +952,21 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def _quake(self):
+        """What the map shows for an earthquake the unit holds: its
+        shaking, the quakes round it, its tsunami flag."""
+        key = parse_qs(urlsplit(self.path).query).get("key", [""])[0]
+        events = self.server.store.snapshot(self.server.clock())
+        ev = next((e for e in events if e["key"] == key and e["source"] == "usgs"), None)
+        if ev is None:
+            return self._json({"ok": False, "reason": "no such earthquake"}, 404)
+        sh = self.server.shaking
+        shake = sh.get(key.split(":", 1)[1]) if sh is not None else \
+            {"available": False, "why": "the demo asks the USGS nothing"}
+        return self._json({"ok": True, "key": key, "shaking": shake,
+                           "nearby": quakes.nearby(ev, events), "nearby_km": quakes.NEARBY_KM,
+                           "tsunami": "tsunami flag set" in (ev.get("summary") or "")})
 
     def _names_why(self):
         """Why this display cannot hear the names, or "" when it can. The

@@ -1265,6 +1265,41 @@ not places and its audio speaks for itself.
   and 880 Hz, about a second in all. A tone, not a buzzer. It waits its
   turn behind the P25 traffic; see "Sequenced with the P25 audio" below.
 
+### An earthquake's map, and the world map in the turn
+
+Scott, 2026-12-17: "what are the circumstances that trigger the global or
+any earthquake map to cycle with the rotation of maps? Which maps would
+best be included?" Nothing did: the rotation turned the weather's maps
+over the display's own view, and an earthquake was a dot. Both were built.
+
+- **An earthquake's map.** While an earthquake is the event being shown,
+  by the Monitor's visit or by a touch, the map draws the USGS ShakeMap's
+  lines of equal shaking (Modified Mercalli intensity) in the USGS's own
+  colors, and a caption at the foot says how strong the shaking was at
+  its worst, in the USGS's word for it, how many other earthquakes the
+  unit holds within 300 km (aftershocks, a swarm), and the tsunami flag
+  when the USGS set it. The unit asks the USGS only then, twice, and
+  keeps the answer an hour, since a ShakeMap is revised as reports come
+  in. Most small quakes have no ShakeMap, and the caption says so. The
+  lines are fetched only from `earthquake.usgs.gov`, whatever address the
+  detail names. The demo asks nothing.
+- **The world map** is in the rotation as the roads map is: not a
+  standard map, but one that joins the turn, first, only while something
+  calls for it, and leaves when nothing does. What calls for it: an
+  earthquake of magnitude 6 or more (or one the USGS's PAGER rates orange
+  or red) or a disaster GDACS rates orange or red, begun in the last 48
+  hours. Only what is new, because on the day it was built GDACS held two
+  orange droughts months old that would have kept it in the turn for
+  good; and not the world's weather warnings, of which ten "extreme" ones,
+  fog among them, are in force on an ordinary day.
+- It is the one map of the rotation that moves the view. It shows the
+  whole world with only the events it is up for, in the list too, and
+  then puts the map back exactly where it was. Both moves are made
+  without a flight, which at world zoom costs a Pi its frames, and the
+  view saved for the next start is the person's own, never the world's.
+- `rotation.world` in Settings ("The world, while something great is
+  happening on it") switches it off.
+
 ### The monitor's voice
 
 2026-12-10. Scott: "One thing I think would improve that is to have the
@@ -2149,10 +2184,12 @@ Every fetch is an HTTPS GET with the User-Agent `SITREP/<version>
 (situation display)` and nothing about the station: no position, no
 callsign. A fetch that asks "changed since?" also sends the ETag or date
 the server gave last time, and nothing else. `sitrep/catalog.py` builds every feed's URL, `sitrep/radar.py`,
-`sitrep/overlays.py`, `sitrep/snowice.py` and `sitrep/roads.py` their own, and this
+`sitrep/overlays.py`, `sitrep/snowice.py`, `sitrep/roads.py` and `sitrep/quakes.py` their own, and this
 list must change in the same commit as it does.
 
-- `earthquake.usgs.gov`: the chosen summary feed
+- `earthquake.usgs.gov`: the chosen summary feed; and, only when a
+  display visits or opens an earthquake, that quake's detail and the
+  ShakeMap lines it names (`sitrep/quakes.py`), kept an hour
 - `api.weather.gov/alerts/active`: the whole country, or the states named
   in `sources.nws.area` if the operator set them
 - `services.swpc.noaa.gov`: the K index and the alerts list

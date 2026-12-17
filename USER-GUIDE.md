@@ -601,6 +601,17 @@ the server's address. Those are hand edits in the file.
   Clouds, Temperature, Wind), and how many seconds each stays up, 5 to 600.
   **Roads, when called for** lets the roads map join the turn while a
   winter or flood alert, or bad roads, are in your Regional ring.
+  **The world, while something great is happening on it** lets a map of
+  the whole world join the turn for two days after an earthquake of
+  magnitude 6 or more, or a disaster GDACS rates orange or red. It shows
+  only those events, then puts your map back where it was. On a quiet
+  day it never appears.
+- **An earthquake's shaking**: touch an earthquake, or let the Monitor
+  visit one, and the map draws rings showing how far the shaking reached,
+  from the USGS ShakeMap, weak (blue) to strong (yellow, orange, red).
+  The box at the foot of the map says how strong it was at its worst,
+  how many other quakes are nearby, and whether a tsunami is flagged.
+  Small quakes often have no ShakeMap; the box says so.
 
 #### The public feeds
 

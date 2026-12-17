@@ -87,6 +87,7 @@ function within(ev, t) {
 // (Scott, 2026-12-08).
 function shown(ev) {
   if (ev.key === monitor.visiting) return true;     // the monitor's visit, whatever the tab
+  if (rot.away) return worldCounts(ev);             // the rotation's world map: only what it is up for
   if (tier === "radio") return isRadio(ev) || ev.pinned;
   if (ev.near && ev.near.length) return true;       // near a place the unit follows, whatever the tab
   return tier === "all" || within(ev, tier);
@@ -261,6 +262,7 @@ function loadView() {
 
 function saveView() {
   if (monitor.touring) return;      // the monitor's visit is not where the person left it
+  if (rot.away) return;             // nor is the rotation's world map (overlays.js)
   const c = map.getCenter().wrap();
   localStorage.setItem(VIEW_KEY, JSON.stringify({ tier, lat: +c.lat.toFixed(4), lon: +c.lng.toFixed(4),
                                                   zoom: map.getZoom() }));
@@ -510,6 +512,7 @@ function setupMap() {
       rotSet(r.value === "on");
     });
   }
+  map.on("popupclose", () => setTimeout(quakeSync, 60));     // after a redraw's own close and open
   const cap = L.DomUtil.create("div", "rot-cap", map.getContainer());
   cap.id = "rot-cap";
   cap.hidden = true;
@@ -2165,6 +2168,7 @@ function select(key, fly, clicked) {
     if (fly) map.flyToBounds(p.getBounds(), { maxZoom: Math.max(map.getZoom(), 6), duration: 0.8 });
     p.openPopup(p.sitrepMark);
   }
+  quakeSync();
 }
 
 // --- touch screens and the kiosk ---
@@ -2305,6 +2309,96 @@ function wxRun(each) {
     applyLayers();
     captionDraw();
   }, each);
+}
+
+// --- an earthquake's map ---
+// Scott, 2026-12-17, asked which maps an earthquake should have, as a
+// weather alert has its radar and wind. While an earthquake is the one
+// being shown, by the Monitor's visit or by a touch: the lines of equal
+// shaking from the USGS's ShakeMap, colored as the USGS colors them, and a
+// caption saying how strong it was at its worst, how many other quakes
+// are round it, and whether a tsunami is flagged. The unit asks the USGS
+// only then (sitrep/quakes.py, /api/quake).
+const quake = { key: null, group: null, info: null };
+
+function quakeWanted() {
+  const open = !!(map._popup && map.hasLayer(map._popup));
+  const key = monitor.visiting || (open ? selected : null);
+  const ev = key && picture && picture.events.find((e) => e.key === key);
+  return ev && ev.source === "usgs" ? ev : null;
+}
+
+function quakeCap() {
+  let cap = document.getElementById("quake-cap");
+  if (!cap) {
+    cap = L.DomUtil.create("div", "quake-cap", map.getContainer());
+    cap.id = "quake-cap";
+  }
+  const info = quake.info;
+  cap.hidden = !quake.key || !info;
+  if (cap.hidden) return;
+  cap.replaceChildren();
+  const sh = info.shaking || {};
+  const head = el("div", "qc-head");
+  head.append(el("b", null, "Shaking"));
+  head.append(el("span", null, sh.available
+    ? "strongest " + sh.max + (sh.felt ? ", " + sh.felt : "") + " (Mercalli intensity, USGS ShakeMap)"
+    : sh.why || "no shaking map"));
+  cap.append(head);
+  if (sh.available) {
+    const key = el("div", "qc-key");
+    for (const c of sh.contours) {
+      const sw = el("i");
+      sw.style.background = c.color;
+      const row = el("span", "qk");
+      row.append(sw, el("span", null, String(c.mmi)));
+      key.append(row);
+    }
+    cap.append(key);
+  }
+  const more = [];
+  more.push(info.nearby ? info.nearby + (info.nearby === 1 ? " other quake" : " other quakes") + " within " +
+            distance(info.nearby_km) + " on the map" : "No other quake within " + distance(info.nearby_km));
+  if (info.tsunami) more.push("TSUNAMI FLAG SET: check the tsunami warning centers");
+  cap.append(el("div", info.tsunami ? "qc-say qc-tsunami" : "qc-say", more.join(" \u00b7 ")));
+}
+
+function quakeStop() {
+  if (quake.group) quake.group.remove();
+  quake.group = null;
+  quake.key = null;
+  quake.info = null;
+  quakeCap();
+}
+
+// Called whenever what is being shown may have changed.
+async function quakeSync() {
+  const ev = quakeWanted();
+  if (!ev) { if (quake.key) quakeStop(); return; }
+  if (quake.key === ev.key) return;
+  quakeStop();
+  quake.key = ev.key;
+  let info = null;
+  try {
+    info = await (await fetch("api/quake?key=" + encodeURIComponent(ev.key), { cache: "no-store" })).json();
+  } catch (e) { /* no caption; the popup still says what SITREP knows */ }
+  if (quake.key !== ev.key || !info || !info.ok) return;       // another event since, or none
+  quake.info = info;
+  const sh = info.shaking || {};
+  if (sh.available) {
+    const g = L.layerGroup();
+    for (const c of sh.contours) {
+      for (const line of c.lines) {
+        // The world's copies to each side, as the markers have them.
+        for (const k of [0, -360, 360]) {
+          L.polyline(line.map(([lat, lon]) => [lat, lon + k]),
+                     { color: c.color, weight: 2, opacity: 0.9, interactive: false }).addTo(g);
+        }
+      }
+    }
+    quake.group = g.addTo(map);
+  }
+  quakeCap();
 }
 
 // --- the visit's buttons ---
@@ -2517,6 +2611,7 @@ function monitorNext() {
     captionDraw();
   }
   monBarDraw();
+  quakeSync();
   if (settings && settings.voice) {
     monitor.voice = { key: ev.key, buf: null, after: null, src: null, failed: null };
     voiceFetch(monitor.voice);
@@ -2543,6 +2638,7 @@ function monitorEnd(home) {
   monitor.home = null;
   monitorSay("");
   monBarDraw();
+  quakeSync();
   if (!was) {
     monitor.touring = false;
     return;
@@ -3279,6 +3375,7 @@ const SETUP_INPUTS = {
   "rotation.temperature": ["s-rot-temperature", "bool"],
   "rotation.wind": ["s-rot-wind", "bool"],
   "rotation.roads": ["s-rot-roads", "bool"],
+  "rotation.world": ["s-rot-world", "bool"],
   "rotation.seconds": ["s-rot-seconds", "int"],
   "sources.ghost.enabled": ["s-ghost-on", "bool"],
   "sources.ghost.url": ["s-ghost-url", "text"],
@@ -3733,6 +3830,7 @@ async function poll() {
     drawPlaces();
     bar();
     morph();
+    quakeSync();
     clocks();
     drawMarkers();
     drawList();

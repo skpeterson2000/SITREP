@@ -638,6 +638,15 @@ path.pulse.hi { stroke-width: 9; stroke-opacity: 0.35; }
   background: var(--panel); color: var(--fg); border-radius: 6px; padding: 6px 12px;
   font-size: 13px; box-shadow: 0 1px 6px rgba(0,0,0,.4); max-width: min(560px, 70%); }
 .rot-cap[hidden] { display: none; }
+.quake-cap { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); z-index: 800;
+  background: var(--panel); color: var(--fg); border-radius: 6px; padding: 6px 12px;
+  font-size: 13px; box-shadow: 0 1px 6px rgba(0,0,0,.4); max-width: min(560px, 80%); }
+.quake-cap[hidden] { display: none; }
+.quake-cap .qc-head { display: flex; gap: 10px; align-items: baseline; }
+.quake-cap .qc-key { display: flex; flex-wrap: wrap; gap: 10px; margin: 3px 0; }
+.quake-cap .qk i { display: inline-block; width: 14px; height: 4px; margin-right: 4px; vertical-align: middle; }
+.quake-cap .qc-say { color: var(--muted); }
+.quake-cap .qc-tsunami { color: var(--sev4); font-weight: 600; }
 .rot-cap .rc-head { display: flex; align-items: center; gap: 10px; }
 .rot-cap .rc-head:empty { display: none; }
 .rot-cap .rc-head b { font-size: 15px; }

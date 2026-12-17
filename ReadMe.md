@@ -229,7 +229,8 @@ Fetches carry a generic User-Agent and nothing about the station. The
 feeds that cover an area are asked for the whole of it, never the area
 round the station. The radar, the clouds, the temperature, the snow and
 ice, the street tiles and the road conditions are fetched only while a
-display is showing them.
+display is showing them, and an earthquake's shaking map only when one
+is visited or opened.
 DESIGN.md's *What leaves a unit* lists every address.
 
 ## Tests
