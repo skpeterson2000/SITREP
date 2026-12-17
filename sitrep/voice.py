@@ -275,6 +275,20 @@ def _in_states(codes):
     return "in " + (names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1])
 
 
+def _nation(code):
+    """A country's name as said, from the three letters a world weather
+    warning carries; "" for none."""
+    if not code:
+        return ""
+    from . import places
+    name = (places.countries().get(code) or ("",))[0]
+    name = re.sub(r"\s*\(.*?\)", "", name)
+    return {"United Kingdom of Great Britain and Northern Ireland": "the United Kingdom",
+            "Russian Federation": "Russia", "Republic of Korea": "South Korea",
+            "Netherlands": "the Netherlands", "Philippines": "the Philippines",
+            "Czechia": "the Czech Republic"}.get(name, name)
+
+
 def spoken(ev, trial=None):
     """What the monitor says for an event: its type, then its place, then
     the state or states it is in when its own wording does not name them.
@@ -293,6 +307,14 @@ def spoken(ev, trial=None):
         title = "Magnitude %s earthquake" % m.group(1)
         place = place or m.group(2)
     # A territory is said as a state is: "in the Northern Mariana Islands".
+    # A world weather warning (sources/wmo.py) is in its service's own
+    # language, which an English voice cannot read: its severity and
+    # country are said, and the screen has the words.
+    nation = _nation(ev.get("country"))
+    if nation:
+        sev = {3: "Severe", 4: "Extreme", 2: "Moderate", 1: "Minor"}.get(ev.get("severity"), "")
+        title = (sev + " weather warning").strip().capitalize()
+        place = ""
     codes = [c for c in ev.get("states") or [] if c in WHERE]
     parts = [p.strip() for p in place.split(";") if p.strip()]
     if len(parts) > MAX_PLACES:
@@ -307,12 +329,19 @@ def spoken(ev, trial=None):
     if codes or ev.get("source") in ("nws", "raven"):
         place = _spell_states(place)        # a marine zone has no county codes, and "Pt. Arena CA"
     where = _in_states(missing) if missing else ""
+    if nation:
+        where = "in " + nation
     text = _for_the_ear(title, codes, trial) + (". " + _for_the_ear(place, codes, trial) if place else "")
     room = MAX_CHARS - (len(where) + 2 if where else 0)
     if len(text) > room:
         text = text[:room].rsplit(" ", 1)[0]
     if where:
         text += (", " + where) if place else (". " + where[0].upper() + where[1:])
+    # Near a place the unit follows: its name first, so the listener knows
+    # why something far off is being read (sitrep/places.py).
+    near = ev.get("near") or []
+    if near:
+        text = "For %s. %s" % (_for_the_ear(str(near[0].get("place") or "")), text)
     return text
 
 

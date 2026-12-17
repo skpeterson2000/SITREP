@@ -156,6 +156,42 @@ def set_value(text, path, value):
     return "".join(lines)
 
 
+def block_count(text, name):
+    """How many [[name]] blocks text has."""
+    return len(_spans(text.splitlines(keepends=True), name, True))
+
+
+def remove_block(text, name, index):
+    """text without the index'th [[name]] block. Comments and blank lines
+    after its last key are left: they usually belong to what follows."""
+    lines = text.splitlines(keepends=True)
+    start, end = _spans(lines, name, True)[index]
+    last = _last_content(lines, start, end)
+    if start > 0 and not lines[start - 1].strip():
+        start -= 1          # and the blank line that set it apart
+    del lines[start:last + 1]
+    return "".join(lines)
+
+
+def add_block(text, name, table):
+    """text with a new [[name]] block, after the last one or at the end.
+    table is a dict, written in the order given."""
+    lines = text.splitlines(keepends=True)
+    block = ["[[%s]]\n" % name] + ["%s = %s\n" % (k, fmt(v)) for k, v in table.items()]
+    spans = _spans(lines, name, True)
+    if spans:
+        start, end = spans[-1]
+        at = _last_content(lines, start, end)
+        _ensure_newline(lines, at)
+        lines[at + 1:at + 1] = ["\n"] + block
+    else:
+        _ensure_newline(lines, len(lines) - 1)
+        if lines and lines[-1].strip():
+            lines.append("\n")
+        lines += block
+    return "".join(lines)
+
+
 def feed_count(text):
     return len(_spans(text.splitlines(keepends=True), "feeds", True))
 

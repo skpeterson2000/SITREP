@@ -160,6 +160,10 @@ class SitrepServer(_Server):
         return {
             "time": now,
             "station": None if st is None else {"lat": st[0], "lon": st[1]},
+            # The places followed besides, for their markers. Like the
+            # station's, a position goes only to this unit's own displays.
+            "places": [{"name": p["name"], "lat": p["lat"], "lon": p["lon"], "radius_km": p["radius_km"]}
+                       for p in self.store.places],
             "events": events,
             # The crawl's order, nearest ring first (events.crawl), by key.
             "crawl": [e["key"] for e in crawl(events, self.cfg["display"]["ticker_min_severity"])],

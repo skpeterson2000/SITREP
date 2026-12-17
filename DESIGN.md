@@ -2029,6 +2029,70 @@ do rather than by the program's parts.
   in the same commit.
 - An offline copy, served by the unit itself, is to come.
 
+## Places followed, and the world's weather warnings
+
+2026-12-17. Scott: "It would be nice if users could set some individual
+places of interest to follow. A lake home or winter retreat - something
+like this might actually help those with students abroad, or even just
+family afar." And, asked whether warnings from abroad should wait: "let's
+add global weather and alerts at this point, and then we can minimize the
+data load if needed by forcing organization that permits reasonable
+limits."
+
+**A place** is a name, a position and a reach: `[[places]]` in
+sitrep.toml, twelve at most, added and removed in Settings
+(`sitrep/places.py`). SITREP already takes in the whole country's alerts
+and the world's earthquakes and disasters and measures each from the
+station; a place is a second point to measure from. Nothing new is
+fetched for it, and like the station's position it never leaves the unit.
+
+- An event with a position is near a place when any of its points is
+  within the place's reach (80 km, 50 miles, when none is given). The
+  snapshot gives each event `near`: the places, nearest first, each with
+  how far and which way.
+- Near a place is treated as the station's own country is: pinned when
+  severe, or moderate and a hazard; shown whatever tab is chosen; visited
+  by the Monitor; read aloud with the place named first, "For Lake cabin.
+  Winter Storm Warning. Cass; Crow Wing, in Minnesota". It keeps its own
+  tier and distance from the station, and wears the place's name as a
+  tag, so it is never taken for the station's own.
+- A place is marked on the map in its own color with its reach drawn.
+- Where it is, is typed as the station's is, or as a US county, found in
+  the county table. There is no table of towns here and no outside
+  service is asked to find one: that would send the place out.
+
+**The world's warnings** are one source, `sources/wmo.py`: the World
+Meteorological Organization's Severe Weather Information Centre lists the
+warnings in force from the national services that publish them, about
+2,300 from some fifty services, in one 1.1 MB file. One fetch every 15
+minutes, asked "changed since?".
+
+- The file gives each warning's area in words only, in the service's
+  language. The warning's own file has its outline, but the site's
+  robots.txt closes the address its page reads them from, so SITREP does
+  not ask for them. A warning is put at the middle of its country and
+  says so.
+- The limit Scott asked for is the places. Kept for the world at large:
+  severe and extreme only (`min_severity`). Kept whole: the warnings of a
+  country a followed place names, and of those, with `areas`, only the
+  ones whose area has one of the words, a whole word ("Rhône" is not
+  "Bouches-du-Rhône"). Distance is never used for these: the middle of
+  France is near nothing in particular.
+- The United States' warnings in the file are left out; the Weather
+  Service source has them whole, with outlines.
+- A service that writes in two languages lists a warning twice; the first
+  is kept.
+- The voice says a world warning's severity and country, "Severe weather
+  warning. In France", and not its words, which an English voice cannot
+  read. The screen has them as written.
+- Off until switched on, in Settings or `[sources.wmo]`. The WMO's terms
+  (wmo.int/copyright) allow its material for personal, non-commercial
+  use with the source named, and each warning is its national service's
+  own. Whether a unit's use is that is its operator's to say.
+
+Not done: a warning's outline on the map; official warnings by distance
+abroad; a town found by name.
+
 ## Updates
 
 Scott, 2026-12-16: "we need to embed an update utility so if someone
@@ -2090,6 +2154,10 @@ list must change in the same commit as it does.
 - `services.swpc.noaa.gov`: the K index and the alerts list
 - `eonet.gsfc.nasa.gov`: open events for the last N days
 - `www.gdacs.org/xml/rss.xml`
+- `severeweather.wmo.int/json/wmo_all.json` when `sources.wmo` is on: the
+  world's weather warnings, the one file for every country whatever
+  places the unit follows, asked only whether it has changed until it
+  has. No place followed, and no country, goes with it.
 - `volcanoes.usgs.gov/hans-public/api/volcano/getCapElevated`
 - `volcano.si.edu/news/WeeklyVolcanoRSS.xml`
 - `rss.buzzsprout.com/868255.rss` when `sources.s2_wire` is on: S2's The Wire,

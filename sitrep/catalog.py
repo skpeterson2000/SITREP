@@ -8,7 +8,7 @@ import re
 
 from . import ravens
 from .fetch import FetchError
-from .sources import Source, eonet, ghost, nws, raven, rss, s2, swpc, usgs, volcano
+from .sources import Source, eonet, ghost, nws, raven, rss, s2, swpc, usgs, volcano, wmo
 
 NWS_LEVEL = {"unknown": 0, "minor": 1, "moderate": 2, "severe": 3, "extreme": 4}
 GDACS_LEVEL = {"green": 1, "orange": 3, "red": 4}
@@ -18,7 +18,7 @@ GDACS_LEVEL = {"green": 1, "orange": 3, "red": 4}
 STAGGER_S = 2.0
 NAME = re.compile(r"^[a-z0-9_-]{1,32}$")
 BUILTIN = {"usgs", "nws", "swpc", "swpc_kp", "eonet", "gdacs", "ghost", "raven", "usgs_volcano", "gvp",
-           "s2_wire", "s2_cip"}
+           "s2_wire", "s2_cip", "wmo"}
 
 
 def raven_url(where):
@@ -65,6 +65,13 @@ def build(cfg, store, getter=None, clock=None, watchers=None, finder=None):
     if s["eonet"]["enabled"]:
         add("eonet", "EONET", eonet.URL % int(s["eonet"]["days"]), eonet.parse,
             s["eonet"]["interval"])
+    if s["wmo"]["enabled"]:
+        w = s["wmo"]
+        add("wmo", "World wx", wmo.URL,
+            functools.partial(wmo.parse, min_severity=wmo.LEVEL[str(w["min_severity"]).lower()],
+                              countries=tuple(sorted({p["country"] for p in cfg.get("places") or []
+                                                      if p["country"]}))),
+            w["interval"], conditional=True)
     if s["gdacs"]["enabled"]:
         g = s["gdacs"]
         add("gdacs", "GDACS", rss.GDACS_URL,

@@ -112,7 +112,11 @@ def main(argv=None):
     d = cfg["display"]
     store = Store(station=station, local_km=d["local_km"], regional_km=d["regional_km"],
                   national_km=d["national_km"],
-                  max_age_hours=d["max_age_hours"], new_seconds=60 * d["new_minutes"])
+                  max_age_hours=d["max_age_hours"], new_seconds=60 * d["new_minutes"],
+                  places=cfg["places"])
+    if cfg["places"]:
+        log.info("following %d place(s) besides the station: %s", len(cfg["places"]),
+                 "; ".join(p["name"] for p in cfg["places"]))
     state = Path(cfg["server"]["state_dir"] or HERE / "state")
     try:
         # The demo can transmit to nothing, so it shows the Report button

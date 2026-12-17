@@ -11,7 +11,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 
-from . import geo
+from . import geo, places
 
 SEVERITY = ["info", "minor", "moderate", "severe", "extreme"]
 TIERS = ("local", "regional", "national", "global")
@@ -30,8 +30,10 @@ def pinned(ev):
     severe or extreme, or moderate and a hazard. Regional too since
     2026-12-12 (Scott: "move the Regional advisories to the flanks too"):
     the advisories and statements of the counties round the station
-    belonged with the station's own, not in the list among the calls."""
-    return (ev["tier"] in ("local", "regional")
+    belonged with the station's own, not in the list among the calls. And
+    near a place the unit follows (sitrep/places.py), wherever that is:
+    following it is asking to be shown."""
+    return ((ev["tier"] in ("local", "regional") or bool(ev.get("near")))
             and (ev["severity"] >= 3 or (ev["severity"] >= 2 and ev["kind"] in HAZARD_KINDS)))
 
 
@@ -69,6 +71,7 @@ class Event:
     states: list = field(default_factory=list)     # the states it is in, postal abbreviations, for the voice
     shape: list = field(default_factory=list)      # its own polygon's rings of (lat, lon), drawn on the map
     figure: dict | None = None      # the number its map badge shows (sources/nws.py figure), or None
+    country: str = ""       # a world weather warning's country (sources/wmo.py): placed there, not by distance
 
 
 def clamp_severity(n):
@@ -81,8 +84,9 @@ def clamp_severity(n):
 
 class Store:
     def __init__(self, station=None, local_km=150.0, regional_km=1000.0, national_km=2500.0,
-                 max_age_hours=24.0, new_seconds=600.0):
+                 max_age_hours=24.0, new_seconds=600.0, places=()):
         self.station = station          # (lat, lon) or None
+        self.places = list(places)      # the places followed besides (sitrep/places.py)
         self.local_km = float(local_km)
         self.regional_km = float(regional_km)
         self.national_km = float(national_km)
@@ -198,6 +202,8 @@ class Store:
                 "bearing": None if b is None else round(b),
                 "compass": None if b is None else geo.compass(b),
                 "tier": tier,
+                "country": ev.country,
+                "near": places.near(ev, self.places) if self.places else [],
                 "first_seen": seen,
                 "new": seen is not None and now - seen <= self.new_seconds,
             })

@@ -47,6 +47,11 @@ DEFAULTS = {
                   "interval": 900},
         "volcano": {"enabled": True, "interval": 900},       # USGS, elevated US volcanoes
         "gvp": {"enabled": True, "interval": 21600},         # Smithsonian weekly, world
+        # The world's official weather warnings, one file from the WMO
+        # (sources/wmo.py). Off until switched on: its terms are personal,
+        # non-commercial use. min_severity is for the world at large; a
+        # followed place's country is kept whole.
+        "wmo": {"enabled": False, "min_severity": "Severe", "interval": 900},
         # S2 Underground: The Wire, its news brief with a precedence, and the
         # dated incidents from its GhostMaps Common Intelligence Picture. Off
         # until switched on: one group's reading of events, not an agency's.
@@ -160,6 +165,9 @@ DEFAULTS = {
     "talkgroups": [],
     # [[feeds]] tables in sitrep.toml: RSS or Atom of the operator's choosing.
     "feeds": [],
+    # [[places]] tables: the places followed besides the station's own
+    # (sitrep/places.py): name, lat, lon, radius_km, country, areas.
+    "places": [],
     "map": {
         "tile_url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         "tile_attribution": "&copy; OpenStreetMap contributors",
@@ -245,6 +253,11 @@ def parse(data, path=None):
                              % f["name"])
         feeds.append(f)
     cfg["feeds"] = feeds
+    from sitrep import places
+    cfg["places"] = places.parse(cfg.get("places") or [])
+    w = cfg["sources"]["wmo"]
+    if str(w.get("min_severity")).lower() not in ("minor", "moderate", "severe", "extreme"):
+        raise ValueError("sources.wmo.min_severity must be Minor, Moderate, Severe or Extreme")
     tiers = cfg["sources"]["op25"].get("tiers")
     if not (isinstance(tiers, list) and all(isinstance(g, list) and g and all(isinstance(w, str) and w.strip()
                                                                                   for w in g) for g in tiers)):

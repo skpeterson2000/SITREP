@@ -1,0 +1,199 @@
+mid,code,name,lat,lon
+115,AFG,Afghanistan,33.939,67.71
+102,ALB,Albania,41.153,20.168
+122,DZA,Algeria,28.034,1.66
+205,AND,Andorra,42.506,1.522
+129,AGO,Angola,-11.203,17.874
+901,AIA,Anguilla,18.289,-63.191
+041,ATG,Antigua and Barbuda,17.061,-61.796
+050,ARG,Argentina,-38.416,-63.617
+018,ARM,Armenia,40.069,45.038
+185,AUS,Australia,-25.274,133.775
+006,AUT,Austria,47.516,14.55
+007,AZE,Azerbaijan,40.143,47.577
+025,BHS,Bahamas,25.034,-77.396
+051,BHR,Bahrain,26.067,50.558
+141,BGD,Bangladesh,23.685,90.356
+052,BRB,Barbados,13.194,-59.543
+106,BLR,Belarus,53.71,27.953
+053,BEL,Belgium,50.504,4.47
+038,BLZ,Belize,17.19,-88.498
+170,BEN,Benin,9.308,2.316
+191,BTN,Bhutan,27.514,90.434
+054,BOL,Bolivia (Plurinational State of),-16.29,-63.589
+005,BIH,Bosnia and Herzegovina,43.916,17.679
+142,BWA,Botswana,-22.328,24.685
+136,BRA,Brazil,-14.235,-51.925
+903,VGB,British Virgin Islands,18.529,-64.526
+023,BRN,Brunei Darussalam,4.535,114.728
+103,BGR,Bulgaria,42.734,25.486
+143,BFA,Burkina Faso,12.238,-1.562
+144,BDI,Burundi,-3.373,29.919
+100,CPV,Cabo Verde,15.122,-23.605
+145,KHM,Cambodia,12.566,104.991
+055,CMR,Cameroon,7.37,12.355
+056,CAN,Canada,53.078,-94.569
+904,CYM,Cayman Islands,19.513,-80.576
+146,CAF,Central African Republic,6.611,20.939
+088,TCD,Chad,15.454,18.732
+028,CHL,Chile,-35.675,-71.543
+001,CHN,China,35.862,104.195
+057,COL,Colombia,4.571,-74.297
+058,COM,Comoros,-11.646,43.333
+147,COG,Congo,-0.228,15.828
+148,COK,Cook Islands,-21.237,-159.778
+171,CRI,Costa Rica,9.749,-83.753
+019,HRV,Croatia,45.1,15.2
+131,CUB,Cuba,21.522,-77.781
+181,"CUW,SXM",Curaçao and Sint Maarten,12.112,-68.936
+104,CYP,Cyprus,35.126,33.43
+172,CZE,Czechia,49.817,15.473
+149,CIV,Côte d'Ivoire,7.54,-5.547
+120,PRK,Democratic People's Republic of Korea,40.34,127.51
+150,COD,Democratic Republic of the Congo,-4.038,21.759
+173,DNK,Denmark,56.264,9.502
+126,DJI,Djibouti,11.825,42.59
+134,DMA,Dominica,15.415,-61.371
+132,DOM,Dominican Republic,18.736,-70.163
+137,ECU,Ecuador,-1.831,-78.183
+059,EGY,Egypt,26.821,30.802
+174,SLV,El Salvador,13.794,-88.897
+042,ERI,Eritrea,15.179,39.782
+039,EST,Estonia,58.595,25.014
+166,SWZ,Eswatini,-26.523,31.466
+060,ETH,Ethiopia,9.145,40.49
+022,FJI,Fiji,-17.713,178.065
+061,FIN,Finland,63.875,25.331
+062,FRA,France,46.228,2.214
+175,PYF,French Polynesia,-17.68,-149.407
+128,GAB,Gabon,-0.804,11.609
+036,GMB,Gambia (The),13.443,-15.31
+109,GEO,Georgia,41.68,44.95
+016,DEU,Germany,51.166,10.452
+151,GHA,Ghana,7.947,-1.023
+063,GRC,Greece,39.074,21.824
+152,GTM,Guatemala,15.783,-90.231
+124,GIN,Guinea,9.946,-9.697
+064,GNB,Guinea-Bissau,11.804,-15.18
+065,GUY,Guyana,4.86,-58.93
+153,HTI,Haiti,18.971,-72.285
+133,HND,Honduras,15.2,-86.242
+002,HKG,"Hong Kong, China",22.396,114.109
+017,HUN,Hungary,47.162,19.503
+097,ISL,Iceland,64.963,-19.021
+066,IND,India,20.594,78.963
+043,IDN,Indonesia,-0.789,113.921
+114,IRN,Iran (Islamic Republic of),38.474,47.061
+154,IRQ,Iraq,33.223,43.679
+067,IRL,Ireland,53.413,-8.244
+013,ISR,Israel,31.046,34.852
+176,ITA,Italy,41.872,12.567
+026,JAM,Jamaica,18.11,-77.298
+068,JPN,Japan,36.205,138.253
+069,JOR,Jordan,30.585,36.238
+070,KAZ,Kazakhstan,48.02,66.924
+071,KEN,Kenya,-0.024,37.906
+192,KIR,Kiribati,1.867,-157.36
+113,KWT,Kuwait,29.312,47.482
+177,KGZ,Kyrgyzstan,41.204,74.766
+121,LAO,Lao People's Democratic Republic,19.856,102.495
+044,LVA,Latvia,56.88,24.603
+112,LBN,Lebanon,33.855,35.862
+155,LSO,Lesotho,-29.61,28.234
+156,LBR,Liberia,6.428,-9.429
+157,LBY,Libya (State of),26.335,17.228
+105,LTU,Lithuania,55.37,23.64
+098,LUX,Luxembourg,49.815,6.13
+072,MAC,"Macao, China",22.202,113.544
+004,MDG,Madagascar,-18.767,46.869
+073,MWI,Malawi,-13.254,34.302
+020,MYS,Malaysia,4.21,101.976
+118,MDV,Maldives,1.977,73.536
+034,MLI,Mali,17.571,-3.996
+012,MLT,Malta,35.937,14.375
+158,MRT,Mauritania,21.008,-10.941
+178,MUS,Mauritius,-20.348,57.552
+179,MEX,Mexico,23.635,-102.553
+159,FSM,Micronesia (Federated States of),21.334,-157.909
+160,MCO,Monaco,43.738,7.425
+119,MNG,Mongolia,46.862,103.847
+193,MNE,Montenegro,42.709,19.374
+905,MSR,Montserrat,16.745,-62.194
+045,MAR,Morocco,31.792,-7.093
+033,MOZ,Mozambique,-18.666,35.53
+180,MMR,Myanmar,21.914,95.956
+161,NAM,Namibia,-22.958,18.49
+206,NRU,Nauru,-0.529,166.935
+031,NPL,Nepal,28.395,84.124
+037,NLD,Netherlands (Kingdom of the),52.133,5.291
+140,NCL,New Caledonia,-20.904,165.618
+046,NZL,New Zealand,-40.901,174.886
+182,NIC,Nicaragua,12.865,-85.207
+074,NER,Niger,17.608,8.082
+075,NGA,Nigeria,9.082,8.675
+162,NIU,Niue,-19.054,-169.867
+090,MKD,North Macedonia,41.609,21.745
+008,NOR,Norway,60.472,8.469
+030,OMN,Oman,21.513,55.923
+047,PAK,Pakistan,30.375,69.345
+076,PAN,Panama,8.538,-80.782
+077,PNG,Papua New Guinea,-6.315,143.956
+138,PRY,Paraguay,-23.443,-58.444
+029,PER,Peru,-9.19,-75.015
+021,PHL,Philippines,12.88,121.774
+009,POL,Poland,51.919,19.145
+003,PRT,Portugal,39.4,-8.224
+116,QAT,Qatar,25.355,51.184
+095,KOR,Republic of Korea,35.908,127.767
+108,MDA,Republic of Moldova,47.412,28.37
+183,ROU,Romania,45.943,24.967
+107,RUS,Russian Federation,62.716,97.057
+127,RWA,Rwanda,-1.94,29.874
+164,LCA,Saint Lucia,13.909,-60.979
+902,VCT,Saint Vincent and the Grenadines,12.894,-61.306
+184,WSM,Samoa,-13.759,-172.105
+078,STP,Sao Tome and Principe,0.186,6.613
+079,SAU,Saudi Arabia,23.886,45.079
+048,SEN,Senegal,14.497,-14.452
+101,SRB,Serbia,44.017,21.006
+080,SYC,Seychelles,-4.68,55.492
+125,SLE,Sierra Leone,8.461,-11.78
+081,SGP,Singapore,1.352,103.82
+011,SVK,Slovakia,48.669,19.699
+015,SVN,Slovenia,46.151,14.995
+139,SLB,Solomon Islands,-9.646,160.156
+165,SOM,Somalia,5.152,46.2
+035,ZAF,South Africa,-30.559,22.938
+203,SSD,South Sudan,7.963,30.159
+083,ESP,Spain,40.464,-3.749
+084,LKA,Sri Lanka,7.873,80.772
+085,SDN,Sudan,12.863,30.218
+086,SUR,Suriname,3.919,-56.028
+096,SWE,Sweden,60.128,18.644
+087,CHE,Switzerland,46.818,8.228
+099,SYR,Syrian Arab Republic,34.802,38.997
+110,TJK,Tajikistan,38.861,71.276
+089,THA,Thailand,15.87,100.993
+204,TLS,Timor-Leste,-8.874,125.728
+091,TGO,Togo,8.62,0.825
+167,TON,Tonga,-21.179,-175.198
+027,TTO,Trinidad and Tobago,10.692,-61.223
+123,TUN,Tunisia,33.887,9.537
+111,TKM,Turkmenistan,38.97,59.556
+906,TCA,Turks and Caicos Islands,21.573,-71.781
+202,TUV,Tuvalu,-10.728,179.473
+014,TUR,Türkiye,38.964,35.243
+168,UGA,Uganda,1.373,32.29
+092,UKR,Ukraine,48.379,31.166
+117,ARE,United Arab Emirates,23.424,53.848
+010,GBR,United Kingdom of Great Britain and Northern Ireland,52.802,-3.7
+049,TZA,United Republic of Tanzania,-6.369,34.889
+093,USA,United States of America,37.09,-95.713
+094,URY,Uruguay,-32.523,-55.766
+032,UZB,Uzbekistan,41.377,64.585
+169,VUT,Vanuatu,-15.377,166.959
+135,VEN,"Venezuela, Bolivarian Republic of",6.424,-66.59
+082,VNM,Viet Nam,14.058,108.277
+163,YEM,Yemen,15.553,48.516
+040,ZMB,Zambia,-13.134,27.849
+130,ZWE,Zimbabwe,-19.015,29.155

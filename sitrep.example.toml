@@ -359,6 +359,39 @@ state_dir = ""                  # "" is state/ beside sitrep.py: the report log,
 # ([sources.op25] switchboard) to play from. 0 for no scanner page.
 port = 8096
 
+# Places to follow besides your own: a lake home, family far off, a
+# student abroad. What happens near one is shown under its name, pinned
+# and read aloud as your own area's is, wherever it is. A place is kept
+# in this file and sent nowhere: the feeds arrive whole and the measuring
+# is done here. Twelve at most. Settings adds and removes them too.
+#
+# [[places]]
+# name = "Lake cabin"
+# lat = 46.95
+# lon = -94.33
+# radius_km = 80                # how far round it to follow; 80 km is 50 miles
+#
+# Abroad, the country's own weather warnings, with [sources.wmo] on. They
+# give their area in words, in the country's language, so `areas` picks
+# the ones wanted; without it, every warning in the country is shown.
+#
+# [[places]]
+# name = "Anna in Lyon"
+# lat = 45.76
+# lon = 4.84
+# country = "France"            # or its three letters, FRA
+# areas = ["Rhône", "Isère"]
+
+# The world's official weather warnings, one file from the World
+# Meteorological Organization every 15 minutes: the severe and extreme
+# everywhere, and every warning of a country a place above names. Shown at
+# the middle of the country, since a warning gives its area in words only.
+# Off until switched on: the WMO's terms are personal, non-commercial use
+# (https://wmo.int/copyright).
+[sources.wmo]
+enabled = false
+min_severity = "Severe"         # for the world at large: Minor, Moderate, Severe or Extreme
+
 [updates]
 # Knowing when there is a newer SITREP. A few times a day this unit asks
 # GitHub for the newest changes on the branch below and compares them

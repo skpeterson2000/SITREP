@@ -148,6 +148,18 @@ it, and **Go back** returns to the one before. It never overwrites a file
 changed on the unit: it says why and what to run instead. `[updates]` in
 `sitrep.toml`, or the switch in Settings, turns the check off.
 
+### Places you follow, and the world's weather
+
+Besides its own position a unit can follow up to twelve places: a lake
+home, family far off, a student abroad. What happens near one is shown
+under its name, pinned and read aloud as the unit's own area is. Add them
+in Settings or as `[[places]]`. A place never leaves the unit.
+
+`[sources.wmo]`, off until switched on, adds the world's official weather
+warnings from the World Meteorological Organization: the severe ones
+everywhere, and all of a followed place's country. They come with their
+area in words, so they sit at the middle of their country on the map.
+
 ### Names the voice says
 
 With a voice set up (`[voice]`), alerts are read aloud. A voice made for
@@ -231,6 +243,8 @@ Chrome, and fail rather than skip when none is installed.
 ## Not done yet
 
 - NWS marine zone alerts are listed but not on the map.
+- A world weather warning's outline on the map: it is shown at the middle
+  of its country. A followed place found by a town's name.
 - Aircraft from DarkStar, ships (AIS) and ham spots.
 - An armed relay of GhostNet FLASH traffic. It is stubbed: it lists what
   it would relay and cannot send.

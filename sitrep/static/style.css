@@ -106,14 +106,14 @@ body {
 #setup label.slide span { min-width: 3.2em; }
 #s-rotation .row > label.check { flex: 0 0 auto; white-space: nowrap; }
 #setup .pub label { margin: 3px 0; }
-#s-feed-list { list-style: none; margin: 6px 0; padding: 0; }
-#s-feed-list li { display: flex; align-items: center; gap: 8px; padding: 5px 0;
+#s-feed-list, #s-place-list { list-style: none; margin: 6px 0; padding: 0; }
+#s-feed-list li, #s-place-list li { display: flex; align-items: center; gap: 8px; padding: 5px 0;
   border-bottom: 1px solid var(--line); }
-#s-feed-list li .what { flex: 1; min-width: 0; }
-#s-feed-list li .url { color: var(--muted); font-size: 13px; overflow: hidden;
+#s-feed-list li .what, #s-place-list li .what { flex: 1; min-width: 0; }
+#s-feed-list li .url, #s-place-list li .url { color: var(--muted); font-size: 13px; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap; }
-#s-feed-list li.gone .what { text-decoration: line-through; opacity: 0.6; }
-#s-feed-list li.added .what::after { content: " (new)"; color: var(--muted); font-size: 13px; }
+#s-feed-list li.gone .what, #s-place-list li.gone .what { text-decoration: line-through; opacity: 0.6; }
+#s-feed-list li.added .what::after, #s-place-list li.added .what::after { content: " (new)"; color: var(--muted); font-size: 13px; }
 #s-feed-list li label { margin: 0; }
 #open-setup, #open-playlog {
   font: inherit; padding: 2px 10px; border-radius: 4px; cursor: pointer;
@@ -475,6 +475,7 @@ main { flex: 1; display: flex; min-height: 0; }
 .sev0 { background: var(--sev0); } .sev1 { background: var(--sev1); }
 .sev2 { background: var(--sev2); } .sev3 { background: var(--sev3); }
 .sev4 { background: var(--sev4); }
+.badge.near { background: none; border: 1px solid #e0b341; color: var(--fg); }
 .badge.pin { background: none; border: 1px solid var(--sev3); color: var(--fg); }
 
 #ticker {

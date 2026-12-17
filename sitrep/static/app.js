@@ -88,6 +88,7 @@ function within(ev, t) {
 function shown(ev) {
   if (ev.key === monitor.visiting) return true;     // the monitor's visit, whatever the tab
   if (tier === "radio") return isRadio(ev) || ev.pinned;
+  if (ev.near && ev.near.length) return true;       // near a place the unit follows, whatever the tab
   return tier === "all" || within(ev, tier);
 }
 
@@ -263,6 +264,34 @@ function saveView() {
   const c = map.getCenter().wrap();
   localStorage.setItem(VIEW_KEY, JSON.stringify({ tier, lat: +c.lat.toFixed(4), lon: +c.lng.toFixed(4),
                                                   zoom: map.getZoom() }));
+}
+
+// The places followed besides the station (sitrep/places.py): an event
+// near one says so, by the place's name, wherever SITREP shows it.
+function nearSay(ev) {
+  return (ev.near || []).map((n) => n.place + (n.distance_km === null ? "" : ", " + distance(n.distance_km) + " " + n.compass));
+}
+function nearBadges(ev, to) {
+  for (const text of nearSay(ev)) to.append(el("span", "badge near", text));
+}
+
+let placeMarks = [];
+let placesDrawn = "";
+function drawPlaces() {
+  const want = JSON.stringify([picture.places || [], basemap]);
+  if (want === placesDrawn) return;
+  placesDrawn = want;
+  for (const m of placeMarks) m.remove();
+  placeMarks = [];
+  for (const p of picture.places || []) {
+    placeMarks.push(L.circle([p.lat, p.lon], {
+      radius: p.radius_km * 1000, color: "#e0b341", weight: 1, opacity: 0.8, dashArray: "2 6",
+      fill: false, interactive: false,
+    }).addTo(map));
+    placeMarks.push(L.circleMarker([p.lat, p.lon], {
+      radius: 5, color: "#e0b341", weight: 2, fillColor: "#000", fillOpacity: 1,
+    }).addTo(map).bindTooltip(p.name + " · followed, " + distance(p.radius_km) + " round"));
+  }
 }
 
 function drawStation() {
@@ -1688,6 +1717,11 @@ function popup(ev) {
   meta.append(badge(ev), " " + ev.source + " · " + ago(ev.time));
   if (ev.distance_km !== null) meta.append(" · " + distance(ev.distance_km) + " " + ev.compass);
   box.append(meta);
+  if (ev.near && ev.near.length) {
+    const near = el("div", "pmeta");
+    nearBadges(ev, near);
+    box.append(near);
+  }
   if (ev.place) box.append(el("div", "", ev.place.length > 200 ? ev.place.slice(0, 199) + "…" : ev.place));
   if (ev.summary) box.append(el("div", "", ev.summary));
   if (ev.url && /^https?:\/\//.test(ev.url) && !KIOSK) {
@@ -1976,6 +2010,7 @@ function drawList() {
     meta.append(badge(ev));
     if (ev.new) meta.append(el("span", "badge new", "new"));
     if (pinned(ev)) meta.append(el("span", "badge pin", "pinned"));
+    nearBadges(ev, meta);
     meta.append(el("span", "", ev.tier));
     if (ev.distance_km !== null) meta.append(el("span", "", distance(ev.distance_km) + " " + ev.compass));
     meta.append(el("span", "", ago(ev.time)));
@@ -2029,6 +2064,7 @@ function pinCard(ev) {
   const meta = el("span", "meta");
   meta.append(badge(ev));
   if (ev.new) meta.append(el("span", "badge new", "new"));
+  nearBadges(ev, meta);
   if (ev.distance_km !== null) meta.append(el("span", "", distance(ev.distance_km) + " " + ev.compass));
   meta.append(el("span", "", ago(ev.time)));
   const gist = ev.summary || ev.place;
@@ -2203,7 +2239,8 @@ const MONITOR_ALWAYS = ["manual", "s2_cip"];      // incidents entered by hand, 
 function monitorCounts(ev) {
   if (isRadio(ev) || ev.lat === null) return false;
   if (MONITOR_ALWAYS.includes(ev.source)) return true;
-  return ev.severity >= 3 || (ev.severity === 2 && within(ev, "regional"));
+  // Near a followed place counts as the station's own country does.
+  return ev.severity >= 3 || (ev.severity === 2 && (within(ev, "regional") || (ev.near && ev.near.length > 0)));
 }
 
 function inView(bounds, ev) {
@@ -2751,7 +2788,7 @@ function drawCrawl() {
   const parts = evs.map((ev) => {
     const s = el("span", "item");
     s.append(badge(ev));
-    let text = ev.title;
+    let text = (ev.near && ev.near.length ? ev.near[0].place + ": " : "") + ev.title;
     if (ev.place && !ev.title.includes(ev.place) && ev.place.length < 60) text += " · " + ev.place;
     if (ev.distance_km !== null && ev.tier !== "global") text += " · " + distance(ev.distance_km) + " " + ev.compass;
     s.append(text);
@@ -3187,6 +3224,7 @@ function wireIncidents() {
 
 let setup = { can_edit: false };
 let setupFeeds = [];
+let setupPlaces = [];
 // Opened from a suggestion's "Set it here", the dialog is for that one
 // part: the others are locked and a click on the map moves nothing, until
 // "Show all settings" (Scott, 2026-12-09, after setting up RAVEN this way
@@ -3277,6 +3315,50 @@ function setupMessage(id, text) {
   const e = document.getElementById(id);
   e.textContent = text;
   e.hidden = false;
+}
+
+// The places followed: a list as the feeds are, removed or added, saved
+// with the rest. A place is written into sitrep.toml and nowhere else.
+function drawSetupPlaces() {
+  const ol = document.getElementById("s-place-list");
+  ol.replaceChildren(...setupPlaces.map((p) => {
+    const li = el("li", p.gone ? "gone" : p.isNew ? "added" : "");
+    const what = el("div", "what");
+    const reach = distance(p.radius_km) + " round";
+    what.append(el("div", "", p.name + " · " + reach),
+                el("div", "url", (p.isNew ? p.where : p.lat + ", " + p.lon)
+                   + (p.country ? " · " + p.country + (p.areas && p.areas.length ? ": " + p.areas.join(", ") : "") : "")));
+    const b = el("button", "", p.gone ? "Keep" : "Remove");
+    b.type = "button";
+    b.addEventListener("click", () => {
+      if (p.isNew) setupPlaces.splice(setupPlaces.indexOf(p), 1);
+      else p.gone = !p.gone;
+      drawSetupPlaces();
+    });
+    li.append(what, b);
+    return li;
+  }));
+  if (!setupPlaces.length) ol.append(el("li", "hint", "None yet."));
+}
+
+function addSetupPlace() {
+  const val = (id) => document.getElementById(id).value.trim();
+  const name = val("s-place-name"), where = val("s-place-where");
+  if (!name || !where) {
+    setupMessage("s-error", "A place needs a name and where it is.");
+    return;
+  }
+  const reach = Number(val("s-place-reach") || 50);
+  if (!(reach > 0)) {
+    setupMessage("s-error", "How far round the place to follow is a number.");
+    return;
+  }
+  setupPlaces.push({ name: name, where: where, isNew: true, country: val("s-place-country"),
+                     radius_km: settings.units === "km" ? reach : reach * 1.609344,
+                     areas: val("s-place-areas").split(",").map((w) => w.trim()).filter(Boolean) });
+  for (const id of ["s-place-name", "s-place-where", "s-place-country", "s-place-areas"]) document.getElementById(id).value = "";
+  setupMessage();
+  drawSetupPlaces();
 }
 
 function drawSetupFeeds() {
@@ -3387,6 +3469,15 @@ async function openSetup(field) {
   reliefSay();
   setupFeeds = setup.feeds.map((f, i) => Object.assign({}, f, { index: i, was: f.enabled }));
   drawSetupFeeds();
+  setupPlaces = (setup.places || []).map((p, i) => Object.assign({}, p, { index: i }));
+  drawSetupPlaces();
+  document.getElementById("s-place-reach-unit").textContent = settings.units === "km" ? "km" : "miles";
+  document.getElementById("s-place-reach").value = settings.units === "km" ? 80 : 50;
+  document.getElementById("s-place-countries").replaceChildren(...(setup.countries || []).map((c) => {
+    const o = el("option");
+    o.value = c;
+    return o;
+  }));
   document.getElementById("s-feed-label").value = "";
   document.getElementById("s-feed-url").value = "";
   document.getElementById("s-feed-breaking").checked = false;
@@ -3444,7 +3535,12 @@ async function saveSetup() {
     else if (f.gone) feeds.push({ op: "remove", index: f.index, name: f.name });
     else if (f.enabled !== f.was) feeds.push({ op: "enabled", index: f.index, name: f.name, value: f.enabled });
   }
-  if (!Object.keys(set).length && !feeds.length) {
+  const places = [];
+  for (const p of setupPlaces) {
+    if (p.isNew) places.push({ op: "add", name: p.name, where: p.where, radius_km: p.radius_km, country: p.country, areas: p.areas });
+    else if (p.gone) places.push({ op: "remove", index: p.index, name: p.name });
+  }
+  if (!Object.keys(set).length && !feeds.length && !places.length) {
     closeSetup();
     return;
   }
@@ -3454,7 +3550,7 @@ async function saveSetup() {
   try {
     const r = await fetch("api/config", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ set: set, feeds: feeds }),
+      body: JSON.stringify({ set: set, feeds: feeds, places: places }),
     });
     ans = await r.json();
   } catch (e) {
@@ -3482,6 +3578,7 @@ function wireSetup() {
   document.getElementById("s-cancel").addEventListener("click", closeSetup);
   document.getElementById("s-save").addEventListener("click", saveSetup);
   document.getElementById("s-feed-add").addEventListener("click", addSetupFeed);
+  document.getElementById("s-place-add").addEventListener("click", addSetupPlace);
   document.getElementById("s-raven-from").addEventListener("change", ravenChoiceShown);
   document.getElementById("s-unlock").addEventListener("click", () => setupLock(null));
   document.getElementById("s-update").addEventListener("click", openUpdate);
@@ -3627,6 +3724,7 @@ async function poll() {
       drawStation();
       if (first && !viewRestored) zoomTo(tier, false);
     }
+    drawPlaces();
     bar();
     morph();
     clocks();

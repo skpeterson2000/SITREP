@@ -912,6 +912,53 @@ name, agency and county, and the site's name for the meters:
 in a `[[talkgroups]]` block, with a label and a place to put it on the
 map.
 
+### Places you follow
+
+SITREP sorts everything by how far it is from your unit. You can give it
+other places to watch as well: a lake home, a winter retreat, a parent's
+town, a student abroad. Up to twelve.
+
+In Settings, under **Places you follow**, give a place a name, where it
+is, and how far round it to watch (50 miles unless you say otherwise).
+Where it is can be latitude and longitude, a grid square, or a US county
+such as "Cass County, MN". Press **Add place**, then **Save**.
+
+From then on, anything SITREP hears of within that distance of the place
+wears the place's name as a tag, in the list and on the map. A severe
+one is pinned at the top, the Monitor visits it, and the voice names the
+place first: "For Lake cabin. Winter Storm Warning. Cass; Crow Wing, in
+Minnesota." The place has its own marker on the map, with its reach
+drawn round it.
+
+A place is written in `sitrep.toml` on your unit and sent nowhere. SITREP
+already receives the whole country's alerts and the world's earthquakes
+and disasters; it only measures them from one more point.
+
+#### A place abroad
+
+In the United States the Weather Service's alerts are all there already.
+Abroad, switch on **The world's weather warnings** in Settings. That
+brings the official warnings of some fifty national weather services
+from the World Meteorological Organization, in one file every fifteen
+minutes.
+
+Those warnings say where they apply in words, in the country's own
+language, with no outline. So for a place abroad, also give:
+
+- **its country**, and SITREP shows that country's warnings under the
+  place's name, mild ones too;
+- **words for its area**, such as "Rhône, Isère", to keep only the
+  warnings that name one of them. Without words you get every warning in
+  the country, which for a large country is a great many.
+
+For the rest of the world only severe and extreme warnings are shown.
+Each sits at the middle of its country on the map, and its text is as
+the weather service wrote it. The voice says "Severe weather warning. In
+France" and leaves the words to the screen.
+
+The WMO allows this material for personal, non-commercial use, which is
+why it is off until you switch it on.
+
 ### A voice for the monitor
 
 Piper, a speech program that runs on the unit itself, and a voice model
@@ -969,6 +1016,10 @@ road conditions also while a display rotates with the roads map chosen.
 The check for a newer SITREP tells GitHub which version this unit runs,
 which is public, and nothing else; Settings can switch it off.
 DESIGN.md, under *What leaves a unit*, lists every address.
+
+The places you follow leave it no more than your own position does. The
+world's weather warnings are one file for the whole world, the same
+whatever places you follow.
 
 ---
 

@@ -30,6 +30,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from . import catalog, config, incidents, listen, tomledit
+from . import places
 from .events import Store
 
 log = logging.getLogger("sitrep.settings")
@@ -46,6 +47,7 @@ PUBLIC = {
     "swpc": "Space weather (NOAA SWPC)",
     "eonet": "Natural events (NASA EONET)",
     "gdacs": "Disasters (GDACS)",
+    "wmo": "The world's weather warnings (WMO; for personal, non-commercial use)",
     "volcano": "US volcanoes (USGS)",
     "gvp": "World volcanoes, weekly (Smithsonian)",
     "s2_wire": "The Wire, S2's news brief (S2 Underground)",
@@ -214,6 +216,8 @@ class Editor:
             "feeds": [{k: f.get(k) for k in ("name", "label", "url", "kind", "tier", "enabled",
                                              "breaking", "words", "max_age_hours")}
                       for f in cfg["feeds"]],
+            "places": [dict(p) for p in cfg["places"]],
+            "countries": sorted(name for name, _, _ in places.countries().values()),
         }
 
     def save(self, body, client=""):
@@ -225,8 +229,9 @@ class Editor:
     def _save(self, body, client):
         changes = body.get("set") or {}
         ops = body.get("feeds") or []
-        if not isinstance(changes, dict) or not isinstance(ops, list):
-            raise Invalid("send {\"set\": {...}, \"feeds\": [...]}")
+        place_ops = body.get("places") or []
+        if not isinstance(changes, dict) or not isinstance(ops, list) or not isinstance(place_ops, list):
+            raise Invalid("send {\"set\": {...}, \"feeds\": [...], \"places\": [...]}")
         text = self._text()
         try:
             before = tomllib.loads(text)
@@ -255,6 +260,7 @@ class Editor:
             for field, value in want.items():
                 text = tomledit.set_value(text, field, value)
             text, feeds_want = self._feeds(text, before, ops)
+            text, places_want = self._places(text, before, place_ops)
         except tomledit.Unsupported as e:
             raise Invalid("%s says this in a way the page cannot change (%s);"
                           " edit it by hand" % (self.path.name, e))
@@ -271,6 +277,8 @@ class Editor:
                for f in after.get("feeds") or []]
         if got != feeds_want:
             raise Invalid("the feeds did not read back as asked; nothing was written")
+        if [p.get("name") for p in after.get("places") or []] != places_want:
+            raise Invalid("the places did not read back as asked; nothing was written")
         try:
             cfg = config.parse(after, self.path)
             catalog.build(cfg, Store())
@@ -282,7 +290,7 @@ class Editor:
         if d["national_km"] <= d["regional_km"]:
             raise Invalid("National must reach farther than Regional")
 
-        changed = sorted(want) + (["feeds"] if ops else [])
+        changed = sorted(want) + (["feeds"] if ops else []) + (["places"] if place_ops else [])
         if after == before:
             return []
         self._write(text)
@@ -337,6 +345,55 @@ class Editor:
             text = tomledit.add_feed(text, feed)
             state.append([name, url, True])
         return text, [tuple(s) for s in state]
+
+    def _places(self, text, before, ops):
+        """Apply the dialog's changes to the places followed: removals,
+        then additions. As with the feeds, each removal names the place it
+        means, so a list changed on disk since the dialog opened is refused."""
+        have = before.get("places") or []
+        names = [p.get("name") for p in have] if isinstance(have, list) else []
+        if not ops:
+            return text, names
+        if tomledit.block_count(text, "places") != len(names):
+            raise tomledit.Unsupported("its [[places]] are not one block each")
+        removing, adding = [], []
+        for op in ops:
+            if not isinstance(op, dict):
+                raise Invalid("bad place change")
+            if op.get("op") == "remove":
+                i = op.get("index")
+                if not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < len(names) or op.get("name") != names[i]:
+                    raise Invalid("the places changed since the dialog opened; open it again")
+                removing.append(i)
+            elif op.get("op") == "add":
+                adding.append(op)
+            else:
+                raise Invalid("bad place change %r" % op.get("op"))
+        for i in sorted(set(removing), reverse=True):
+            text = tomledit.remove_block(text, "places", i)
+            del names[i]
+        for op in adding:
+            name = _text(40, required=True)(op.get("name"), "place name")
+            try:
+                lat, lon = places.position(op.get("where"))
+                code = places.country(op.get("country"))
+            except places.Invalid as e:
+                raise Invalid("place %s: %s" % (name, e))
+            reach = op.get("radius_km", places.REACH_KM)
+            if isinstance(reach, bool) or not isinstance(reach, (int, float)):
+                raise Invalid("place %s: how far round it is a number" % name)
+            areas = op.get("areas") or []
+            if not isinstance(areas, list) or not all(isinstance(w, str) for w in areas):
+                raise Invalid("place %s: areas are words" % name)
+            table = {"name": name, "lat": lat, "lon": lon, "radius_km": round(float(reach), 1)}
+            if code:
+                table["country"] = code
+            areas = [" ".join(w.split()) for w in areas if w.strip()]
+            if areas:
+                table["areas"] = areas
+            text = tomledit.add_block(text, "places", table)
+            names.append(name)
+        return text, names
 
     def _write(self, text):
         p = self.path

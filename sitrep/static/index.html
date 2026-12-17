@@ -237,6 +237,27 @@
       <label>Switchboard, for each call as it ends, alerts between calls <input id="s-op25-switchboard"
         placeholder="http://127.0.0.1:7290"></label>
     </fieldset>
+    <fieldset id="s-places"><legend>Places you follow</legend>
+      <p class="hint">A lake home, family far off, a student abroad: what happens near a place is shown under its
+        name, wherever it is. A place is kept on this unit and sent nowhere.</p>
+      <ol id="s-place-list"></ol>
+      <label>Name <input id="s-place-name" maxlength="40" placeholder="e.g. Lake cabin"></label>
+      <label>Where: latitude, longitude; a grid square; or a US county <input id="s-place-where"
+        placeholder="46.95, -94.33  or  Cass County, MN"></label>
+      <div class="row">
+        <label>Within <input id="s-place-reach" type="number" min="1" max="600" step="1" style="width:6em">
+          <span id="s-place-reach-unit">miles</span></label>
+        <span class="grow"></span>
+      </div>
+      <label>Abroad: its country, for that country's weather warnings <input id="s-place-country"
+        list="s-place-countries" placeholder="e.g. France"></label>
+      <datalist id="s-place-countries"></datalist>
+      <label>Only warnings whose area has one of these words <input id="s-place-areas"
+        placeholder="e.g. Rhône, Lyon"></label>
+      <div class="row"><span class="grow"></span><button type="button" id="s-place-add">Add place</button></div>
+      <p class="hint">A country's warnings need "The world's weather warnings" switched on, above. They give their
+        area in words, in the country's language: without words here, every warning in the country is shown.</p>
+    </fieldset>
     <fieldset id="s-feeds"><legend>Your feeds</legend>
       <ol id="s-feed-list"></ol>
       <label>Label <input id="s-feed-label" maxlength="40" placeholder="e.g. County EM"></label>
