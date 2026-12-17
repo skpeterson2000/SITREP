@@ -86,6 +86,7 @@ def parse(body, now=None):
                 severity=severity(a),
                 points=geo.same_points([loc.get("code") for loc in locations]),
                 counties=geo.same_fips([loc.get("code") for loc in locations]),
+                states=geo.same_states([loc.get("code") for loc in locations]),
                 summary="Heard on NOAA Weather Radio" + (", " + ", ".join(bits) if bits else "") + ".",
                 place=place(locations),
                 expires=float(a["expires"]),

@@ -1272,6 +1272,21 @@ alert type and location name read by the system voice. Is it possible to
 add a bit of reverb to her voice?" The voice is Piper's lessac, the one
 OP25's agency names already use on the same Pi.
 
+- The state is said when the alert does not say it (Scott, 2026-12-17:
+  "When the warning or watch does not contain a State, it is generally
+  assumed to be known by those in the area of the alert. For those
+  incidences, have Ryan say the name of the State or States in reference
+  for those less geographically aware"). Agreed with him before it was
+  built: every Weather Service alert, advisories and statements too; the
+  unit's own state too; and an abbreviation in the alert counts as naming
+  the state, and is said as the name. The states come from the alert's
+  SAME county codes (`geo.same_states`, carried on the event as
+  `states`), never from a county's name: there is a Washington County in
+  Arkansas. Each state is looked for by itself in what will actually be
+  said, so a state named only in an area past the first three is still
+  added, and "Fulton, AR; Ozark" gets "in Missouri". A marine zone is in
+  no state and gets none; its "Pt. Arena CA" is said "California". Said
+  only: the page shows the alert as the Weather Service wrote it.
 - This unit makes the speech: `[voice]` names Piper (a program here) and
   a voice model, and `/api/say?key=` runs Piper with the alert's text on
   its standard input at a lower priority and answers with the WAV.

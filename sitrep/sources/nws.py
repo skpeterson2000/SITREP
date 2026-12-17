@@ -271,8 +271,8 @@ def parse(body, now=None, min_severity=0, unplaced_tier="global"):
             points = geo.geometry_points(f.get("geometry"))
             shape = geo.geometry_rings(f.get("geometry"))
             fips = []
+            same = (p.get("geocode") or {}).get("SAME")
             if not points:
-                same = (p.get("geocode") or {}).get("SAME")
                 points = geo.same_points(same)
                 fips = geo.same_fips(same)
             issued = timeparse.iso(p.get("sent")) or timeparse.iso(p.get("effective"))
@@ -295,6 +295,7 @@ def parse(body, now=None, min_severity=0, unplaced_tier="global"):
                 expires=ends,
                 tier_hint=unplaced_tier,
                 counties=fips,
+                states=geo.same_states(same),
                 shape=shape,
                 figure=figure(p),
             ))

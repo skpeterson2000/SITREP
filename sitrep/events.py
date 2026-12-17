@@ -66,6 +66,7 @@ class Event:
     color: str = ""         # a talkgroup's color from OP25's Smart Colors, "" for none
     icon: str = ""          # the source's own map symbol, /api/icons/<key>.png; "" for a dot
     counties: list = field(default_factory=list)   # FIPS codes it was placed by, shaded on the map
+    states: list = field(default_factory=list)     # the states it is in, postal abbreviations, for the voice
     shape: list = field(default_factory=list)      # its own polygon's rings of (lat, lon), drawn on the map
     figure: dict | None = None      # the number its map badge shows (sources/nws.py figure), or None
 
@@ -188,6 +189,7 @@ class Store:
                 "figure": ev.figure,
                 "areas": len(ev.points),
                 "counties": list(ev.counties),
+                "states": list(ev.states),
                 "shape": [[list(p) for p in ring] for ring in ev.shape],
                 "relayed_by": list(ev.relayed_by),
                 "color": ev.color,

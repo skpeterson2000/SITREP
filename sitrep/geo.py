@@ -164,6 +164,27 @@ def same_fips(same_codes):
     return out
 
 
+_state_of = None
+
+
+def same_states(same_codes):
+    """The states a list of SAME codes is in, as postal abbreviations,
+    each once and in the order met: the two digits after a code's first
+    are the state's, whether the rest names a county or, as 000, all of
+    it. A marine zone's code is in no state and gives none. The voice says
+    them when an alert's own wording does not (sitrep/voice.py)."""
+    global _state_of
+    if _state_of is None:
+        _state_of = {fips[:2]: row[3] for fips, row in counties().items()}
+    out = []
+    for code in same_codes or []:
+        code = str(code)
+        st = _state_of.get(code[1:3]) if len(code) == 6 and code.isdigit() else None
+        if st and st not in out:
+            out.append(st)
+    return out
+
+
 def maidenhead(grid):
     """The center of a Maidenhead locator (2, 4, 6 or 8 characters) as
     (lat, lon), or None when it is not one."""

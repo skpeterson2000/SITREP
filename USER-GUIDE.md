@@ -327,7 +327,9 @@ For a display that nobody is watching closely: a wall screen, a kiosk in
 the hallway. With Monitor on, an alert that arrives off the map is shown
 for 20 seconds: the map flies to it, its popup opens, a soft two-note
 tone sounds, and if the unit has a voice set up it reads the alert's
-type and place aloud. Then the map goes back to where it was. Several
+type and place aloud. A weather alert usually names its counties and no
+state, so the voice adds it: "Frost Advisory. Marion; Baxter; Fulton; and
+19 more areas, in Arkansas". Then the map goes back to where it was. Several
 are shown one after another, the worst first.
 
 What it shows: anything severe or extreme anywhere, anything moderate

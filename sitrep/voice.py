@@ -95,6 +95,7 @@ def _for_the_ear(text):
     # NM is New Mexico too (Scott, 2026-12-11): nautical miles only as the
     # marine zones say them, "out to 20 NM", "20 to 60 NM", "within 5 NM".
     text = re.sub(r"\b(to|beyond|within)\s+(\d+)\s*NM\b", r"\1 \2 nautical miles", text, flags=re.I)
+    text = re.sub(r"(\d)\s*nm\b", r"\1 nautical miles", text)       # "out 10 nm", as the zones write it small
     text = re.sub(r"\b(%s) of\b" % "|".join(sorted(COMPASS, key=len, reverse=True)),
                   lambda m: COMPASS[m.group(1)] + " of", text)
     text = re.sub(r",\s*([A-Z]{2})\b(?![a-z])",
@@ -158,14 +159,54 @@ def p25_opening(status=None, failed=None, stream=False):
     return text if len(text) <= MAX_CHARS else text[:MAX_CHARS].rsplit(" ", 1)[0] + "."
 
 
+def _named(place, code):
+    """Does an alert's own wording name this state, by its abbreviation
+    standing alone ("Keokuk, IA", "Pt. Arena CA") or by its name? A list
+    of counties may hold one named for another state (Washington, in
+    Arkansas), which is why each state is looked for by itself."""
+    if re.search(r"(?<![A-Za-z])%s(?![A-Za-z])" % code, place):
+        return True
+    return re.search(r"\b%s\b" % re.escape(STATES[code]), place, flags=re.I) is not None
+
+
+def _spell_states(place):
+    """A state's abbreviation standing alone in a zone's name, with no
+    comma before it for _for_the_ear to know it by, said as its name:
+    "Pt. Arena CA", "Saxon Harbor WI to Grand Portage MN". Only at the end
+    of a name or before a small word, so "NE Kenai Peninsula" is still
+    northeast, and never after a number, where NM is nautical miles."""
+    return re.sub(r"(?<![\d,])(?<!\d\s)(?<!,\s)\b([A-Z]{2})\b(?=\s*(?:$|;|\s[a-z]))",
+                  lambda m: STATES.get(m.group(1), m.group(1)), place)
+
+
+def _in_states(codes):
+    """ "in Arkansas", "in Arkansas and Missouri", "in Iowa, Illinois and
+    Missouri"; past three, the first three and how many more."""
+    names = [STATES[c] for c in codes]
+    if len(names) > MAX_PLACES:
+        more = len(names) - MAX_PLACES
+        names = names[:MAX_PLACES] + ["%d more state%s" % (more, "" if more == 1 else "s")]
+    return "in " + (names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1])
+
+
 def spoken(ev):
-    """What the monitor says for an event: its type, then its place."""
+    """What the monitor says for an event: its type, then its place, then
+    the state or states it is in when its own wording does not name them.
+
+    A weather alert names its counties or zones and usually no state:
+    those in its area know which. Someone farther off, or less sure of
+    the map, does not, so the voice says it, from the alert's own county
+    codes (Scott, 2026-12-17). Every alert that has them, the unit's own
+    state's too. One that names its state already is left as it is, its
+    abbreviation said as the name. Said only: the page shows the alert as
+    it was written."""
     title = str(ev.get("title") or "").strip()
     place = str(ev.get("place") or "").strip()
     m = QUAKE.match(title)
     if m:
         title = "Magnitude %s earthquake" % m.group(1)
         place = place or m.group(2)
+    codes = [c for c in ev.get("states") or [] if c in STATES]
     parts = [p.strip() for p in place.split(";") if p.strip()]
     if len(parts) > MAX_PLACES:
         more = len(parts) - MAX_PLACES
@@ -173,9 +214,18 @@ def spoken(ev):
     place = "; ".join(parts)
     if place and place.lower() in title.lower():
         place = ""
+    # Named in what is said, not in what was written: the area that names
+    # the state may be among the "more areas" nobody hears.
+    missing = [c for c in codes if not _named(place + " " + title, c)]
+    if codes or ev.get("source") in ("nws", "raven"):
+        place = _spell_states(place)        # a marine zone has no county codes, and "Pt. Arena CA"
+    where = _in_states(missing) if missing else ""
     text = _for_the_ear(title) + (". " + _for_the_ear(place) if place else "")
-    if len(text) > MAX_CHARS:
-        text = text[:MAX_CHARS].rsplit(" ", 1)[0]
+    room = MAX_CHARS - (len(where) + 2 if where else 0)
+    if len(text) > room:
+        text = text[:room].rsplit(" ", 1)[0]
+    if where:
+        text += (", " + where) if place else (". " + where[0].upper() + where[1:])
     return text
 
 

@@ -62,6 +62,68 @@ check("  and one more is one more area", say({"title": "Wind Advisory", "place":
       "Wind Advisory. A; B; C; and 1 more area")
 check("  slashes are pauses", say({"title": "Wind Advisory", "place": "Shoreline / Lynnwood / South Everett Area"}),
       "Wind Advisory. Shoreline, Lynnwood, South Everett Area")
+# Scott, 2026-12-17: an alert that names no state is understood by those in
+# its area; for anyone less sure of the map, the voice says the state, from
+# the alert's own county codes. Every alert, the unit's own state too; one
+# that names its state is left alone, its abbreviation said as the name.
+check("an alert that names counties and no state: the state is said after them",
+      say({"title": "Frost Advisory", "place": "Marion; Baxter; Fulton; Sharp; Randolph", "states": ["AR"],
+           "source": "nws"}),
+      "Frost Advisory. Marion; Baxter; Fulton; and 2 more areas, in Arkansas")
+check("  across a border: both states", say({"title": "Frost Advisory", "place": "Benton; Carroll; Washington; Nowata",
+                                           "states": ["AR", "OK"], "source": "nws"}),
+      "Frost Advisory. Benton; Carroll; Washington; and 1 more area, in Arkansas and Oklahoma")
+check("  three states, and past three how many more",
+      [say({"title": "Frost Advisory", "place": "A; B", "states": st, "source": "nws"})
+       for st in (["IA", "IL", "MO"], ["IA", "IL", "MO", "WI", "MN"])],
+      ["Frost Advisory. A; B, in Iowa, Illinois and Missouri",
+       "Frost Advisory. A; B, in Iowa, Illinois, Missouri and 2 more states"])
+check("  a county named for another state does not count as naming this one (Washington, in Arkansas)",
+      say({"title": "Freeze Warning", "place": "Washington; Madison", "states": ["AR"], "source": "nws"}),
+      "Freeze Warning. Washington; Madison, in Arkansas")
+check("  one that names its state already is left as it is, by abbreviation or by name",
+      [say({"title": "Flood Warning", "place": "Keokuk, IA", "states": ["IA"], "source": "nws"}),
+       say({"title": "Wind Advisory", "place": "Foothills of the Northern Blue Mountains of Oregon", "states": ["OR"],
+            "source": "nws"})],
+      ["Flood Warning. Keokuk, Iowa", "Wind Advisory. Foothills of the Northern Blue Mountains of Oregon"])
+check("  named only in an area nobody hears (past the first three): said",
+      say({"title": "Special Weather Statement", "place": "Dalton Highway Summits; Delta Junction; Deltana; "
+           "Eastern Alaska Range", "states": ["AK"], "source": "nws"}),
+      "Special Weather Statement. Dalton Highway Summits; Delta Junction; Deltana; and 1 more area, in Alaska")
+check("  one state named and one not: only the one not",
+      say({"title": "Flood Watch", "place": "Fulton, AR; Ozark", "states": ["AR", "MO"], "source": "nws"}),
+      "Flood Watch. Fulton, Arkansas; Ozark, in Missouri")
+check("  an alert with no place at all: the state alone",
+      say({"title": "Tornado Warning", "place": "", "states": ["MN"], "source": "nws"}), "Tornado Warning. In Minnesota")
+check("  a marine zone, in no state, gets none added; its own abbreviation is said as the name",
+      [say({"title": "Small Craft Advisory", "place": "Waters from Cape Mendocino to Pt. Arena CA out 10 nm",
+            "states": [], "source": "nws"}),
+       say({"title": "Gale Warning", "place": "Saxon Harbor WI to Grand Portage MN beyond 5NM", "source": "nws"})],
+      ["Small Craft Advisory. Waters from Cape Mendocino to Pt. Arena California out 10 nautical miles",
+       "Gale Warning. Saxon Harbor Wisconsin to Grand Portage Minnesota beyond 5 nautical miles"])
+check("  a compass point before a name is still a compass point, and the state still said",
+      say({"title": "Winter Storm Warning", "place": "NE Kenai Peninsula", "states": ["AK"], "source": "nws"}),
+      "Winter Storm Warning. northeast Kenai Peninsula, in Alaska")
+check("  what is not a weather alert is left alone: a talk group's MN is not spelled out",
+      say({"title": "Sheriff Main: 1 call in 30 min", "place": "MN DOT yard", "source": "op25"}),
+      "Sheriff Main: 1 call in 30 min. MN DOT yard")
+long_place = "; ".join(["A zone with a very long name that goes on and on and on for as long as a zone's name can"] * 3)
+said = say({"title": "Winter Weather Advisory", "place": long_place, "states": ["MN"], "source": "nws"})
+check("  a line cut for length still ends with its state", (said.endswith(", in Minnesota"), len(said) <= voice.MAX_CHARS),
+      (True, True))
+from sitrep import geo  # noqa: E402
+from sitrep.sources import nws  # noqa: E402
+check("the states come from the alert's county codes: each once, in order, a whole-state code too, none for a marine zone",
+      [geo.same_states(c) for c in (["005089", "005005", "040105"], ["027000"], ["057450"], None, ["abc"])],
+      [["AR", "OK"], ["MN"], [], [], []])
+body = json.dumps({"features": [{"properties": {
+    "id": "x1", "event": "Tornado Warning", "severity": "Extreme", "sent": "2026-12-17T00:00:00Z",
+    "areaDesc": "Brown; Redwood", "geocode": {"SAME": ["027015", "027127"]}},
+    "geometry": {"type": "Polygon", "coordinates": [[[-95, 44], [-94, 44], [-94, 45], [-95, 44]]]}}]})
+ev = nws.parse(body)[0]
+check("  an alert drawn by its own polygon carries its states all the same", (ev.states, ev.counties), (["MN"], []))
+check("  and its line", say({"title": ev.title, "place": ev.place, "states": ev.states, "source": "nws"}),
+      "Tornado Warning. Brown; Redwood, in Minnesota")
 check("an earthquake: its magnitude, then where, in words",
       say({"title": "M 5.1 - 121 km WNW of Hihifo, Tonga", "place": "121 km WNW of Hihifo, Tonga"}),
       "Magnitude 5.1 earthquake. 121 kilometers west-northwest of Hihifo, Tonga")
