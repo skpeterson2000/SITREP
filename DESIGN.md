@@ -1287,6 +1287,17 @@ OP25's agency names already use on the same Pi.
   added, and "Fulton, AR; Ozark" gets "in Missouri". A marine zone is in
   no state and gets none; its "Pt. Arena CA" is said "California". Said
   only: the page shows the alert as the Weather Service wrote it.
+- A territory is said as a state is (Scott, 2026-12-17: "Teach the
+  territories"). Found on RedwoodFalls the same day: the alerts left with
+  no state were for Guam and the Northern Mariana Islands, whose county
+  codes the Census county table here does not hold. `geo.OUTLYING` gives
+  the two digits of a SAME code for American Samoa, Guam, the Northern
+  Mariana Islands, Puerto Rico and the Virgin Islands, and for Micronesia,
+  the Marshall Islands and Palau, which the Weather Service's Guam office
+  also warns for; a zone code's two letters do the same. The three island
+  nations are said after an alert ("Kosrae, in Micronesia") and are kept
+  out of the table that turns ", XX" into a name anywhere: FM is a road
+  in Texas.
 - This unit makes the speech: `[voice]` names Piper (a program here) and
   a voice model, and `/api/say?key=` runs Piper with the alert's text on
   its standard input at a lower priority and answers with the WAV.

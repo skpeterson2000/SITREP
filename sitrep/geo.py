@@ -165,13 +165,18 @@ def same_fips(same_codes):
 
 
 _state_of = None
+# The places the county table does not hold, by the two digits a SAME code
+# gives them: the territories, and the three island nations the Weather
+# Service's Guam office also warns for. (Puerto Rico is in the table.)
+OUTLYING = {"60": "AS", "64": "FM", "66": "GU", "68": "MH", "69": "MP", "70": "PW", "72": "PR", "78": "VI"}
 
 
 def same_states(same_codes, zones=None):
     """The states a list of SAME codes is in, as postal abbreviations,
     each once and in the order met: the two digits after a code's first
     are the state's, whether the rest names a county or, as 000, all of
-    it. A marine zone's code is in no state and gives none. The voice says
+    it. A territory counts as a state here (Guam is GU). A marine zone's
+    code is in no state and gives none. The voice says
     them when an alert's own wording does not (sitrep/voice.py).
 
     zones, the alert's UGC codes, add the states SAME did not give: some
@@ -181,7 +186,7 @@ def same_states(same_codes, zones=None):
     zone's two (PZ, AN, GM, LS and the like) are no state's."""
     global _state_of
     if _state_of is None:
-        _state_of = {fips[:2]: row[3] for fips, row in counties().items()}
+        _state_of = dict(OUTLYING, **{fips[:2]: row[3] for fips, row in counties().items()})
     out = []
     for code in same_codes or []:
         code = str(code)

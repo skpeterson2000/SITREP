@@ -62,6 +62,12 @@ STATES = {
     "DC": "the District of Columbia", "PR": "Puerto Rico", "GU": "Guam", "VI": "the Virgin Islands",
     "AS": "American Samoa", "MP": "the Northern Mariana Islands",
 }
+# Said after an alert as a state is ("in Micronesia"), from its county or
+# zone codes only: the island nations the Weather Service's Guam office
+# warns for. Kept out of STATES, which also turns ", FM" in any text into
+# a name, and FM is a Texas road.
+ISLANDS = {"FM": "Micronesia", "MH": "the Marshall Islands", "PW": "Palau"}
+WHERE = dict(STATES, **ISLANDS)
 COMPASS = {
     "N": "north", "NNE": "north-northeast", "NE": "northeast", "ENE": "east-northeast",
     "E": "east", "ESE": "east-southeast", "SE": "southeast", "SSE": "south-southeast",
@@ -166,7 +172,8 @@ def _named(place, code):
     Arkansas), which is why each state is looked for by itself."""
     if re.search(r"(?<![A-Za-z])%s(?![A-Za-z])" % code, place):
         return True
-    return re.search(r"\b%s\b" % re.escape(STATES[code]), place, flags=re.I) is not None
+    name = WHERE[code][4:] if WHERE[code].startswith("the ") else WHERE[code]
+    return re.search(r"\b%s\b" % re.escape(name), place, flags=re.I) is not None
 
 
 def _spell_states(place):
@@ -182,7 +189,7 @@ def _spell_states(place):
 def _in_states(codes):
     """ "in Arkansas", "in Arkansas and Missouri", "in Iowa, Illinois and
     Missouri"; past three, the first three and how many more."""
-    names = [STATES[c] for c in codes]
+    names = [WHERE[c] for c in codes]
     if len(names) > MAX_PLACES:
         more = len(names) - MAX_PLACES
         names = names[:MAX_PLACES] + ["%d more state%s" % (more, "" if more == 1 else "s")]
@@ -206,7 +213,8 @@ def spoken(ev):
     if m:
         title = "Magnitude %s earthquake" % m.group(1)
         place = place or m.group(2)
-    codes = [c for c in ev.get("states") or [] if c in STATES]
+    # A territory is said as a state is: "in the Northern Mariana Islands".
+    codes = [c for c in ev.get("states") or [] if c in WHERE]
     parts = [p.strip() for p in place.split(";") if p.strip()]
     if len(parts) > MAX_PLACES:
         more = len(parts) - MAX_PLACES

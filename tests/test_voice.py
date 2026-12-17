@@ -131,6 +131,30 @@ zev = nws.parse(zoned)[0]
 check("  an alert with zones and no county codes: its state is said (Texas the name of an Oklahoma zone or not)",
       (zev.states, say({"title": zev.title, "place": "Cimarron; Beaver", "states": zev.states, "source": "nws"})),
       (["OK"], "Fire Weather Watch. Cimarron; Beaver, in Oklahoma"))
+# Found on RedwoodFalls, 2026-12-17: the alerts left with no state were for
+# Guam and the Northern Mariana Islands, which the county table does not
+# hold. Scott: "Teach the territories."
+check("the territories, by county code and by zone code, and the island nations Guam's office warns for",
+      [geo.same_states(["066010", "069100", "069120"]), geo.same_states(["072147", "078020"]),
+       geo.same_states(["060050"]), geo.same_states(None, ["GUZ001", "MPZ001", "VIZ001", "ASZ001", "PRZ013"]),
+       geo.same_states(["064005"], ["MHZ001", "PWZ001"])],
+      [["GU", "MP"], ["PR", "VI"], ["AS"], ["GU", "MP", "VI", "AS", "PR"], ["FM", "MH", "PW"]])
+check("  Guam named in the alert, the Northern Mariana Islands not: only they are added, with their \"the\"",
+      say({"title": "Rip Current Statement", "place": "Guam; Rota; Tinian; Saipan", "states": ["GU", "MP"],
+           "source": "nws"}),
+      "Rip Current Statement. Guam; Rota; Tinian; and 1 more area, in the Northern Mariana Islands")
+check("  Puerto Rico and the Virgin Islands together",
+      say({"title": "Rip Current Statement", "place": "San Juan and Vicinity; Northeast; St. Thomas",
+           "states": ["PR", "VI"], "source": "nws"}),
+      "Rip Current Statement. San Juan and Vicinity; Northeast; St. Thomas, in Puerto Rico and the Virgin Islands")
+check("  a place that names itself with no \"the\" is known all the same",
+      say({"title": "High Surf Advisory", "place": "Northern Mariana Islands", "states": ["MP"], "source": "nws"}),
+      "High Surf Advisory. Northern Mariana Islands")
+check("  an island nation: Kosrae is in Micronesia",
+      say({"title": "High Surf Advisory", "place": "Kosrae", "states": ["FM"], "source": "nws"}),
+      "High Surf Advisory. Kosrae, in Micronesia")
+check("  and FM elsewhere is still a road, not a country",
+      voice.for_the_ear("Hwy 6, FM 1960"), "Highway 6, FM 1960")
 body = json.dumps({"features": [{"properties": {
     "id": "x1", "event": "Tornado Warning", "severity": "Extreme", "sent": "2026-12-17T00:00:00Z",
     "areaDesc": "Brown; Redwood", "geocode": {"SAME": ["027015", "027127"]}},
