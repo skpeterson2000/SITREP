@@ -503,6 +503,32 @@ calm. Asked for at the hour nearest now, at most every 30 minutes, and
 fetched again only for a new hour: 560 KB an hour while a display shows
 it. In the turn after the temperature.
 
+Scott, 2026-12-16: "I like the looks of the wind map, but I'd like to
+animate it so it shows the different wind speeds represented by the
+speed of the reported wind in an area." The arrows stay, and over them
+streaks drift (`WIND_FLOW`, `WindLayer._step`): a few hundred points,
+one for about every 2,600 square pixels and 900 at most, each moved on
+every frame by the wind where it stands, 4.9 screen pixels a second for
+each m/s (10 mph is 22 pixels a second, 40 mph is 88), with a white tail
+0.3 s of its travel long. The pace is tied to the screen and not to the
+ground, so it reads the same at any zoom: it compares one wind with
+another, and says nothing of how long air takes to cross the map. A
+streak lives 2.5 to 5 seconds, fades in and out, and starts again
+somewhere else when it is done, leaves the screen, or reaches calm
+(under 0.45 m/s, the arrows' ring), no forecast, or the map's panel or
+caption. The wind is sampled once for each view on a 24-pixel grid, not
+at every streak every frame.
+
+It is built to spare a Pi, which a redraw on every frame has cost
+before (the pulse, below): 15 frames a second, not 60; no fading
+trails, which are a whole-screen blend a frame; each frame is one wipe
+of the canvas and three strokes, the streaks sorted by how faded they
+are. Nothing runs while the wind map is not shown, while the page is
+hidden, or during a zoom. Headless on the development machine at 1920
+by 1080, the browser took 10.9% of a core with the streaks and 3.5%
+with the arrows alone. `[display] wind_motion = false`, or **The wind
+map in motion** in Settings, leaves the arrows still.
+
 Environment Canada's data is under the Open Government Licence - Canada,
 which asks for its words in the credit, and the map's credit line says
 them.

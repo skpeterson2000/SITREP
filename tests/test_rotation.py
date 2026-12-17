@@ -171,6 +171,27 @@ WIND = """(async () => {""" + PRELUDE + """
     keys: Array.from(cap.querySelectorAll(".rc-key")).map((k) => Array.from(k.querySelectorAll(".rk")).map((e) => e.textContent)),
     credit: document.querySelector(".leaflet-control-attribution").textContent,
   };
+  // The wind in motion: streaks on the map, each a step on by the wind
+  // where it stood, so twice the wind is twice the step; and the canvas
+  // has something drawn on it.
+  clearInterval(arrows._timer);
+  const before = arrows._parts.map((p) => ({ p: p, x: p.x, y: p.y, w: arrows._windAt(p.x, p.y), young: p.age + 0.1 < p.life }));
+  arrows._step(0.1); arrows._paint();
+  const moved = before.filter((b) => b.w && b.young);
+  const speeds = moved.map((b) => Math.hypot(b.w[0], b.w[1]));
+  const px = arrows._f.getContext("2d").getImageData(0, 0, arrows._f.width, arrows._f.height).data;
+  let lit = 0; for (let i = 3; i < px.length; i += 4) if (px[i]) lit++;
+  out.flow = {
+    streaks: arrows._parts.length > 100, moved: moved.length > 50,
+    bySpeed: moved.every((b, k) => Math.abs(Math.hypot(b.p.x - b.x, b.p.y - b.y) - speeds[k] * 0.1) < 0.01),
+    differ: Math.max(...speeds) > 1.5 * Math.min(...speeds),
+    scale: Math.abs(WIND_FLOW.pxPerMs * 4.4704 - 21.9) < 0.1,     // 10 mph, in pixels a second
+    drawn: lit > 200,
+  };
+  settings.wind_motion = false;
+  arrows._draw(); arrows._paint();
+  out.still = arrows._parts.length;
+  settings.wind_motion = true;
   map.setView([46, -95], 8, { animate: false });
   await nap(800);
   out.zoomed = arrows.drawn;
@@ -343,6 +364,9 @@ if _browser.available():
                    for x in wd["says"]),
                any(x.startswith("Wind: Environment Canada forecast for ") and x.endswith(", 10 m up") for x in wd["says"])],
               [True, True])
+        check("the wind in motion: streaks, each moved by the wind where it stood, faster where it blows harder",
+              wd["flow"], {"streaks": True, "moved": True, "bySpeed": True, "differ": True, "scale": True, "drawn": True})
+        check("  switched off in Settings: no streaks, the arrows alone", wd["still"], 0)
         check("the wind's key, in mph with miles", wd["keys"][-1], ["0\u20135", "5\u201315", "15\u201325", "25\u201335",
                                                                      "35\u201350", "50+", "mph"])
         check("  in km/h with kilometers", wd["metric"], ["0\u201310", "10\u201325", "25\u201340", "40\u201355",

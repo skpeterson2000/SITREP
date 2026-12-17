@@ -116,6 +116,7 @@ for label, body in [
     ("National inside Regional", {"set": {"display.units": "mi", "display.regional_km": 3000}}),
     ("a place off the earth", {"set": {"display.units": "mi", "station.where": "95, 10"}}),
     ("text for a switch", {"set": {"display.units": "mi", "display.hints": "yes"}}),
+    ("text for the wind's motion", {"set": {"display.units": "mi", "display.wind_motion": "fast"}}),
     ("a cloud relief past 200", {"set": {"display.units": "mi", "display.cloud_relief": 250}}),
 ]:
     check("refuses " + label, refused(ed, body) is not None, True)

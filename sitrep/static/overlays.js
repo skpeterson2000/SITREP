@@ -65,6 +65,15 @@ const GRID_MISSING = -32768;
 // The wind's arrows: one every WIND_GAP screen pixels, colored by speed in
 // the display's units, the bands' upper edges (the last has none).
 const WIND_GAP = 46;
+// The wind in motion (Scott, 2026-12-16: "animate it so it shows the
+// different wind speeds represented by the speed of the reported wind in
+// an area"): streaks that drift the way the wind blows, each as fast on
+// the screen as the wind is where it is. pxPerMs: screen pixels a second
+// for each m/s of wind, so 10 mph is about 22 pixels a second and 40 mph
+// about 88, at any zoom. A few frames a second and no fading trails, to
+// spare a Pi: each frame is one wipe and a few hundred short lines.
+const WIND_FLOW = { fps: 15, pxPerMs: 4.9, cell: 24, each: 2600, most: 900,
+                    life: [2.5, 5], tail: 0.3, tailMin: 5, calm: 0.45 };
 const WIND_BANDS = {
   mph: [[5, "#7f8ea8"], [15, "#5fb3ff"], [25, "#3fe08a"], [35, "#ffd23f"], [50, "#ff8c2e"], [Infinity, "#ff4d6d"]],
   "km/h": [[10, "#7f8ea8"], [25, "#5fb3ff"], [40, "#3fe08a"], [55, "#ffd23f"], [80, "#ff8c2e"], [Infinity, "#ff4d6d"]],
@@ -476,6 +485,18 @@ const WindLayer = L.Layer.extend({
     this._c = L.DomUtil.create("canvas", "wind-arrows");
     this._c.style.pointerEvents = "none";
     this.getPane().appendChild(this._c);
+    this._f = L.DomUtil.create("canvas", "wind-flow");
+    this._f.style.pointerEvents = "none";
+    this.getPane().appendChild(this._f);
+    this._parts = [];
+    if (settings.wind_motion !== false) {
+      this._last = performance.now();
+      this._timer = setInterval(() => {
+        const now = performance.now(), dt = Math.min(0.2, (now - this._last) / 1000);
+        this._last = now;
+        if (!document.hidden && this._f.style.visibility !== "hidden") { this._step(dt); this._paint(); }
+      }, 1000 / WIND_FLOW.fps);
+    }
     m.on("moveend zoomend resize viewreset", this._draw, this);
     m.on("zoomstart", this._hide, this);
     this._draw();
@@ -483,10 +504,83 @@ const WindLayer = L.Layer.extend({
   onRemove(m) {
     m.off("moveend zoomend resize viewreset", this._draw, this);
     m.off("zoomstart", this._hide, this);
+    clearInterval(this._timer);
     this._c.remove();
+    this._f.remove();
   },
   getAttribution() { return this.options.attribution; },
-  _hide() { this._c.style.visibility = "hidden"; },
+  _hide() { this._c.style.visibility = this._f.style.visibility = "hidden"; },
+  // The wind across the screen, sampled once for each view on a grid of
+  // WIND_FLOW.cell pixels, in screen pixels a second: east is +x, north -y.
+  _field(size) {
+    const F = WIND_FLOW, m = this._map, g = this._g;
+    const cols = Math.ceil(size.x / F.cell), rows = Math.ceil(size.y / F.cell);
+    const vx = new Float32Array(cols * rows).fill(NaN), vy = new Float32Array(cols * rows);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const ll = m.containerPointToLatLng([(c + 0.5) * F.cell, (r + 0.5) * F.cell]);
+        const u = gridAt(g, "u", ll.lat, ll.lng), v = gridAt(g, "v", ll.lat, ll.lng);
+        if (u !== u || v !== v) continue;
+        vx[r * cols + c] = u * F.pxPerMs; vy[r * cols + c] = -v * F.pxPerMs;
+      }
+    }
+    this._fl = { cols: cols, rows: rows, vx: vx, vy: vy, w: size.x, h: size.y };
+    const want = settings.wind_motion === false ? 0 : Math.min(F.most, Math.round(size.x * size.y / F.each));
+    this._parts = [];
+    for (let k = 0; k < want; k++) this._parts.push(this._born({}, true));
+  },
+  // The wind at a point of the screen, [x, y] in pixels a second, or null
+  // where there is none known, the map's panel or caption is, or it is calm.
+  _windAt(x, y) {
+    const fl = this._fl;
+    if (!fl || x < 0 || y < 0 || x >= fl.w || y >= fl.h) return null;
+    if (this._keepOut.some(([l, t, r, b]) => x > l && x < r && y > t && y < b)) return null;
+    const i = ((y / WIND_FLOW.cell) | 0) * fl.cols + ((x / WIND_FLOW.cell) | 0);
+    const vx = fl.vx[i], vy = fl.vy[i];
+    if (vx !== vx || Math.hypot(vx, vy) < WIND_FLOW.calm * WIND_FLOW.pxPerMs) return null;
+    return [vx, vy];
+  },
+  _born(p, anyAge) {
+    const [a, b] = WIND_FLOW.life;
+    p.x = Math.random() * this._fl.w; p.y = Math.random() * this._fl.h;
+    p.life = a + Math.random() * (b - a);
+    p.age = anyAge ? Math.random() * p.life : 0;
+    p.vx = p.vy = 0;
+    return p;
+  },
+  // Each streak a step on, dt seconds of the wind where it is; one that
+  // has had its time, left the screen or reached no wind starts again
+  // somewhere else.
+  _step(dt) {
+    for (const p of this._parts) {
+      p.age += dt;
+      const w = p.age < p.life ? this._windAt(p.x, p.y) : null;
+      if (!w) { this._born(p, false); continue; }
+      p.vx = w[0]; p.vy = w[1];
+      p.x += w[0] * dt; p.y += w[1] * dt;
+    }
+  },
+  // The streaks: a short white line behind each, longer the faster it
+  // goes, faint when new and when nearly done.
+  _paint() {
+    const fl = this._fl, c = this._f;
+    if (!fl) return;
+    const ctx = c.getContext("2d"), dpr = window.devicePixelRatio || 1, F = WIND_FLOW;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, fl.w, fl.h);
+    ctx.lineCap = "round"; ctx.lineWidth = 1.6; ctx.strokeStyle = "#fff";
+    const paths = [new Path2D(), new Path2D(), new Path2D()];
+    for (const p of this._parts) {
+      const sp = Math.hypot(p.vx, p.vy);
+      if (!sp) continue;
+      const tail = Math.max(F.tailMin, sp * F.tail) / sp;
+      const fade = Math.sin(Math.PI * p.age / p.life);
+      const path = paths[fade < 0.35 ? 0 : fade < 0.75 ? 1 : 2];
+      path.moveTo(p.x - p.vx * tail, p.y - p.vy * tail); path.lineTo(p.x, p.y);
+    }
+    [0.25, 0.55, 0.9].forEach((a, k) => { ctx.globalAlpha = a; ctx.stroke(paths[k]); });
+    ctx.globalAlpha = 1;
+  },
   _draw() {
     const m = this._map, c = this._c, g = this._g;
     if (!m) return;
@@ -494,6 +588,10 @@ const WindLayer = L.Layer.extend({
     c.width = Math.round(size.x * dpr); c.height = Math.round(size.y * dpr);
     c.style.width = size.x + "px"; c.style.height = size.y + "px";
     L.DomUtil.setPosition(c, m.containerPointToLayerPoint([0, 0]));
+    const f = this._f;
+    f.width = c.width; f.height = c.height;
+    f.style.width = c.style.width; f.style.height = c.style.height;
+    L.DomUtil.setPosition(f, m.containerPointToLayerPoint([0, 0]));
     const ctx = c.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.lineCap = "round"; ctx.lineJoin = "round";
@@ -504,6 +602,8 @@ const WindLayer = L.Layer.extend({
       .filter((e) => !e.hidden && e.offsetParent)
       .map((e) => e.getBoundingClientRect())
       .map((r) => [r.left - at.left - 18, r.top - at.top - 18, r.right - at.left + 18, r.bottom - at.top + 18]);
+    this._keepOut = keepOut;
+    this._field(size);
     let n = 0;
     for (let y = WIND_GAP / 2; y < size.y; y += WIND_GAP) {
       for (let x = WIND_GAP / 2; x < size.x; x += WIND_GAP) {
@@ -533,7 +633,7 @@ const WindLayer = L.Layer.extend({
       }
     }
     this.drawn = n;
-    c.style.visibility = "";
+    c.style.visibility = f.style.visibility = "";
   },
 });
 
@@ -953,6 +1053,6 @@ function windKey() {
   }
   key.append(el("span", "rk", windUnits()));
   key.title = "Environment Canada's forecast wind 10 m above the ground: each arrow points the way " +
-              "the wind blows, colored by its speed; a ring is calm";
+              "the wind blows, colored by its speed; a ring is calm. The streaks drift with it, as fast as it blows";
   return key;
 }

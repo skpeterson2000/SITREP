@@ -33,6 +33,9 @@ DEFAULTS = {
         # How strongly the clouds are lit and shaded, percent: 0 is flat,
         # 100 as it was first drawn (overlays.js, RELIEF).
         "cloud_relief": 100,
+        # The wind map's streaks, drifting as fast as the wind blows.
+        # false leaves the arrows alone, still.
+        "wind_motion": True,
     },
     "sources": {
         "usgs": {"enabled": True, "feed": "2.5_day", "interval": 120},
@@ -277,6 +280,8 @@ def parse(data, path=None):
     for k in ROTATION_MAPS:
         if not isinstance(rot.get(k), bool):
             raise ValueError("rotation.%s must be true or false" % k)
+    if not isinstance(cfg["display"].get("wind_motion"), bool):
+        raise ValueError("display.wind_motion must be true or false")
     cr = cfg["display"].get("cloud_relief")
     if not isinstance(cr, int) or isinstance(cr, bool) or not CLOUD_RELIEF[0] <= cr <= CLOUD_RELIEF[1]:
         raise ValueError("display.cloud_relief must be a whole number, %d to %d" % CLOUD_RELIEF)

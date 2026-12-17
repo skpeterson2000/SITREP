@@ -140,6 +140,7 @@ FIELDS = {
     "display.ticker_min_severity": _whole(0, 4),
     "display.hints": _boolean,
     "display.cloud_relief": _whole(*config.CLOUD_RELIEF),
+    "display.wind_motion": _boolean,
     "rotation.seconds": _whole(*config.ROTATION_SECONDS),
     "sources.ghost.enabled": _boolean,
     "sources.ghost.url": _url,

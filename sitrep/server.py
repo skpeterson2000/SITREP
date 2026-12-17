@@ -339,6 +339,8 @@ class SitrepServer(_Server):
             "rotation": dict(self.cfg["rotation"]),
             # How strongly the clouds are lit and shaded: 0 flat, 1 as first drawn.
             "cloud_relief": self.cfg["display"]["cloud_relief"] / 100,
+            # The wind map's streaks, moving with the wind.
+            "wind_motion": self.cfg["display"]["wind_motion"],
         }
 
 

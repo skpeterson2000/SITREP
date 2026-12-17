@@ -3227,6 +3227,7 @@ const SETUP_INPUTS = {
   "display.national_km": ["s-national", "int"],
   "display.hints": ["s-hints", "bool"],
   "display.cloud_relief": ["s-relief", "int"],
+  "display.wind_motion": ["s-wind-motion", "bool"],
   "rotation.radar": ["s-rot-radar", "bool"],
   "rotation.clouds": ["s-rot-clouds", "bool"],
   "rotation.temperature": ["s-rot-temperature", "bool"],

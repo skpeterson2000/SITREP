@@ -269,6 +269,13 @@ speed, in mph, or km/h on a unit set to kilometers; a ring is calm. The
 arrows are drawn by your display, a finger's width apart, so they stay
 sharp and as many at any zoom.
 
+The wind map moves: white streaks drift across it the way the wind
+blows, each as fast as the wind is where it is, so a 40 mph wind crosses
+the screen four times as fast as a 10 mph one, and a calm patch has none.
+The pace is the same at any zoom; it shows which wind is stronger, not
+how long the air takes to cross the map. **The wind map in motion**, in
+Settings, switches the streaks off and leaves the arrows.
+
 All of these are fetched only while a display shows one: the clouds
 about 200 KB every five minutes, the NWS's temperature about 600 KB
 every half hour, and Environment Canada's temperature (about 280 KB)
@@ -581,6 +588,8 @@ the server's address. Those are hand edits in the file.
   defaults suit the middle of the US. A station by the coast, or in a
   country larger or smaller than the lower 48, may want them otherwise.
 - **Now and then, one suggestion**: off, and there are no suggestions.
+- **The wind map in motion**: off, and the wind map is its arrows
+  alone, still.
 - **Cloud relief**: how strongly the clouds are lit and shaded, from flat
   at the left to twice the usual at the right. With the clouds on the
   map behind Settings, they are drawn again each time you let the slider
