@@ -757,6 +757,35 @@ it opens the same one. The first start may ask Windows Firewall whether
 SITREP may answer other machines: allow it for private networks only. The
 full-screen kiosk is for a Linux unit.
 
+### Keeping SITREP up to date
+
+A few times a day SITREP asks GitHub whether there is a newer SITREP
+than the one your unit runs. When there is, every display shows a button
+on the bar, such as **Update: 3 changes**. Press it for the list: one
+line for each change, newest first, saying what SITREP now does that it
+did not.
+
+At a display that may change settings (the unit's own screen, unless
+`sitrep.toml` names others) the window also has:
+
+- **Update now**: fetches the changes, tries the new SITREP, and starts
+  again with it. The page reloads by itself. Your settings and everything
+  SITREP has saved stay as they are.
+- **Check again**: asks GitHub now.
+- **Go back to ...**: after an update, returns to the SITREP you had
+  before it.
+
+If Update now cannot do it safely, it does nothing and says why, with
+the commands to use instead. That happens when a file SITREP came with
+has been edited on the unit, when another branch is checked out, or when
+the unit has changes of its own.
+
+To see which SITREP a unit runs when nothing is new, open **Settings**:
+the line at the bottom names it, and its **Updates** button opens the
+same window. The switch "Ask GitHub a few times a day whether there is a
+newer SITREP", in Settings under Display, turns the asking off. The demo
+never asks.
+
 ---
 
 ## 5. What your unit can do
@@ -912,6 +941,8 @@ whole of it, never the area round you, so no request says where you are.
 The radar, the clouds, the temperature, the snow and ice, the Street map
 and the road conditions are fetched only while a display shows them; the
 road conditions also while a display rotates with the roads map chosen.
+The check for a newer SITREP tells GitHub which version this unit runs,
+which is public, and nothing else; Settings can switch it off.
 DESIGN.md, under *What leaves a unit*, lists every address.
 
 ---

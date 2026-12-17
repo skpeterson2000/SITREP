@@ -134,6 +134,7 @@ function morph() {
   rn.hidden = !showing.length;
   rn.replaceChildren(...showing.map((l) => el("div", l.bad ? "bad" : "", l.text)));
   hintTick();
+  updateChip();
 }
 
 // OP25's own view of its receiver, in one line an operator can act on.
@@ -3226,6 +3227,7 @@ const SETUP_INPUTS = {
   "display.regional_km": ["s-regional", "int"],
   "display.national_km": ["s-national", "int"],
   "display.hints": ["s-hints", "bool"],
+  "updates.check": ["s-updates", "bool"],
   "display.cloud_relief": ["s-relief", "int"],
   "display.wind_motion": ["s-wind-motion", "bool"],
   "rotation.radar": ["s-rot-radar", "bool"],
@@ -3388,6 +3390,7 @@ async function openSetup(field) {
   document.getElementById("s-feed-label").value = "";
   document.getElementById("s-feed-url").value = "";
   document.getElementById("s-feed-breaking").checked = false;
+  setupVersion();
   setupMessage();
   const save = document.getElementById("s-save");
   save.disabled = false;
@@ -3481,9 +3484,121 @@ function wireSetup() {
   document.getElementById("s-feed-add").addEventListener("click", addSetupFeed);
   document.getElementById("s-raven-from").addEventListener("change", ravenChoiceShown);
   document.getElementById("s-unlock").addEventListener("click", () => setupLock(null));
+  document.getElementById("s-update").addEventListener("click", openUpdate);
+  document.getElementById("open-update").addEventListener("click", openUpdate);
+  document.getElementById("u-check").addEventListener("click", () => updateAsk("check"));
+  document.getElementById("u-apply").addEventListener("click", () => updateAsk("apply"));
+  document.getElementById("u-back").addEventListener("click", () => updateAsk("back"));
   const relief = document.getElementById("s-relief");
   relief.addEventListener("input", reliefSay);
   relief.addEventListener("change", () => reliefTry(Number(relief.value) / 100));
+}
+
+// --- updates: a newer SITREP on main, and taking it ---
+// SITREP asks GitHub a few times a day (sitrep/update.py). When main has
+// changes this unit does not, every display shows a button on the bar
+// that says how many; its window lists them, by the first line each was
+// committed with. Update now, Check again and Go back are there only for
+// a display that may change settings. Nothing links out: the kiosk has no
+// way back from a page it opens.
+
+function updateChip() {
+  const u = picture && picture.update;
+  const b = document.getElementById("open-update");
+  b.hidden = !u;
+  if (u) b.textContent = "Update: " + u.available + (u.available === 1 ? " change" : " changes");
+}
+
+function updateRuns(u) {
+  if (!u.commit) return u.why || "This unit cannot tell which SITREP it runs.";
+  return "This unit runs " + u.commit + (u.date ? " of " + u.date : "") + (u.subject ? ": " + u.subject : ".");
+}
+
+function updateDraw(u) {
+  const show = (id, text) => {
+    const e = document.getElementById(id);
+    e.hidden = !text;
+    e.textContent = text || "";
+  };
+  document.getElementById("u-runs").textContent = updateRuns(u);
+  const asked = u.checked ? " Asked " + ago(u.checked - (u.now - picture.time)) + "." : "";
+  let say;
+  if (!u.enabled) say = u.why || "This unit does not ask GitHub about updates: the switch is in Settings.";
+  else if (!u.commit) say = "";
+  else if (u.available) {
+    say = u.branch + " has " + (u.more ? "more than " : "") + u.available + " newer change" + (u.available === 1 ? "" : "s") +
+      (u.more || u.changes.length < u.available ? ", the newest shown here." : ".") + asked;
+  } else if (u.checked) say = "This unit is up to date with " + u.branch + "." + asked;
+  else say = u.error ? "" : "GitHub has not been asked yet; it is asked a minute after SITREP starts.";
+  show("u-say", say);
+  document.getElementById("u-list").replaceChildren(...(u.changes || []).map((c) => {
+    const li = el("li");
+    li.append(el("span", "u-day", c.date || c.sha), el("span", "u-what", c.subject || c.sha));
+    return li;
+  }));
+  show("u-why", u.available && !u.can_update ? u.why :
+    u.available && !u.may ? "Update it at a display that may change this unit's settings: its own screen." : "");
+  show("u-error", u.refused || (u.error ? "GitHub could not be asked: " + u.error : ""));
+  show("u-status", u.done ? (u.done.charAt(0).toUpperCase() + u.done.slice(1)) + ". " + (u.restarting ?
+    "SITREP is starting again with it; this page will reload." : "It takes effect when SITREP next starts.") : "");
+  const busy = !!(u.done && u.restarting);
+  const apply = document.getElementById("u-apply"), check = document.getElementById("u-check");
+  const back = document.getElementById("u-back");
+  apply.hidden = !(u.may && u.available && u.can_update) || busy;
+  check.hidden = !(u.may && u.enabled) || busy;
+  back.hidden = !(u.may && u.previous) || busy;
+  back.textContent = "Go back to " + (u.previous || "");
+  apply.disabled = check.disabled = back.disabled = false;
+}
+
+async function openUpdate() {
+  let u;
+  try {
+    u = await (await fetch("api/update", { cache: "no-store" })).json();
+  } catch (e) {
+    return;
+  }
+  updateDraw(u);
+  const d = document.getElementById("update");
+  if (!d.open) d.showModal();
+}
+
+async function updateAsk(action) {
+  for (const id of ["u-apply", "u-check", "u-back"]) document.getElementById(id).disabled = true;
+  const status = document.getElementById("u-status");
+  status.hidden = false;
+  status.textContent = action === "check" ? "Asking GitHub..." :
+    action === "apply" ? "Fetching the new SITREP and trying it. This can take a minute." : "Going back...";
+  document.getElementById("u-error").hidden = true;
+  let u;
+  try {
+    const r = await fetch("api/update", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: action }),
+    });
+    u = await r.json();
+    if (!r.ok) { u.refused = u.error || "SITREP refused."; u.error = null; }
+  } catch (e) {
+    u = null;
+  }
+  if (!u || u.commit === undefined) {
+    status.hidden = true;
+    const err = document.getElementById("u-error");
+    err.hidden = false;
+    err.textContent = (u && u.refused) || "No answer from SITREP; nothing is known to have changed.";
+    for (const id of ["u-apply", "u-check", "u-back"]) document.getElementById(id).disabled = false;
+    return;
+  }
+  updateDraw(u);
+  // After an update poll() reloads the page once it hears from the new SITREP.
+}
+
+async function setupVersion() {
+  const say = document.getElementById("s-version");
+  say.textContent = "";
+  try {
+    const u = await (await fetch("api/update", { cache: "no-store" })).json();
+    say.textContent = "SITREP " + settings.version + ". " + (u.enabled === false && !u.commit ? (u.why || "") : updateRuns(u));
+  } catch (e) { /* the row keeps its button */ }
 }
 
 // --- polling ---

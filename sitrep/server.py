@@ -21,7 +21,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, awareness, icons, incidents, listen, overlays, playlog, radar, report, settings, snowice, voice
+from . import __version__, awareness, icons, incidents, listen, overlays, playlog, radar, report, settings, snowice, update, voice
 from .events import crawl
 from . import dongles as dongles_mod
 
@@ -70,7 +70,7 @@ class SitrepServer(_Server):
     def __init__(self, address, store, sources, cfg, clock=None, demo=False, reporter=None,
                  relay=None, incidents=None, editor=None, restart=False, radar=None, snow=None,
                  receiver=None, station=None, voice=None, p25busy=None, playlog=None, roads=None,
-                 dongles=None, overlays=None, ravens=None):
+                 dongles=None, overlays=None, ravens=None, updater=None):
         super().__init__(address, Handler)
         # The RAVENs heard greeting on this network, a ravens.Finder, or
         # None (the demo). Settings lists them by machine name.
@@ -108,6 +108,8 @@ class SitrepServer(_Server):
         # The P25 play log, a playlog.PlayLog, or None: what each display
         # played of Switchboard's calls, when and why.
         self.playlog = playlog
+        # Whether main has a newer SITREP, an update.Updater, or None (the demo).
+        self.updater = updater
         # Set as the server closes, so a station being played to a display
         # ends at once instead of holding the close for drain_seconds.
         self.stopping = threading.Event()
@@ -164,6 +166,8 @@ class SitrepServer(_Server):
             "started": self.started,
             "cataloging": self.cataloging(statuses),
             "started_at": self.started_at,
+            # A newer SITREP on main, and how many changes: None when not.
+            "update": self.updater.brief() if self.updater is not None else None,
         }
 
     def process_request(self, request, client_address):
@@ -427,6 +431,8 @@ class Handler(BaseHTTPRequestHandler):
                                "items": inc.listing() if inc is not None else []})
         if path == "/api/config":
             return self._config_get()
+        if path == "/api/update":
+            return self._update_get()
         if path == "/api/radar" or path.startswith("/api/radar/"):
             return self._radar(path)
         if path in ("/api/snowice", "/api/snowice.png"):
@@ -608,6 +614,8 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         if path == "/api/config":
             return self._config_post()
+        if path == "/api/update":
+            return self._update_post()
         if path == "/api/listen":
             return self._tune()
         if path == "/api/incidents" or path.startswith("/api/incidents/"):
@@ -724,6 +732,43 @@ class Handler(BaseHTTPRequestHandler):
             # After this answer has gone, so the page hears that it saved.
             threading.Timer(0.5, self.server.request_restart).start()
         return self._json({"changed": changed, "restarting": restarting})
+
+    def _may_update(self):
+        """Update now is for the displays that may change settings: it
+        changes the program this unit runs."""
+        return self.server.updater is not None and self.client_address[0] in self.server.edit_from
+
+    def _update_get(self):
+        up = self.server.updater
+        if up is None:
+            return self._json({"enabled": False, "available": 0, "may": False,
+                               "why": "the demo asks nothing about updates"})
+        return self._json(up.status(self._may_update()))
+
+    def _update_post(self):
+        """Check again, Update now or Go back, from a display that may
+        change settings. After an update SITREP starts again with the new
+        program, as it does after a save in Settings."""
+        if not self._may_update():
+            return self._json({"error": "this display may not update SITREP;"
+                                        " settings.allow_from names the ones that may"}, 403)
+        body = self._body()
+        if body is None:
+            return None
+        up, what, client = self.server.updater, str(body.get("action") or ""), self.client_address[0]
+        if what == "check":
+            return self._json(up.check() | {"may": True})
+        if what not in ("apply", "back"):
+            return self._json({"error": "action must be check, apply or back"}, 400)
+        try:
+            done = up.apply(client) if what == "apply" else up.back(client)
+        except update.Refused as e:
+            return self._json(dict(up.status(True), error=str(e)), 409)
+        restarting = self.server.restart
+        if restarting:
+            # After this answer has gone, so the page hears what was done.
+            threading.Timer(0.5, self.server.request_restart).start()
+        return self._json(dict(up.status(True), done=done, restarting=restarting))
 
     def _tune(self):
         """The RAVEN window's Tune: the station to another frequency, mode

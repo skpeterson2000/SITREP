@@ -138,6 +138,16 @@ zoom of the page, no swipe back, and an Exit button in place of links out.
 It keeps a browser profile of its own, and an update to the browser cannot
 put its welcome, sign-in or "what's new" pages in front of the display.
 
+### Updates
+
+A few times a day SITREP asks GitHub whether `main` has changes this unit
+does not. When it has, every display shows **Update: N changes** on the
+bar, with the list of what changed. At a display that may change settings,
+**Update now** fetches them, tries the new SITREP and starts again with
+it, and **Go back** returns to the one before. It never overwrites a file
+changed on the unit: it says why and what to run instead. `[updates]` in
+`sitrep.toml`, or the switch in Settings, turns the check off.
+
 ### Adding RAVEN and OP25
 
 The receivers SITREP listens to are programs of their own. On Debian,

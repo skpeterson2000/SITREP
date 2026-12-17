@@ -4,6 +4,7 @@ none at all, gives a working display: every keyless public feed on, and
 the whole world as Global until a station position is set."""
 
 import copy
+import re
 import tomllib
 from pathlib import Path
 
@@ -177,6 +178,10 @@ DEFAULTS = {
     # The scanner page on a port of its own, for anyone on the network to
     # watch and hear the P25 calls: only with a Switchboard; 0 for none.
     "scanner": {"port": 8096},
+    # Knowing when main has a newer SITREP than this unit runs, and taking
+    # it when asked (sitrep/update.py). check = false asks GitHub nothing.
+    # repo and branch are where it looks: another's fork, by hand, here.
+    "updates": {"check": True, "interval_hours": 6, "repo": "skpeterson2000/SITREP", "branch": "main"},
 }
 
 ROTATION_MAPS = ("radar", "clouds", "temperature", "wind", "roads")
@@ -285,6 +290,16 @@ def parse(data, path=None):
     cr = cfg["display"].get("cloud_relief")
     if not isinstance(cr, int) or isinstance(cr, bool) or not CLOUD_RELIEF[0] <= cr <= CLOUD_RELIEF[1]:
         raise ValueError("display.cloud_relief must be a whole number, %d to %d" % CLOUD_RELIEF)
+    up = cfg["updates"]
+    if not isinstance(up.get("check"), bool):
+        raise ValueError("updates.check must be true or false")
+    ih = up.get("interval_hours")
+    if isinstance(ih, bool) or not isinstance(ih, (int, float)) or not 0.25 <= ih <= 720:
+        raise ValueError("updates.interval_hours must be a number of hours, 0.25 to 720")
+    if not (isinstance(up.get("repo"), str) and re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", up["repo"])):
+        raise ValueError('updates.repo must be a GitHub repository, e.g. "skpeterson2000/SITREP"')
+    if not (isinstance(up.get("branch"), str) and re.fullmatch(r"[A-Za-z0-9_./-]{1,100}", up["branch"])):
+        raise ValueError('updates.branch must be a branch\'s name, e.g. "main"')
     if cfg["display"]["units"] not in ("mi", "km"):
         raise ValueError("display.units must be \"mi\" or \"km\"")
     return cfg

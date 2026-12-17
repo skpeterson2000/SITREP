@@ -33,7 +33,7 @@ import sys
 from pathlib import Path
 
 from sitrep import (busy, catalog, config, demo, desktop, dongles, ghostmaps, incidents, listen, op25, overlays, playlog, radar,
-                    ravens, receiver, relay, report, roads, server, settings, sites, snowice, talkgroups, voice)
+                    ravens, receiver, relay, report, roads, server, settings, sites, snowice, talkgroups, update, voice)
 from sitrep.events import Store
 
 HERE = Path(__file__).resolve().parent
@@ -283,6 +283,15 @@ def main(argv=None):
     elif p["enabled"] and p.get("meter") and p.get("dongles") and not args.demo:
         calibrate = dongles.Dongles(p["dongles"], clock=clock)
         log.info("calibration suggestions: from the dongle scheduler at %s", p["dongles"])
+    # Whether main has a newer SITREP than this unit runs (sitrep/update.py),
+    # asked of GitHub a few times a day; and Update now, for a display that
+    # may change settings. The demo asks nothing.
+    up = cfg["updates"]
+    updater = None if args.demo else update.Updater(HERE, state, repo=up["repo"], branch=up["branch"],
+                                                    interval_s=3600 * up["interval_hours"], check=up["check"]).start()
+    if updater is not None and up["check"]:
+        log.info("updates: asking GitHub about %s's %s every %g h; this unit runs %s", up["repo"], up["branch"],
+                 up["interval_hours"], updater.inst["commit"][:7] or "a version it cannot name")
     httpd = server.SitrepServer((host, port), store, sources, cfg, clock=clock,
                                 demo=bool(args.demo), reporter=reporter, relay=flash,
                                 incidents=book, editor=editor, restart=editor is not None,
@@ -297,7 +306,7 @@ def main(argv=None):
                                                    keep=None if args.demo else state / "roads")
                                        if cfg["map"]["roads"] else None),
                                 receiver=meters, ravens=finder, station=listening, voice=speaker, dongles=calibrate,
-                                p25busy=watch,
+                                p25busy=watch, updater=updater,
                                 # What each display played of Switchboard's calls, kept a day a file.
                                 playlog=(playlog.PlayLog(state / "p25-played", clock=clock)
                                          if cfg["sources"]["op25"]["switchboard"] and not args.demo else None))
@@ -331,6 +340,8 @@ def main(argv=None):
             s.stop()
         if watch is not None:
             watch.stop()
+        if updater is not None:
+            updater.stop()
         httpd.server_close()        # waits for requests still being answered
         if listening is not None:
             listening.stop()

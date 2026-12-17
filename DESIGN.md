@@ -1958,6 +1958,52 @@ do rather than by the program's parts.
   in the same commit.
 - An offline copy, served by the unit itself, is to come.
 
+## Updates
+
+Scott, 2026-12-16: "we need to embed an update utility so if someone
+other than myself is using this, it knows when an update is available."
+Asked what an update is and what a unit should do about one, he chose:
+any commit on main that the unit does not have, and tell and offer Update
+now. (The other choices offered were a published release, and telling
+with the steps to follow by hand.)
+
+What a unit runs is a commit: the one checked out, or for the Windows
+zip the one in BUILD.json. `sitrep/update.py` asks GitHub for main's
+newest 100 commits, 45 seconds after SITREP starts and then every
+`updates.interval_hours`, and finds its own among them; the ones above
+it are the update, and their first lines are the list of what changed.
+That works because every commit here is written as one sentence saying
+what the program now does. The list is asked for with the ETag of the
+last answer, so a main that has not moved costs a few hundred bytes. A
+unit not in the list asks for a compare, which tells one a long way
+behind (more than 100) from one with commits of its own, and a commit
+GitHub has never seen (this checkout, mid-change) claims no update.
+
+Every display shows a button on the bar, "Update: N changes", since
+whoever is looking should know; its window lists the changes. It holds no
+link to GitHub: the kiosk has no way back from a page it opens. Update
+now, Check again and Go back are for a display in `settings.allow_from`
+only, the same displays that may change settings, because it changes the
+program the unit runs. For the same reason the Settings dialog can switch
+the check off and on (`updates.check`) but cannot reach `updates.repo` or
+`updates.branch`: where the program comes from is a hand edit.
+
+Update now never overwrites anything of the operator's. On a checkout it
+is `git fetch` and a fast-forward, refused with the reason and the
+commands to use instead when a tracked file is changed here, another
+branch is checked out, or the unit has commits of its own. On the zip it
+unpacks GitHub's archive of the commit over the program's files, having
+copied the old ones to `state/update-previous`; `sitrep.toml`, `state/`
+and `python/` are not in an archive and are skipped if one names them.
+Either way the new program is first run once with `--help`, which reads
+every module, and one that fails is taken back out. Then SITREP starts
+again as it does after a save in Settings. Go back, offered while the
+unit still runs what the update brought, returns to the commit before.
+The zip's path was proved on Linux with made-up archives
+(`tests/test_update.py`); it has not yet been run on a Windows unit.
+
+The demo asks nothing and offers nothing.
+
 ## What leaves a unit
 
 Every fetch is an HTTPS GET with the User-Agent `SITREP/<version>
@@ -1984,6 +2030,14 @@ list must change in the same commit as it does.
   every six hours by default, asked only whether it has changed
 - each `[[feeds]]` URL the operator lists, in sitrep.toml or the Settings
   dialog
+- `api.github.com/repos/<updates.repo>/commits`, main's newest commits,
+  every six hours by default and asked only whether it has changed, unless
+  `updates.check` is off; and `.../compare/<this unit's commit>...main`
+  when this unit's commit is not among them. On Update now, pressed at a
+  display that may change settings: `git fetch` from the checkout's own
+  origin, or `github.com/<updates.repo>/archive/<commit>.zip` for the
+  Windows zip (`sitrep/update.py`). The commit this unit runs, which is
+  public, is all these say of it
 - GHOST's `/api/js8/heard`, when `sources.ghost` is on: a neighbor on this
   network (127.0.0.1 by default), never the internet
 - RAVEN's `/api/alerts`, when `sources.raven` is on: a neighbor on this

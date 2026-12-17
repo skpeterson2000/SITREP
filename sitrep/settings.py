@@ -142,6 +142,9 @@ FIELDS = {
     "display.cloud_relief": _whole(*config.CLOUD_RELIEF),
     "display.wind_motion": _boolean,
     "rotation.seconds": _whole(*config.ROTATION_SECONDS),
+    # Whether to ask GitHub; where it asks (updates.repo, the program this
+    # unit would run next) stays a hand edit.
+    "updates.check": _boolean,
     "sources.ghost.enabled": _boolean,
     "sources.ghost.url": _url,
     "sources.op25.enabled": _boolean,

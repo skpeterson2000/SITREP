@@ -358,3 +358,16 @@ state_dir = ""                  # "" is state/ beside sitrep.py: the report log,
 # served there, nothing else of SITREP. It needs a Switchboard
 # ([sources.op25] switchboard) to play from. 0 for no scanner page.
 port = 8096
+
+[updates]
+# Knowing when there is a newer SITREP. A few times a day this unit asks
+# GitHub for the newest changes on the branch below and compares them
+# with the one it runs; when there are some, every display says how many
+# and lists them. A display that may change settings can then press Update
+# now, which fetches them, tries the new program, and starts SITREP again
+# with it (and can go back). The request names the change this unit runs,
+# which is public, and nothing about the station. false asks nothing.
+check = true
+interval_hours = 6              # how often to ask
+repo = "skpeterson2000/SITREP"  # where SITREP comes from, on GitHub
+branch = "main"

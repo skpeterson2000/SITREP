@@ -28,6 +28,7 @@
   <span id="webonly" hidden title="No radio source is working: public web feeds only">WEB ONLY</span>
   <button type="button" id="add-incident" hidden>+ Incident</button>
   <button type="button" id="open-setup" hidden>Settings</button>
+  <button type="button" id="open-update" hidden title="main has a newer SITREP than this unit runs"></button>
   <a id="open-playlog" href="playlog.html" target="_blank" rel="noopener" hidden
      title="What this unit's displays played of the P25 calls, and which conversations were broken">Play log</a>
   <button type="button" id="exit" hidden title="Close SITREP's full-screen window">Exit</button>
@@ -190,6 +191,7 @@
         <label>National within (km) <input id="s-national" type="number" min="1" max="20000"></label>
       </div>
       <label class="check"><input type="checkbox" id="s-hints"> Now and then, one suggestion for hearing more</label>
+      <label class="check"><input type="checkbox" id="s-updates"> Ask GitHub a few times a day whether there is a newer SITREP</label>
       <label class="check"><input type="checkbox" id="s-wind-motion"> The wind map in motion: streaks that drift as fast as the wind blows</label>
       <label class="slide" title="How strongly the clouds are lit and shaded. With the clouds on the map, they are drawn again as this is moved.">Cloud relief
         <input id="s-relief" type="range" min="0" max="200" step="10"> <span id="s-relief-say"></span></label>
@@ -250,6 +252,8 @@
       <p class="hint">Each feed is fetched from this station every 15 minutes. Nothing about the
         station goes with it.</p>
     </fieldset>
+    <p class="hint" id="s-version-row"><span id="s-version"></span>
+      <button type="button" id="s-update">Updates</button></p>
     <p id="s-error" class="error" hidden></p>
     <p id="s-status" class="hint" hidden></p>
     <div class="row">
@@ -293,6 +297,24 @@
     <p class="hint" id="news-hint"></p>
     <ol id="news-list"></ol>
     <div class="row"><span class="grow"></span><button value="close" autofocus>Close</button></div>
+  </form>
+</dialog>
+<dialog id="update">
+  <form method="dialog">
+    <h2>SITREP update</h2>
+    <p id="u-runs"></p>
+    <p id="u-say"></p>
+    <ol id="u-list"></ol>
+    <p id="u-why" class="hint" hidden></p>
+    <p id="u-error" class="error" hidden></p>
+    <p id="u-status" class="hint" hidden></p>
+    <div class="row">
+      <button type="button" id="u-check" hidden>Check again</button>
+      <button type="button" id="u-back" hidden></button>
+      <span class="grow"></span>
+      <button value="close" id="u-close">Close</button>
+      <button type="button" id="u-apply" class="send" hidden>Update now</button>
+    </div>
   </form>
 </dialog>
 <!-- The ticker, switched off (Scott, 2026-12-09); see drawCrawl in app.js.
