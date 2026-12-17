@@ -348,7 +348,9 @@ def main(argv=None):
     if httpd.restart_requested:
         # The same program, arguments and process id, so a service manager
         # sees nothing stop. The new settings are read as at any start.
-        log.info("settings saved: starting again to take them up")
+        # Why is said as it is: a save in Settings, or what an update did.
+        why = httpd.restart_why or "settings saved"
+        log.info("%s: starting again %s", why, "to take them up" if why == "settings saved" else "with it")
         logging.shutdown()
         argv = desktop.restart_argv(sys.argv[1:] if argv is None else list(argv))
         again = [sys.executable, str(HERE / "sitrep.py")] + argv

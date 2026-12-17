@@ -295,7 +295,7 @@ def parse(body, now=None, min_severity=0, unplaced_tier="global"):
                 expires=ends,
                 tier_hint=unplaced_tier,
                 counties=fips,
-                states=geo.same_states(same),
+                states=geo.same_states(same, (p.get("geocode") or {}).get("UGC")),
                 shape=shape,
                 figure=figure(p),
             ))

@@ -167,12 +167,18 @@ def same_fips(same_codes):
 _state_of = None
 
 
-def same_states(same_codes):
+def same_states(same_codes, zones=None):
     """The states a list of SAME codes is in, as postal abbreviations,
     each once and in the order met: the two digits after a code's first
     are the state's, whether the rest names a county or, as 000, all of
     it. A marine zone's code is in no state and gives none. The voice says
-    them when an alert's own wording does not (sitrep/voice.py)."""
+    them when an alert's own wording does not (sitrep/voice.py).
+
+    zones, the alert's UGC codes, add the states SAME did not give: some
+    alerts for land (a Rip Current Statement, a Fire Weather Watch, seen
+    2026-12-17) come with zones and no SAME codes at all. A zone or county
+    code opens with its state's two letters, "MNZ001", "ARC005"; a marine
+    zone's two (PZ, AN, GM, LS and the like) are no state's."""
     global _state_of
     if _state_of is None:
         _state_of = {fips[:2]: row[3] for fips, row in counties().items()}
@@ -182,6 +188,11 @@ def same_states(same_codes):
         st = _state_of.get(code[1:3]) if len(code) == 6 and code.isdigit() else None
         if st and st not in out:
             out.append(st)
+    known = set(_state_of.values())
+    for code in zones or []:
+        code = str(code)
+        if len(code) == 6 and code[2] in "CZ" and code[3:].isdigit() and code[:2] in known and code[:2] not in out:
+            out.append(code[:2])
     return out
 
 

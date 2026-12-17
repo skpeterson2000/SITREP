@@ -363,7 +363,8 @@ check("  Update now updates, says what it did, and SITREP starts again",
       (code, ans.get("done"), ans.get("restarting"), ans["available"], git(unit, "rev-parse", "HEAD")),
       (200, "updated from %s to %s" % (c1[:7], c3[:7]), True, 0, c3))
 threading.Event().wait(1.0)
-check("  the server was asked to restart", httpd.restart_requested, True)
+check("  the server was asked to restart, and why, for the log: the update, not a save in Settings",
+      (httpd.restart_requested, httpd.restart_why), (True, "updated from %s to %s" % (c1[:7], c3[:7])))
 httpd.server_close()
 httpd, base = serve(up)
 code, ans = call(base, "/api/update", {"action": "apply"})

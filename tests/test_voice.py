@@ -116,6 +116,21 @@ from sitrep.sources import nws  # noqa: E402
 check("the states come from the alert's county codes: each once, in order, a whole-state code too, none for a marine zone",
       [geo.same_states(c) for c in (["005089", "005005", "040105"], ["027000"], ["057450"], None, ["abc"])],
       [["AR", "OK"], ["MN"], [], [], []])
+# Found on RedwoodFalls, 2026-12-17: two land alerts of 507 (a Rip Current
+# Statement, a Fire Weather Watch) came with zone codes and no SAME codes.
+check("  with no county codes, the states come from the zone codes; a marine zone's letters are no state's",
+      [geo.same_states(None, z) for z in (["MNZ001", "NDZ008"], ["FLZ141"], ["PZZ455", "ANZ150", "LSZ140", "GMZ555"],
+                                          ["ARC005"], ["XXZ001", "MN", "MNX001"])],
+      [["MN", "ND"], ["FL"], [], ["AR"], []])
+check("  and add to the county codes' states, each still once",
+      geo.same_states(["027015"], ["MNZ001", "WIZ001"]), ["MN", "WI"])
+zoned = json.dumps({"features": [{"properties": {
+    "id": "z1", "event": "Fire Weather Watch", "severity": "Severe", "sent": "2026-12-17T00:00:00Z",
+    "areaDesc": "Texas Panhandle Plains", "geocode": {"UGC": ["OKZ001", "OKZ002"]}}, "geometry": None}]})
+zev = nws.parse(zoned)[0]
+check("  an alert with zones and no county codes: its state is said (Texas the name of an Oklahoma zone or not)",
+      (zev.states, say({"title": zev.title, "place": "Cimarron; Beaver", "states": zev.states, "source": "nws"})),
+      (["OK"], "Fire Weather Watch. Cimarron; Beaver, in Oklahoma"))
 body = json.dumps({"features": [{"properties": {
     "id": "x1", "event": "Tornado Warning", "severity": "Extreme", "sent": "2026-12-17T00:00:00Z",
     "areaDesc": "Brown; Redwood", "geocode": {"SAME": ["027015", "027127"]}},

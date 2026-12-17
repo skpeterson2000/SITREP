@@ -122,6 +122,7 @@ class SitrepServer(_Server):
         self.edit_from = set(cfg.get("settings", {}).get("allow_from", ["127.0.0.1", "::1"]))
         self.restart = restart
         self.restart_requested = False
+        self.restart_why = ""
         self.incidents = incidents
         self.enter_from = set(cfg.get("incidents", {}).get("allow_from", ["127.0.0.1", "::1"]))
         self.reporter = reporter
@@ -209,9 +210,11 @@ class SitrepServer(_Server):
                     return
                 self._busy.wait(left)
 
-    def request_restart(self):
+    def request_restart(self, why="settings saved"):
         """Stop serving so sitrep.py can start SITREP again. Called on its
-        own thread, a moment after the save was answered."""
+        own thread, a moment after the save was answered. why is for the
+        log: a save in Settings, or an update."""
+        self.restart_why = why
         self.restart_requested = True
         self.shutdown()
 
@@ -767,7 +770,7 @@ class Handler(BaseHTTPRequestHandler):
         restarting = self.server.restart
         if restarting:
             # After this answer has gone, so the page hears what was done.
-            threading.Timer(0.5, self.server.request_restart).start()
+            threading.Timer(0.5, self.server.request_restart, args=(done,)).start()
         return self._json(dict(up.status(True), done=done, restarting=restarting))
 
     def _tune(self):
