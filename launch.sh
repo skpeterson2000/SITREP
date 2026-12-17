@@ -324,11 +324,20 @@ elif [ -n "$local_port" ] && ! answers "$url"; then
     say "starting SITREP on port $local_port (log: $STATE/launch.log)"
     (cd "$HERE" && exec python3 sitrep.py --port "$local_port") >> "$STATE/launch.log" 2>&1 &
     server=$!
-    for _ in $(seq 1 60); do
-        answers "$url" && break
+    # Half a minute for it to answer, by the clock as --wait's is. A slow
+    # start (a Pi reading a long saved state) is said, not passed over: the
+    # browser opens on a page that may not be there yet. (SITREP_START_SECONDS
+    # is for the tests.)
+    patience="${SITREP_START_SECONDS:-30}"
+    answered=0
+    until=$((SECONDS + patience))
+    while :; do
+        answers "$url" && { answered=1; break; }
         kill -0 "$server" 2>/dev/null || { say "SITREP stopped as it started; see $STATE/launch.log" >&2; exit 1; }
+        [ "$SECONDS" -ge "$until" ] && break
         sleep 0.5
     done
+    [ $answered -eq 1 ] || say "SITREP has not answered at $url after $patience seconds; opening it anyway (log: $STATE/launch.log)" >&2
 fi
 stop_server() {
     if [ -n "$server" ] && kill -0 "$server" 2>/dev/null; then

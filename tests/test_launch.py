@@ -51,14 +51,16 @@ fake.write_text("#!/bin/sh\nexit 0\n")
 fake.chmod(0o755)
 
 
-def run(*args, path=None, wayland=False, wait=None):
+def run(*args, path=None, wayland=False, wait=None, start=None, script=None):
     env = {"HOME": str(home), "PATH": path or (str(bin_dir) + os.pathsep + os.environ["PATH"]),
            "LANG": "C.UTF-8"}
     if wait is not None:
         env["SITREP_WAIT_SECONDS"] = str(wait)
+    if start is not None:
+        env["SITREP_START_SECONDS"] = str(start)
     if wayland:
         env["WAYLAND_DISPLAY"] = "wayland-0"
-    p = subprocess.run([BASH, str(LAUNCH), *args], capture_output=True, text=True, env=env, timeout=30)
+    p = subprocess.run([BASH, str(script or LAUNCH), *args], capture_output=True, text=True, env=env, timeout=30)
     return p.returncode, p.stdout + p.stderr
 
 
@@ -201,6 +203,32 @@ deaf.close()
 check("--wait at an address that never answers: gives up by the clock, says so, and opens it anyway",
       (code, "did not answer" in said and "in 4 seconds; opening it anyway" in said, 4 <= took < 10),
       (0, True, True))
+# Found reading launch.sh, 2026-12-16: a SITREP it started that had not
+# answered in half a minute was passed over in silence, and the browser
+# opened on nothing. Here launch.sh is copied beside a stand-in sitrep.py
+# that starts, writes its process id, and never serves.
+app = home / "app"
+app.mkdir()
+shutil.copy(LAUNCH, app / "launch.sh")
+(app / "sitrep.py").write_text("import os, time\nopen('pid', 'w').write(str(os.getpid()))\ntime.sleep(120)\n")
+with socket.socket() as s:
+    s.bind(("127.0.0.1", 0))
+    spare = s.getsockname()[1]
+code, said = run("--url", "http://127.0.0.1:%d/" % spare, start=3, script=app / "launch.sh")
+check("a SITREP it started that does not answer in time: said, with where its log is, and opened anyway",
+      (code, "has not answered" in said and "after 3 seconds; opening it anyway" in said, "launch.log" in said),
+      (0, True, True))
+pid = int((app / "pid").read_text()) if (app / "pid").exists() else 0
+try:
+    os.kill(pid, 0) if pid else None
+    alive = bool(pid)
+except OSError:
+    alive = False
+check("  and the SITREP it started is stopped when the browser closes", (bool(pid), alive), (True, False))
+(app / "sitrep.py").write_text("raise SystemExit(3)\n")
+code, said = run("--url", "http://127.0.0.1:%d/" % spare, start=3, script=app / "launch.sh")
+check("  one that stops as it starts: refused, with where its log is", (code, "stopped as it started" in said),
+      (1, True))
 code, said = run("--dry-run", wayland=True)
 check("  under Wayland, the on-screen keyboard", ("--enable-wayland-ime" in said, "--ozone-platform=wayland" in said),
       (True, True))
