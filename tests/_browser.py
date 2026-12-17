@@ -300,16 +300,43 @@ class _Browser:
     def alive(self):
         return self.proc.poll() is None and self.sock is not None
 
+    def stopped(self):
+        """Has the browser's process ended? For the test of close()."""
+        return self.proc.poll() is not None
+
     def close(self):
+        # Asked to close over its own devtools socket first, and only then
+        # signalled. A signal is not always ours to send: a snap's Chromium
+        # is confined, and from a confined shell (a sandbox, another snap)
+        # terminate() is refused with PermissionError. That error used to
+        # end close() there, at exit, so the browser ran on and its profile
+        # stayed: 22 browsers and 23 profiles after a day's test runs,
+        # 2026-12-16. Asking needs no permission, and whatever a signal
+        # says, the profile is still thrown away below.
+        asked = False
         if self.sock is not None:
+            try:
+                self.sock._send({"id": 999999, "method": "Browser.close"})
+                asked = True
+            except OSError:
+                pass
             self.sock.close()
             self.sock = None
-        if self.proc.poll() is None:
-            self.proc.terminate()
+        if asked:
             try:
-                self.proc.wait(timeout=5)
+                self.proc.wait(timeout=10)
             except subprocess.TimeoutExpired:
-                self.proc.kill()
+                pass
+        if self.proc.poll() is None:
+            try:
+                self.proc.terminate()
+                try:
+                    self.proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    self.proc.kill()
+                    self.proc.wait(timeout=5)
+            except (OSError, subprocess.TimeoutExpired):
+                pass                # not ours to signal, or deaf to it: said by stopped()
         # On Windows the browser's own children hold files in the profile
         # for a moment after it has gone, and a file in use cannot be
         # removed there, so one try left the profile in %TEMP% - which
