@@ -18,7 +18,8 @@
 #   ./launch.sh --no-autostart     opens it at login no more
 #   ./launch.sh --dry-run ...      says what it would run, and runs nothing
 #
-# The browser is Chromium (or Chrome) with a profile of its own, so the
+# The browser is Chromium (or Chrome) with a profile of its own (in
+# ~/.local/share/sitrep, or for a Chromium from a snap in its ~/snap), so the
 # display's own choices - its tab, its view, the radar, snow, audio and
 # monitor switches - are kept apart from anything else on the machine, and
 # an open Chromium does not swallow the launch. Full screen it is set for a
@@ -214,6 +215,20 @@ if [ -z "$browser" ]; then
     exit 1
 fi
 
+# A Chromium from a snap (Ubuntu's) may not touch a hidden folder in the
+# home folder, so it cannot use the profile under ~/.local/share: it stops
+# at "Chromium cannot read and write to its data directory", a box nobody
+# at a kiosk can dismiss. Found on the dev box, 2026-12-16, with Chromium
+# 159. Its profile goes in the one place of the home folder a snap may
+# always write, ~/snap/<its name>/common. /usr/bin/chromium-browser there
+# is a short script that runs the snap.
+snap=""
+case "$browser" in
+    */snap/bin/*) snap="$(basename "$browser")" ;;
+    *) [ "$(head -c 2 "$browser" 2>/dev/null)" = "#!" ] && grep -q '/snap/bin/chromium' "$browser" 2>/dev/null && snap="chromium" ;;
+esac
+[ -n "$snap" ] && PROFILE="$HOME/snap/$snap/common/sitrep-browser"
+
 page="$url"
 if [ "$mode" = "kiosk" ]; then
     case "$page" in *\?*) page="$page&kiosk=1" ;; *) page="$page?kiosk=1" ;; esac
@@ -225,7 +240,9 @@ flags=(
     # Nobody is there to dismiss a restore bubble, an infobar, a keyring
     # prompt, or after an update the browser's welcome, sign-in, what's new
     # or privacy pages; any of them would sit on the screen for good.
-    --disable-session-crashed-bubble --disable-infobars --noerrdialogs
+    # The restore bubble ("Restore pages?", after the power went) has had
+    # two names: Chromium 159 knows only --hide-crash-restore-bubble.
+    --hide-crash-restore-bubble --disable-session-crashed-bubble --disable-infobars --noerrdialogs
     --password-store=basic --disable-sync --disable-search-engine-choice-screen
     --check-for-update-interval=31536000
     --disable-features=Translate,TouchpadOverscrollHistoryNavigation,ChromeWhatsNewUI,PrivacySandboxSettings4,SigninInterceptBubble

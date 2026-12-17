@@ -1722,6 +1722,16 @@ waits up to 3 minutes for SITREP to answer and never starts one, where
 the plain launch would start its own and race the service for the port.
 The Pi's kiosk now opens through it.
 
+Two things found on the dev box (Xubuntu, Chromium 159 from a snap),
+2026-12-16. A snap may not touch a hidden folder of the home folder, so
+that Chromium could not use ~/.local/share/sitrep/browser and stopped at
+"cannot read and write to its data directory"; for a browser found under
+`snap/bin`, or Ubuntu's `chromium-browser` script that runs one, the
+profile is ~/snap/chromium/common/sitrep-browser instead. And
+`--disable-session-crashed-bubble` is no longer in Chromium: the
+"Restore pages?" bubble after a power cut is now turned off with
+`--hide-crash-restore-bubble`, and `launch.sh` passes both.
+
 `--install` writes a menu entry, the icon at six sizes, and a desktop
 shortcut that is a link to the entry (ELMER's way: the file manager opens
 it without asking whether to run a program). The icon is a radar scope

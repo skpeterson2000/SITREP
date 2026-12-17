@@ -12,7 +12,8 @@ functional on touch screens"):
 - What it runs (--dry-run, with a stand-in Chromium on the PATH): full
   screen with kiosk=1 added to the address, the display's own profile,
   touch on, no swipe back, no pinch zoom of the page, sound without a tap
-  first, and under Wayland the on-screen keyboard; --windowed opens an
+  first, no restore bubble, and under Wayland the on-screen keyboard; a
+  Chromium from a snap gets its profile in ~/snap; --windowed opens an
   app window instead, without kiosk=1. For this machine's address it says
   it would start SITREP; for another unit's it does not.
 - --autostart writes the entry the desktop runs at login, launch.sh --wait
@@ -144,6 +145,30 @@ check("  full screen, with kiosk=1 on the address",
       ("--kiosk" in said, "http://localhost:8095/\\?kiosk=1" in said or "http://localhost:8095/?kiosk=1" in said),
       (True, True))
 check("  its own profile", "--user-data-dir=%s/sitrep/browser" % share in said, True)
+# Found on the dev box, 2026-12-16: Ubuntu's Chromium is a snap, which may
+# not touch a hidden folder of the home folder, and stopped at "cannot read
+# and write to its data directory".
+snap_bin = home / "snap/bin"
+snap_bin.mkdir(parents=True)
+shutil.copy(fake, snap_bin / "chromium")
+code, said = run("--dry-run", path=str(snap_bin) + os.pathsep + os.environ["PATH"].replace("/snap/bin", "/nowhere"))
+check("  a Chromium from a snap: its profile where a snap may write, not under a hidden folder",
+      (code, "--user-data-dir=%s/snap/chromium/common/sitrep-browser " % home in said, ".local/share" in said),
+      (0, True, False))
+wrap = home / "wrap"
+wrap.mkdir()
+(wrap / "chromium-browser").write_text("#!/bin/sh\nexec /snap/bin/chromium \"$@\"\n")
+(wrap / "chromium-browser").chmod(0o755)
+tools = home / "tools"
+tools.mkdir()
+for tool in ("dirname", "sed", "cat", "python3", "head", "grep", "basename"):
+    if shutil.which(tool):
+        (tools / tool).symlink_to(shutil.which(tool))
+code, said = run("--dry-run", path=str(wrap) + os.pathsep + str(tools))
+check("  and Ubuntu's chromium-browser, a script that runs the snap: the same",
+      (code, "--user-data-dir=%s/snap/chromium/common/sitrep-browser " % home in said), (0, True))
+check("  no restore bubble after the power went, by the name Chromium 159 knows and the older one",
+      ["--hide-crash-restore-bubble" in said, "--disable-session-crashed-bubble" in said], [True, True])
 check("  set for a finger: touch on, no swipe back, no pinch zoom of the page, sound without a tap",
       [f in said for f in ("--touch-events=enabled", "--overscroll-history-navigation=0", "--disable-pinch",
                             "--autoplay-policy=no-user-gesture-required", "--password-store=basic")],
