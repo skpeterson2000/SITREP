@@ -190,6 +190,11 @@ code, said = run("--dry-run", "--url", "http://192.0.2.10:8095/?radar=on&snow=on
 check("another unit's address: nothing started here, kiosk=1 added after its own settings",
       (code, "would start" in said, "radar=on\\&snow=on\\&kiosk=1" in said or "radar=on&snow=on&kiosk=1" in said),
       (0, False, True))
+for given, want in (("http://192.0.2.10:8095/?radar=on#map", "http://192.0.2.10:8095/?radar=on&kiosk=1#map"),
+                    ("http://192.0.2.10:8095/#map", "http://192.0.2.10:8095/?kiosk=1#map")):
+    code, said = run("--dry-run", "--url", given)
+    check("an address ending in a #fragment: kiosk=1 goes before it, where the page reads it (%s)" % given,
+          (code, want in said.replace("\\", "")), (0, True))
 code, said = run("--dry-run", "--windowed")
 check("--windowed: an app window, without kiosk=1",
       ("--app=http://localhost:8095/" in said, "--kiosk" in said, "kiosk=1" in said), (True, False, False))

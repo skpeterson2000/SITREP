@@ -76,7 +76,7 @@ case "$url" in
     http://*|https://*) ;;
     *) echo "launch.sh: --url wants an http:// or https:// address, not '$url'" >&2; exit 2 ;;
 esac
-case "$url" in */) ;; *\?*) ;; *) url="$url/" ;; esac
+case "$url" in */) ;; *\?*) ;; *\#*) ;; *) url="$url/" ;; esac
 
 case "$url" in
     *[\"\`\$\\]*) echo "launch.sh: --url cannot hold \", \`, \$ or \\" >&2; exit 2 ;;
@@ -229,9 +229,14 @@ case "$browser" in
 esac
 [ -n "$snap" ] && PROFILE="$HOME/snap/$snap/common/sitrep-browser"
 
+# kiosk=1 goes with the address's own settings, before any #fragment: after
+# one it would be part of the fragment, and the page would show no Exit.
 page="$url"
 if [ "$mode" = "kiosk" ]; then
+    frag=""
+    case "$page" in *\#*) frag="#${page#*#}"; page="${page%%#*}" ;; esac
     case "$page" in *\?*) page="$page&kiosk=1" ;; *) page="$page?kiosk=1" ;; esac
+    page="$page$frag"
 fi
 
 flags=(
@@ -265,9 +270,9 @@ fi
 
 answers() {
     python3 - "$1" <<'PY'
-import sys, urllib.request
+import re, sys, urllib.request
 try:
-    urllib.request.urlopen(sys.argv[1].split("?")[0].rstrip("/") + "/api/settings", timeout=2).read()
+    urllib.request.urlopen(re.split("[?#]", sys.argv[1])[0].rstrip("/") + "/api/settings", timeout=2).read()
 except Exception:
     sys.exit(1)
 PY
