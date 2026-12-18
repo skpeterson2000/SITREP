@@ -139,6 +139,26 @@ card and the map flies to it, as an entry in the list does.
 On a narrower screen they stay at the top of the list, newest first,
 marked PINNED.
 
+#### The world's worst, and following an event
+
+Two more things are kept in sight with them, wherever in the world they
+are:
+
+- **The world's worst**, by themselves: an earthquake of magnitude 7 or
+  more, a volcano or disaster at its highest level, and a tsunami
+  Warning, Advisory or Threat. Their cards come after the warnings near
+  you.
+- **Anything you follow.** Touch an event, and **Follow** in its popup
+  puts it on the bar, marked FOLLOWED, for a week. It stays even after
+  its feed stops listing it (an earthquake leaves the USGS's list after
+  a day); its card then says it is no longer in its feed.
+
+Each of these cards has an **✕**. On a followed event it stops following;
+on one of the world's worst it takes it off the bar, and it stays off
+unless you follow it. A warning near you has no ✕: it leaves when it
+ends. What is followed belongs to the unit, so every display shows the
+same cards, and any display can follow or stop.
+
 ### Choosing how far to look
 
 ![The Local tab: the map framed on the Local ring](docs/guide/tier-local.png)

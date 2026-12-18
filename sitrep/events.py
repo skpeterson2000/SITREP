@@ -37,6 +37,27 @@ def pinned(ev):
             and (ev["severity"] >= 3 or (ev["severity"] >= 2 and ev["kind"] in HAZARD_KINDS)))
 
 
+# The world's worst, kept in sight wherever they are (Scott, 2026-12-18,
+# of a magnitude 7 east of Hokkaido that was in the list and nowhere else:
+# "significant enough to follow, to me. I see no mechanism to add those or
+# remove those"). Beyond the Regional ring, an extreme earthquake (magnitude
+# 7, or PAGER red), volcano or disaster (GDACS red), and a tsunami Warning,
+# Advisory or Threat. Not the weather: the country has an extreme warning
+# somewhere most days, and the world's are two hundred an hour.
+WORLD_KINDS = ("quake", "volcano", "disaster")
+# An event followed by hand is kept this long, in or out of its feed.
+FOLLOW_DAYS = 7
+
+
+def world(ev):
+    """Whether an event from the snapshot is one of the world's worst."""
+    if ev["tier"] in ("local", "regional") or ev.get("near"):
+        return False
+    if ev["kind"] == "tsunami":
+        return ev["severity"] >= 3
+    return ev["severity"] >= 4 and ev["kind"] in WORLD_KINDS
+
+
 def crawl(events, min_severity=1, length=CRAWL_LENGTH):
     """The crawl's events, from the snapshot, in its order: the nearest
     ring first - Local, Regional, National, then Global - and within each
@@ -95,6 +116,11 @@ class Store:
         self._lock = threading.Lock()
         self._by_source = {}            # source -> {id: Event}
         self._first_seen = {}           # (source, id) -> epoch seconds
+        # Followed by hand: key -> {"at": when, "event": the Event as last
+        # seen}, kept FOLLOW_DAYS whether or not its feed still has it.
+        self._follows = {}
+        # One of the world's worst taken off the bar by hand: key -> when.
+        self._off = {}
 
     def replace(self, source, events, now=None):
         """Take a source's whole current set from one good fetch."""
@@ -114,6 +140,44 @@ class Store:
             keep = {(source, eid) for eid in fresh}
             self._first_seen = {k: v for k, v in self._first_seen.items()
                                 if k[0] != source or k in keep}
+            for eid, ev in fresh.items():       # a followed event's latest copy
+                f = self._follows.get(source + ":" + eid)
+                if f is not None:
+                    f["event"] = ev
+
+    def follow(self, key, now=None):
+        """Keep an event in sight, for FOLLOW_DAYS or until unfollow. False
+        when the picture has no such event."""
+        now = time.time() if now is None else now
+        source, _, eid = str(key).partition(":")
+        with self._lock:
+            ev = self._by_source.get(source, {}).get(eid)
+            if ev is None and key in self._follows:
+                return True
+            if ev is None:
+                return False
+            self._follows[key] = {"at": now, "event": ev}
+            self._off.pop(key, None)
+        return True
+
+    def unfollow(self, key, now=None):
+        """Stop following an event; or, for one of the world's worst that
+        was on the bar by itself, take it off."""
+        now = time.time() if now is None else now
+        with self._lock:
+            if self._follows.pop(key, None) is None:
+                self._off[key] = now
+
+    def follows(self):
+        """What is followed and what was taken off, for sitrep/follow.py
+        to keep: ({key: {"at", "event"}}, {key: when})."""
+        with self._lock:
+            return ({k: dict(v) for k, v in self._follows.items()}, dict(self._off))
+
+    def set_follows(self, followed, off=None):
+        with self._lock:
+            self._follows = {k: dict(v) for k, v in followed.items()}
+            self._off = dict(off or {})
 
     def count(self, source, now=None):
         """How many of a source's events are shown now: expired and aged-out
@@ -165,12 +229,20 @@ class Store:
     def snapshot(self, now=None):
         """The current picture, newest first, as plain dicts for the page."""
         now = time.time() if now is None else now
+        limit = FOLLOW_DAYS * 86400.0
         with self._lock:
+            self._follows = {k: f for k, f in self._follows.items() if now - f["at"] <= limit}
+            self._off = {k: t for k, t in self._off.items() if now - t <= 2 * limit}
             evs = [ev for src in self._by_source.values() for ev in src.values()]
+            have = {ev.source + ":" + ev.id for ev in evs}
+            # A followed event its feed has dropped: the copy last seen.
+            held = [f["event"] for k, f in self._follows.items() if k not in have]
+            followed, off = set(self._follows), set(self._off)
             first = dict(self._first_seen)
+        held_keys = {ev.source + ":" + ev.id for ev in held}
         out = []
-        for ev in evs:
-            if not self.live(ev, now):
+        for ev in evs + held:
+            if ev.source + ":" + ev.id not in followed and not self.live(ev, now):
                 continue
             pos, d, b, tier = self._place(ev)
             mark = self._mark(ev)
@@ -207,6 +279,13 @@ class Store:
                 "first_seen": seen,
                 "new": seen is not None and now - seen <= self.new_seconds,
             })
-            out[-1]["pinned"] = pinned(out[-1])
+            row = out[-1]
+            # Why it is kept in sight: "near" the station or a followed
+            # place, "followed" by hand, or one of the "world"'s worst.
+            row["followed"] = row["key"] in followed
+            row["held"] = row["key"] in held_keys
+            row["pin"] = ("near" if pinned(row) else "followed" if row["followed"]
+                          else "world" if world(row) and row["key"] not in off else None)
+            row["pinned"] = row["pin"] is not None
         out.sort(key=lambda e: e["time"], reverse=True)
         return out

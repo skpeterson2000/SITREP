@@ -312,6 +312,8 @@ main { flex: 1; display: flex; min-height: 0; }
 .pins .pin .meta { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; }
 .pins .pin .meta > * { flex: none; }
 .pins .pin .meta .gist { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--fg); }
+.pins .pin .meta .unpin { margin-left: auto; padding: 0 8px; border: 1px solid var(--line, #445); border-radius: 4px; color: var(--fg); cursor: pointer; }
+.pins .pin .meta .unpin:hover { background: var(--sev3); color: #000; }
 .pins .more {
   padding: 6px 16px; cursor: pointer; font: inherit; font-weight: 600;
   color: var(--fg); background: var(--panel); border: 1px solid var(--sev3); border-radius: 6px;
@@ -476,7 +478,7 @@ main { flex: 1; display: flex; min-height: 0; }
 .sev2 { background: var(--sev2); } .sev3 { background: var(--sev3); }
 .sev4 { background: var(--sev4); }
 .badge.near { background: none; border: 1px solid #e0b341; color: var(--fg); }
-.badge.pin { background: none; border: 1px solid var(--sev3); color: var(--fg); }
+.badge.pin, .badge.fol { background: none; border: 1px solid var(--sev3); color: var(--fg); }
 
 #ticker {
   height: 38px; overflow: hidden; white-space: nowrap; position: relative;

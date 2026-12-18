@@ -263,13 +263,13 @@ new Promise(async resolve => {
     seen = json.loads(_browser.evaluate(base + "/names.html", LOOK, 1000, 800) or "{}")
     check("the page: the names in their groups, both voices to choose from, no link out of the unit",
           (seen.get("count"), seen.get("groups"), seen.get("links"), seen.get("voices")),
-          ("0 of 360 heard, 0 wrong", 4, 0, True))
+          ("0 of 410 heard, 0 wrong", 5, 0, True))
     check("  a name marked wrong opens with its own spelling, and kept, leaves the not-yet-heard",
           (seen.get("starts"), seen.get("gone")), ("Kandiyohi", True))
     check("  and is shown among the wrong with its respelling, this unit's own",
           (seen.get("wrong"), seen.get("count2")),
           (["▶ Hear KandiyohiMN said as Kandy yo high (this unit's own) ✗ wrong Right Change Clear"],
-           "1 of 360 heard, 1 wrong"))
+           "1 of 410 heard, 1 wrong"))
     check("  the unit kept it", voice.for_the_ear("Kandiyohi County"), "Kandy yo high County")
     httpd.shutdown()
 

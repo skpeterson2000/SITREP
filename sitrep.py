@@ -32,7 +32,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from sitrep import (busy, catalog, config, demo, desktop, dongles, ghostmaps, incidents, listen, names, op25, overlays, playlog, quakes, radar,
+from sitrep import (busy, catalog, config, demo, desktop, dongles, follow, ghostmaps, incidents, listen, names, op25, overlays, playlog, quakes, radar,
                     ravens, receiver, relay, report, roads, server, settings, sites, snowice, talkgroups, update, voice)
 from sitrep.events import Store
 
@@ -298,6 +298,7 @@ def main(argv=None):
                  up["interval_hours"], updater.inst["commit"][:7] or "a version it cannot name")
     httpd = server.SitrepServer((host, port), store, sources, cfg, clock=clock,
                                 demo=bool(args.demo), reporter=reporter, relay=flash,
+                                follows=follow.Book(None if args.demo else state / "followed.json", store),
                                 incidents=book, editor=editor, restart=editor is not None,
                                 radar=None if args.demo else radar.Radar(),
                                 # The demo's clouds and temperature are a saved copy.

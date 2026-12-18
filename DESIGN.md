@@ -163,6 +163,42 @@ it the whole width, as the first row was. The choice is made again when
 the meters change (a card in or out, the calibration card, the JS8Call
 line) or the bar's width does, not on every poll.
 
+### The world's worst, and following an event
+
+2026-12-18. A magnitude 7.1 east of Hokkaido was in the list, extreme,
+and nowhere else, and Scott: "I thought we'd added a flag on the meter
+banner (bottom) that showed critical events? ... seems significant
+enough to follow, to me. I see no mechanism to add those or remove
+those." Nothing had been lost: the bar had only ever held what was in the
+Local or Regional ring, or near a followed place, and there had never
+been a way to put a thing there by hand. Agreed with him before it was
+built:
+
+- **By themselves, the world's worst** (`events.world`): beyond the
+  Regional ring, an extreme earthquake (magnitude 7, or PAGER red),
+  volcano or disaster (GDACS red), and a tsunami Warning, Advisory or
+  Threat. Not the weather: the country has an extreme warning somewhere
+  most days and the world's are two hundred an hour.
+- **By hand**: Follow, in any event's popup but the radio's, keeps it in
+  sight for a week (`events.FOLLOW_DAYS`), even after its feed drops it:
+  the USGS's day feed forgets an earthquake after 24 hours. It is then
+  shown from the copy last seen, its card saying "no longer in its
+  feed". "Until removed" was the agreement; the week is so that a kiosk
+  nobody tends does not fill with last month's.
+- **Off**: an x on the card. It stops following, or takes one of the
+  world's worst off, which then stays off; Follow in its popup puts it
+  back. A warning for the station's own rings has no x: it leaves when
+  it ends, and one display must not be able to hide a tornado warning
+  from the others.
+- **The unit's, not the display's** (`sitrep/follow.py`): every display
+  shows the same, kept in `followed.json` in the state folder across a
+  restart. Any display may follow or stop: it is a choice of what to
+  keep in sight and changes nothing else.
+- Each event in the picture says why it is kept: `pin` is "near",
+  "followed" or "world". On the bar what is near comes first, then the
+  rest, the worst first within each. On a narrow screen, with no bar,
+  they are at the top of the list as the pinned are.
+
 The crawl runs the nearest ring first - Local, Regional, National, Global -
 newest first within each, at the display's floor, 25 long (`events.crawl`;
 the server sends its order as `crawl`, by key). The country's alerts still
@@ -1482,10 +1518,15 @@ OP25's agency names already use on the same Pi.
     has it say what is typed. What is typed must be a name (letters,
     spaces, periods, apostrophes, hyphens, 60 at most) before any voice
     program is given it.
-  - The names to hear (`sitrep/data/names-to-hear.csv`, 360) are the
+  - The names to hear (`sitrep/data/names-to-hear.csv`, 410) are the
     county names of Minnesota, the Dakotas and Wisconsin, a few of their
-    forecast zones, and the Spanish county names of the country. Their
-    groups (Ojibwe, Dakota and Lakota; French; Spanish; the rest) were
+    forecast zones, the Spanish county names of the country, and fifty of
+    Louisiana's parishes, lakes and towns (Scott, 2026-12-18: "Ryan needs
+    to know French to pronounce some or many of the town names in
+    Louisiana"). Piper's English voice cannot be taught a language; a
+    name is put right one at a time, by ear, with a respelling, and the
+    list is what puts Louisiana's in front of the listener. Their
+    groups (Ojibwe, Dakota and Lakota; French; Louisiana; Spanish; the rest) were
     guessed by eye to put the likeliest first, and say nothing of how a
     name is said. The zone names were read from the Weather Service once,
     when the list was written; a unit asks nobody for them.

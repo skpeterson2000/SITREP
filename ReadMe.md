@@ -28,7 +28,8 @@ distance is worked out on the unit, and your position is never sent anywhere.
 - **A list** beside the map, filtered by tier, newest first. Severe
   warnings near the station are pinned: on a wide screen in the bar under
   the map, either side of the meters, on a narrower one at the top of the
-  list.
+  list. So are the world's worst (a magnitude 7, a tsunami warning) and
+  any event you follow from its popup; an ✕ on the card takes it off.
 - **News** from the RSS feeds you choose, in a column of its own on a
   wide screen, or one headline at a time along the bottom of a narrower
   one.
@@ -247,6 +248,7 @@ Chrome, and fail rather than skip when none is installed.
 ## Not done yet
 
 - NWS marine zone alerts are listed but not on the map.
+- Landslides: none of the feeds SITREP reads reports one within days.
 - A tsunami bulletin is placed at its earthquake; the coasts it warns are
   not read from it. A Warning, an Advisory and a Watch have not yet been
   checked against a real bulletin; a Threat message has.

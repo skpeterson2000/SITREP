@@ -1760,6 +1760,8 @@ function popup(ev) {
     e.addEventListener("click", () => openIncident(ev.key.split(":")[1]));
     box.append(document.createElement("br"), e);
   }
+  const f = followButton(ev);
+  if (f) box.append(document.createElement("br"), f);
   if (reportStatus.can_send) {
     const b = el("button", "rep", reportStatus.sent_keys.includes(ev.key) ? "Reported · again…" : "Report on GhostNet…");
     b.type = "button";
@@ -2032,7 +2034,7 @@ function drawList() {
     const meta = el("div", "meta");
     meta.append(badge(ev));
     if (ev.new) meta.append(el("span", "badge new", "new"));
-    if (pinned(ev)) meta.append(el("span", "badge pin", "pinned"));
+    if (pinned(ev)) meta.append(el("span", "badge pin", ev.followed ? "followed" : "pinned"));
     nearBadges(ev, meta);
     meta.append(el("span", "", ev.tier));
     if (ev.distance_km !== null) meta.append(el("span", "", distance(ev.distance_km) + " " + ev.compass));
@@ -2080,6 +2082,44 @@ function drawList() {
 // "Fewer".
 const PIN = { all: false, sig: "", count: 0, side: 260, min: 280, gap: 8, stacked: 2 };
 
+// --- following an event ---
+// Scott, 2026-12-18, of a magnitude 7 east of Hokkaido that was in the list
+// and nowhere else: "significant enough to follow, to me. I see no
+// mechanism to add those or remove those." The unit keeps in sight, with
+// what is near (ev.pin "near"): the world's worst by themselves ("world":
+// an extreme earthquake, volcano or disaster, a tsunami Warning, Advisory
+// or Threat), and anything somebody followed ("followed"), which stays a
+// week even after its feed drops it (ev.held). Follow is in an event's
+// popup; the x on a card stops following, or takes one of the world's
+// worst off. A warning for the station's own rings has neither: it leaves
+// when it ends. What is followed is the unit's, the same on every display
+// (sitrep/follow.py).
+function followSet(key, on) {
+  return fetch("api/follow", { method: "POST", headers: { "Content-Type": "application/json" },
+                               body: JSON.stringify({ key, on }) })
+    .then(() => poll()).catch(() => {});
+}
+
+// The popup's button for it, or null: the radio is not a thing to follow,
+// and what is near is kept already.
+function followButton(ev) {
+  if (isRadio(ev) || ev.lat === null) return null;
+  let text, on, title;
+  if (ev.followed) {
+    [text, on, title] = ["Stop following", false, "Take it off the bar under the map"];
+  } else if (ev.pin === "world") {
+    [text, on, title] = ["Take off the bar", false, "One of the world's worst, kept in sight by itself. Follow puts it back."];
+  } else if (!ev.pinned) {
+    [text, on, title] = ["Follow", true, "Keep it in sight on the bar under the map for a week, on every display, " +
+                                         "even after its feed drops it"];
+  } else return null;
+  const b = el("button", "rep follow", text);
+  b.type = "button";
+  b.title = title;
+  b.addEventListener("click", () => { map.closePopup(); followSet(ev.key, on); });
+  return b;
+}
+
 function pinCard(ev) {
   const b = el("button", "pin" + (ev.key === selected ? " sel" : ""));
   b.type = "button";
@@ -2090,8 +2130,18 @@ function pinCard(ev) {
   nearBadges(ev, meta);
   if (ev.distance_km !== null) meta.append(el("span", "", distance(ev.distance_km) + " " + ev.compass));
   meta.append(el("span", "", ago(ev.time)));
+  if (ev.followed) meta.append(el("span", "badge fol", ev.held ? "followed · no longer in its feed" : "followed"));
   const gist = ev.summary || ev.place;
   if (gist) meta.append(el("span", "gist", gist));
+  if (ev.followed || ev.pin === "world") {
+    // Not a button inside a button: a span that takes the touch.
+    const x = el("span", "unpin", "\u2715");
+    x.setAttribute("role", "button");
+    x.setAttribute("aria-label", ev.followed ? "Stop following" : "Take off the bar");
+    x.title = ev.followed ? "Stop following" : "Take it off the bar. Follow, in its popup, puts it back.";
+    x.addEventListener("click", (e) => { e.stopPropagation(); followSet(ev.key, false); });
+    meta.append(x);
+  }
   b.append(el("span", "stripe sev" + ev.severity), el("span", "title", ev.title), meta);
   b.title = [ev.title, ev.summary, ev.place, ev.source].filter(Boolean).join("\n");
   b.addEventListener("click", () => select(ev.key, true));
@@ -2102,7 +2152,10 @@ function drawPins() {
   const rail = document.getElementById("rail");
   const left = document.getElementById("pins-l"), right = document.getElementById("pins-r");
   const evs = RAIL.matches
-    ? picture.events.filter((e) => e.pinned).sort((a, b) => b.severity - a.severity || b.time - a.time)
+    // What is near the station first, then the world's and the followed;
+    // within each the worst first, then the newest.
+    ? picture.events.filter((e) => e.pinned).sort((a, b) => (b.pin === "near") - (a.pin === "near") ||
+                                                          b.severity - a.severity || b.time - a.time)
     : [];
   if (!evs.length) PIN.all = false;
   if (PIN.count !== evs.length) {
@@ -2139,7 +2192,7 @@ function drawPins() {
   const many = evs.length > fit;
   const showing = PIN.all || !many ? evs : evs.slice(0, fit - 1);
   const sig = [room, above, fit, PIN.all, selected, evs.length,
-               ...showing.map((e) => e.key + "|" + ago(e.time) + "|" + e.new)].join("~");
+               ...showing.map((e) => e.key + "|" + ago(e.time) + "|" + e.new + "|" + e.pin + e.followed + e.held)].join("~");
   if (sig === PIN.sig) return;
   PIN.sig = sig;
   const cards = showing.map(pinCard);

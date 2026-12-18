@@ -21,7 +21,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, awareness, icons, incidents, listen, names, overlays, playlog, quakes, radar, report, settings, snowice, update, voice
+from . import __version__, awareness, follow, icons, incidents, listen, names, overlays, playlog, quakes, radar, report, settings, snowice, update, voice
 from .events import crawl
 from . import dongles as dongles_mod
 
@@ -70,8 +70,12 @@ class SitrepServer(_Server):
     def __init__(self, address, store, sources, cfg, clock=None, demo=False, reporter=None,
                  relay=None, incidents=None, editor=None, restart=False, radar=None, snow=None,
                  receiver=None, station=None, voice=None, p25busy=None, playlog=None, roads=None,
-                 dongles=None, overlays=None, ravens=None, updater=None, names=None, shaking=None):
+                 dongles=None, overlays=None, ravens=None, updater=None, names=None, shaking=None,
+                 follows=None):
         super().__init__(address, Handler)
+        # The events followed by hand, a follow.Book; one that keeps
+        # nothing when none is given (the demo, the tests).
+        self.follows = follows or follow.Book(None, store)
         # The RAVENs heard greeting on this network, a ravens.Finder, or
         # None (the demo). Settings lists them by machine name.
         self.ravens = ravens
@@ -643,6 +647,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._incident_post(path)
         if path == "/api/p25/played":
             return self._played_post()
+        if path == "/api/follow":
+            return self._follow_post()
         if path == "/api/dongles":
             return self._dongles_post()
         if path not in ("/api/report", "/api/emergency"):
@@ -670,6 +676,18 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(ans)
         except report.Refused as e:
             return self._json({"error": str(e)}, 403 if "may not" in str(e) else 409)
+
+    def _follow_post(self):
+        """Follow an event or stop, from any display (sitrep/follow.py)."""
+        body = self._body()
+        if body is None:
+            return None
+        key = str(body.get("key") or "")
+        if not self.server.follows.set(key, body.get("on") is True, self.server.clock()):
+            return self._json({"error": "that event is no longer in the picture"}, 409)
+        log.info("%s %s by %s", "followed" if body.get("on") is True else "off the bar:", key,
+                 self.client_address[0])
+        return self._json({"ok": True})
 
     def _at_unit(self):
         """Whether this request comes from a browser on this machine, the

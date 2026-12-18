@@ -13,8 +13,10 @@ This is that listening, for the Names page (static/names.html):
 
 - The names to hear, sitrep/data/names-to-hear.csv: the county names of
   Minnesota, the Dakotas and Wisconsin and a few of their forecast zones,
-  and the Spanish county names of the country, in groups, the likeliest
-  to be wrong first. The groups are a guess made by eye when the list
+  the Spanish county names of the country, and Louisiana's parishes,
+  lakes and towns (Scott, 2026-12-18: "Ryan needs to know French to
+  pronounce some or many of the town names in Louisiana"), in groups,
+  the likeliest to be wrong first. The groups are a guess made by eye when the list
   was written, to put them in an order, and say nothing of how a name is
   said: that is for the listener.
 - A name said in a line as an alert has it, "Frost Advisory. Mille Lacs,
@@ -44,6 +46,7 @@ TO_HEAR = Path(__file__).parent / "data" / "names-to-hear.csv"
 GROUPS = {      # in the order heard
     "native": "Ojibwe, Dakota and Lakota names, as far as could be guessed",
     "french": "French names, and others often said wrong",
+    "louisiana": "Louisiana's French, Spanish and Choctaw names: parishes, lakes and towns",
     "spanish": "Spanish names",
     "other": "The other county names of Minnesota, the Dakotas and Wisconsin",
     "table": "Names in the pronunciation table that are not in the list",
