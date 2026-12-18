@@ -83,7 +83,7 @@ function callouts(marks) {
 """
 
 WIDE, LAPTOP, TOUCH = (1920, 1080), (1280, 720), (1024, 600)
-TALL = (1280, 2800)     # the Settings dialog whole, with no scrolling to move the crop
+TALL = (1280, 4400)     # the Settings dialog whole, with no scrolling to move the crop
 
 
 def scene(body):
@@ -115,6 +115,14 @@ FIGURES = {
         await ready(); await until(() => $$("#rail .pin").length > 0);
         clearInterval(RX.timer); RX.timer = null;
         $("#rxmeter .meters-x").replaceChildren(); $(".rx-cal").hidden = true; $(".rx-js8").hidden = true;
+        // One event followed, as an operator would from its popup, for the
+        // FOLLOWED card and its x. It is let go again at once, and the page
+        // asks for nothing more, so the picture keeps it and the run does not.
+        const far = picture.events.find((e) => /Mid-Atlantic Ridge/.test(e.title));
+        await followSet(far.key, true); await until(() => $$("#rail .badge.fol").length > 0);
+        await fetch("api/follow", { method: "POST", headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ key: far.key, on: false }) });
+        window.fetch = () => new Promise(() => {});
         PIN.room = ""; PIN.sig = ""; drawPins(); await nap(800);""", "#rail", 0),
     "tier-local": ("demo", WIDE, "/", """
         await ready(); tab("local"); await nap(2500);""", None, 0),
@@ -213,7 +221,7 @@ FIGURES = {
     "settings-station": ("web", TALL, "/", """
         await ready(); await until(() => !$("#open-setup").hidden);
         $("#open-setup").click(); await until(() => $("#setup").open); await nap(800);
-        return box([$("#s-station"), $("#s-display"), $("#s-rotation")]);""", "@rect", 6),
+        return box([$("#s-station"), $("#s-display"), $("#s-rotation"), $("#s-sirens")]);""", "@rect", 6),
     "settings-public": ("web", TALL, "/", """
         await ready(); await until(() => !$("#open-setup").hidden);
         $("#open-setup").click(); await until(() => $("#setup").open); await nap(800);

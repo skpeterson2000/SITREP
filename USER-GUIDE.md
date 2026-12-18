@@ -110,7 +110,7 @@ Touch an entry and the map flies to it and opens its popup.
 
 ### The pinned warnings
 
-![The bar under the map on a unit with P25 meters alone: the pinned warnings either side of the meters](docs/guide/pinned-row.png)
+![The bar under the map on a unit with P25 meters alone: the pinned warnings either side of the meters, and an earthquake the operator follows](docs/guide/pinned-row.png)
 
 Some warnings matter for hours, and should never be lost under the
 traffic: anything severe or extreme inside the Regional ring, and
@@ -642,7 +642,7 @@ the server's address. Those are hand edits in the file.
 
 #### Your station and the display
 
-![The Station, Display and Rotation parts of Settings](docs/guide/settings-station.png)
+![The Station, Display, Rotation and Sirens parts of Settings](docs/guide/settings-station.png)
 
 - **Position**: touch the map while Settings is open, or type a grid
   square (EN31ap) or a latitude and longitude. This is what Local means.
