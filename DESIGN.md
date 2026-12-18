@@ -633,6 +633,7 @@ extreme. Each source's own scale maps onto it:
 | Source | Mapping |
 |---|---|
 | USGS | M4 minor, M5 moderate, M6 severe, M7 extreme; PAGER yellow, orange or red raises it |
+| Tsunami centers | Warning extreme; Advisory and Threat message severe; Watch moderate; Information Statement and a cancellation info |
 | NWS | its own Minor, Moderate, Severe, Extreme |
 | SWPC | NOAA scale level 1 to 4; level 5 is shown as extreme |
 | GDACS | green minor, orange severe, red extreme |
@@ -721,6 +722,83 @@ the months ("May" only before a date), the hours, zones of time, road
 numbers and the names the NWS writes mid-sentence in the feed or as an
 alert's counties given their capitals back. Nothing more is asked: it is
 in the alert already fetched.
+
+## Tsunami bulletins
+
+2026-12-18. Scott, having missed an earthquake and asked what SITREP had
+for tsunamis: "add a tsunami.gov source for the warning centers'
+bulletins | also add a tsunami siren as part of the alert." Until then a
+tsunami reached SITREP three ways, none of them the bulletin: the USGS's
+flag on an earthquake, which is not a warning; the Weather Service's
+alert for a US coast; and RAVEN, hearing one on NOAA Weather Radio. A
+Pacific-wide threat to another nation's coast came by none of them.
+
+- **The source** (`sitrep/sources/tsunami.py`). The National Tsunami
+  Warning Center (the US and Canadian coasts but Hawaii's) and the
+  Pacific Tsunami Warning Center (Hawaii, the territories, the Pacific
+  and the Caribbean) each publish an Atom feed of their latest bulletin
+  at tsunami.gov. One switch, `sources.tsunami`, on to start with, asks
+  both every two minutes. They share the earthquakes' chip on the bar,
+  "Quakes 3", whose title names each of the three and its state: a chip
+  of their own took the bar to a third row on a 1024 by 600 screen. An event's kind is `tsunami`, a hazard kept in sight
+  like a quake or a volcano.
+- **Placed at the earthquake.** An entry gives the epicenter, not the
+  coasts warned, so the bulletin's ring is how far the earthquake is from
+  the station. A unit on a coast will see a warning for its own shore as
+  Global if the earthquake is across the ocean, and the Monitor's reach
+  set under Global passes over it. The coast's own alert, from the
+  Weather Service, is placed on the coast and is the one that reads
+  Local there. Reading the bulletin's text for the coasts it names is not
+  done.
+- **Levels.** The table under Severity. An Information Statement, which
+  most often says there is no tsunami danger from an earthquake, is info:
+  in the list, never in the crawl, never visited. The level is the higher
+  of the entry's Category and the bulletin's own name (the feed's title),
+  because the Pacific center's Threat messages for other nations may be
+  filed under a lesser category; a cancellation or a final bulletin is
+  info whatever else it is called. The event's id is the center's own
+  event and the level, so the hourly bulletins of one warning are one
+  event and a Watch raised to a Warning is new.
+- **Not yet seen for real.** Both feeds held Information Statements on
+  the day this was written. The other levels are read by the centers'
+  published names for them and proved on hand-made entries. The first
+  real Warning, Advisory, Watch or Threat message should be saved into
+  `tests/data` and the reading checked against it.
+- **The sirens** (`sitrep/static/app.js`, `alertSound` and `SOUNDS`).
+  Scott asked for the tsunami's first and then, the same day, "we should
+  add the siren for tornado and earthquakes too". Three alerts open their
+  visit by the Monitor with a sound of their own in place of the two
+  notes, each different so the ear knows which before the voice says:
+  - *Tsunami*, a wail, wound up and let fall twice, 5.2 s: a bulletin at
+    Watch and up, and the Weather Service's or NOAA Weather Radio's
+    Tsunami Warning, Advisory or Watch. Wherever it is.
+  - *Tornado*, a steady note, wound up and held, 5 s: the Weather
+    Service's or NOAA Weather Radio's Tornado Warning or Tornado
+    Emergency in the Local or Regional ring, or at a place the unit
+    follows. A watch never, and a warning farther off keeps the two
+    notes.
+  - *Earthquake*, a low rumble under three falling notes, 3.4 s: the
+    USGS's at magnitude 5 and up in the Local or Regional ring or at a
+    followed place, and at magnitude 7 and up (or PAGER red) anywhere.
+  The limits are Claude's, offered to Scott with the build, not yet his
+  word: a unit takes in the whole country's alerts and the world's
+  earthquakes, the country has dozens of tornado warnings on a spring
+  evening and the world a magnitude 6 every two or three days, and a
+  siren that sounds for all of them says nothing when it sounds for the
+  one overhead. Siren, voice, siren (Scott, of the voice that follows:
+  "Perhaps we should run that as an alert siren, then Ryan, then the
+  siren once again?"): on a unit with a voice the same sound closes the
+  alert, 0.6 s after the last word; a unit with no voice sounds it once;
+  a touch, Ignore or Monitor off ends the visit and stops the sound with
+  it. The voice follows each sound as it follows the tone, and
+  each waits its turn behind the P25 traffic the same way; the wait and
+  the visit both allow for its length. They are made on the display, not
+  recordings: the sirens are two sawtooth notes a minor third apart, as
+  a two-rotor siren's are, through a low-pass filter, at the alerts' own
+  level (`[voice] alert_level`). The tone everywhere else is "a tone,
+  not a buzzer"; these are sirens because Scott asked for them. Like
+  every sound of the Monitor's they are silent until a display turns the
+  Monitor on.
 
 ## Volcanoes
 
@@ -2202,6 +2280,8 @@ list must change in the same commit as it does.
 - `earthquake.usgs.gov`: the chosen summary feed; and, only when a
   display visits or opens an earthquake, that quake's detail and the
   ShakeMap lines it names (`sitrep/quakes.py`), kept an hour
+- `www.tsunami.gov/events/xml/PAAQAtom.xml` and `PHEBAtom.xml` when
+  `sources.tsunami` is on: the two warning centers' latest bulletins
 - `api.weather.gov/alerts/active`: the whole country, or the states named
   in `sources.nws.area` if the operator set them
 - `services.swpc.noaa.gov`: the K index and the alerts list

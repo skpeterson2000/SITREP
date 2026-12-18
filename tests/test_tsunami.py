@@ -1,0 +1,384 @@
+"""The tsunami warning centers' bulletins, and the siren that opens a
+tsunami alert.
+
+Scott, 2026-12-18, having learned that SITREP had only the USGS's flag on
+an earthquake and whatever the Weather Service sent for a US coast: "add
+a tsunami.gov source for the warning centers' bulletins | also add a
+tsunami siren as part of the alert."
+
+Proves, on the two centers' feeds as tsunami.gov sent them on 2026-12-18
+(tests/data), each holding an Information Statement, and on hand-made
+entries for the levels that day did not have:
+
+- Each feed's entry is read: placed at its earthquake, named for its
+  level, the place as the center wrote it (the Pacific center's capitals
+  as a name), the magnitude, the note and the center in its summary, the
+  bulletin's text as its link.
+- An Information Statement is info. A Warning is extreme, an Advisory and
+  a Threat message severe, a Watch moderate, from the entry's Category or
+  from the bulletin's own name when the Category is less; a cancellation
+  or a final bulletin is info whatever else it is called.
+- An earthquake's next bulletin at the same level is the same event; a
+  Watch raised to a Warning is a new one.
+- An entry with no time or no place is passed over, and the rest kept.
+- One switch, sources.tsunami, builds both feeds, https both, and off
+  builds neither. The demo has a saved copy of each.
+- The voice says the level and the place.
+
+And in a real page on the demo, with the Monitor on (Scott, the same
+day: "we should add the siren for tornado and earthquakes too"):
+
+- What gets the tsunami's siren: a center's bulletin at Watch and up, and
+  the Weather Service's or NOAA Weather Radio's Tsunami Warning, Advisory
+  or Watch. An Information Statement, an earthquake and a flood warning
+  do not.
+- A Tornado Warning or Emergency gets the steady siren in the Local or
+  Regional ring or at a followed place, and the two notes farther off; a
+  watch never.
+- An earthquake gets its own sound at magnitude 5 and up in those rings,
+  and at 7 and up anywhere.
+- Each such visit opens with its sound, once, not the two notes; the
+  sound's length is allowed for, so the voice and the P25 calls wait
+  until it is over. Any other alert's visit still opens with the notes.
+- Each sound is made without an error.
+- Scott, of the voice that follows: "Perhaps we should run that as an
+  alert siren, then Ryan, then the siren once again?" On a unit with a
+  voice the same sound closes the alert, just after the last word, and
+  the P25 calls and the visit wait for all three; a unit with no voice
+  sounds it once; an alert with the notes has nothing after its voice.
+- A touch of the map ends the visit and stops the sirens.
+
+The page's part fails, rather than skips, when no Chromium or Chrome is
+on the machine.
+"""
+
+import json
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+from _check import check, finish
+
+import _browser
+from sitrep import catalog, config, demo, voice
+from sitrep.events import Store, pinned
+from sitrep.sources import tsunami
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA = Path(__file__).resolve().parent / "data"
+
+# --- the feeds as sent ---
+n = tsunami.parse((DATA / "tsunami_ntwc_2026-12-18.xml").read_bytes(), source="ntwc")
+p = tsunami.parse((DATA / "tsunami_ptwc_2026-12-18.xml").read_bytes(), source="ptwc")
+check("NTWC: its one entry read", len(n), 1)
+e = n[0]
+check("  an Information Statement, info, a tsunami from the US center",
+      (e.title, e.severity, e.kind, e.source), ("Tsunami Information Statement", 0, "tsunami", "ntwc"))
+check("  placed at its earthquake, and named as the center wrote it",
+      (e.points, e.place), ([(51.9, 178.2)], "45 miles NW of Amchitka, Alaska"))
+check("  the magnitude, the note and the center",
+      e.summary, "preliminary magnitude 5.5 (Mwp); There is NO tsunami danger from this earthquake; "
+                 "National Tsunami Warning Center")
+check("  its time is the bulletin's, 2026-12-16 21:21:21 UTC", int(e.time), 1797456081)
+check("  its link is the bulletin's text",
+      e.url, "https://www.tsunami.gov/events/PAAQ/2026/12/16/tq5plq/1/WEAK53/WEAK53.txt")
+check("  its id is the center's event and its level", e.id, "PAAQ-tq5plq-info")
+check("PTWC: its entry read, the capitals as a name, no note where the center wrote none",
+      [(x.id, x.title, x.severity, x.place, x.summary, x.points) for x in p],
+      [("PHEB-26334002-info", "Tsunami Information Statement", 0, "Chiapas Mexico",
+        "preliminary magnitude 6.8 (Mwp); Pacific Tsunami Warning Center", [(16.367, -93.758)])])
+
+# --- the levels that day did not have ---
+FEED = """<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:geo="http://www.w3.org/2003/01/geo/wgs84_pos#">
+<id>urn:uuid:feed</id><title>%(name)s</title><updated>%(feed_time)s</updated>
+%(entries)s
+</feed>"""
+ENTRY = """<entry><title>%(place)s</title><updated>%(time)s</updated>%(where)s
+<summary type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml"><strong>Category:</strong> %(category)s<br/>
+<strong>Bulletin Issue Time: </strong> 2026.12.18 10:00:00 UTC <br/><strong>Preliminary Magnitude: </strong>8.1(Mwp)<br/>
+<strong>Lat/Lon: </strong>55.000 / -158.000<br/><strong>Affected Region: </strong>%(place)s<br/>
+<b>Note:</b> * A tsunami warning, advisory, or watch is in effect.<br/><strong>Definition: </strong>words
+<a href="https://www.tsunami.gov/x">View bulletin</a></div></summary>
+<id>urn:uuid:%(uuid)s</id>
+<link rel="related" title="CapXML document" href="https://www.tsunami.gov/events/PAAQ/2026/12/18/%(event)s/%(number)s/WEAK51/PAAQCAP.xml" type="application/cap+xml" />
+<link rel="alternate" title="Bulletin" href="https://www.tsunami.gov/events/PAAQ/2026/12/18/%(event)s/%(number)s/WEAK51/WEAK51.txt" type="application/xml" />
+</entry>"""
+WHERE = "<geo:lat>55.000</geo:lat><geo:long>-158.000</geo:long>"
+
+
+def entry(**over):
+    a = {"place": "75 miles S of Chignik, Alaska", "time": "2026-12-18T10:00:00Z", "where": WHERE,
+         "category": "Information", "uuid": "e1", "event": "abc123", "number": "1"}
+    a.update(over)
+    return ENTRY % a
+
+
+def feed(name, *entries, feed_time="2026-12-18T10:00:00Z"):
+    return (FEED % {"name": name, "feed_time": feed_time, "entries": "\n".join(entries)}).encode()
+
+
+def read(name, **over):
+    got = tsunami.parse(feed(name, entry(**over)))
+    return [(x.title, x.severity) for x in got]
+
+
+check("a Warning is extreme", read("Tsunami Warning Number 1", category="Warning"), [("Tsunami Warning", 4)])
+check("an Advisory is severe", read("Tsunami Advisory Number 2", category="Advisory"), [("Tsunami Advisory", 3)])
+check("a Watch is moderate", read("Tsunami Watch Number 1", category="Watch"), [("Tsunami Watch", 2)])
+check("the Pacific center's Threat message is severe, by the bulletin's name when its category is less",
+      read("        TSUNAMI THREAT MESSAGE NUMBER   1        ", category="Information"), [("Tsunami Threat", 3)])
+check("the category alone is enough", read("", category="Warning"), [("Tsunami Warning", 4)])
+check("the higher of the two stands", read("Tsunami Warning Number 3", category="Watch"), [("Tsunami Warning", 4)])
+check("a cancellation is info, whatever else it is called",
+      (read("Tsunami Warning Cancellation", category="Warning"), read("Tsunami Advisory Number 4", category="Cancellation"),
+       read("FINAL TSUNAMI THREAT MESSAGE", category="Information")),
+      ([("Tsunami bulletin canceled", 0)],) * 3)
+check("the definition's words (\"a tsunami warning, advisory, or watch\") and the note's raise nothing",
+      read("Tsunami Information Statement Number 1"), [("Tsunami Information Statement", 0)])
+check("a category nobody has seen is info, not a guess", read("", category="Seismic"), [("Tsunami Information Statement", 0)])
+
+one = tsunami.parse(feed("Tsunami Watch Number 1", entry(category="Watch")))[0]
+two = tsunami.parse(feed("Tsunami Watch Number 2", entry(category="Watch", number="2", uuid="e2",
+                                                         time="2026-12-18T11:00:00Z"),
+                         feed_time="2026-12-18T11:00:00Z"))[0]
+up = tsunami.parse(feed("Tsunami Warning Number 3", entry(category="Warning", number="3", uuid="e3")))[0]
+check("an earthquake's next bulletin at the same level is the same event, with the later time",
+      (one.id, two.id, two.time - one.time), ("PAAQ-abc123-watch", "PAAQ-abc123-watch", 3600.0))
+check("  a Watch raised to a Warning is a new one", up.id, "PAAQ-abc123-warning")
+
+old = entry(event="old999", uuid="e0", time="2026-12-17T02:00:00Z", category="Information", place="OLD  PLACE")
+both = tsunami.parse(feed("Tsunami Warning Number 1", entry(category="Warning"), old))
+check("the bulletin's name is for the feed's newest entry only: an older earthquake beside it keeps its own level",
+      [(x.id, x.severity, x.place) for x in both],
+      [("PAAQ-abc123-warning", 4, "75 miles S of Chignik, Alaska"), ("PAAQ-old999-info", 0, "Old Place")])
+bad = tsunami.parse(feed("Tsunami Warning Number 1", entry(where="", uuid="b1"), entry(time="soon", uuid="b2"),
+                         entry(where="<geo:lat>north</geo:lat><geo:long>-158</geo:long>", uuid="b3"),
+                         entry(category="Warning", uuid="good")))
+check("an entry with no place, no time or a place that is not numbers is passed over, the rest kept",
+      [(x.title, x.severity) for x in bad], [("Tsunami Warning", 4)])
+check("a feed with no entry is none", tsunami.parse(feed("Tsunami Information Statement")), [])
+
+# --- on the page's list and under the map ---
+store = Store(station=(57.0, -158.0), local_km=400)
+store.replace("ntwc", [up], up.time)
+snap = store.snapshot(up.time)
+check("a warning near the station is a hazard kept in sight", [(x["kind"], x["tier"], pinned(x)) for x in snap],
+      [("tsunami", "local", True)])
+
+# --- the catalog and the demo ---
+cfg = config.load(None)
+clock = demo.Clock()
+st = Store(station=demo.STATION)
+srcs = [s for s in catalog.build(cfg, st, getter=demo.getter, clock=clock) if s.name in tsunami.URLS]
+check("one switch builds both centers' feeds, on unless turned off",
+      [(s.name, s.label, s.url) for s in srcs],
+      [("ntwc", "Tsunami US", "https://www.tsunami.gov/events/xml/PAAQAtom.xml"),
+       ("ptwc", "Tsunami Pacific", "https://www.tsunami.gov/events/xml/PHEBAtom.xml")])
+check("  the demo has a saved copy of each, read and current on its day",
+      ([s.poll() for s in srcs], sorted((x["source"], x["title"], x["place"]) for x in st.snapshot(clock()))),
+      ([True, True], [("ntwc", "Tsunami Information Statement", "45 miles NW of Amchitka, Alaska"),
+                      ("ptwc", "Tsunami Information Statement", "Chiapas Mexico")]))
+cfg["sources"]["tsunami"]["enabled"] = False
+check("  off builds neither",
+      [s.name for s in catalog.build(cfg, Store(), getter=demo.getter, clock=clock) if s.name in tsunami.URLS], [])
+check("a feed of the operator's own cannot take a center's name", ("ntwc" in catalog.BUILTIN, "ptwc" in catalog.BUILTIN),
+      (True, True))
+
+# --- the voice ---
+check("the voice says the level and the place",
+      voice.spoken({"title": up.title, "place": up.place, "source": "ntwc", "kind": "tsunami"}),
+      "Tsunami Warning. 75 miles south of Chignik, Alaska")
+
+# --- the siren, in a real page ---
+TMP = Path(tempfile.mkdtemp(prefix="sitrep-tsunami-test-"))
+conf = TMP / "sitrep.toml"
+conf.write_text("")
+port = _browser._free_port()
+proc = subprocess.Popen([sys.executable, str(ROOT / "sitrep.py"), "--demo=web", "--demo-town", "Des Moines, IA",
+                         "--port", str(port), "--config", str(conf)], cwd=str(ROOT),
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+base = "http://127.0.0.1:%d/" % port
+for _ in range(100):
+    try:
+        urllib.request.urlopen(base + "api/events", timeout=1).read()
+        break
+    except OSError:
+        time.sleep(0.2)
+
+SIREN = """
+new Promise(async resolve => {
+  const nap = ms => new Promise(r => setTimeout(r, ms || 100));
+  const until = async (f, ms) => { const t = Date.now() + (ms || 15000); while (!f() && Date.now() < t) await nap(); return !!f(); };
+  const extra = [];
+  let wav = null;               // the unit's voice, when the test gives it one: two seconds of quiet
+  const quiet = () => {
+    const rate = 8000, n = rate * 2, b = new ArrayBuffer(44 + n * 2), d = new DataView(b);
+    const put = (at, text) => { for (let i = 0; i < text.length; i++) d.setUint8(at + i, text.charCodeAt(i)); };
+    put(0, "RIFF"); d.setUint32(4, 36 + n * 2, true); put(8, "WAVEfmt "); d.setUint32(16, 16, true);
+    d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, rate, true); d.setUint32(28, rate * 2, true);
+    d.setUint16(32, 2, true); d.setUint16(34, 16, true); put(36, "data"); d.setUint32(40, n * 2, true);
+    return b;
+  };
+  const realFetch = window.fetch;
+  window.fetch = async (u, o) => {
+    const r = await realFetch(u, o);
+    if (String(u).includes("api/say") && wav) return new Response(wav.slice(0), { status: 200, headers: { "Content-Type": "audio/wav" } });
+    if (!String(u).includes("api/events") || !extra.length) return r;
+    const j = await r.json();
+    j.events = extra.concat(j.events);
+    return new Response(JSON.stringify(j), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  const out = {};
+  setTimeout(() => { out.unfinished = true; resolve(JSON.stringify(out)); }, 50000);
+  await until(() => picture && stationMarker && monitor.seen && settings, 30000);
+  const t = (o) => tsunamiAlert(Object.assign({ source: "ntwc", kind: "tsunami", severity: 4, title: "Tsunami Warning" }, o));
+  out.gets = [t({}), t({ severity: 3, title: "Tsunami Advisory" }), t({ severity: 3, title: "Tsunami Threat", source: "ptwc" }),
+              t({ severity: 2, title: "Tsunami Watch" }),
+              t({ source: "nws", kind: "weather", title: "Tsunami Warning" }),
+              t({ source: "nws", kind: "weather", severity: 2, title: "Tsunami Advisory" }),
+              t({ source: "raven", kind: "alert", title: "Tsunami Watch" })];
+  out.not = [t({ severity: 0, title: "Tsunami Information Statement" }), t({ severity: 0, title: "Tsunami bulletin canceled" }),
+             t({ source: "usgs", kind: "quake", title: "M 8.1 - 75 km S of Chignik, Alaska" }),
+             t({ source: "nws", kind: "weather", title: "Flood Warning" }),
+             t({ source: "kx7", kind: "news", severity: 3, title: "Tsunami warning lifted for the coast" }),
+             tsunamiAlert(null)];
+  out.info = monitorCounts({ source: "ntwc", kind: "tsunami", severity: 0, lat: 1, lon: 2, tier: "global", near: [] });
+
+  // Which sound: the rings and the levels.
+  const snd = (o) => alertSound(Object.assign({ source: "nws", kind: "weather", severity: 4, tier: "local", near: [],
+                                               title: "Tornado Warning" }, o));
+  const here = [{ place: "Lake cabin", distance_km: 30, compass: "N" }];
+  out.tornado = [snd({}), snd({ tier: "regional" }), snd({ tier: "national" }), snd({ tier: "global" }),
+                 snd({ tier: "global", near: here }), snd({ source: "raven", kind: "alert" }),
+                 snd({ title: "Tornado Emergency" }), snd({ title: "Tornado Watch" }),
+                 snd({ title: "Severe Thunderstorm Warning" }),
+                 snd({ source: "kx7", kind: "news", title: "Tornado warning issued for the county" })];
+  const qk = (o) => alertSound(Object.assign({ source: "usgs", kind: "quake", severity: 2, tier: "regional", near: [],
+                                              title: "M 5.2 - somewhere" }, o));
+  out.quakes = [qk({}), qk({ tier: "local" }), qk({ severity: 1 }), qk({ tier: "national" }), qk({ tier: "global", severity: 3 }),
+                qk({ tier: "global", severity: 4 }), qk({ tier: "global", near: here }), qk({ source: "gdacs", kind: "disaster", severity: 4 })];
+  out.first = snd({ title: "Tsunami Warning", tier: "global" });
+
+  monitor.visitMs = 1500;
+  monitor.wxMs = 300;          // a weather alert's maps, quickly
+  const made = [];
+  for (const k of Object.keys(SOUNDS)) {
+    const real = SOUNDS[k];
+    SOUNDS[k] = (ctx, t0, dest) => { let err = ""; try { real(ctx, t0, dest); } catch (e) { err = String(e); } made.push([k, Math.round((t0 - ctx.currentTime) * 100) / 100, err, t0]); };
+  }
+  const like = picture.events.find(e => e.source === "nws" && e.lat !== null);
+  let n = 0;
+  const visit = async (over) => {
+    const ev = Object.assign({}, like, { key: "t:" + (++n), kind: "weather", severity: 4, tier: "global", mark: null, new: true,
+      pinned: false, near: [], counties: [], shape: [], figure: null, icon: "", time: picture.time, first_seen: picture.time,
+      lat: 55, lon: -158 }, over);
+    extra.length = 0;
+    extra.push(ev);
+    const c0 = monitor.chimes, s0 = monitor.sirens, m0 = made.length, k0 = monitor.closes;
+    monitor.sounded = null;
+    poll();
+    await until(() => monitor.seen.has(ev.key));
+    await until(() => monitor.visiting === ev.key, 8000);
+    await until(() => monitor.sirens > s0 || monitor.chimes > c0, 12000);
+    if (wav) await until(() => monitor.voice && monitor.voice.src, 5000);
+    const got = { visiting: monitor.visiting === ev.key, sirens: monitor.sirens - s0, chimes: monitor.chimes - c0,
+                  sounded: monitor.sounded, made: made.slice(m0), lead: leadS(ev.key), need: alertLengthMs(null),
+                  heldFor: Math.round((seqUntil - Date.now()) / 1000), closes: monitor.closes - k0,
+                  playing: monitor.sounds.length, voiceS: monitor.voice && monitor.voice.buf ? monitor.voice.buf.duration : null,
+                  need: alertLengthMs(monitor.voice) };
+    if (over.touch) {
+      document.getElementById("map").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      await nap(200);
+      got.touched = [monitor.visiting, monitor.sounds.length];
+    }
+    await until(() => monitor.visiting !== ev.key, 25000);
+    got.ended = monitor.visiting !== ev.key;
+    return got;
+  };
+  if ("__PART__" === "voice") {
+  // A unit with a voice: siren, voice, siren. And a touch stops them.
+  settings.voice = true;
+  wav = quiet();
+  out.spoken = await visit({ source: "ntwc", kind: "tsunami", title: "Tsunami Warning", place: "75 miles S of Chignik, Alaska", lat: 56, lon: -157 });
+  out.spokenFlood = await visit({ title: "Flash Flood Warning", place: "Somewhere, TX", lat: 33.1, lon: -103.2 });
+  out.hand = await visit({ title: "Tornado Warning", place: "Polk, IA", tier: "local", lat: 30.4, lon: -100.6, touch: true });
+  } else {
+  out.warning = await visit({ source: "ntwc", kind: "tsunami", title: "Tsunami Warning", place: "75 miles S of Chignik, Alaska" });
+  out.twister = await visit({ title: "Tornado Warning", place: "Polk, IA", tier: "local", lat: 30.1, lon: -100.2 });
+  out.far = await visit({ title: "Tornado Warning", place: "Somewhere, TX", tier: "national", lat: 31.1, lon: -101.2 });
+  out.quake = await visit({ source: "usgs", kind: "quake", title: "M 7.4 - 75 km S of Chignik, Alaska", lat: 54.5, lon: -158.5 });
+  out.flood = await visit({ title: "Flash Flood Warning", place: "Somewhere, TX", lat: 32.1, lon: -102.2 });
+  }
+  out.constants = [SOUND_S, SIREN.gapS, VOICE.afterTone, SIREN.againS, VOICE.roomS];
+  resolve(JSON.stringify(out));
+})
+"""
+try:
+    got = json.loads(_browser.evaluate(base + "?monitor=on", SIREN.replace("__PART__", "plain"), gesture=True) or "{}")
+    # A page of its own for the unit with a voice: the visits are long.
+    voiced = json.loads(_browser.evaluate(base + "?monitor=on", SIREN.replace("__PART__", "voice"), gesture=True) or "{}")
+finally:
+    proc.terminate()
+    proc.wait(timeout=10)
+T, F = True, False
+check("the page's script ran to its end, both times", (got.get("unfinished"), voiced.get("unfinished")), (None, None))
+check("what gets the siren: a center's Warning, Advisory, Threat and Watch; the Weather Service's and NOAA Weather "
+      "Radio's Tsunami Warning, Advisory and Watch", got.get("gets"), [T] * 7)
+check("  not an Information Statement, a cancellation, an earthquake, a flood warning, or a headline with the word",
+      got.get("not"), [F] * 6)
+check("  and the Monitor does not visit an Information Statement at all", got.get("info"), F)
+N = None
+check("a tornado: the siren for a Tornado Warning or Emergency in the Local or Regional ring or at a followed place, "
+      "the Weather Service's or NOAA Weather Radio's; not one farther off, a watch, a thunderstorm or a headline",
+      got.get("tornado"), ["tornado", "tornado", N, N, "tornado", "tornado", "tornado", N, N, N])
+check("an earthquake: its sound at magnitude 5 and up in the Local or Regional ring or at a followed place, and at 7 "
+      "and up anywhere; not a magnitude 4 nearby, a 5 or a 6 far off, or another source's",
+      got.get("quakes"), ["quake", "quake", N, N, N, "quake", "quake", N])
+check("a tsunami warning for a coast is a tsunami's sound whatever else", got.get("first"), "tsunami")
+lengths, gap, tone, again, room = got.get("constants") or [{}, 0, 0, 0, 0]
+
+
+def opened(name, kind, label):
+    v = got.get(name) or {}
+    s_len = lengths.get(kind, 0)
+    check(label, (v.get("visiting"), v.get("sirens"), v.get("chimes"), v.get("sounded")), (T, 1, 0, kind))
+    check("  once only on a unit with no voice", (v.get("closes"), v.get("playing")), (0, 1))
+    check("  made without an error, starting at once", [(x[0], x[1] <= 0.1, x[2]) for x in v.get("made") or []],
+          [(kind, T, "")])
+    check("  the voice waits until it is over: %.1f s and a breath, where the notes take %.2f" % (s_len, tone),
+          (v.get("lead"), s_len >= 3, v.get("need", 0) >= (s_len + gap) * 1000), (round(s_len + gap, 6), T, T))
+    check("  and the P25 calls are held that long (%s s to go just after it began)" % v.get("heldFor"),
+          2 <= (v.get("heldFor") or 0) <= 30, T)
+    check("  the visit ends in its own time", v.get("ended"), T)
+
+
+opened("warning", "tsunami", "a tsunami warning's visit opens with its siren, once, and not the two notes")
+opened("twister", "tornado", "a tornado warning near the station opens with the steady siren")
+opened("quake", "quake", "a magnitude 7 anywhere opens with the earthquake's sound")
+for name, what in (("far", "a tornado warning in the National ring"), ("flood", "a flash flood warning")):
+    v = got.get(name) or {}
+    check("%s still opens with the two notes, and no siren" % what,
+          (v.get("visiting"), v.get("sirens"), v.get("chimes"), v.get("sounded"), v.get("lead"), v.get("made")),
+          (T, 0, 1, N, tone, []))
+sp = voiced.get("spoken") or {}
+dur = sp.get("voiceS") or 0
+check("on a unit with a voice: the siren, the voice, and the siren once again",
+      (sp.get("sirens"), sp.get("chimes"), sp.get("closes"), [x[0] for x in sp.get("made") or []], sp.get("playing")),
+      (1, 0, 1, ["tsunami", "tsunami"], 2))
+starts = sorted(x[3] for x in sp.get("made") or []) + [0, 0]
+check("  the second %.1f s after the voice's last word (it began %.2f s after the first; the voice is %.1f s)"
+      % (again, starts[1] - starts[0], dur),
+      abs((starts[1] - starts[0]) - (lengths.get("tsunami", 0) + gap + dur + again)) < 0.6, T)
+check("  and the P25 calls and the visit wait for all of it",
+      sp.get("need", 0) >= (lengths.get("tsunami", 0) * 2 + gap + dur + again) * 1000, T)
+fl = voiced.get("spokenFlood") or {}
+check("  any other alert is the notes and the voice, with no siren after",
+      (fl.get("chimes"), fl.get("sirens"), fl.get("closes"), fl.get("made")), (1, 0, 0, []))
+hd = voiced.get("hand") or {}
+check("a touch of the map ends the visit and stops the sirens, the one sounding and the one to come",
+      (hd.get("playing"), hd.get("touched")), (2, [N, 0]))
+finish()

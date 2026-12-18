@@ -73,6 +73,11 @@ def town(name=None, rng=random):
     return match, known[match]
 FILES = [
     ("earthquake.usgs.gov", "usgs.json"),
+    # The tsunami warning centers' feeds (sources/tsunami.py), saved on
+    # 2026-12-18, an Information Statement in each, with only their dates
+    # moved back to the demo's day.
+    ("PAAQAtom.xml", "ntwc.xml"),
+    ("PHEBAtom.xml", "ptwc.xml"),
     ("api.weather.gov/alerts", "nws.json"),
     ("planetary-k-index", "kp.json"),
     ("products/alerts.json", "swpc_alerts.json"),

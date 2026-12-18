@@ -459,7 +459,7 @@ function setupMap() {
             '<label><input type="radio" name="mapctl-station" value="on"> On</label></div>' +
             '<div id="station-say"></div>'
           : "") +
-        '<div class="row" title="Remote monitor: a new alert off the map is shown for 20 seconds, with a tone; a weather alert with its maps in turn">' +
+        '<div class="row" title="Remote monitor: a new alert off the map is shown for 20 seconds, with a tone; a weather alert with its maps in turn; a tsunami, a tornado warning nearby or a strong earthquake with a siren of its own">' +
         '<span>Monitor</span>' +
         '<label><input type="radio" name="mapctl-monitor" value="off"> Off</label>' +
         '<label><input type="radio" name="mapctl-monitor" value="on"> On</label></div>' +
@@ -2250,7 +2250,7 @@ function showTip(text) {
 // ?monitor=on sets it from the address.
 const monitor = {
   on: false, seen: null, queue: [], visiting: null, touring: false, home: null,
-  timer: null, chimes: 0, visits: 0, visitMs: 20000, ctx: null, voice: null, spoken: 0,
+  timer: null, chimes: 0, sirens: 0, sounded: null, closes: 0, sounds: [], visits: 0, visitMs: 20000, ctx: null, voice: null, spoken: 0,
   wxMs: 10000,          // how long each weather map of a visit is shown, at least
   wx: null,             // the weather maps of the visit under way: { maps, i, timer, family }
   ask: null,            // the question after Ignore: { ev }
@@ -2736,7 +2736,10 @@ let seqUntil = 0;               // the alert's sound is playing until then
 let seqTimer = null;
 
 function alertLengthMs(v) {
-  return (VOICE.afterTone + (v && v.buf ? v.buf.duration + VOICE.roomS : 0)) * 1000 + 100;
+  // After the voice a siren sounds once more (the sirens, below).
+  const kind = soundFor(monitor.visiting);
+  const again = kind && v && v.buf ? SIREN.againS + SOUND_S[kind] - VOICE.roomS : 0;
+  return (leadS(monitor.visiting) + (v && v.buf ? v.buf.duration + VOICE.roomS : 0) + Math.max(0, again)) * 1000 + 100;
 }
 
 // Why the P25 audio has the floor now, or "" when the alert may sound.
@@ -2777,7 +2780,7 @@ function chimeWhenClear(key, waited) {
   seqWant = null;
   seqUntil = Date.now() + need;
   seqUnder();
-  chime();
+  chime(key);
   if (monitor.visiting === key && key !== null) {
     // A weather alert's visit is as long as its maps take, each monitor.wxMs or more.
     const wx = monitor.wx;
@@ -2809,17 +2812,193 @@ function monitorCtx() {
   return monitor.ctx;
 }
 
+// --- the sirens ---
+// Scott, 2026-12-18: "add a tsunami siren as part of the alert", and then
+// "we should add the siren for tornado and earthquakes too". Three alerts
+// open their visit with a sound of their own in place of the two notes,
+// each different so the ear knows which before the voice says, and the
+// voice follows it as it follows the tone:
+//
+// - tsunami, a wail: a bulletin from the warning centers
+//   (sources/tsunami.py) above an Information Statement - a Warning, an
+//   Advisory, a Watch, the Pacific center's Threat - and the Weather
+//   Service's or NOAA Weather Radio's Tsunami Warning, Advisory or Watch
+//   for a coast. Wherever it is: the bulletin is placed at its earthquake,
+//   not on the coasts it warns.
+// - tornado, a steady note: the Weather Service's or NOAA Weather Radio's
+//   Tornado Warning or Tornado Emergency, in the Local or Regional ring or
+//   at a place the unit follows. Not a watch, and not a warning three
+//   states off, which keeps the two notes: on a spring evening the country
+//   has dozens, and a siren that sounds for all of them says nothing when
+//   it sounds for this one.
+// - earthquake, a low rumble under three falling notes: the USGS's, at
+//   magnitude 5 and up in the Local or Regional ring or at a followed
+//   place, and at magnitude 7 and up (or PAGER red) anywhere. The world
+//   has a magnitude 6 every two or three days; those keep the two notes.
+//
+// Siren, voice, siren (Scott, 2026-12-18: "Perhaps we should run that as
+// an alert siren, then Ryan, then the siren once again?"): on a unit with
+// a voice the same sound closes the alert, SIREN.againS after the last
+// word. A unit with no voice sounds it once. A touch of the display,
+// Ignore or Monitor off ends the visit and stops the sound with it.
+//
+// They are the Monitor's sounds, so silent until a display turns the
+// Monitor on, they wait their turn behind the P25 traffic as the tone
+// does, and their level is the alerts' own, [voice] alert_level. All are
+// made here, none a recording: the two sirens are two sawtooth notes a
+// minor third apart (5:6, as a two-rotor siren's are) through a low-pass
+// filter, the tsunami's wound up and let fall twice, the tornado's wound
+// up and held.
+const SIREN = { low: 330, high: 700, upS: 1.7, downS: 0.9, gain: 0.11, gapS: 0.35, againS: 0.6 };
+const SOUND_S = { tsunami: 5.2, tornado: 5.0, quake: 3.4 };
+
+function tsunamiAlert(ev) {
+  if (!ev) return false;
+  if (ev.kind === "tsunami") return ev.severity >= 2;
+  return (ev.source === "nws" || ev.source === "raven") &&
+    /\btsunami (warning|advisory|watch)\b/i.test(ev.title || "");
+}
+
+// Which sound opens an alert's visit: "tsunami", "tornado", "quake", or
+// null for the two notes.
+function alertSound(ev) {
+  if (!ev) return null;
+  if (tsunamiAlert(ev)) return "tsunami";
+  const close = within(ev, "regional") || (ev.near && ev.near.length > 0);
+  if ((ev.source === "nws" || ev.source === "raven") && close &&
+      /\btornado (warning|emergency)\b/i.test(ev.title || "")) return "tornado";
+  if (ev.source === "usgs" && ev.kind === "quake" &&
+      (ev.severity >= 4 || (ev.severity >= 2 && close))) return "quake";
+  return null;
+}
+
+function soundFor(key) {
+  return key && picture ? alertSound(picture.events.find((e) => e.key === key)) : null;
+}
+
+// How long the alert's opening sound is, before the voice: the tone's
+// 0.95 s, or the siren and a breath.
+function leadS(key) {
+  const kind = soundFor(key);
+  return kind ? SOUND_S[kind] + SIREN.gapS : VOICE.afterTone;
+}
+
+function alertLevel() {
+  return settings && Number.isFinite(settings.alert_level) ? settings.alert_level : 1;
+}
+
+// One of SOUNDS from t0 on the context's clock, through a gain of its own
+// so the visit's end can stop it (soundStop).
+function soundPlay(kind, ctx, t0) {
+  const dest = ctx.createGain();
+  dest.connect(ctx.destination);
+  monitor.sounds.push(dest);
+  SOUNDS[kind](ctx, t0, dest);
+}
+
+function soundStop() {
+  for (const g of monitor.sounds) {
+    try { g.disconnect(); } catch (e) { /* already gone */ }
+  }
+  monitor.sounds = [];
+}
+
+// A two-rotor siren from t0 for `s` seconds; `pitch(o, ratio)` winds it.
+function sirenOut(ctx, t0, s, pitch, dest) {
+  const top = Math.min(0.3, SIREN.gain * alertLevel());
+  const out = ctx.createGain(), soft = ctx.createBiquadFilter();
+  soft.type = "lowpass";
+  soft.frequency.value = 1500;
+  out.gain.setValueAtTime(0, t0);
+  out.gain.linearRampToValueAtTime(top, t0 + 0.25);
+  out.gain.setValueAtTime(top, t0 + s - 0.5);
+  out.gain.linearRampToValueAtTime(0, t0 + s);
+  soft.connect(out).connect(dest);
+  for (const ratio of [1, 1.2]) {
+    const o = ctx.createOscillator();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(SIREN.low * ratio, t0);
+    pitch(o, ratio);
+    o.connect(soft);
+    o.start(t0);
+    o.stop(t0 + s + 0.05);
+  }
+}
+
+const SOUNDS = {
+  // Wound up and let fall, twice.
+  tsunami(ctx, t0, dest) {
+    sirenOut(ctx, t0, SOUND_S.tsunami, (o, ratio) => {
+      for (let at = t0; at < t0 + SOUND_S.tsunami - 0.01; at += SIREN.upS + SIREN.downS) {
+        o.frequency.exponentialRampToValueAtTime(SIREN.high * ratio, at + SIREN.upS);
+        o.frequency.exponentialRampToValueAtTime(SIREN.low * ratio, at + SIREN.upS + SIREN.downS);
+      }
+    }, dest);
+  },
+  // Wound up and held, then let run down a little at the end.
+  tornado(ctx, t0, dest) {
+    const s = SOUND_S.tornado;
+    sirenOut(ctx, t0, s, (o, ratio) => {
+      o.frequency.exponentialRampToValueAtTime(600 * ratio, t0 + 1.3);
+      o.frequency.setValueAtTime(600 * ratio, t0 + s - 0.8);
+      o.frequency.exponentialRampToValueAtTime(480 * ratio, t0 + s);
+    }, dest);
+  },
+  // A rumble that swells and dies, and over it three notes, each falling.
+  quake(ctx, t0, dest) {
+    const s = SOUND_S.quake, level = alertLevel();
+    const low = ctx.createGain(), shake = ctx.createOscillator(), depth = ctx.createGain();
+    low.gain.setValueAtTime(0, t0);
+    low.gain.linearRampToValueAtTime(Math.min(0.5, 0.3 * level), t0 + 0.8);
+    low.gain.setValueAtTime(Math.min(0.5, 0.3 * level), t0 + s - 1.2);
+    low.gain.linearRampToValueAtTime(0, t0 + s);
+    shake.frequency.value = 9;                  // the tremble
+    depth.gain.value = Math.min(0.2, 0.12 * level);
+    shake.connect(depth).connect(low.gain);
+    shake.start(t0);
+    shake.stop(t0 + s);
+    low.connect(dest);
+    for (const hz of [55, 82.5]) {
+      const o = ctx.createOscillator();
+      o.type = "triangle";
+      o.frequency.value = hz;
+      o.connect(low);
+      o.start(t0);
+      o.stop(t0 + s);
+    }
+    for (const at of [t0 + 0.3, t0 + 1.2, t0 + 2.1]) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(587, at);
+      o.frequency.exponentialRampToValueAtTime(392, at + 0.45);
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(Math.min(0.4, 0.2 * level), at + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, at + 0.7);
+      o.connect(g).connect(dest);
+      o.start(at);
+      o.stop(at + 0.75);
+    }
+  },
+};
+
 // Two soft notes, a fourth apart: a tone, not a buzzer. The visit's voice,
-// when this unit has one, follows it.
-function chime() {
-  monitor.chimes += 1;
-  duckUntil = Date.now() + 1500;
+// when this unit has one, follows it. `key` is the visit the sound opens:
+// a tsunami's, a near tornado's or a strong earthquake's gets its own sound
+// in place of the notes (the sirens, above).
+function chime(key) {
+  const kind = soundFor(key);
+  const lead = leadS(key);
+  if (kind) { monitor.sirens += 1; monitor.sounded = kind; }
+  else monitor.chimes += 1;
+  duckUntil = Date.now() + (kind ? lead * 1000 : 1500);
   try {
     const ctx = monitorCtx();
     if (!ctx) return;
     const t0 = ctx.currentTime + 0.05;
     const v = monitor.voice;
-    if (v && v.after === null) { v.after = t0 + VOICE.afterTone; voicePlay(v); }
+    if (v) v.sound = kind;
+    if (v && v.after === null) { v.after = t0 + lead; voicePlay(v); }
+    if (kind) { soundPlay(kind, ctx, t0); return; }
     for (const [i, hz] of [[0, 660], [1, 880]]) {
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.type = "sine";
@@ -2884,8 +3063,14 @@ function voicePlay(v) {
   v.src = voiceOut(ctx, v.buf, at, settings.alert_level);
   v.startsIn = at - ctx.currentTime;
   monitor.spoken += 1;
-  duckUntil = Math.max(duckUntil, Date.now() + (v.startsIn + v.buf.duration + VOICE.roomS) * 1000);
-  seqUntil = Math.max(seqUntil, Date.now() + (v.startsIn + v.buf.duration + VOICE.roomS) * 1000);
+  let ends = v.startsIn + v.buf.duration + VOICE.roomS;
+  if (v.sound) {                // siren, voice, siren
+    soundPlay(v.sound, ctx, at + v.buf.duration + SIREN.againS);
+    monitor.closes += 1;
+    ends = Math.max(ends, v.startsIn + v.buf.duration + SIREN.againS + SOUND_S[v.sound]);
+  }
+  duckUntil = Math.max(duckUntil, Date.now() + ends * 1000);
+  seqUntil = Math.max(seqUntil, Date.now() + ends * 1000);
 }
 
 // The voice, dry and through its room, from `at` on the context's clock.
@@ -2909,6 +3094,7 @@ function voiceStop() {
   monitor.voice = null;
   seqUntil = 0;
   seqWant = null;
+  soundStop();
   if (v && v.src) {
     try { v.src.stop(); } catch (e) { /* already ended */ }
   }

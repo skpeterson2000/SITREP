@@ -34,9 +34,11 @@ distance is worked out on the unit, and your position is never sent anywhere.
   one.
 - **A remote monitor**, off until switched on: an alert that arrives off
   the map is shown for 20 seconds with a tone, and read aloud if a voice is
-  set up. A weather alert is shown with its maps in turn: radar, clouds,
-  wind or temperature, as its kind calls for. Ignore and Monitor off are
-  on the map while it shows, and a storm's later alerts can be ignored.
+  set up. A tsunami, a tornado warning nearby and a strong earthquake
+  each open with a siren of their own in place of the tone. A weather
+  alert is shown with its maps in turn: radar, clouds, wind or
+  temperature, as its kind calls for. Ignore and Monitor off are on the
+  map while it shows, and a storm's later alerts can be ignored.
 - **Each source's health** on the bar: live, stale or down. A source that
   fails keeps its last picture, marked stale.
 - **The radio**, when you have it: GhostNet messages, NOAA Weather Radio
@@ -51,6 +53,7 @@ The public feeds need no key and are on by default:
 | Source | What it adds |
 | --- | --- |
 | USGS | earthquakes |
+| NOAA's tsunami warning centers (tsunami.gov) | tsunami warnings, advisories, watches and information statements |
 | NWS | warnings, watches and advisories |
 | NOAA SWPC | the K index, and space weather alerts |
 | USGS volcanoes, Smithsonian GVP | volcanoes above normal, US and world |
@@ -244,6 +247,9 @@ Chrome, and fail rather than skip when none is installed.
 ## Not done yet
 
 - NWS marine zone alerts are listed but not on the map.
+- A tsunami bulletin is placed at its earthquake; the coasts it warns are
+  not read from it. The levels above an Information Statement have not
+  yet been checked against a real bulletin.
 - A world weather warning's outline on the map: it is shown at the middle
   of its country. A followed place found by a town's name.
 - Aircraft from DarkStar, ships (AIS) and ham spots.

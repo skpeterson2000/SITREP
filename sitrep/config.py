@@ -40,6 +40,9 @@ DEFAULTS = {
     },
     "sources": {
         "usgs": {"enabled": True, "feed": "2.5_day", "interval": 120},
+        # The two US tsunami warning centers' latest bulletins, from
+        # tsunami.gov (sources/tsunami.py).
+        "tsunami": {"enabled": True, "interval": 120},
         "nws": {"enabled": True, "area": "", "min_severity": "Minor", "interval": 180},
         "swpc": {"enabled": True, "interval": 300},
         "eonet": {"enabled": True, "days": 10, "interval": 1800},

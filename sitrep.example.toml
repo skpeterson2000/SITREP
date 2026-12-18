@@ -33,6 +33,10 @@ enabled = true
 feed = "2.5_day"          # significant / 4.5 / 2.5 / 1.0 / all, _hour/_day/_week/_month
 interval = 120
 
+[sources.tsunami]
+enabled = true            # the two US tsunami warning centers' bulletins, from tsunami.gov
+interval = 120
+
 [sources.nws]
 enabled = true
 area = ""                 # "" asks for the whole US and filters here; "MN,WI" asks for those states

@@ -43,6 +43,7 @@ BREAKING_HOURS = 12
 # The public feeds, as the dialog names them.
 PUBLIC = {
     "usgs": "Earthquakes (USGS)",
+    "tsunami": "Tsunami bulletins (NOAA's warning centers)",
     "nws": "Weather alerts (NWS)",
     "swpc": "Space weather (NOAA SWPC)",
     "eonet": "Natural events (NASA EONET)",

@@ -20,7 +20,7 @@ TIERS = ("local", "regional", "national", "global")
 # any event at severe and up is (Scott, 2026-12-08). A Special Weather
 # Statement for the station's own county is moderate, and steady P25
 # traffic, newer by the minute, had pushed one out of sight.
-HAZARD_KINDS = ("weather", "alert", "quake", "volcano", "hazard", "disaster", "incident")
+HAZARD_KINDS = ("weather", "alert", "quake", "tsunami", "volcano", "hazard", "disaster", "incident")
 CRAWL_LENGTH = 25
 
 

@@ -333,6 +333,26 @@ state, so the voice adds it: "Frost Advisory. Marion; Baxter; Fulton; and
 19 more areas, in Arkansas". Then the map goes back to where it was. Several
 are shown one after another, the worst first.
 
+Three alerts open with a sound of their own in place of the tone, each
+different. Then the voice reads the alert, and the sound comes once
+more to close it (a unit with no voice sounds it once). Touching the
+screen, or Ignore, stops it:
+
+- **A tsunami**, a siren that rises and falls: a warning center's Tsunami
+  Warning, Advisory, Watch or Threat message, and the Weather Service's
+  or NOAA Weather Radio's for a coast. The statement that an earthquake
+  brings no tsunami is listed quietly and gets neither.
+- **A tornado**, a siren that rises and holds: a Tornado Warning in the
+  Local or Regional ring, or at a place you follow. One farther off gets
+  the tone, and a watch always does.
+- **An earthquake**, a low rumble under three falling notes: magnitude 5
+  and up in the Local or Regional ring or at a place you follow, and
+  magnitude 7 and up anywhere.
+
+A warning center's bulletin is placed at its earthquake, not on the
+coasts it warns, so on a unit near a coast leave the Monitor's reach at
+Global to be sure of it.
+
 What it shows: anything severe or extreme anywhere, anything moderate
 within the Regional ring, and every incident entered by hand. Minor and
 info alerts never, or the coastal small craft advisories would keep the
@@ -634,6 +654,7 @@ off what you will never want: a feed that is off is never asked for.
 | Feed | What it adds |
 | --- | --- |
 | Earthquakes (USGS) | magnitude 2.5 and up, worldwide |
+| Tsunami bulletins (NOAA's warning centers) | each tsunami warning, advisory, watch and threat message, and the statement that an earthquake brings no tsunami |
 | Weather alerts (NWS) | every warning, watch and advisory in the US |
 | Space weather (NOAA SWPC) | the K index, and alerts for storms that affect radio |
 | Natural events (NASA EONET) | wildfires, severe storms, floods and the like, worldwide |

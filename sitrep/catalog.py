@@ -8,7 +8,7 @@ import re
 
 from . import ravens
 from .fetch import FetchError
-from .sources import Source, eonet, ghost, nws, raven, rss, s2, swpc, usgs, volcano, wmo
+from .sources import Source, eonet, ghost, nws, raven, rss, s2, swpc, tsunami, usgs, volcano, wmo
 
 NWS_LEVEL = {"unknown": 0, "minor": 1, "moderate": 2, "severe": 3, "extreme": 4}
 GDACS_LEVEL = {"green": 1, "orange": 3, "red": 4}
@@ -18,7 +18,7 @@ GDACS_LEVEL = {"green": 1, "orange": 3, "red": 4}
 STAGGER_S = 2.0
 NAME = re.compile(r"^[a-z0-9_-]{1,32}$")
 BUILTIN = {"usgs", "nws", "swpc", "swpc_kp", "eonet", "gdacs", "ghost", "raven", "usgs_volcano", "gvp",
-           "s2_wire", "s2_cip", "wmo"}
+           "s2_wire", "s2_cip", "wmo", "ntwc", "ptwc"}
 
 
 def raven_url(where):
@@ -50,7 +50,14 @@ def build(cfg, store, getter=None, clock=None, watchers=None, finder=None):
         if feed not in {"%s_%s" % (m, p) for m in ("significant", "4.5", "2.5", "1.0", "all")
                         for p in ("hour", "day", "week", "month")}:
             raise ValueError("sources.usgs.feed %r is not a USGS summary feed" % feed)
-        add("usgs", "Quakes", usgs.FEED % feed, usgs.parse, s["usgs"]["interval"])
+        add("usgs", "Quakes", usgs.FEED % feed, usgs.parse, s["usgs"]["interval"], group="quakes")
+    if s["tsunami"]["enabled"]:
+        # One switch, the two warning centers' feeds (sources/tsunami.py).
+        # They share the earthquakes' chip on the bar, "Quakes 3": a chip
+        # of their own took the bar to a third row on a 1024 by 600 screen.
+        for name, label in (("ntwc", "Tsunami US"), ("ptwc", "Tsunami Pacific")):
+            add(name, label, tsunami.URLS[name], functools.partial(tsunami.parse, source=name),
+                s["tsunami"]["interval"], group="quakes")
     if s["nws"]["enabled"]:
         n = s["nws"]
         floor = NWS_LEVEL.get(str(n["min_severity"]).lower(), 1)
