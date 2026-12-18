@@ -121,8 +121,17 @@ own. These are **pinned** for as long as they are live.
 
 On a wide screen they leave the list for the bar under the map, on every
 tab, worst first. Each card gives the severity, how far and how long ago,
-and the National Weather Service's own line on what it is about. Touch a
-card and the map flies to it, as an entry in the list does.
+and the National Weather Service's own line on what it is about.
+
+Touch a card and the map moves to the alert, showing the whole of its
+area, and a **detail card** opens on the left of the map with what is
+known of it: for an earthquake its magnitude, depth, shaking, felt
+reports and the tsunami flag; for a weather alert when it starts and
+ends, what, where, when and the impacts, its gusts and hail, and what to
+do; for a tsunami bulletin its level and the warning center's forecast;
+for a disaster its size and how long it has run. The **✕** on the card,
+or Escape, closes it. **Details**, in the popup of any entry in the list
+or on the map, opens the same card.
 
 - **Beside the meters.** The meters stand in the middle of the bar, and
   the warnings either side of them, two to a side: the worst at the top

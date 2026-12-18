@@ -93,6 +93,11 @@ class Event:
     shape: list = field(default_factory=list)      # its own polygon's rings of (lat, lon), drawn on the map
     figure: dict | None = None      # the number its map badge shows (sources/nws.py figure), or None
     country: str = ""       # a world weather warning's country (sources/wmo.py): placed there, not by distance
+    # The particulars for the detail card, by the kind of event: rows of
+    # {"label", "text"} or {"label", "time"} (epoch seconds, written in
+    # the display's own time). Not in the picture every display polls:
+    # asked for one event at a time (Store.detail, /api/detail).
+    details: list = field(default_factory=list)
 
 
 def clamp_severity(n):
@@ -167,6 +172,16 @@ class Store:
         with self._lock:
             if self._follows.pop(key, None) is None:
                 self._off[key] = now
+
+    def detail(self, key):
+        """An event's particulars for its detail card, or None when the
+        picture has no such event: one it holds, or a followed one's copy."""
+        source, _, eid = str(key).partition(":")
+        with self._lock:
+            ev = self._by_source.get(source, {}).get(eid)
+            if ev is None and key in self._follows:
+                ev = self._follows[key]["event"]
+            return None if ev is None else [dict(d) for d in ev.details]
 
     def follows(self):
         """What is followed and what was taken off, for sitrep/follow.py

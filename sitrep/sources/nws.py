@@ -252,6 +252,65 @@ def url(area=""):
     return API + "?" + urlencode(q)
 
 
+BULLETS = (("WHAT", "What"), ("WHERE", "Where"), ("WHEN", "When"), ("IMPACTS", "Impacts"),
+           ("ADDITIONAL DETAILS", "More"), ("HAZARD", "Hazard"), ("SOURCE", "Seen by"), ("IMPACT", "Impact"))
+DETAIL_CHARS = 700
+
+
+def _long(text, proper):
+    text = _plain(" ".join(str(text).split()), proper)
+    return text if len(text) <= DETAIL_CHARS else text[:DETAIL_CHARS].rsplit(" ", 1)[0].rstrip(" ,;:.-") + "\u2026"
+
+
+def details(props, names=None):
+    """An alert's particulars for its detail card, in the NWS's own words:
+    when it starts and ends, its "* WHAT... * WHERE... * WHEN... *
+    IMPACTS..." points or a storm warning's HAZARD, SOURCE and IMPACT,
+    the gust, hail and tornado it names, what to do, and who issued it."""
+    proper = names if names is not None else _proper([props])
+    out = []
+    for label, key in (("Starts", "onset"), ("Ends", "ends"), ("Expires", "expires")):
+        t = timeparse.iso(props.get(key))
+        if t is not None and not (key == "expires" and props.get("ends")):
+            out.append({"label": label, "time": t})
+    description = props.get("description") or ""
+    found = False
+    for word, label in BULLETS:
+        m = re.search(r"(?:^|\n)\s*\*?\s*%s\.\.\.(.+?)(?=\n\s*\n|\n\s*\*|\n[A-Z ]+\.\.\.|$)" % re.escape(word),
+                      description, re.S)
+        if m and m.group(1).strip():
+            out.append({"label": label, "text": _long(m.group(1), proper)})
+            found = True
+    if not found and description.strip():
+        out.append({"label": "Details", "text": _long(description, proper)})
+    par = props.get("parameters") or {}
+
+    def first(name):
+        v = par.get(name) or []
+        return str(v[0]).strip() if v and str(v[0]).strip() else ""
+    if first("maxWindGust"):
+        out.append({"label": "Wind gusts", "text": first("maxWindGust").lower().replace("mph", "mph")
+                    + (" (%s)" % first("windThreat").lower() if first("windThreat") else "")})
+    if first("maxHailSize"):
+        out.append({"label": "Hail", "text": "up to %s in" % first("maxHailSize")
+                    + (" (%s)" % first("hailThreat").lower() if first("hailThreat") else "")})
+    if first("tornadoDetection"):
+        out.append({"label": "Tornado", "text": first("tornadoDetection").lower()})
+    for name in ("tornadoDamageThreat", "thunderstormDamageThreat", "flashFloodDamageThreat"):
+        if first(name):
+            out.append({"label": "Damage threat", "text": first(name).lower()})
+    if first("flashFloodDetection"):
+        out.append({"label": "Flooding", "text": first("flashFloodDetection").lower()})
+    if (props.get("instruction") or "").strip():
+        out.append({"label": "What to do", "text": _long(props["instruction"], proper)})
+    bits = [b for b in (props.get("urgency"), props.get("certainty")) if b and b != "Unknown"]
+    if bits:
+        out.append({"label": "Urgency", "text": ", ".join(bits).lower()})
+    if props.get("senderName"):
+        out.append({"label": "Issued by", "text": str(props["senderName"])})
+    return out
+
+
 def parse(body, now=None, min_severity=0, unplaced_tier="global"):
     """unplaced_tier is for alerts with no polygon and no county: today,
     marine zones. Regional when the request was for the station's own
@@ -298,6 +357,7 @@ def parse(body, now=None, min_severity=0, unplaced_tier="global"):
                 states=geo.same_states(same, (p.get("geocode") or {}).get("UGC")),
                 shape=shape,
                 figure=figure(p),
+                details=details(p, names),
             ))
         except (KeyError, TypeError, ValueError):
             continue

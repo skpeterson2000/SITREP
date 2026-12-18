@@ -77,7 +77,16 @@ def parse(body, now=None):
                 bits.append("from " + a["station"])
             if int(a.get("times_heard") or 1) > 1:
                 bits.append("heard %d times" % int(a["times_heard"]))
+            det = [{"label": "Heard", "text": "on NOAA Weather Radio by RAVEN, as the alert's own data burst"},
+                   {"label": "Issued", "time": float(a["issued"])}, {"label": "Ends", "time": float(a["expires"])}]
+            if a.get("freq_hz"):
+                det.append({"label": "Frequency", "text": "%.3f MHz" % (a["freq_hz"] / 1e6)})
+            if a.get("station"):
+                det.append({"label": "Station", "text": str(a["station"])})
+            if int(a.get("times_heard") or 1) > 1:
+                det.append({"label": "Times heard", "text": "%d" % int(a["times_heard"])})
             out.append(Event(
+                details=det,
                 id=hashlib.sha1(str(a["raw"]).encode("utf-8")).hexdigest()[:16],
                 source="raven",
                 kind="weather" if a.get("originator") == "WXR" else "alert",

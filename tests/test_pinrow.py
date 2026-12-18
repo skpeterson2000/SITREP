@@ -17,8 +17,9 @@ Proves, in a real browser on the demo:
 - Each card gives the title, the severity, the distance, the age, and
   the NWS's line on what it is about where there is one.
 - The list holds none of them: its top is the newest of the rest.
-- Touching a card is touching the entry: it is chosen, on the map with
-  its popup open, and the card shows it.
+- Touching a card chooses the entry and the card shows it; since
+  2026-12-18 its detail card opens on the map in place of the popup
+  (tests/test_detail.py).
 - On the Radio tab the list is the radio alone, and the bar still shows
   the pinned.
 - More than the two sides hold: the last is "+N more", and touched, the
@@ -100,7 +101,10 @@ new Promise(async resolve => {
   const card = $("#pins-r .pin");
   card.click();
   await nap(1500);
-  out.chose = [selected === card.dataset.key, card.classList.contains("sel"), !!document.querySelector(".leaflet-popup")];
+  const dc = document.getElementById("detail");
+  out.chose = [selected === card.dataset.key, card.classList.contains("sel"), !!dc && !dc.hidden,
+               !!document.querySelector(".leaflet-popup")];
+  if (dc) dc.querySelector(".d-close").click();
 
   $('#tiers button[data-tier="radio"]').click();
   await nap(600);
@@ -172,7 +176,8 @@ if _browser.available():
         check("  the list holds none of them, and its top is the newest of the rest",
               (w.get("list_pinned"), w.get("list_top_newest")), (0, True))
         check("  the map ends where the bar begins", w.get("map_above_bar"), True)
-        check("  a card touched is chosen, its popup open, the card marked", w.get("chose"), [True, True, True])
+        check("  a card touched is chosen and marked, its detail card open, and no popup", w.get("chose"),
+              [True, True, True, False])
         check("  Radio: the list is the radio alone, the bar still showing the pinned",
               (w.get("radio_list"), w.get("radio_bar")), ([True, True], 3))
         check("  more than two a side: three cards and \"+12 more\"", w.get("overflow"), [3, "+12 more"])

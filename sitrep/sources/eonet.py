@@ -36,7 +36,16 @@ def parse(body, now=None):
             if last.get("magnitudeValue") is not None:
                 bits.append("%g %s" % (last["magnitudeValue"], last.get("magnitudeUnit") or ""))
             src = (e.get("sources") or [{}])[0]
+            det = [{"label": "Kind", "text": cats[0].get("title", "") or "Natural event"},
+                   {"label": "Last seen", "time": t}]
+            first = min((timeparse.iso(g["date"]) for g in geoms if timeparse.iso(g["date"])), default=None)
+            if first is not None and t - first >= 3600:
+                det.insert(1, {"label": "First seen", "time": first})
+            if last.get("magnitudeValue") is not None:
+                det.append({"label": "Size", "text": "%g %s" % (last["magnitudeValue"], last.get("magnitudeUnit") or "")})
+            det.append({"label": "Observations", "text": "%d, tracked from orbit (NASA EONET)" % len(geoms)})
             out.append(Event(
+                details=det,
                 id=str(e["id"]),
                 source="eonet",
                 kind="hazard",

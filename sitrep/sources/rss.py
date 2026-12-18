@@ -190,6 +190,15 @@ def parse_feed(body, now, name, kind="news", tier="global", severity=0, limit=40
     return out[:limit]
 
 
+def _span(seconds):
+    """A length of time in words: "5 hours", "3 days", "2 weeks"."""
+    for size, word in ((7 * 86400, "week"), (86400, "day"), (3600, "hour")):
+        if seconds >= size:
+            n = int(round(seconds / size))
+            return "%d %s%s" % (n, word, "" if n == 1 else "s")
+    return "under an hour"
+
+
 def parse_gdacs(body, now=None, min_level=1, wildfire_min_level=3):
     out = []
     for el, kids in items(body):
@@ -207,7 +216,23 @@ def parse_gdacs(body, now=None, min_level=1, wildfire_min_level=3):
         guid = _text(kids.get("guid")) or _link(kids, el)
         country = _text(kids.get("country"))
         sev_el = kids.get("severity")
+        det = [{"label": "Alert level", "text": "%s: GDACS's estimate of the harm, not of the event's size"
+                % (_text(kids.get("alertlevel")) or "none")}]
+        if sev_el is not None and _text(sev_el):
+            det.append({"label": "Size", "text": plain(_text(sev_el))})
+        pop = kids.get("population")
+        if pop is not None and _text(pop):
+            det.append({"label": "People affected", "text": plain(_text(pop))})
+        began, until = timeparse.any_time(_text(kids.get("fromdate"))), timeparse.any_time(_text(kids.get("todate")))
+        if began is not None:
+            det.append({"label": "Began", "time": began})
+        if began is not None and until is not None and until - began >= 3600:
+            det.append({"label": "Latest report", "time": until})
+            det.append({"label": "Duration so far", "text": _span(until - began)})
+        if _text(kids.get("description")):
+            det.append({"label": "Details", "text": plain(_text(kids.get("description")), 700)})
         out.append(Event(
+            details=det,
             id=guid,
             source="gdacs",
             kind="disaster",

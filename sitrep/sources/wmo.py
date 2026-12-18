@@ -105,6 +105,14 @@ def parse(body, now=None, min_severity=3, countries=()):
                 continue
             seen.add(eid)
             out.append(Event(
+                details=[d for d in (
+                    {"label": "Headline", "text": headline} if headline else None,
+                    {"label": "Area", "text": area[:700]} if area else None,
+                    {"label": "Country", "text": country},
+                    {"label": "Sent", "time": sent}, {"label": "Ends", "time": ends},
+                    {"label": "From", "text": "%s's weather service, through the WMO, in its own language. Shown at the "
+                                              "middle of the country: the warning gives its area in words only." % country},
+                ) if d],
                 id=eid,
                 source="wmo",
                 kind="weather",

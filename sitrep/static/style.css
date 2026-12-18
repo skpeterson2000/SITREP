@@ -648,6 +648,25 @@ path.pulse.hi { stroke-width: 9; stroke-opacity: 0.35; }
   background: var(--panel); color: var(--fg); border-radius: 6px; padding: 6px 12px;
   font-size: 13px; box-shadow: 0 1px 6px rgba(0,0,0,.4); max-width: min(560px, 80%); }
 .quake-cap[hidden] { display: none; }
+/* An alert's detail card, on the map's left (app.js, detailOpen). */
+.detail { position: absolute; top: 10px; left: 60px; z-index: 810; width: 380px; max-width: calc(100% - 80px);
+  max-height: calc(100% - 60px); overflow-y: auto; padding: 10px 12px; cursor: default;
+  background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5); font-size: 14px; line-height: 1.35; }
+.detail[hidden] { display: none; }
+.detail .d-head { display: grid; grid-template-columns: 6px 1fr auto; gap: 10px; align-items: start; }
+.detail .d-head .stripe { align-self: stretch; border-radius: 3px; }
+.detail .d-title { font-weight: 700; font-size: 16px; }
+.detail .d-close { font: inherit; min-width: 36px; min-height: 32px; cursor: pointer; color: var(--fg);
+  background: none; border: 1px solid var(--line); border-radius: 4px; }
+.detail .d-close:hover { background: var(--sel); }
+.detail .d-meta { margin: 6px 0 8px; color: var(--muted); font-size: 13px; }
+.detail .d-row { display: grid; grid-template-columns: 96px 1fr; gap: 8px; padding: 4px 0; border-top: 1px solid var(--line); }
+.detail .d-label { color: var(--muted); }
+.detail .d-text { overflow-wrap: anywhere; }
+.detail .d-note { margin-top: 6px; color: var(--muted); font-style: italic; }
+.detail .d-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.detail .d-acts:empty { display: none; }
 .quake-cap .qc-head { display: flex; gap: 10px; align-items: baseline; }
 .quake-cap .qc-key { display: flex; flex-wrap: wrap; gap: 10px; margin: 3px 0; }
 .quake-cap .qk i { display: inline-block; width: 14px; height: 4px; margin-right: 4px; vertical-align: middle; }

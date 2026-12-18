@@ -30,6 +30,9 @@ distance is worked out on the unit, and your position is never sent anywhere.
   the map, either side of the meters, on a narrower one at the top of the
   list. So are the world's worst (a magnitude 7, a tsunami warning) and
   any event you follow from its popup; an ✕ on the card takes it off.
+  A card touched opens the map to the alert and a detail card: depth and
+  shaking for an earthquake, times, impacts, gusts and hail for a weather
+  alert, the forecast for a tsunami.
 - **News** from the RSS feeds you choose, in a column of its own on a
   wide screen, or one headline at a time along the bottom of a narrower
   one.

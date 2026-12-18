@@ -139,8 +139,10 @@ call, and on a stormy night a dozen would push the radio off the panel.
 - On every tab, as the radio is in the list: choosing National to look
   farther out must not hide a tornado warning for the station's own
   county. The Radio tab's list is then the radio alone.
-- A card touched is an entry touched (`select`): the map flies to it and
-  its popup opens. The monitor's visit marks the card as it does a row.
+- A card touched is an entry touched (`select`): the map flies to it.
+  Its popup opened too, until 2026-12-18, when the detail card took its
+  place ("An alert's detail card", below). The monitor's visit marks the
+  card as it does a row.
 - More than fit: the last card is "+N more", which shows every one, the
   bar growing to hold them, until "Fewer".
 - Narrower, there is no bar (the meters are in the panel), and the
@@ -198,6 +200,54 @@ built:
   "followed" or "world". On the bar what is near comes first, then the
   rest, the worst first within each. On a narrow screen, with no bar,
   they are at the top of the list as the pinned are.
+
+### An alert's detail card
+
+2026-12-18. Scott: "when one clicks on an active alert's flag, that
+should open the map to that region with the alert shown and a detailed
+card informing users of the event's details (depth, duration, wind
+speeds, or other pertinent information by alert type)." A card on the
+bar had done what an entry in the list does: the map flew to the
+alert's mark and its popup opened, with a title and one line.
+
+- **The map** flies to the alert: to the whole of its area when it has
+  one (its counties or its own outline), with room left for the card,
+  else to its mark.
+- **The card** opens on the map's left in place of the popup: the title
+  and severity, the place, and then what its source gave of it, by its
+  kind (`Event.details`, rows of a label and a text or a time, written
+  by each source's parser):
+  - an earthquake: magnitude and its type, depth, origin time, the
+    strongest shaking and what people reported, felt reports, the PAGER
+    level with what it means, the tsunami flag, the USGS's significance,
+    and whether a seismologist has reviewed it. The shaking caption and
+    the ShakeMap's lines show with the card as they do with the popup.
+  - a weather alert: when it starts and ends, the Weather Service's
+    WHAT, WHERE, WHEN and IMPACTS points, or a storm warning's hazard,
+    who saw it and its impact, or its text when it has no points; the
+    gusts, hail, tornado and damage threat it names; what to do; how
+    urgent and how sure; and the office that issued it.
+  - a tsunami bulletin: its level, magnitude and depth, the center's
+    evaluation, forecast and recommended actions in its own capitals
+    (put in sentence case its "KURIL ISLANDS" lost theirs), and who it
+    is for.
+  - a disaster (GDACS): the alert level and that it measures harm, the
+    size, the people affected, when it began and how long it has run.
+  - a volcano: the ground level and the aviation color, each said whom
+    it is for, the observatory and its synopsis.
+  - a world weather warning, a NOAA Weather Radio alert, a natural event
+    from orbit: what each carries. Anything else: its summary.
+  Times are in the display's own time, with the zone. Under them, the
+  event's own buttons, as its popup has: Follow or the x's work, Source,
+  Edit incident, Report.
+- **Asked for when opened** (`/api/detail`, `Store.detail`), not sent in
+  the picture every display polls: six hundred weather alerts' points
+  and instructions would make that several times its size on a Pi.
+  Nothing is fetched from outside for it: the unit already has them.
+- **Details**, in any event's popup, opens the same card, so it is
+  reached from the list and the map too. The radio's entries have none.
+- It closes by its x, by Escape, when another is opened, and when the
+  Monitor shows an alert of its own.
 
 The crawl runs the nearest ring first - Local, Regional, National, Global -
 newest first within each, at the display's floor, 25 long (`events.crawl`;

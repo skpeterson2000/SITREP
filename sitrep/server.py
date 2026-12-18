@@ -488,6 +488,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._say()
         if path == "/api/quake":
             return self._quake()
+        if path == "/api/detail":
+            return self._detail()
         if path == "/api/names":
             return self._names_get()
         if path == "/api/names/say":
@@ -972,6 +974,16 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def _detail(self):
+        """An event's particulars for its detail card (Event.details):
+        asked for one event at a time, since the picture every display
+        polls would be several times its size with them in it."""
+        key = parse_qs(urlsplit(self.path).query).get("key", [""])[0]
+        rows = self.server.store.detail(key)
+        if rows is None:
+            return self._json({"ok": False, "reason": "that event is no longer in the picture"}, 404)
+        return self._json({"ok": True, "key": key, "details": rows})
 
     def _quake(self):
         """What the map shows for an earthquake the unit holds: its

@@ -48,6 +48,13 @@ def parse_hans(body, now=None):
             name = v.get("volcano_name_appended") or "Volcano"
             bits = [v.get("synopsis") or "", v.get("obs_fullname") or ""]
             out.append(Event(
+                details=[d for d in (
+                    {"label": "Alert level", "text": level.title() + ", for people on the ground"} if level else None,
+                    {"label": "Aviation color", "text": color.title() + ", for aircraft"} if color else None,
+                    {"label": "Observatory", "text": v["obs_fullname"]} if v.get("obs_fullname") else None,
+                    {"label": "Notice issued", "time": t},
+                    {"label": "Synopsis", "text": " ".join(str(v["synopsis"]).split())[:700]} if v.get("synopsis") else None,
+                ) if d],
                 id="%s-%s-%s" % (v["vnum"], level, color),
                 source="usgs_volcano",
                 kind="volcano",
@@ -80,6 +87,13 @@ def parse_gvp(body, now=None):
         name, _, rest = title.partition(" - ")
         activity = title.rsplit(" - ", 1)[-1] if " - " in title else ""
         out.append(Event(
+            details=[d for d in (
+                {"label": "Activity", "text": activity} if activity else None,
+                {"label": "Report of", "time": t},
+                {"label": "Report", "text": rss.plain(rss._text(kids.get("description")), 900)}
+                if rss._text(kids.get("description")) else None,
+                {"label": "From", "text": "the Smithsonian and USGS Weekly Volcanic Activity Report: a week's summary, not a live feed"},
+            ) if d],
             id=rss._text(kids.get("guid")) or title,
             source="gvp",
             kind="volcano",

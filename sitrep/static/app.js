@@ -1760,8 +1760,15 @@ function popup(ev) {
     e.addEventListener("click", () => openIncident(ev.key.split(":")[1]));
     box.append(document.createElement("br"), e);
   }
+  if (!isRadio(ev) && ev.lat !== null) {
+    const d = el("button", "rep", "Details");
+    d.type = "button";
+    d.title = "Everything its source gave of it, in a card beside the map";
+    d.addEventListener("click", () => detailOpen(ev.key));
+    box.append(document.createElement("br"), d);
+  }
   const f = followButton(ev);
-  if (f) box.append(document.createElement("br"), f);
+  if (f) box.append(" ", f);
   if (reportStatus.can_send) {
     const b = el("button", "rep", reportStatus.sent_keys.includes(ev.key) ? "Reported · again…" : "Report on GhostNet…");
     b.type = "button";
@@ -2116,7 +2123,11 @@ function followButton(ev) {
   const b = el("button", "rep follow", text);
   b.type = "button";
   b.title = title;
-  b.addEventListener("click", () => { map.closePopup(); followSet(ev.key, on); });
+  b.addEventListener("click", () => {
+    map.closePopup();
+    const open = DETAIL.key === ev.key;
+    followSet(ev.key, on).then(() => { if (open && DETAIL.key === ev.key) detailOpen(ev.key); });
+  });
   return b;
 }
 
@@ -2144,8 +2155,132 @@ function pinCard(ev) {
   }
   b.append(el("span", "stripe sev" + ev.severity), el("span", "title", ev.title), meta);
   b.title = [ev.title, ev.summary, ev.place, ev.source].filter(Boolean).join("\n");
-  b.addEventListener("click", () => select(ev.key, true));
+  b.addEventListener("click", () => detailOpen(ev.key));
   return b;
+}
+
+// --- an alert's detail card ---
+// Scott, 2026-12-18: "when one clicks on an active alert's flag, that
+// should open the map to that region with the alert shown and a detailed
+// card informing users of the event's details (depth, duration, wind
+// speeds, or other pertinent information by alert type)." A card on the
+// bar touched: the map flies to the alert, to the whole of its area when
+// it has one, and a card opens on the map's left with what its source
+// gave of it, by its kind (the server's Event.details, asked for then:
+// /api/detail): an earthquake's magnitude, depth, shaking and PAGER; a
+// weather alert's start and end, its what, where, when and impacts, its
+// gusts and hail, and what to do; a tsunami bulletin's level, evaluation
+// and forecast; a disaster's size and how long it has run. Under them the
+// event's own buttons, as its popup has. Details, in any event's popup,
+// opens the same card. It closes by its x, by Escape, by another being
+// opened, and when the Monitor shows an alert of its own.
+const DETAIL = { key: null, width: 380, seq: 0 };
+
+function whenText(t) {
+  return new Date(t * 1000).toLocaleString([], { weekday: "short", month: "short", day: "numeric",
+                                                hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+}
+
+function detailBox() {
+  let box = document.getElementById("detail");
+  if (!box) {
+    box = L.DomUtil.create("div", "detail", map.getContainer());
+    box.id = "detail";
+    box.hidden = true;
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-label", "The alert's details");
+    L.DomEvent.disableClickPropagation(box);
+    L.DomEvent.disableScrollPropagation(box);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && DETAIL.key) detailClose(); });
+  }
+  return box;
+}
+
+function detailClose() {
+  DETAIL.key = null;
+  const box = document.getElementById("detail");
+  if (box) box.hidden = true;
+  quakeSync();
+}
+
+function detailRow(label, text) {
+  const row = el("div", "d-row");
+  row.append(el("span", "d-label", label), el("span", "d-text", text));
+  return row;
+}
+
+function detailDraw(ev, rows, note) {
+  const box = detailBox();
+  box.replaceChildren();
+  const head = el("div", "d-head");
+  const x = el("button", "d-close", "\u2715");
+  x.type = "button";
+  x.title = "Close";
+  x.setAttribute("aria-label", "Close the details");
+  x.addEventListener("click", detailClose);
+  head.append(el("span", "stripe sev" + ev.severity), el("span", "d-title", ev.title), x);
+  const meta = el("div", "d-meta");
+  meta.append(badge(ev), " " + ev.source + " \u00b7 " + ago(ev.time));
+  if (ev.distance_km !== null) meta.append(" \u00b7 " + distance(ev.distance_km) + " " + ev.compass);
+  if (ev.followed) meta.append(" ", el("span", "badge fol", ev.held ? "followed \u00b7 no longer in its feed" : "followed"));
+  const body = el("div", "d-body");
+  if (ev.place) body.append(detailRow("Place", ev.place.length > 400 ? ev.place.slice(0, 399) + "\u2026" : ev.place));
+  for (const r of rows || []) {
+    body.append(detailRow(r.label, typeof r.time === "number" ? whenText(r.time) : String(r.text || "")));
+  }
+  const fig = figureText(ev);
+  const figLabel = { gust: "Gusts up to", snow: "Snow", hail: "Hail up to", chill: "Wind chill", low: "Low", heat: "Heat index" };
+  if (fig && !(rows || []).some((r) => /gust|hail/i.test(r.label))) body.append(detailRow(figLabel[ev.figure.what] || "Forecast", fig));
+  if (!(rows || []).length && ev.summary) body.append(detailRow("Summary", ev.summary));
+  if (ev.expires && !(rows || []).some((r) => /^(Ends|Expires)$/.test(r.label)) && ev.source !== "usgs") {
+    body.append(detailRow("Shown until", whenText(ev.expires)));
+  }
+  if (note) body.append(el("div", "d-note", note));
+  const acts = el("div", "d-acts");
+  const f = followButton(ev);
+  if (f) acts.append(f);
+  if (ev.url && /^https?:\/\//.test(ev.url) && !KIOSK) {
+    const a = el("a", "", "Source");
+    a.href = ev.url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    acts.append(a);
+  }
+  if (ev.source === "manual" && incidentInfo.can_enter) {
+    const e = el("button", "rep", "Edit incident\u2026");
+    e.type = "button";
+    e.addEventListener("click", () => openIncident(ev.key.split(":")[1]));
+    acts.append(e);
+  }
+  if (reportStatus.can_send) {
+    const b = el("button", "rep", reportStatus.sent_keys.includes(ev.key) ? "Reported \u00b7 again\u2026" : "Report on GhostNet\u2026");
+    b.type = "button";
+    b.addEventListener("click", () => openReport(ev));
+    acts.append(b);
+  }
+  box.append(head, meta, body, acts);
+  box.hidden = false;
+}
+
+async function detailOpen(key) {
+  const ev = picture && picture.events.find((e) => e.key === key);
+  if (!ev) return;
+  DETAIL.key = key;
+  const seq = ++DETAIL.seq;
+  select(key, true, false, true);
+  detailDraw(ev, null, "Asking the unit for the details\u2026");
+  let rows = [], note = "";
+  try {
+    const r = await fetch("api/detail?key=" + encodeURIComponent(key), { cache: "no-store" });
+    const j = await r.json();
+    if (j.ok) rows = j.details || [];
+    else note = j.reason || "";
+  } catch (e) {
+    note = "The unit did not answer with the details.";
+  }
+  if (seq !== DETAIL.seq || DETAIL.key !== key) return;     // closed, or another opened, meanwhile
+  detailDraw(picture.events.find((e) => e.key === key) || ev, rows, note);
+  quakeSync();
 }
 
 function drawPins() {
@@ -2223,7 +2358,7 @@ function drawPins() {
 }
 
 // `clicked`: from a click on its shading, where the popup opens by itself.
-function select(key, fly, clicked) {
+function select(key, fly, clicked, quiet) {
   selected = key;
   drawMarkers();
   for (const li of document.querySelectorAll("#list li")) {
@@ -2233,7 +2368,13 @@ function select(key, fly, clicked) {
   for (const b of document.querySelectorAll("#rail .pin")) b.classList.toggle("sel", b.dataset.key === key);
   const m = markers.get(key);
   const p = areas.get(key);
-  if (m) {
+  if (quiet) {
+    // For the detail card: the whole of the alert's area on the map, room
+    // left for the card, and no popup, which the card stands in for.
+    map.closePopup();
+    if (p) map.flyToBounds(p.getBounds(), { maxZoom: 8, duration: 0.8, paddingTopLeft: [DETAIL.width + 40, 40], paddingBottomRight: [40, 40] });
+    else if (m) map.flyTo(m.getLatLng(), Math.max(map.getZoom(), 6), { duration: 0.8 });
+  } else if (m) {
     if (fly) map.flyTo(m.getLatLng(), Math.max(map.getZoom(), 6), { duration: 0.8 });
     m.openPopup();
   } else if (p && !clicked) {
@@ -2419,7 +2560,7 @@ const quake = { key: null, group: null, info: null };
 
 function quakeWanted() {
   const open = !!(map._popup && map.hasLayer(map._popup));
-  const key = monitor.visiting || (open ? selected : null);
+  const key = monitor.visiting || DETAIL.key || (open ? selected : null);
   const ev = key && picture && picture.events.find((e) => e.key === key);
   return ev && ev.source === "usgs" ? ev : null;
 }
@@ -2698,6 +2839,7 @@ function monitorNext() {
   }
   monitor.visiting = ev.key;
   monitor.visits += 1;
+  if (DETAIL.key) detailClose();
   voiceStop();
   wxStop();
   const maps = wxMaps(ev);

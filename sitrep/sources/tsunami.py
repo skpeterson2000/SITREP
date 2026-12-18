@@ -198,7 +198,25 @@ def parse_message(feed, text, source, url=""):
     ident = "%s-%s" % (b.group(1), b.group(2)) if b else rss._text(top.get("id"))
     if not ident:
         return []
+    forecast = re.search(r"\nTSUNAMI THREAT FORECAST[^\n]*\n-+\n(.*?)\n\n\n", text, re.S)
+    actions = re.search(r"\nRECOMMENDED ACTIONS\n-+\n(.*?)\n\n\n", text, re.S)
+    depth = re.search(r"\*\s*DEPTH\s+(.+)", text)
+    det = [{"label": "Level", "text": title}, {"label": "Issued", "time": t}]
+    if mag:
+        det.append({"label": "Magnitude", "text": mag.group(1) + ", preliminary"})
+    if depth:
+        det.append({"label": "Depth", "text": SPACE.sub(" ", depth.group(1)).strip().lower()})
+    for label, section in (("Evaluation", part), ("Forecast", forecast), ("What to do", actions)):
+        # As the center wrote it, capitals and all: put in sentence case
+        # its "KURIL ISLANDS" and "UTC" lose theirs.
+        said = " ".join(SPACE.sub(" ", x).strip() for x in re.split(r"\n\s*\*\s+", "\n" + section.group(1))
+                        if x.strip()) if section else ""
+        if said:
+            det.append({"label": label, "text": said[:900]})
+    det.append({"label": "Issued by", "text": CENTERS.get(source, source) + ", for the national authorities of the "
+                "Pacific: each country sets its own level of alert"})
     return [Event(
+        details=det,
         id="%s-%s" % (ident, title.rsplit(" ", 1)[-1].lower() if sev else "info"),
         source=source,
         kind="tsunami",
@@ -248,7 +266,14 @@ def parse(body, now=None, source="ntwc"):
             if note:
                 bits.append(note.rstrip("."))
             bits.append(CENTERS.get(source, source))
+            det = [{"label": "Level", "text": title}, {"label": "Issued", "time": t}]
+            if mag:
+                det.append({"label": "Magnitude", "text": mag.replace("(", " (", 1) + ", preliminary"})
+            if note:
+                det.append({"label": "Evaluation", "text": SPACE.sub(" ", note.replace(" * ", " "))})
+            det.append({"label": "Issued by", "text": CENTERS.get(source, source)})
             out.append(Event(
+                details=det,
                 id="%s-%s" % (ident, title.rsplit(" ", 1)[-1].lower() if sev else "info"),
                 source=source,
                 kind="tsunami",
