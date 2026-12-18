@@ -215,10 +215,14 @@
     </fieldset>
     <fieldset id="s-sirens"><legend>Sirens</legend>
       <p class="hint">With the Monitor on, these alerts open with a sound of their own in place of the tone, and it
-        sounds once more after the voice. One switched off gets the tone, like any other alert.</p>
-      <label class="check" title="A warning center's Tsunami Warning, Advisory, Watch or Threat anywhere, and the Weather Service's for a coast"><input type="checkbox" id="s-siren-tsunami"> Tsunami</label>
-      <label class="check" title="A Tornado Warning in the Local or Regional ring, or at a place you follow"><input type="checkbox" id="s-siren-tornado"> Tornado warning nearby</label>
-      <label class="check" title="Magnitude 5 and up in the Local or Regional ring or at a place you follow, and 7 and up anywhere"><input type="checkbox" id="s-siren-quake"> Strong earthquake</label>
+        sounds once more after the voice. One switched off gets the tone, like any other alert. Try plays one
+        on this display now, whether or not the Monitor is on.</p>
+      <div class="siren"><label class="check" title="A warning center's Tsunami Warning, Advisory, Watch or Threat anywhere, and the Weather Service's for a coast"><input type="checkbox" id="s-siren-tsunami"> Tsunami</label>
+        <button type="button" class="siren-try" data-kind="tsunami" title="Hear it once on this display, at the alert tone's loudness">Try</button></div>
+      <div class="siren"><label class="check" title="A Tornado Warning in the Local or Regional ring, or at a place you follow"><input type="checkbox" id="s-siren-tornado"> Tornado warning nearby</label>
+        <button type="button" class="siren-try" data-kind="tornado" title="Hear it once on this display, at the alert tone's loudness">Try</button></div>
+      <div class="siren"><label class="check" title="Magnitude 5 and up in the Local or Regional ring or at a place you follow, and 7 and up anywhere"><input type="checkbox" id="s-siren-quake"> Strong earthquake</label>
+        <button type="button" class="siren-try" data-kind="quake" title="Hear it once on this display, at the alert tone's loudness">Try</button></div>
     </fieldset>
     <fieldset id="s-public"><legend>Public feeds</legend><div id="s-public-list"></div></fieldset>
     <fieldset id="s-ghost"><legend>GhostNet</legend>

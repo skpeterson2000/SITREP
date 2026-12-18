@@ -357,6 +357,34 @@ new Promise(async resolve => {
     got.ended = monitor.visiting !== ev.key;
     return got;
   };
+  if ("__PART__" === "try") {
+  // Settings' Try: the sound once on this display, Monitor off and the siren switched off.
+  monitor.on = false;
+  settings.sirens = { tsunami: false, tornado: false, quake: false };
+  const made = [];
+  for (const k of Object.keys(SOUNDS)) { const f = SOUNDS[k]; SOUNDS[k] = (ctx, t0, dest) => { made.push(k); f(ctx, t0, dest); }; }
+  document.getElementById("open-setup").click();
+  await until(() => document.getElementById("setup").open);
+  const b = (k) => document.querySelector('.siren-try[data-kind="' + k + '"]');
+  const says = () => ["tsunami", "tornado", "quake"].map((k) => b(k).textContent);
+  const tried = { buttons: says() };
+  b("tornado").click(); await nap(200);
+  tried.one = [made.slice(), says(), SIREN_TRY.kind];
+  b("quake").click(); await nap(200);
+  tried.next = [made.slice(), says(), SIREN_TRY.kind];
+  b("quake").click(); await nap(200);
+  tried.stopped = [made.slice(), says(), SIREN_TRY.kind];
+  b("quake").click(); await nap(200);
+  await until(() => !SIREN_TRY.kind, 6000);
+  tried.ran = [says(), SIREN_TRY.kind];
+  b("tsunami").click(); await nap(200);
+  closeSetup(); await nap(100);
+  tried.closed = [says(), SIREN_TRY.kind, SIREN_TRY.out];
+  tried.kept = [settings.sirens, monitor.on];
+  out.tried = tried;
+  resolve(JSON.stringify(out));
+  return;
+  }
   if ("__PART__" === "voice") {
   // A unit with a voice: siren, voice, siren. And a touch stops them.
   settings.voice = true;
@@ -379,6 +407,7 @@ try:
     got = json.loads(_browser.evaluate(base + "?monitor=on", SIREN.replace("__PART__", "plain"), gesture=True) or "{}")
     # A page of its own for the unit with a voice: the visits are long.
     voiced = json.loads(_browser.evaluate(base + "?monitor=on", SIREN.replace("__PART__", "voice"), gesture=True) or "{}")
+    tried = json.loads(_browser.evaluate(base, SIREN.replace("__PART__", "try"), gesture=True) or "{}").get("tried") or {}
 finally:
     proc.terminate()
     proc.wait(timeout=10)
@@ -443,4 +472,16 @@ check("  any other alert is the notes and the voice, with no siren after",
 hd = voiced.get("hand") or {}
 check("a touch of the map ends the visit and stops the sirens, the one sounding and the one to come",
       (hd.get("playing"), hd.get("touched")), (2, [N, 0]))
+# --- Settings' Try beside each siren (Scott, 2026-12-18) ---
+TRY3 = ["Try", "Try", "Try"]
+check("Settings has a Try beside each of the three sirens", tried.get("buttons"), TRY3)
+check("  Try plays that siren and no other, with the Monitor off and the siren switched off, and reads Stop",
+      tried.get("one"), [["tornado"], ["Try", "Stop", "Try"], "tornado"])
+check("  another Try stops the one before and plays its own",
+      tried.get("next"), [["tornado", "quake"], ["Try", "Try", "Stop"], "quake"])
+check("  Stop stops it and plays nothing", tried.get("stopped"), [["tornado", "quake"], TRY3, None])
+check("  left alone it runs out and the button reads Try again", tried.get("ran"), [TRY3, None])
+check("  closing Settings stops it", tried.get("closed"), [TRY3, None, None])
+check("  and trying changes no switch", tried.get("kept"),
+      [{"tsunami": False, "tornado": False, "quake": False}, False])
 finish()

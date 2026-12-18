@@ -380,6 +380,9 @@ screen, or Ignore, stops it:
 
 Each of the three is on to start with. **Sirens**, in Settings, has a
 switch for each: one switched off gets the tone, like any other alert.
+**Try**, beside each switch, plays that siren once on the display you are
+at, whether or not the Monitor is on, so you know each by ear before the
+day it means something. It reads **Stop** while it sounds.
 
 A warning center's bulletin is placed at its earthquake, not on the
 coasts it warns, so on a unit near a coast leave the Monitor's reach at

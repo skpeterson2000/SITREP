@@ -101,6 +101,9 @@ body {
 #setup legend { font-weight: 600; padding: 0 4px; }
 #setup .row > label { flex: 1 1 120px; }
 #setup label.check { margin: 8px 0 3px; }
+#setup .siren { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#setup .siren button { min-width: 4.2em; padding: 3px 10px; }
+#setup .siren button.on { border-color: var(--sev1); }
 #setup label.slide { display: flex; align-items: center; gap: 8px; margin: 8px 0 3px; white-space: nowrap; }
 #setup label.slide input { flex: 1 1 auto; max-width: 260px; }
 #setup label.slide span { min-width: 3.2em; }

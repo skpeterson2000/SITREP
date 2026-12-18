@@ -3109,6 +3109,36 @@ function soundStop() {
   monitor.sounds = [];
 }
 
+// Try, beside each siren's switch in Settings: the sound itself, once, on
+// this display, whether or not the Monitor is on or the siren switched on,
+// so an operator knows each by ear before the day it means something
+// (Scott, 2026-12-18). The button reads Stop while it sounds; another
+// Try, or Settings closing, stops the one before.
+const SIREN_TRY = { kind: null, out: null, timer: null };
+
+function sirenTryStop() {
+  if (SIREN_TRY.out) { try { SIREN_TRY.out.disconnect(); } catch (e) { /* already gone */ } }
+  clearTimeout(SIREN_TRY.timer);
+  SIREN_TRY.kind = SIREN_TRY.out = SIREN_TRY.timer = null;
+  for (const b of document.querySelectorAll(".siren-try")) { b.textContent = "Try"; b.classList.remove("on"); }
+}
+
+function sirenTry(kind) {
+  const was = SIREN_TRY.kind;
+  sirenTryStop();
+  if (was === kind || !SOUNDS[kind]) return;
+  const ctx = monitorCtx();
+  if (!ctx) return;
+  const out = ctx.createGain();
+  out.connect(ctx.destination);
+  SOUNDS[kind](ctx, ctx.currentTime + 0.05, out);
+  SIREN_TRY.kind = kind;
+  SIREN_TRY.out = out;
+  SIREN_TRY.timer = setTimeout(sirenTryStop, (SOUND_S[kind] + 0.3) * 1000);
+  const b = document.querySelector('.siren-try[data-kind="' + kind + '"]');
+  if (b) { b.textContent = "Stop"; b.classList.add("on"); }
+}
+
 // A two-rotor siren from t0 for `s` seconds; `pitch(o, ratio)` winds it.
 function sirenOut(ctx, t0, s, pitch, dest) {
   const top = Math.min(0.3, SIREN.gain * alertLevel());
@@ -4055,6 +4085,7 @@ function reliefTry(v) {
 function closeSetup() {
   document.getElementById("setup").close();
   reliefTry(null);
+  sirenTryStop();
   document.body.classList.remove("picking");
   setupLock(null);
   if (pickMarker) pickMarker.remove();
@@ -4122,6 +4153,7 @@ function wireSetup() {
   document.getElementById("s-place-add").addEventListener("click", addSetupPlace);
   document.getElementById("s-raven-from").addEventListener("change", ravenChoiceShown);
   document.getElementById("s-unlock").addEventListener("click", () => setupLock(null));
+  for (const b of document.querySelectorAll(".siren-try")) b.addEventListener("click", () => sirenTry(b.dataset.kind));
   document.getElementById("s-update").addEventListener("click", openUpdate);
   document.getElementById("open-update").addEventListener("click", openUpdate);
   document.getElementById("u-check").addEventListener("click", () => updateAsk("check"));

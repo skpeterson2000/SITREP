@@ -886,7 +886,12 @@ Pacific-wide threat to another nation's coast came by none of them.
   "use the buttons (in settings) to turn the sirens off, rather than
   on"): three switches under Sirens in Settings, `[sirens]` in
   sitrep.toml, the unit's and so every display's; one switched off gets
-  the two notes. Siren, voice, siren (Scott, of the voice that follows:
+  the two notes. Try, beside each switch (Scott, 2026-12-18: "add a
+  button in Settings to try each siren"), plays that sound once on the
+  display it was pressed at, with the Monitor off or the siren switched
+  off as well as on: a sound nobody has heard before the day it sounds
+  tells them nothing. It reads Stop while it sounds; another Try, or
+  Settings closing, stops it, and it changes no switch. Siren, voice, siren (Scott, of the voice that follows:
   "Perhaps we should run that as an alert siren, then Ryan, then the
   siren once again?"): on a unit with a voice the same sound closes the
   alert, 0.6 s after the last word; a unit with no voice sounds it once;
