@@ -940,6 +940,13 @@ one event a country:
   worst on the bar; 10 and up severe; any moderate; none given minor.
   The limits are Claude's, not yet Scott's word.
 
+An empty answer is not "no landslides". The search now and then answers
+with a feed of no items at all (two in six from RedwoodFalls on
+2026-12-18, and the unit's first fetch drew one, so its map had none).
+The source asks again after five seconds, up to three times in all, and
+three empty answers are a failed fetch: the last good set stands and the
+chip says stale.
+
 What it misses: a slide in a country the headlines do not name ("Cebu
 City"), and anything the English-language press does not carry.
 
@@ -2446,8 +2453,8 @@ list must change in the same commit as it does.
 - `news.google.com/rss/search` when `sources.landslides` is on: one
   search, the same words from every unit (landslide or mudslide, with
   killed, dead, deaths, missing or buried, in the last three days), every
-  30 minutes. Nothing of the station, its position or its places goes
-  with it.
+  30 minutes, and again up to twice when the answer comes back empty.
+  Nothing of the station, its position or its places goes with it.
 - `severeweather.wmo.int/json/wmo_all.json` when `sources.wmo` is on: the
   world's weather warnings, the one file for every country whatever
   places the unit follows, asked only whether it has changed until it

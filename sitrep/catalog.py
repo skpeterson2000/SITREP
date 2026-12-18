@@ -93,7 +93,9 @@ def build(cfg, store, getter=None, clock=None, watchers=None, finder=None):
     if s["landslides"]["enabled"]:
         # With GDACS on too, the two share a chip on the bar, "Disasters 2".
         add("landslides", "Landslides", landslides.URL, landslides.parse, s["landslides"]["interval"],
-            group="disasters")
+            group="disasters",
+            # The search sometimes answers with nothing: it is asked again.
+            get=landslides.steady(getter or fetch_get))
     if s["volcano"]["enabled"]:
         add("usgs_volcano", "Volcanoes", volcano.HANS_URL, volcano.parse_hans,
             s["volcano"]["interval"])

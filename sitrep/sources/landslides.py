@@ -28,16 +28,20 @@ Severity by the deaths: 100 and up extreme, 10 and up severe, any
 moderate, none given minor. A landslide in a country whose name the
 headlines leave out ("Cebu City") is missed.
 
+The search now and then answers with an empty feed; steady() asks again.
+
 Off until switched on, as the WMO's warnings are. Google offers its
 news feeds for personal, non-commercial use; an operator decides whether
 a unit's use is that. The headlines are each outlet's own.
 """
 import re
+import time
 import xml.etree.ElementTree as ET
 from collections import Counter
 
 from .. import places, timeparse
 from ..events import Event
+from ..fetch import FetchError
 
 URL = ("https://news.google.com/rss/search?q=(landslide+OR+mudslide)+"
        "(killed+OR+dead+OR+deaths+OR+missing+OR+buried)+when:3d&hl=en-US&gl=US&ceid=US:en")
@@ -145,6 +149,24 @@ def headlines(body):
         if title:
             yield (title, outlet or "an outlet it does not name",
                    timeparse.any_time(item.findtext("pubDate") or ""), (item.findtext("link") or "").strip())
+
+
+def steady(getter, tries=3, wait_s=5.0, sleep=time.sleep):
+    """getter, asking again when the search answers with no headlines at
+    all. Google does that now and then (two answers in six from one unit
+    on 2026-12-18, each a feed of 1,253 bytes with no item), and the next
+    answer has the hundred. An empty answer taken at its word would wipe
+    the landslides off the map until the next fetch. After `tries` empty
+    answers it is a failed fetch, and the last good set stands."""
+    def get(url, **kw):
+        for n in range(tries):
+            body = getter(url, **kw)
+            if b"<item" in (body if isinstance(body, bytes) else body.encode("utf-8")):
+                return body
+            if n + 1 < tries:
+                sleep(wait_s)
+        raise FetchError("the search answered with no headlines, %d times running" % tries)
+    return get
 
 
 def _level(deaths):

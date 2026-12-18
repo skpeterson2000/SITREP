@@ -21,12 +21,14 @@ touches the network.
 """
 
 import calendar
+import time
 from xml.sax.saxutils import escape
 
 from _check import check, finish
 
 from sitrep import catalog, config, settings
 from sitrep.events import Store, world
+from sitrep.fetch import FetchError
 from sitrep.sources import landslides
 
 T = calendar.timegm((2026, 12, 18, 20, 0, 0))
@@ -155,6 +157,44 @@ check("two outlets and no figure: an event, minor, with no deaths in its name or
       [(e.title, e.severity, [d["label"] for d in e.details][:2]) for e in vague],
       [("Landslide in Peru", 1, ["Reports", "First reported"])])
 check("no headlines, no events", landslides.parse(feed([]), now=T), [])
+
+# --- an empty answer is not "no landslides" (the Pi's first fetch, 2026-12-18) ---
+EMPTY = feed([])
+FULL = feed(ROWS)
+
+
+def asked(answers):
+    """steady() over a getter that gives these answers in turn: what came
+    back (or the failure's words), how often it asked, how long it waited."""
+    left, waits = list(answers), []
+    get = landslides.steady(lambda url, **kw: left.pop(0), sleep=waits.append)
+    try:
+        got = get(landslides.URL)
+    except FetchError as e:
+        got = str(e)
+    return got, len(answers) - len(left), waits
+
+
+check("the search's answer with headlines is taken at once", asked([FULL, EMPTY]), (FULL, 1, []))
+check("an empty answer is asked again after five seconds, and the next one taken",
+      asked([EMPTY, FULL]), (FULL, 2, [5.0]))
+check("  three empty answers running are a failed fetch, so the last good set stands",
+      asked([EMPTY, EMPTY, EMPTY, FULL]), ("the search answered with no headlines, 3 times running", 3, [5.0, 5.0]))
+turns = [EMPTY, FULL, EMPTY, EMPTY, EMPTY]
+kept = Store((41.5868, -93.625))
+src = {s.name: s for s in catalog.build(config.parse({"sources": {"landslides": {"enabled": True}}}), kept,
+                                        getter=lambda url, **kw: turns.pop(0) if "news.google" in url else b"")}["landslides"]
+landslides_sleep = time.sleep
+time.sleep = lambda s: None         # the source's own waits, not five real seconds each
+try:
+    first = (src.poll(T), len(kept.snapshot(T)))
+    second = (src.poll(T + 1800), len(kept.snapshot(T + 1800)), src.status()["state"] != "live")
+finally:
+    time.sleep = landslides_sleep
+check("the source built from the settings does so: an empty first answer, and the map still gets its three",
+      first, (True, 3))
+check("  and when the search stays empty the three stay, with the source marked as not live",
+      second, (False, 3, True))
 
 # --- in the picture ---
 store = Store((41.5868, -93.625))
