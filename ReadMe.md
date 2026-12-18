@@ -248,8 +248,8 @@ Chrome, and fail rather than skip when none is installed.
 
 - NWS marine zone alerts are listed but not on the map.
 - A tsunami bulletin is placed at its earthquake; the coasts it warns are
-  not read from it. The levels above an Information Statement have not
-  yet been checked against a real bulletin.
+  not read from it. A Warning, an Advisory and a Watch have not yet been
+  checked against a real bulletin; a Threat message has.
 - A world weather warning's outline on the map: it is shown at the middle
   of its country. A followed place found by a town's name.
 - Aircraft from DarkStar, ships (AIS) and ham spots.

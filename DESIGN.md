@@ -759,10 +759,21 @@ Pacific-wide threat to another nation's coast came by none of them.
   info whatever else it is called. The event's id is the center's own
   event and the level, so the hourly bulletins of one warning are one
   event and a Watch raised to a Warning is new.
-- **Not yet seen for real.** Both feeds held Information Statements on
-  the day this was written. The other levels are read by the centers'
-  published names for them and proved on hand-made entries. The first
-  real Warning, Advisory, Watch or Threat message should be saved into
+- **A message with no entry.** Found the day it was built: a magnitude
+  7.2 in the Kuril Islands, the Pacific center's Tsunami Threat Message
+  at 13:03 UTC (hazardous waves possible within 300 km), and SITREP
+  showed nothing of it. The center's messages for the other nations of
+  the Pacific (WEPA40) are a feed with a header and no entry; the level,
+  the place and the forecast are only in the message's text. So for a
+  feed with no entry the text is fetched too, once for each message
+  (`with_bulletin`), and read: its headline for the level ("PTWC TSUNAMI
+  THREAT MESSAGE", "PTWC FINAL TSUNAMI THREAT MESSAGE"), its
+  coordinates, location and magnitude, and the evaluation's last point
+  as what is forecast.
+- **Not yet seen for real.** The Threat message and its final one are
+  proved on that day's real messages. A Warning, an Advisory and a Watch
+  are read by the centers' published names for them and proved on
+  hand-made entries. The first real one should be saved into
   `tests/data` and the reading checked against it.
 - **The sirens** (`sitrep/static/app.js`, `alertSound` and `SOUNDS`).
   Scott asked for the tsunami's first and then, the same day, "we should
@@ -2281,7 +2292,9 @@ list must change in the same commit as it does.
   display visits or opens an earthquake, that quake's detail and the
   ShakeMap lines it names (`sitrep/quakes.py`), kept an hour
 - `www.tsunami.gov/events/xml/PAAQAtom.xml` and `PHEBAtom.xml` when
-  `sources.tsunami` is on: the two warning centers' latest bulletins
+  `sources.tsunami` is on: the two warning centers' latest bulletins;
+  and under `www.tsunami.gov/events/`, the text of a message whose feed
+  has no entry, once for each message
 - `api.weather.gov/alerts/active`: the whole country, or the states named
   in `sources.nws.area` if the operator set them
 - `services.swpc.noaa.gov`: the K index and the alerts list

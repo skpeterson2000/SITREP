@@ -60,7 +60,8 @@ The demo's saved feeds (sitrep/data/demo/) and the tests' saved answers
 (tests/data/), each kept as its provider sent it:
     usgs.json            US Geological Survey earthquakes. Public domain.
     volcano.json         USGS Volcano Hazards Program. Public domain.
-    ntwc.xml, ptwc.xml   NOAA's National and Pacific Tsunami Warning Centers,
+    ntwc.xml, ptwc.xml, tests/data/tsunami_*
+                         NOAA's National and Pacific Tsunami Warning Centers,
                          tsunami.gov. Public domain.
     nws.json, tests/data/nws_alerts_text_2026-12-08.json
                          National Weather Service alerts. Public domain.

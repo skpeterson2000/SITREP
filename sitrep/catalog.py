@@ -8,6 +8,7 @@ import re
 
 from . import ravens
 from .fetch import FetchError
+from .fetch import get as fetch_get
 from .sources import Source, eonet, ghost, nws, raven, rss, s2, swpc, tsunami, usgs, volcano, wmo
 
 NWS_LEVEL = {"unknown": 0, "minor": 1, "moderate": 2, "severe": 3, "extreme": 4}
@@ -40,9 +41,9 @@ def build(cfg, store, getter=None, clock=None, watchers=None, finder=None):
     s = cfg["sources"]
     out = []
 
-    def add(name, label, url, parse, interval, headers=None, conditional=False, group=""):
+    def add(name, label, url, parse, interval, headers=None, conditional=False, group="", get=None):
         out.append(Source(name, label, url, parse, interval, store,
-                          headers=headers, getter=getter, clock=clock,
+                          headers=headers, getter=get or getter, clock=clock,
                           on_events=watchers.get(name), conditional=conditional, group=group))
 
     if s["usgs"]["enabled"]:
@@ -57,7 +58,9 @@ def build(cfg, store, getter=None, clock=None, watchers=None, finder=None):
         # of their own took the bar to a third row on a 1024 by 600 screen.
         for name, label in (("ntwc", "Tsunami US"), ("ptwc", "Tsunami Pacific")):
             add(name, label, tsunami.URLS[name], functools.partial(tsunami.parse, source=name),
-                s["tsunami"]["interval"], group="quakes")
+                s["tsunami"]["interval"], group="quakes",
+                # A message with no entry in the feed: its text is fetched too.
+                get=tsunami.with_bulletin(getter or fetch_get))
     if s["nws"]["enabled"]:
         n = s["nws"]
         floor = NWS_LEVEL.get(str(n["min_severity"]).lower(), 1)

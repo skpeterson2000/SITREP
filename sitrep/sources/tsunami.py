@@ -26,11 +26,25 @@ under more than one category. The event's id carries the level, so a
 Watch raised to a Warning is new again, and a Warning's next bulletin is
 not.
 
-Both feeds as saved on 2026-12-18 held Information Statements, so the
-other levels are read by the centers' published names for them and
-proved on hand-made entries (tests/test_tsunami.py), not yet on a real
-one.
+The Pacific center's messages for the other nations of the Pacific
+(product WEPA40, "Tsunami Message Number 1 ... PTWC TSUNAMI THREAT
+MESSAGE") come with no entry at all: the feed is a header naming the
+message and a link to its folder, and where the earthquake was and what
+is forecast are only in the message's text. On 2026-12-18, the day this
+source was written, a magnitude 7.2 in the Kuril Islands brought one,
+hazardous waves possible within 300 km, and SITREP showed nothing of it.
+So for a feed with no entry the text is fetched too, once for each
+message (with_bulletin), and read here: its headline between the dots
+for the level, and its magnitude, coordinates and location.
+
+Both feeds as first saved on 2026-12-18 held Information Statements. The
+Threat message and its final one are proved on that day's real messages
+(tests/data); a Warning, an Advisory and a Watch are read by the centers'
+published names for them and proved on hand-made entries
+(tests/test_tsunami.py), not yet on a real one.
 """
+
+import logging
 
 import re
 
@@ -62,6 +76,12 @@ LABELS = ("Category", "Bulletin Issue Time", "Preliminary Magnitude", "Lat/Lon",
 LABEL = re.compile(r"(%s)\s*:" % "|".join(re.escape(x) for x in LABELS))
 BULLETIN = re.compile(r"/events/([A-Z]{4})/\d{4}/\d{2}/\d{2}/([A-Za-z0-9]+)/")
 SPACE = re.compile(r"\s+")
+log = logging.getLogger("sitrep.sources.tsunami")
+# Between a feed and its message's text, when one was fetched for it.
+MARK = b"\n<!-- sitrep: the bulletin's text -->\n"
+EVENTS = "https://www.tsunami.gov/events/"
+HEADLINE = re.compile(r"^\.\.\.(.+?)\.\.\.\s*$", re.M)
+COORDS = re.compile(r"COORDINATES\s+([\d.]+)\s+(NORTH|SOUTH)\s+([\d.]+)\s+(EAST|WEST)")
 
 
 def level(text):
@@ -108,8 +128,95 @@ def _bulletin(entry):
     return ""
 
 
+def bulletin_url(feed):
+    """The address of the text of a feed's message, when the feed has no
+    entry to say what it is; None when it has one, or names no message."""
+    import xml.etree.ElementTree as ET
+    root = ET.fromstring(feed)
+    if any(rss._local(el.tag) == "entry" for el in root.iter()):
+        return None
+    for c in root:
+        if rss._local(c.tag) == "link" and c.get("rel") == "related":
+            folder = c.get("href", "").strip().rstrip("/")
+            name = folder.rsplit("/", 1)[-1]
+            if folder.startswith(EVENTS) and re.fullmatch(r"[A-Z0-9]{4,8}", name):
+                return "%s/%s.txt" % (folder, name)
+    return None
+
+
+def with_bulletin(getter):
+    """A getter that, for a feed with no entry, fetches its message's
+    text as well and hands both to parse. The text is kept, so a message
+    is fetched once, not every two minutes while it stands."""
+    kept = {}
+
+    def get(url, headers=None, **kw):
+        body = getter(url, headers=headers, **kw)
+        try:
+            link = bulletin_url(body)
+        except Exception:       # not XML: parse will say so
+            return body
+        if not link:
+            return body
+        if link not in kept:
+            text = getter(link, headers=headers)
+            kept.clear()
+            kept[link] = text
+            log.info("read the message's text: %s", link)
+        return body + MARK + kept[link]
+    return get
+
+
+def _sentence(text):
+    text = SPACE.sub(" ", text).strip().replace("...", ",")
+    return text[:1].upper() + text[1:].lower() if text.isupper() else text
+
+
+def parse_message(feed, text, source, url=""):
+    """The one event of a feed with no entry, from its message's text."""
+    import xml.etree.ElementTree as ET
+    top = rss._children(ET.fromstring(feed))
+    t = timeparse.iso(rss._text(top.get("updated")))
+    text = text.decode("utf-8", "replace") if isinstance(text, bytes) else text
+    m = COORDS.search(text)
+    if t is None or not m:
+        return []
+    lat = float(m.group(1)) * (-1 if m.group(2) == "SOUTH" else 1)
+    lon = float(m.group(3)) * (-1 if m.group(4) == "WEST" else 1)
+    head = HEADLINE.search(text)
+    sev, title = (level(head.group(1)) if head else None) or level(rss._text(top.get("title"))) or (0, INFO)
+    place = re.search(r"\*\s*LOCATION\s+(.+)", text)
+    mag = re.search(r"\*\s*MAGNITUDE\s+([\d.]+)", text)
+    bits = ["preliminary magnitude " + mag.group(1)] if mag else []
+    # What is forecast: the evaluation's last point.
+    part = re.search(r"\nEVALUATION\n-+\n(.*?)\n\n\n", text, re.S)
+    points = [p for p in re.split(r"\n\s*\*\s+", "\n" + part.group(1)) if p.strip()] if part else []
+    if points:
+        bits.append(_sentence(points[-1]).rstrip("."))
+    bits.append(CENTERS.get(source, source))
+    b = BULLETIN.search(url)
+    ident = "%s-%s" % (b.group(1), b.group(2)) if b else rss._text(top.get("id"))
+    if not ident:
+        return []
+    return [Event(
+        id="%s-%s" % (ident, title.rsplit(" ", 1)[-1].lower() if sev else "info"),
+        source=source,
+        kind="tsunami",
+        title=title,
+        time=t,
+        severity=sev,
+        points=[(lat, lon)],
+        summary="; ".join(bits),
+        place=_place(place.group(1)) if place else "",
+        url=url if url.startswith("https://") else "",
+    )]
+
+
 def parse(body, now=None, source="ntwc"):
     import xml.etree.ElementTree as ET
+    body, mark, text = body.partition(MARK) if isinstance(body, bytes) else (body, b"", b"")
+    if mark:
+        return parse_message(body, text, source, bulletin_url(body) or "")
     root = ET.fromstring(body)
     top = rss._children(root)
     feed_title = SPACE.sub(" ", rss._text(top.get("title"))).strip()

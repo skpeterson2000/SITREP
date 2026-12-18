@@ -21,6 +21,11 @@ entries for the levels that day did not have:
 - An earthquake's next bulletin at the same level is the same event; a
   Watch raised to a Warning is a new one.
 - An entry with no time or no place is passed over, and the rest kept.
+- The Pacific center's message for other nations has no entry in the
+  feed (2026-12-18, a magnitude 7.2 in the Kuril Islands: SITREP showed
+  nothing of its Threat message). The feed names the message's text,
+  which is fetched once and read: the day's real first message is a
+  Tsunami Threat, severe, and its final one info.
 - One switch, sources.tsunami, builds both feeds, https both, and off
   builds neither. The demo has a saved copy of each.
 - The voice says the level and the place.
@@ -161,6 +166,48 @@ bad = tsunami.parse(feed("Tsunami Warning Number 1", entry(where="", uuid="b1"),
 check("an entry with no place, no time or a place that is not numbers is passed over, the rest kept",
       [(x.title, x.severity) for x in bad], [("Tsunami Warning", 4)])
 check("a feed with no entry is none", tsunami.parse(feed("Tsunami Information Statement")), [])
+
+# --- the Pacific center's message with no entry: 2026-12-18's, for the Kuril Islands ---
+bare = (DATA / "tsunami_ptwc_2026-12-18_message2.xml").read_bytes()
+TEXT = "https://www.tsunami.gov/events/PHEB/2026/12/18/26352001/2/WEPA40/WEPA40.txt"
+check("a feed with no entry names its message's text", tsunami.bulletin_url(bare), TEXT)
+check("  one with an entry needs none", tsunami.bulletin_url((DATA / "tsunami_ptwc_2026-12-18.xml").read_bytes()), None)
+check("  read alone it is nothing, as it was on the day", tsunami.parse(bare, source="ptwc"), [])
+msg1 = (DATA / "tsunami_ptwc_2026-12-18_WEPA40_1.txt").read_bytes()
+msg2 = (DATA / "tsunami_ptwc_2026-12-18_WEPA40_2.txt").read_bytes()
+th = tsunami.parse(bare + tsunami.MARK + msg1, source="ptwc")
+check("with the first message's text: a Tsunami Threat, severe, at the earthquake, with what is forecast",
+      [(x.id, x.title, x.severity, x.place, x.points, x.summary, x.url) for x in th],
+      [("PHEB-26352001-threat", "Tsunami Threat", 3, "Kuril Islands", [(43.8, 147.7)],
+        "preliminary magnitude 7.2; Based on the preliminary earthquake parameters, hazardous tsunami waves are "
+        "possible for coasts located within 300 km of the earthquake epicenter; Pacific Tsunami Warning Center", TEXT)])
+fin = tsunami.parse(bare + tsunami.MARK + msg2, source="ptwc")
+check("  with the final message's: info, and it says the threat has passed",
+      [(x.id, x.title, x.severity, x.summary) for x in fin],
+      [("PHEB-26352001-info", "Tsunami bulletin canceled", 0,
+        "preliminary magnitude 7.2; Based on all available data, the tsunami threat from this earthquake has now "
+        "passed; Pacific Tsunami Warning Center")])
+check("  south and west are below and left of zero",
+      tsunami.parse(bare + tsunami.MARK + msg1.replace(b"43.8 NORTH  147.7 EAST", b"15.5 SOUTH  172.1 WEST"),
+                    source="ptwc")[0].points, [(-15.5, -172.1)])
+check("  a text that says no place is passed over", tsunami.parse(bare + tsunami.MARK + b"TSUNAMI MESSAGE", source="ptwc"), [])
+asked = []
+
+
+def fake(url, headers=None, **kw):
+    asked.append(url)
+    return msg1 if url.endswith(".txt") else bare if "PHEB" in url else (DATA / "tsunami_ntwc_2026-12-18_kuril.xml").read_bytes()
+
+
+get = tsunami.with_bulletin(fake)
+got3 = [tsunami.parse(get(tsunami.URLS["ptwc"]), source="ptwc") for _ in range(3)]
+check("the source fetches the text with the feed, once for a message however often the feed is asked",
+      ([x[0].title for x in got3], asked), (["Tsunami Threat"] * 3, [tsunami.URLS["ptwc"], TEXT] + [tsunami.URLS["ptwc"]] * 2))
+del asked[:]
+us = tsunami.parse(get(tsunami.URLS["ntwc"]), source="ntwc")
+check("  and nothing more for a feed with an entry: the US center's statement for the same earthquake",
+      ([(x.title, x.severity, x.place) for x in us], asked),
+      ([("Tsunami Information Statement", 0, "near the Kuril Islands, Russia")], [tsunami.URLS["ntwc"]]))
 
 # --- on the page's list and under the map ---
 store = Store(station=(57.0, -158.0), local_km=400)
