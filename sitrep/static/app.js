@@ -2895,6 +2895,11 @@ function monitorCtx() {
 // word. A unit with no voice sounds it once. A touch of the display,
 // Ignore or Monitor off ends the visit and stops the sound with it.
 //
+// Each is on unless switched off in Settings (Scott, 2026-12-18: "use the
+// buttons (in settings) to turn the sirens off, rather than on"): [sirens]
+// in sitrep.toml, the unit's, so every display's. One switched off gets
+// the two notes.
+//
 // They are the Monitor's sounds, so silent until a display turns the
 // Monitor on, they wait their turn behind the P25 traffic as the tone
 // does, and their level is the alerts' own, [voice] alert_level. All are
@@ -2915,6 +2920,12 @@ function tsunamiAlert(ev) {
 // Which sound opens an alert's visit: "tsunami", "tornado", "quake", or
 // null for the two notes.
 function alertSound(ev) {
+  const kind = alertSoundOf(ev);
+  // Each can be switched off in Settings ([sirens]); on unless it is.
+  return kind && settings && settings.sirens && settings.sirens[kind] === false ? null : kind;
+}
+
+function alertSoundOf(ev) {
   if (!ev) return null;
   if (tsunamiAlert(ev)) return "tsunami";
   const close = within(ev, "regional") || (ev.near && ev.near.length > 0);
@@ -3659,6 +3670,9 @@ const SETUP_INPUTS = {
   "rotation.roads": ["s-rot-roads", "bool"],
   "rotation.world": ["s-rot-world", "bool"],
   "rotation.seconds": ["s-rot-seconds", "int"],
+  "sirens.tsunami": ["s-siren-tsunami", "bool"],
+  "sirens.tornado": ["s-siren-tornado", "bool"],
+  "sirens.quake": ["s-siren-quake", "bool"],
   "sources.ghost.enabled": ["s-ghost-on", "bool"],
   "sources.ghost.url": ["s-ghost-url", "text"],
   "sources.op25.enabled": ["s-op25-on", "bool"],

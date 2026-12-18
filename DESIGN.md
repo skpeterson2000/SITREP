@@ -832,7 +832,11 @@ Pacific-wide threat to another nation's coast came by none of them.
   earthquakes, the country has dozens of tornado warnings on a spring
   evening and the world a magnitude 6 every two or three days, and a
   siren that sounds for all of them says nothing when it sounds for the
-  one overhead. Siren, voice, siren (Scott, of the voice that follows:
+  one overhead. Each is on unless switched off (Scott, 2026-12-18:
+  "use the buttons (in settings) to turn the sirens off, rather than
+  on"): three switches under Sirens in Settings, `[sirens]` in
+  sitrep.toml, the unit's and so every display's; one switched off gets
+  the two notes. Siren, voice, siren (Scott, of the voice that follows:
   "Perhaps we should run that as an alert siren, then Ryan, then the
   siren once again?"): on a unit with a voice the same sound closes the
   alert, 0.6 s after the last word; a unit with no voice sounds it once;

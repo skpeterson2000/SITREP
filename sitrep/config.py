@@ -186,6 +186,11 @@ DEFAULTS = {
     "rotation": {"seconds": 20, "radar": True, "clouds": True, "temperature": True, "wind": True, "roads": True,
                  # The world's map, in the turn only while something great is happening on it.
                  "world": True},
+    # The Monitor's sirens: a sound of its own, in place of the two notes,
+    # for a tsunami alert, a Tornado Warning nearby and a strong
+    # earthquake (app.js, alertSound). On unless switched off here or in
+    # Settings (Scott, 2026-12-18); one switched off gets the two notes.
+    "sirens": {"tsunami": True, "tornado": True, "quake": True},
     "server": {"host": "0.0.0.0", "port": 8095,
                "state_dir": ""},    # "" is state/ beside sitrep.py
     # The scanner page on a port of its own, for anyone on the network to
@@ -198,6 +203,7 @@ DEFAULTS = {
 }
 
 ROTATION_MAPS = ("radar", "clouds", "temperature", "wind", "roads", "world")
+SIRENS = ("tsunami", "tornado", "quake")
 ROTATION_SECONDS = (5, 600)
 CLOUD_RELIEF = (0, 200)
 
@@ -303,6 +309,9 @@ def parse(data, path=None):
     for k in ROTATION_MAPS:
         if not isinstance(rot.get(k), bool):
             raise ValueError("rotation.%s must be true or false" % k)
+    for k in SIRENS:
+        if not isinstance(cfg["sirens"].get(k), bool):
+            raise ValueError("sirens.%s must be true or false" % k)
     if not isinstance(cfg["display"].get("wind_motion"), bool):
         raise ValueError("display.wind_motion must be true or false")
     cr = cfg["display"].get("cloud_relief")

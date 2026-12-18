@@ -369,6 +369,9 @@ screen, or Ignore, stops it:
   and up in the Local or Regional ring or at a place you follow, and
   magnitude 7 and up anywhere.
 
+Each of the three is on to start with. **Sirens**, in Settings, has a
+switch for each: one switched off gets the tone, like any other alert.
+
 A warning center's bulletin is placed at its earthquake, not on the
 coasts it warns, so on a unit near a coast leave the Monitor's reach at
 Global to be sure of it.

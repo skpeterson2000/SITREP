@@ -400,14 +400,14 @@ if _browser.available():
           got.get("lead"), [0.12, None])
     check("the monitor's tone turns it down too", (got.get("chime") or 1) < 0.5, True)
     check("Settings from a suggestion for RAVEN: everything but RAVEN locked",
-          (got.get("open"), len(got.get("locked") or [])), (["s-raven"], 8))      # eight since Places you follow, 2026-12-17
+          (got.get("open"), len(got.get("locked") or [])), (["s-raven"], 9))      # nine since Sirens, 2026-12-18
     check("  and it says so", got.get("note"),
           [True, "Opened for RAVEN: the other settings are locked, and a click on the map moves nothing."])
     check("  a click on the map moves nothing", got.get("tap_ignored"), True)
     check("  Show all settings unlocks them", got.get("unlocked"), [0, True])
     check("  after which the map sets the position as before", got.get("tap_after_unlock"), "47.28498, -99.79980")
     check("opened for the station, the map sets the position, and the rest is locked",
-          got.get("station_field"), ["46.50000, -94.10000", 8])
+          got.get("station_field"), ["46.50000, -94.10000", 9])
     check("opened from the bar, nothing is locked", got.get("from_bar"), [0, True])
 
 # -- on demand: RAVEN started by the first display to play, rested after the last --

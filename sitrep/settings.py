@@ -168,6 +168,7 @@ FIELDS = {
 }
 FIELDS.update({"sources.%s.enabled" % k: _boolean for k in PUBLIC})
 FIELDS.update({"rotation.%s" % k: _boolean for k in config.ROTATION_MAPS})
+FIELDS.update({"sirens.%s" % k: _boolean for k in config.SIRENS})
 # Not a key in the file: a grid square or "lat, lon", written as
 # station.lat and station.lon.
 WHERE = "station.where"

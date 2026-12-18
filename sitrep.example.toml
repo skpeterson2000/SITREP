@@ -326,6 +326,14 @@ tile_url = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 # Street. false asks for nothing.
 roads = true
 
+[sirens]
+# With the Monitor on, these alerts open with a sound of their own in
+# place of the tone, and it sounds once more after the voice. false
+# gives that alert the tone, like any other.
+tsunami = true            # a warning center's Warning, Advisory, Watch or Threat; the NWS's for a coast
+tornado = true            # a Tornado Warning in the Local or Regional ring, or at a followed place
+quake = true              # magnitude 5 and up in those rings, 7 and up anywhere
+
 [rotation]
 # A display with Rotate switched on (the map's panel, or ?rotate=on in its
 # address) shows these maps in turn on the Dark map, each for this long.

@@ -45,6 +45,8 @@ day: "we should add the siren for tornado and earthquakes too"):
 - Each such visit opens with its sound, once, not the two notes; the
   sound's length is allowed for, so the voice and the P25 calls wait
   until it is over. Any other alert's visit still opens with the notes.
+- Each of the three is on unless switched off in Settings ([sirens]); one
+  switched off gets the two notes.
 - Each sound is made without an error.
 - Scott, of the voice that follows: "Perhaps we should run that as an
   alert siren, then Ryan, then the siren once again?" On a unit with a
@@ -309,6 +311,15 @@ new Promise(async resolve => {
   out.quakes = [qk({}), qk({ tier: "local" }), qk({ severity: 1 }), qk({ tier: "national" }), qk({ tier: "global", severity: 3 }),
                 qk({ tier: "global", severity: 4 }), qk({ tier: "global", near: here }), qk({ source: "gdacs", kind: "disaster", severity: 4 })];
   out.first = snd({ title: "Tsunami Warning", tier: "global" });
+  // Each switched off in Settings gets the notes; the others keep their own.
+  out.onAtStart = settings.sirens;
+  const all = () => [snd({ title: "Tsunami Warning" }), snd({}), qk({})];
+  out.switched = [];
+  for (const off of ["tsunami", "tornado", "quake"]) {
+    settings.sirens = { tsunami: true, tornado: true, quake: true, [off]: false };
+    out.switched.push(all());
+  }
+  settings.sirens = { tsunami: true, tornado: true, quake: true };
 
   monitor.visitMs = 1500;
   monitor.wxMs = 300;          // a weather alert's maps, quickly
@@ -386,6 +397,10 @@ check("an earthquake: its sound at magnitude 5 and up in the Local or Regional r
       "and up anywhere; not a magnitude 4 nearby, a 5 or a 6 far off, or another source's",
       got.get("quakes"), ["quake", "quake", N, N, N, "quake", "quake", N])
 check("a tsunami warning for a coast is a tsunami's sound whatever else", got.get("first"), "tsunami")
+check("all three are on unless switched off (Scott: \"turn the sirens off, rather than on\")",
+      got.get("onAtStart"), {"tsunami": True, "tornado": True, "quake": True})
+check("  one switched off in Settings gets the two notes, and the other two keep their own",
+      got.get("switched"), [[N, "tornado", "quake"], ["tsunami", N, "quake"], ["tsunami", "tornado", N]])
 lengths, gap, tone, again, room = got.get("constants") or [{}, 0, 0, 0, 0]
 
 
