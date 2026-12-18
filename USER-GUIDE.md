@@ -577,7 +577,8 @@ monitor's alerts, and brings it back after.
 The **RAVEN window** above the meters names the station (by its RDS name
 when it sends one), its frequency and mode, and a lamp: green playing,
 amber turned down for a call, red not playing, with the reason. Its
-volume is this display's own. Tuning changes the station for every
+switch says what a press does: a green **ON** while the station is off,
+a red **OFF** while it plays. Its volume is this display's own. Tuning changes the station for every
 display, so it is for the unit's own screen.
 
 On that screen, the stations you saved in RAVEN have a button each, up
@@ -821,7 +822,8 @@ right of the map, so they do not cover it.
 
 `launch.sh` opens SITREP full screen, with no pinch zoom of the page
 (the map still zooms), no swipe back, sound without a tap first, and an
-**Exit** button. It starts SITREP if it is not running; with `--wait` it
+**EXIT** button, dark red like the sign over a door, that lights up
+under the mouse or your finger. It starts SITREP if it is not running; with `--wait` it
 waits for it instead, which is what a screen opened at login wants on a
 unit where SITREP runs as a service. The browser has a profile of its
 own, so an update to it cannot put its welcome, sign-in or "what's new"

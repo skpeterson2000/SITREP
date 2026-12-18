@@ -257,8 +257,11 @@ main { flex: 1; display: flex; min-height: 0; }
   font: inherit; font-size: 14px; color: var(--fg); background: var(--bg);
   border: 1px solid var(--line); border-radius: 4px; padding: 3px 7px; }
 #ravenwin button { cursor: pointer; }
-#ravenwin .rw-power { min-width: 46px; }
-#ravenwin.on .rw-power { border-color: var(--ok); }
+/* The switch says what a press does, in the color of it (Scott,
+   2026-12-18): green ON while the station is off, red OFF while it plays. */
+#ravenwin .rw-power { min-width: 46px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+  background: #15803d; border-color: #22c55e; color: #fff; }
+#ravenwin.on .rw-power { background: #b91c1c; border-color: #ef4444; color: #fff; }
 #ravenwin .rw-vol { flex: 1; display: flex; align-items: center; gap: 8px; }
 #ravenwin .rw-vol input { flex: 1; min-width: 0; accent-color: var(--sev1); }
 #ravenwin .rw-pct { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
@@ -696,9 +699,18 @@ path.pulse.hi { stroke-width: 9; stroke-opacity: 0.35; }
 #map.dark .leaflet-control-attribution a { color: #c9d6e3; }
 
 /* The kiosk's way out, and what a tap on a source chip says. */
+/* Exit looks like the sign over a door (Scott, 2026-12-18): dark red with
+   white letters, and lit, bright red with black letters, under the mouse
+   or a finger. */
 #exit {
-  font: inherit; font-weight: 600; padding: 2px 12px; border-radius: 4px; cursor: pointer;
-  background: transparent; color: var(--bar-fg); border: 1px solid #475569;
+  font: inherit; font-weight: 800; padding: 2px 12px; border-radius: 3px; cursor: pointer;
+  text-transform: uppercase; letter-spacing: 0.14em;
+  background: #5c0f0f; color: #fff; border: 1px solid #7f1d1d;
+  transition: background 0.12s, color 0.12s, box-shadow 0.12s;
+}
+#exit:hover, #exit:active, #exit:focus-visible {
+  background: #ff3b2f; color: #000; border-color: #ff8a80;
+  box-shadow: 0 0 10px 2px rgba(255, 59, 47, 0.7);
 }
 #tip {
   position: fixed; top: 56px; right: 12px; z-index: 2000; max-width: min(520px, 90vw);
