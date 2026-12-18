@@ -325,20 +325,20 @@ check("a client that sends nothing does not hold the restart",
 stalled.close()
 
 # --- the sirens: on unless switched off (Scott, 2026-12-18) ---
-check("the three sirens are on to start with", config.load(None)["sirens"],
-      {"tsunami": True, "tornado": True, "quake": True})
+check("the four sirens are on to start with", config.load(None)["sirens"],
+      {"tsunami": True, "tornado": True, "quake": True, "civil": True})
 old_unit = tmp / "older.toml"            # a unit's file from before there were sirens
 old_unit.write_text('[station]\nname = "Older"\n\n[display]\nunits = "mi"\n')
 check("  and on a unit whose file has never heard of them", config.load(old_unit)["sirens"],
-      {"tsunami": True, "tornado": True, "quake": True})
+      {"tsunami": True, "tornado": True, "quake": True, "civil": True})
 older = settings.Editor(old_unit)
 check("Settings shows each, to switch off",
       {k: v for k, v in older.view()["values"].items() if k.startswith("sirens.")},
-      {"sirens.tsunami": True, "sirens.tornado": True, "sirens.quake": True})
+      {"sirens.tsunami": True, "sirens.tornado": True, "sirens.quake": True, "sirens.civil": True})
 older.save({"set": {"sirens.tornado": False}})
 check("  one switched off is written, the others left on, the rest of the file kept",
       (config.load(old_unit)["sirens"], config.load(old_unit)["station"]["name"]),
-      ({"tsunami": True, "tornado": False, "quake": True}, "Older"))
+      ({"tsunami": True, "tornado": False, "quake": True, "civil": True}, "Older"))
 try:
     older.save({"set": {"sirens.quake": "loud"}})
     refused = False

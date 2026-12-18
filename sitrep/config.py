@@ -191,10 +191,10 @@ DEFAULTS = {
                  # The world's map, in the turn only while something great is happening on it.
                  "world": True},
     # The Monitor's sirens: a sound of its own, in place of the two notes,
-    # for a tsunami alert, a Tornado Warning nearby and a strong
-    # earthquake (app.js, alertSound). On unless switched off here or in
+    # for a tsunami alert, a Tornado Warning nearby, a strong
+    # earthquake and a civil order to act now (app.js, alertSound). On unless switched off here or in
     # Settings (Scott, 2026-12-18); one switched off gets the two notes.
-    "sirens": {"tsunami": True, "tornado": True, "quake": True},
+    "sirens": {"tsunami": True, "tornado": True, "quake": True, "civil": True},
     "server": {"host": "0.0.0.0", "port": 8095,
                "state_dir": ""},    # "" is state/ beside sitrep.py
     # The scanner page on a port of its own, for anyone on the network to
@@ -207,7 +207,7 @@ DEFAULTS = {
 }
 
 ROTATION_MAPS = ("radar", "clouds", "temperature", "wind", "roads", "world")
-SIRENS = ("tsunami", "tornado", "quake")
+SIRENS = ("tsunami", "tornado", "quake", "civil")
 ROTATION_SECONDS = (5, 600)
 CLOUD_RELIEF = (0, 200)
 

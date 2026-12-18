@@ -333,6 +333,7 @@ roads = true
 tsunami = true            # a warning center's Warning, Advisory, Watch or Threat; the NWS's for a coast
 tornado = true            # a Tornado Warning in the Local or Regional ring, or at a followed place
 quake = true              # magnitude 5 and up in those rings, 7 and up anywhere
+civil = true              # an order to act now in those rings: evacuate, shelter in place, civil danger and the like
 
 [rotation]
 # A display with Rotate switched on (the map's panel, or ?rotate=on in its

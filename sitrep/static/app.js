@@ -3050,7 +3050,13 @@ function monitorCtx() {
 // filter, the tsunami's wound up and let fall twice, the tornado's wound
 // up and held.
 const SIREN = { low: 330, high: 700, upS: 1.7, downS: 0.9, gain: 0.11, gapS: 0.35, againS: 0.6 };
-const SOUND_S = { tsunami: 5.2, tornado: 5.0, quake: 3.4 };
+const SOUND_S = { tsunami: 5.2, tornado: 5.0, quake: 3.4, civil: 4.0 };
+// The civil orders that mean act now, as the Weather Service relays them
+// and NOAA Weather Radio sends them: leave, stay in, or keep clear. Not a
+// missing child, a 911 outage or a test, which ask nothing so urgent.
+const CIVIL = new RegExp("\\b(evacuation immediate|shelter in place warning|civil danger warning|" +
+  "civil emergency message|law enforcement warning|hazardous materials warning|nuclear power plant warning|" +
+  "radiological hazard warning|fire warning|emergency action notification)\\b", "i");
 
 function tsunamiAlert(ev) {
   if (!ev) return false;
@@ -3059,8 +3065,8 @@ function tsunamiAlert(ev) {
     /\btsunami (warning|advisory|watch)\b/i.test(ev.title || "");
 }
 
-// Which sound opens an alert's visit: "tsunami", "tornado", "quake", or
-// null for the two notes.
+// Which sound opens an alert's visit: "tsunami", "tornado", "quake",
+// "civil", or null for the two notes.
 function alertSound(ev) {
   const kind = alertSoundOf(ev);
   // Each can be switched off in Settings ([sirens]); on unless it is.
@@ -3073,6 +3079,7 @@ function alertSoundOf(ev) {
   const close = within(ev, "regional") || (ev.near && ev.near.length > 0);
   if ((ev.source === "nws" || ev.source === "raven") && close &&
       /\btornado (warning|emergency)\b/i.test(ev.title || "")) return "tornado";
+  if ((ev.source === "nws" || ev.source === "raven") && close && CIVIL.test(ev.title || "")) return "civil";
   if (ev.source === "usgs" && ev.kind === "quake" &&
       (ev.severity >= 4 || (ev.severity >= 2 && close))) return "quake";
   return null;
@@ -3179,6 +3186,24 @@ const SOUNDS = {
       o.frequency.setValueAtTime(600 * ratio, t0 + s - 0.8);
       o.frequency.exponentialRampToValueAtTime(480 * ratio, t0 + s);
     }, dest);
+  },
+  // High, low, high, low: two steady notes in turn, four times. Not a
+  // siren's wail and not the Emergency Alert System's own attention
+  // signal (853 and 960 Hz together), which is nobody's to imitate.
+  civil(ctx, t0, dest) {
+    const s = SOUND_S.civil, top = Math.min(0.3, SIREN.gain * alertLevel());
+    const out = ctx.createGain(), soft = ctx.createBiquadFilter(), o = ctx.createOscillator();
+    soft.type = "lowpass";
+    soft.frequency.value = 1800;
+    out.gain.setValueAtTime(0, t0);
+    out.gain.linearRampToValueAtTime(top, t0 + 0.05);
+    out.gain.setValueAtTime(top, t0 + s - 0.15);
+    out.gain.linearRampToValueAtTime(0, t0 + s);
+    o.type = "square";
+    for (let n = 0; n < 8; n++) o.frequency.setValueAtTime(n % 2 ? 554 : 740, t0 + n * s / 8);
+    o.connect(soft).connect(out).connect(dest);
+    o.start(t0);
+    o.stop(t0 + s + 0.05);
   },
   // A rumble that swells and dies, and over it three notes, each falling.
   quake(ctx, t0, dest) {
@@ -3845,6 +3870,7 @@ const SETUP_INPUTS = {
   "sirens.tsunami": ["s-siren-tsunami", "bool"],
   "sirens.tornado": ["s-siren-tornado", "bool"],
   "sirens.quake": ["s-siren-quake", "bool"],
+  "sirens.civil": ["s-siren-civil", "bool"],
   "sources.ghost.enabled": ["s-ghost-on", "bool"],
   "sources.ghost.url": ["s-ghost-url", "text"],
   "sources.op25.enabled": ["s-op25-on", "bool"],

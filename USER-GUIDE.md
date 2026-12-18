@@ -362,7 +362,7 @@ state, so the voice adds it: "Frost Advisory. Marion; Baxter; Fulton; and
 19 more areas, in Arkansas". Then the map goes back to where it was. Several
 are shown one after another, the worst first.
 
-Three alerts open with a sound of their own in place of the tone, each
+Four alerts open with a sound of their own in place of the tone, each
 different. Then the voice reads the alert, and the sound comes once
 more to close it (a unit with no voice sounds it once). Touching the
 screen, or Ignore, stops it:
@@ -377,8 +377,14 @@ screen, or Ignore, stops it:
 - **An earthquake**, a low rumble under three falling notes: magnitude 5
   and up in the Local or Regional ring or at a place you follow, and
   magnitude 7 and up anywhere.
+- **An order to act now**, two notes in turn, high then low: an
+  Evacuation Immediate, a Shelter In Place, Civil Danger, Law
+  Enforcement, Hazardous Materials, Nuclear Power Plant, Radiological
+  Hazard or Fire Warning, or a Civil Emergency Message, in the Local or
+  Regional ring or at a place you follow. A missing child, a 911 outage
+  and a Local Area Emergency get the tone.
 
-Each of the three is on to start with. **Sirens**, in Settings, has a
+Each of the four is on to start with. **Sirens**, in Settings, has a
 switch for each: one switched off gets the tone, like any other alert.
 **Try**, beside each switch, plays that siren once on the display you are
 at, whether or not the Monitor is on, so you know each by ear before the

@@ -45,7 +45,10 @@ day: "we should add the siren for tornado and earthquakes too"):
 - Each such visit opens with its sound, once, not the two notes; the
   sound's length is allowed for, so the voice and the P25 calls wait
   until it is over. Any other alert's visit still opens with the notes.
-- Each of the three is on unless switched off in Settings ([sirens]); one
+- A civil order to act now (evacuate, shelter in place, civil danger and
+  the like) gets two notes in turn, high and low, in those rings or at a
+  followed place; a missing child, a 911 outage and a test do not.
+- Each of the four is on unless switched off in Settings ([sirens]); one
   switched off gets the two notes.
 - Each sound is made without an error.
 - Scott, of the voice that follows: "Perhaps we should run that as an
@@ -310,16 +313,28 @@ new Promise(async resolve => {
                                               title: "M 5.2 - somewhere" }, o));
   out.quakes = [qk({}), qk({ tier: "local" }), qk({ severity: 1 }), qk({ tier: "national" }), qk({ tier: "global", severity: 3 }),
                 qk({ tier: "global", severity: 4 }), qk({ tier: "global", near: here }), qk({ source: "gdacs", kind: "disaster", severity: 4 })];
+  // A civil order to act now, nearby (Scott, 2026-12-18: "add a tone for civil \"act now\" orders").
+  const cv = (title, o) => alertSound(Object.assign({ source: "nws", kind: "weather", severity: 4, tier: "local", near: [], title }, o));
+  out.civil = ["Evacuation Immediate", "Shelter In Place Warning", "Civil Danger Warning", "Civil Emergency Message",
+               "Law Enforcement Warning", "Hazardous Materials Warning", "Nuclear Power Plant Warning",
+               "Radiological Hazard Warning", "Fire Warning", "Emergency Action Notification"].map((t) => cv(t));
+  out.civilWhere = [cv("Evacuation Immediate", { tier: "regional" }), cv("Evacuation Immediate", { source: "raven", kind: "alert" }),
+                    cv("Evacuation Immediate", { tier: "global", near: here }),
+                    cv("Evacuation Immediate", { tier: "national" }), cv("Evacuation Immediate", { tier: "global" }),
+                    cv("Evacuation ordered as fire warning issued", { source: "kx7", kind: "news" })];
+  out.civilNot = ["Child Abduction Emergency", "911 Telephone Outage", "Blue Alert", "Local Area Emergency",
+                  "Red Flag Warning", "Fire Weather Watch", "Required Weekly Test", "Flash Flood Warning",
+                  "Administrative Message"].map((t) => cv(t));
   out.first = snd({ title: "Tsunami Warning", tier: "global" });
   // Each switched off in Settings gets the notes; the others keep their own.
   out.onAtStart = settings.sirens;
-  const all = () => [snd({ title: "Tsunami Warning" }), snd({}), qk({})];
+  const all = () => [snd({ title: "Tsunami Warning" }), snd({}), qk({}), cv("Shelter In Place Warning")];
   out.switched = [];
-  for (const off of ["tsunami", "tornado", "quake"]) {
-    settings.sirens = { tsunami: true, tornado: true, quake: true, [off]: false };
+  for (const off of ["tsunami", "tornado", "quake", "civil"]) {
+    settings.sirens = { tsunami: true, tornado: true, quake: true, civil: true, [off]: false };
     out.switched.push(all());
   }
-  settings.sirens = { tsunami: true, tornado: true, quake: true };
+  settings.sirens = { tsunami: true, tornado: true, quake: true, civil: true };
 
   monitor.visitMs = 1500;
   monitor.wxMs = 300;          // a weather alert's maps, quickly
@@ -360,13 +375,13 @@ new Promise(async resolve => {
   if ("__PART__" === "try") {
   // Settings' Try: the sound once on this display, Monitor off and the siren switched off.
   monitor.on = false;
-  settings.sirens = { tsunami: false, tornado: false, quake: false };
+  settings.sirens = { tsunami: false, tornado: false, quake: false, civil: false };
   const made = [];
   for (const k of Object.keys(SOUNDS)) { const f = SOUNDS[k]; SOUNDS[k] = (ctx, t0, dest) => { made.push(k); f(ctx, t0, dest); }; }
   document.getElementById("open-setup").click();
   await until(() => document.getElementById("setup").open);
   const b = (k) => document.querySelector('.siren-try[data-kind="' + k + '"]');
-  const says = () => ["tsunami", "tornado", "quake"].map((k) => b(k).textContent);
+  const says = () => ["tsunami", "tornado", "quake", "civil"].map((k) => b(k).textContent);
   const tried = { buttons: says() };
   b("tornado").click(); await nap(200);
   tried.one = [made.slice(), says(), SIREN_TRY.kind];
@@ -378,6 +393,11 @@ new Promise(async resolve => {
   await until(() => !SIREN_TRY.kind, 6000);
   tried.ran = [says(), SIREN_TRY.kind];
   b("tsunami").click(); await nap(200);
+  closeSetup(); await nap(100);
+  document.getElementById("open-setup").click();
+  await until(() => document.getElementById("setup").open);
+  b("civil").click(); await nap(200);
+  tried.civil = [made.slice(-1), says(), SIREN_TRY.kind];
   closeSetup(); await nap(100);
   tried.closed = [says(), SIREN_TRY.kind, SIREN_TRY.out];
   tried.kept = [settings.sirens, monitor.on];
@@ -426,10 +446,17 @@ check("an earthquake: its sound at magnitude 5 and up in the Local or Regional r
       "and up anywhere; not a magnitude 4 nearby, a 5 or a 6 far off, or another source's",
       got.get("quakes"), ["quake", "quake", N, N, N, "quake", "quake", N])
 check("a tsunami warning for a coast is a tsunami's sound whatever else", got.get("first"), "tsunami")
-check("all three are on unless switched off (Scott: \"turn the sirens off, rather than on\")",
-      got.get("onAtStart"), {"tsunami": True, "tornado": True, "quake": True})
-check("  one switched off in Settings gets the two notes, and the other two keep their own",
-      got.get("switched"), [[N, "tornado", "quake"], ["tsunami", N, "quake"], ["tsunami", "tornado", N]])
+check("a civil order to act now, nearby: its own tone for each the Weather Service relays",
+      got.get("civil"), ["civil"] * 10)
+check("  in the Local or Regional ring, from NOAA Weather Radio too, and at a followed place; not farther off, "
+      "and not a headline with the words", got.get("civilWhere"), ["civil", "civil", "civil", N, N, N])
+check("  not a missing child, a 911 outage, a Blue Alert, a Local Area Emergency, a Red Flag Warning, a test or a flood",
+      got.get("civilNot"), [N] * 9)
+check("all four are on unless switched off (Scott: \"turn the sirens off, rather than on\")",
+      got.get("onAtStart"), {"tsunami": True, "tornado": True, "quake": True, "civil": True})
+check("  one switched off in Settings gets the two notes, and the others keep their own",
+      got.get("switched"), [[N, "tornado", "quake", "civil"], ["tsunami", N, "quake", "civil"],
+                            ["tsunami", "tornado", N, "civil"], ["tsunami", "tornado", "quake", N]])
 lengths, gap, tone, again, room = got.get("constants") or [{}, 0, 0, 0, 0]
 
 
@@ -473,15 +500,16 @@ hd = voiced.get("hand") or {}
 check("a touch of the map ends the visit and stops the sirens, the one sounding and the one to come",
       (hd.get("playing"), hd.get("touched")), (2, [N, 0]))
 # --- Settings' Try beside each siren (Scott, 2026-12-18) ---
-TRY3 = ["Try", "Try", "Try"]
-check("Settings has a Try beside each of the three sirens", tried.get("buttons"), TRY3)
+TRY3 = ["Try", "Try", "Try", "Try"]
+check("Settings has a Try beside each of the four sirens", tried.get("buttons"), TRY3)
 check("  Try plays that siren and no other, with the Monitor off and the siren switched off, and reads Stop",
-      tried.get("one"), [["tornado"], ["Try", "Stop", "Try"], "tornado"])
+      tried.get("one"), [["tornado"], ["Try", "Stop", "Try", "Try"], "tornado"])
 check("  another Try stops the one before and plays its own",
-      tried.get("next"), [["tornado", "quake"], ["Try", "Try", "Stop"], "quake"])
+      tried.get("next"), [["tornado", "quake"], ["Try", "Try", "Stop", "Try"], "quake"])
 check("  Stop stops it and plays nothing", tried.get("stopped"), [["tornado", "quake"], TRY3, None])
 check("  left alone it runs out and the button reads Try again", tried.get("ran"), [TRY3, None])
 check("  closing Settings stops it", tried.get("closed"), [TRY3, None, None])
 check("  and trying changes no switch", tried.get("kept"),
-      [{"tsunami": False, "tornado": False, "quake": False}, False])
+      [{"tsunami": False, "tornado": False, "quake": False, "civil": False}, False])
+check("  the civil tone's Try plays the civil tone", tried.get("civil"), [["civil"], ["Try", "Try", "Try", "Stop"], "civil"])
 finish()

@@ -38,8 +38,9 @@ distance is worked out on the unit, and your position is never sent anywhere.
   one.
 - **A remote monitor**, off until switched on: an alert that arrives off
   the map is shown for 20 seconds with a tone, and read aloud if a voice is
-  set up. A tsunami, a tornado warning nearby and a strong earthquake
-  each open with a siren of their own in place of the tone. A weather
+  set up. A tsunami, a tornado warning nearby, a strong earthquake and
+  a civil order to act now (evacuate, shelter in place) each open with
+  a sound of their own in place of the tone. A weather
   alert is shown with its maps in turn: radar, clouds, wind or
   temperature, as its kind calls for. Ignore and Monitor off are on the
   map while it shows, and a storm's later alerts can be ignored.

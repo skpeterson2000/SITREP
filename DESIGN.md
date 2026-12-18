@@ -863,7 +863,8 @@ Pacific-wide threat to another nation's coast came by none of them.
   `tests/data` and the reading checked against it.
 - **The sirens** (`sitrep/static/app.js`, `alertSound` and `SOUNDS`).
   Scott asked for the tsunami's first and then, the same day, "we should
-  add the siren for tornado and earthquakes too". Three alerts open their
+  add the siren for tornado and earthquakes too", and then "add a tone
+  for civil \"act now\" orders". Four alerts open their
   visit by the Monitor with a sound of their own in place of the two
   notes, each different so the ear knows which before the voice says:
   - *Tsunami*, a wail, wound up and let fall twice, 5.2 s: a bulletin at
@@ -877,6 +878,21 @@ Pacific-wide threat to another nation's coast came by none of them.
   - *Earthquake*, a low rumble under three falling notes, 3.4 s: the
     USGS's at magnitude 5 and up in the Local or Regional ring or at a
     followed place, and at magnitude 7 and up (or PAGER red) anywhere.
+  - *A civil order to act now*, two steady notes in turn, high then low,
+    four times, 4 s: Evacuation Immediate, Shelter In Place Warning,
+    Civil Danger Warning, Civil Emergency Message, Law Enforcement
+    Warning, Hazardous Materials Warning, Nuclear Power Plant Warning,
+    Radiological Hazard Warning, Fire Warning and the national Emergency
+    Action Notification, from the Weather Service or NOAA Weather Radio,
+    in the Local or Regional ring or at a followed place. They are the
+    orders that tell people to leave, stay in or keep clear. Not a Child
+    Abduction Emergency, a Blue Alert, a 911 Telephone Outage or a Local
+    Area Emergency, which ask nothing so urgent of the people hearing
+    it, and not a Red Flag Warning, which is weather. The high-low is the
+    sound some sheriffs' cars use for an evacuation, and it is not the
+    Emergency Alert System's own attention signal (853 and 960 Hz
+    together), which nobody may imitate. The list is Claude's, not yet
+    Scott's word.
   The limits are Claude's, offered to Scott with the build, not yet his
   word: a unit takes in the whole country's alerts and the world's
   earthquakes, the country has dozens of tornado warnings on a spring
@@ -884,7 +900,7 @@ Pacific-wide threat to another nation's coast came by none of them.
   siren that sounds for all of them says nothing when it sounds for the
   one overhead. Each is on unless switched off (Scott, 2026-12-18:
   "use the buttons (in settings) to turn the sirens off, rather than
-  on"): three switches under Sirens in Settings, `[sirens]` in
+  on"): four switches under Sirens in Settings, `[sirens]` in
   sitrep.toml, the unit's and so every display's; one switched off gets
   the two notes. Try, beside each switch (Scott, 2026-12-18: "add a
   button in Settings to try each siren"), plays that sound once on the
