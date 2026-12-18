@@ -683,8 +683,10 @@ the server's address. Those are hand edits in the file.
 ![The public feeds in Settings](docs/guide/settings-public.png)
 
 Each feed is free and needs no key. All are on to start with, except S2
-Underground's two, which are commentary and news more than alerts. Turn
-off what you will never want: a feed that is off is never asked for.
+Underground's two, which are commentary and news more than alerts, and
+the two whose terms are personal, non-commercial use: the world's weather
+warnings and the landslides. Turn off what you will never want: a feed
+that is off is never asked for.
 
 | Feed | What it adds |
 | --- | --- |
@@ -694,10 +696,28 @@ off what you will never want: a feed that is off is never asked for.
 | Space weather (NOAA SWPC) | the K index, and alerts for storms that affect radio |
 | Natural events (NASA EONET) | wildfires, severe storms, floods and the like, worldwide |
 | Disasters (GDACS) | floods, cyclones and earthquakes with their expected harm |
+| Deadly landslides, from the world's headlines (Google News) | one marker a country for a landslide or mudslide the last three days' headlines report, with the deaths they give; off to start with (below) |
 | US volcanoes (USGS) | volcanoes above normal |
 | World volcanoes, weekly (Smithsonian) | the week's eruptions |
 | The Wire, Incidents (S2 Underground) | a news brief, and an incident map |
 | Keep a copy of every GhostMaps map (S2 Underground) | nothing on the screen: every map S2 publishes, kept on this unit (below) |
+
+**Landslides** come from the news, since no agency reports one within
+days. With the feed on, SITREP searches Google News every half hour for
+the last three days' headlines of a landslide or mudslide that hurt
+people, and folds them into one marker a country: "Landslide in Peru: 21
+dead". Its detail card gives the deaths "by the headlines", how many
+headlines from how many outlets, and a few of the headlines themselves.
+Keep in mind what it is:
+
+- The figure is the press's, not an agency's: the highest two headlines
+  agree on.
+- The marker is at the middle of the country, not where the ground fell.
+- A landslide in a country the headlines do not name is missed.
+- One that killed 100 or more is kept on the bar with the world's worst.
+
+Google offers its news feeds for personal, non-commercial use, which is
+why this one is off until you switch it on.
 
 The GhostMaps copy goes in the `state/ghostmaps` folder beside SITREP,
 in S2's own folders, unless `folder` under `[sources.s2_maps]` in

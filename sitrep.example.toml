@@ -410,6 +410,14 @@ port = 8096
 enabled = false
 min_severity = "Severe"         # for the world at large: Minor, Moderate, Severe or Extreme
 
+# Deadly landslides, from the last three days' headlines: one search of
+# Google News every 30 minutes, its headlines folded into one event a
+# country with the deaths they give. Shown at the middle of the country,
+# since a headline gives no position. Off until switched on: Google offers
+# its news feeds for personal, non-commercial use.
+[sources.landslides]
+enabled = false
+
 [updates]
 # Knowing when there is a newer SITREP. A few times a day this unit asks
 # GitHub for the newest changes on the branch below and compares them

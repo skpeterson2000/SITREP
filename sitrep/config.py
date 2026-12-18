@@ -55,6 +55,10 @@ DEFAULTS = {
         # non-commercial use. min_severity is for the world at large; a
         # followed place's country is kept whole.
         "wmo": {"enabled": False, "min_severity": "Severe", "interval": 900},
+        # Deadly landslides from the last three days' headlines, one event a
+        # country (sources/landslides.py). Off until switched on: Google
+        # offers its news feeds for personal, non-commercial use.
+        "landslides": {"enabled": False, "interval": 1800},
         # S2 Underground: The Wire, its news brief with a precedence, and the
         # dated incidents from its GhostMaps Common Intelligence Picture. Off
         # until switched on: one group's reading of events, not an agency's.

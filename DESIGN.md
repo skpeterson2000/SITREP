@@ -906,6 +906,49 @@ Pacific-wide threat to another nation's coast came by none of them.
   every sound of the Monitor's they are silent until a display turns the
   Monitor on.
 
+## Landslides, from the headlines
+
+Scott, 2026-12-18, the day after a mudslide in Peru's Andes killed 21:
+"we missed the landslides in South America yesterday", and then "add a
+world news feed for landslides". No agency's feed has them within days:
+EONET's landslide category stays empty, GDACS has no landslide type, and
+ReliefWeb's reports come a week or more behind. Of the news feeds tried
+that day (the BBC's and Al Jazeera's world feeds, ReliefWeb, the UN's, a
+Google News search), only the search had Peru's, and it had it a hundred
+times over: 70 of its 100 headlines were that one event, and a few were
+"a landslide victory".
+
+So `sources/landslides.py` does not show headlines. It folds them into
+one event a country:
+
+- A headline counts when it names a landslide, mudslide, rockslide or
+  debris flow, and harm to people (dead, killed, buried, missing), and
+  one country, by its name or its people's ("Peru", "Peruvian"; the
+  country after "in" when it names two). One about an old slide (a
+  month's name, an anniversary, a court case) does not count: on the
+  day, three outlets carried Nepal's count of 4,627 for a mudslide in
+  August.
+- The deaths are the highest figure two headlines agree on, or the
+  highest any gives when no two agree: the toll rises through the day
+  and the old headlines stay in the search. The card says "by the
+  headlines", with how many headlines from how many outlets, because the
+  figure is the press's and not an agency's.
+- One outlet alone makes an event only when its headline gives a figure.
+- The event sits at the middle of its country and its detail card says
+  so. A headline gives nothing better.
+- Severity by the deaths: 100 and up extreme, and so one of the world's
+  worst on the bar; 10 and up severe; any moderate; none given minor.
+  The limits are Claude's, not yet Scott's word.
+
+What it misses: a slide in a country the headlines do not name ("Cebu
+City"), and anything the English-language press does not carry.
+
+Off until switched on, in Settings or `[sources.landslides]`, as the
+WMO's warnings are and for the same reason: Google offers its news feeds
+for personal, non-commercial use, and an operator decides whether a
+unit's use is that. With GDACS on as well the two share one chip on the
+bar, "Disasters 2".
+
 ## Volcanoes
 
 EONET and GDACS list volcanoes only when an eruption is big enough for
@@ -2400,6 +2443,11 @@ list must change in the same commit as it does.
 - `services.swpc.noaa.gov`: the K index and the alerts list
 - `eonet.gsfc.nasa.gov`: open events for the last N days
 - `www.gdacs.org/xml/rss.xml`
+- `news.google.com/rss/search` when `sources.landslides` is on: one
+  search, the same words from every unit (landslide or mudslide, with
+  killed, dead, deaths, missing or buried, in the last three days), every
+  30 minutes. Nothing of the station, its position or its places goes
+  with it.
 - `severeweather.wmo.int/json/wmo_all.json` when `sources.wmo` is on: the
   world's weather warnings, the one file for every country whatever
   places the unit follows, asked only whether it has changed until it

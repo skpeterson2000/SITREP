@@ -162,6 +162,10 @@ home, family far off, a student abroad. What happens near one is shown
 under its name, pinned and read aloud as the unit's own area is. Add them
 in Settings or as `[[places]]`. A place never leaves the unit.
 
+`[sources.landslides]`, off until switched on, adds the world's deadly
+landslides from the last three days' headlines (a Google News search):
+one event a country, with the deaths the headlines give.
+
 `[sources.wmo]`, off until switched on, adds the world's official weather
 warnings from the World Meteorological Organization: the severe ones
 everywhere, and all of a followed place's country. They come with their
@@ -251,7 +255,10 @@ Chrome, and fail rather than skip when none is installed.
 ## Not done yet
 
 - NWS marine zone alerts are listed but not on the map.
-- Landslides: none of the feeds SITREP reads reports one within days.
+- Landslides come from the news' headlines, with `[sources.landslides]`
+  on: one in a country the headlines do not name is missed, and it sits
+  at the middle of its country, not where it fell. No agency's feed
+  reports one within days.
 - A tsunami bulletin is placed at its earthquake; the coasts it warns are
   not read from it. A Warning, an Advisory and a Watch have not yet been
   checked against a real bulletin; a Threat message has.

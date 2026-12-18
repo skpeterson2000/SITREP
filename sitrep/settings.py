@@ -49,6 +49,7 @@ PUBLIC = {
     "eonet": "Natural events (NASA EONET)",
     "gdacs": "Disasters (GDACS)",
     "wmo": "The world's weather warnings (WMO; for personal, non-commercial use)",
+    "landslides": "Deadly landslides, from the world's headlines (Google News; for personal, non-commercial use)",
     "volcano": "US volcanoes (USGS)",
     "gvp": "World volcanoes, weekly (Smithsonian)",
     "s2_wire": "The Wire, S2's news brief (S2 Underground)",

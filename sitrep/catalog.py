@@ -9,7 +9,7 @@ import re
 from . import ravens
 from .fetch import FetchError
 from .fetch import get as fetch_get
-from .sources import Source, eonet, ghost, nws, raven, rss, s2, swpc, tsunami, usgs, volcano, wmo
+from .sources import Source, eonet, ghost, landslides, nws, raven, rss, s2, swpc, tsunami, usgs, volcano, wmo
 
 NWS_LEVEL = {"unknown": 0, "minor": 1, "moderate": 2, "severe": 3, "extreme": 4}
 GDACS_LEVEL = {"green": 1, "orange": 3, "red": 4}
@@ -19,7 +19,7 @@ GDACS_LEVEL = {"green": 1, "orange": 3, "red": 4}
 STAGGER_S = 2.0
 NAME = re.compile(r"^[a-z0-9_-]{1,32}$")
 BUILTIN = {"usgs", "nws", "swpc", "swpc_kp", "eonet", "gdacs", "ghost", "raven", "usgs_volcano", "gvp",
-           "s2_wire", "s2_cip", "wmo", "ntwc", "ptwc"}
+           "s2_wire", "s2_cip", "wmo", "ntwc", "ptwc", "landslides"}
 
 
 def raven_url(where):
@@ -89,7 +89,11 @@ def build(cfg, store, getter=None, clock=None, watchers=None, finder=None):
                               min_level=GDACS_LEVEL.get(str(g["min_alert"]).lower(), 1),
                               wildfire_min_level=GDACS_LEVEL.get(
                                   str(g["wildfire_min_alert"]).lower(), 3)),
-            g["interval"])
+            g["interval"], group="disasters")
+    if s["landslides"]["enabled"]:
+        # With GDACS on too, the two share a chip on the bar, "Disasters 2".
+        add("landslides", "Landslides", landslides.URL, landslides.parse, s["landslides"]["interval"],
+            group="disasters")
     if s["volcano"]["enabled"]:
         add("usgs_volcano", "Volcanoes", volcano.HANS_URL, volcano.parse_hans,
             s["volcano"]["interval"])
