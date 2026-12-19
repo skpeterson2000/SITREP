@@ -5,11 +5,39 @@ https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php
 Severity is by magnitude, raised to USGS's own PAGER alert level when that
 is higher: PAGER estimates casualties and losses, which is what a moderate
 quake under a city has and a strong one under the ocean does not.
+
+A strong earthquake outlasts the day. The hour and day feeds forget an
+earthquake when it is that old, and an event with no end of its own is
+dropped after display.max_age_hours, a day. So the magnitude 7.1 east of
+Hokkaido of 2026-12-18, one of the world's worst and on the bar, was
+nowhere in SITREP 33 hours later, while the news still led with it
+(Scott, 2026-12-19: "Nothing on the program about it"). Now:
+
+- A severe earthquake (magnitude 6, or PAGER orange) is shown for two
+  days from when it struck, and an extreme one (magnitude 7, or PAGER
+  red) for a week (LASTS).
+- with_week() fetches the USGS's week of magnitude 4.5 and up beside an
+  hour or day feed, every half hour, and adds its magnitude 6 and up that
+  the shorter feed has let go.
+
+Other agencies give other magnitudes: Japan's said 7.4 of that one. The
+figure here is the USGS's.
 """
 
 import json
+import logging
+import time
 
 from ..events import Event
+from ..fetch import FetchError
+
+log = logging.getLogger(__name__)
+WEEK = "4.5_week"
+WEEK_EVERY_S = 1800.0
+WEEK_FROM = 6.0         # the magnitude kept from the week's feed
+# How long an earthquake is shown from when it struck, by severity, in
+# seconds; the rest go by display.max_age_hours.
+LASTS = {4: 7 * 86400.0, 3: 2 * 86400.0}
 
 FEED = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/%s.geojson"
 PAGER = {"green": 1, "yellow": 2, "orange": 3, "red": 4}
@@ -35,6 +63,36 @@ def by_magnitude(mag):
     if mag >= 4.0:
         return 1
     return 0
+
+
+def with_week(getter, clock=time.time):
+    """A getter for an hour or day feed that adds the week's strong
+    earthquakes the feed no longer lists. The week's feed is asked for
+    every half hour, not at every fetch; when it cannot be had, the last
+    one stands, and with none the feed is passed on as it came."""
+    kept = {"at": None, "strong": []}
+
+    def get(url, **kw):
+        body = getter(url, **kw)
+        now = clock()
+        if kept["at"] is None or now - kept["at"] >= WEEK_EVERY_S:
+            try:
+                week = json.loads(getter(FEED % WEEK, **{k: v for k, v in kw.items() if k == "headers"}))
+                kept["strong"] = [f for f in week.get("features") or []
+                                  if isinstance(f, dict) and ((f.get("properties") or {}).get("mag") or 0) >= WEEK_FROM]
+                kept["at"] = now
+            except (FetchError, ValueError, AttributeError) as e:
+                log.warning("usgs: the week's strong earthquakes could not be read: %s (keeping the last)", e)
+        if not kept["strong"]:
+            return body
+        try:
+            data = json.loads(body)
+            have = {f.get("id") for f in data.get("features") or []}
+            data["features"] = list(data.get("features") or []) + [f for f in kept["strong"] if f.get("id") not in have]
+            return json.dumps(data).encode("utf-8")
+        except (ValueError, AttributeError, TypeError):
+            return body         # parse will say what is wrong with it
+    return get
 
 
 def parse(body, now=None):
@@ -90,6 +148,8 @@ def parse(body, now=None):
                 summary="; ".join(bits),
                 place=p.get("place") or "",
                 url=p.get("url") or "",
+                # A strong one is shown for days, not the one day (LASTS).
+                expires=float(p["time"]) / 1000.0 + LASTS[sev] if sev in LASTS else None,
             ))
         except (KeyError, TypeError, ValueError, IndexError):
             continue

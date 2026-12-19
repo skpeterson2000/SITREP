@@ -156,7 +156,10 @@ are:
 - **The world's worst**, by themselves: an earthquake of magnitude 7 or
   more, a volcano or disaster at its highest level, and a tsunami
   Warning, Advisory or Threat. Their cards come after the warnings near
-  you.
+  you. An earthquake of magnitude 7 or more stays for a week from when
+  it struck, and one of magnitude 6 or more stays on the map and in the
+  list for two days, where a smaller one is gone after a day. The
+  magnitude is the USGS's; another country's agency may give another.
 - **Anything you follow.** Touch an event, and **Follow** in its popup
   puts it on the bar, marked FOLLOWED, for a week. It stays even after
   its feed stops listing it (an earthquake leaves the USGS's list after

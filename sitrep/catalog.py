@@ -51,7 +51,10 @@ def build(cfg, store, getter=None, clock=None, watchers=None, finder=None):
         if feed not in {"%s_%s" % (m, p) for m in ("significant", "4.5", "2.5", "1.0", "all")
                         for p in ("hour", "day", "week", "month")}:
             raise ValueError("sources.usgs.feed %r is not a USGS summary feed" % feed)
-        add("usgs", "Quakes", usgs.FEED % feed, usgs.parse, s["usgs"]["interval"], group="quakes")
+        add("usgs", "Quakes", usgs.FEED % feed, usgs.parse, s["usgs"]["interval"], group="quakes",
+            # An hour or day feed forgets a great earthquake while the world
+            # is still reading of it: the week's strong ones are added.
+            get=usgs.with_week(getter or fetch_get) if feed.endswith(("_hour", "_day")) else None)
     if s["tsunami"]["enabled"]:
         # One switch, the two warning centers' feeds (sources/tsunami.py).
         # They share the earthquakes' chip on the bar, "Quakes 3": a chip

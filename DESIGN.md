@@ -181,6 +181,20 @@ built:
   volcano or disaster (GDACS red), and a tsunami Warning, Advisory or
   Threat. Not the weather: the country has an extreme warning somewhere
   most days and the world's are two hundred an hour.
+- **For days, not the one** (2026-12-19). The day after, Scott: "I think
+  there was a 7.4 in Japan today? Nothing on the program about it." It
+  was the same earthquake (Japan's agency gave it 7.4, the USGS 7.1),
+  and it was gone: the USGS's day feed lets an earthquake go 24 hours
+  after it struck, and an event with no end of its own is dropped after
+  `display.max_age_hours`, a day. That was known when the bar was built
+  and only Follow was given a longer life; one of the world's worst
+  should not need a hand to outlast the day. Now a severe earthquake
+  (magnitude 6, or PAGER orange) is shown for two days from when it
+  struck and an extreme one (magnitude 7, or PAGER red) for a week
+  (`usgs.LASTS`), and beside an hour or day feed the USGS's week of
+  magnitude 4.5 and up is fetched every half hour for its magnitude 6
+  and up that the shorter feed has let go (`usgs.with_week`). The x
+  still takes one off the bar. The two lengths are Claude's.
 - **By hand**: Follow, in any event's popup but the radio's, keeps it in
   sight for a week (`events.FOLLOW_DAYS`), even after its feed drops it:
   the USGS's day feed forgets an earthquake after 24 hours. It is then
@@ -2454,7 +2468,9 @@ the server gave last time, and nothing else. `sitrep/catalog.py` builds every fe
 `sitrep/overlays.py`, `sitrep/snowice.py`, `sitrep/roads.py` and `sitrep/quakes.py` their own, and this
 list must change in the same commit as it does.
 
-- `earthquake.usgs.gov`: the chosen summary feed; and, only when a
+- `earthquake.usgs.gov`: the chosen summary feed, and beside an hour or
+  day feed the week's feed of magnitude 4.5 and up, every half hour, for
+  the strong earthquakes the shorter feed has let go; and, only when a
   display visits or opens an earthquake, that quake's detail and the
   ShakeMap lines it names (`sitrep/quakes.py`), kept an hour
 - `www.tsunami.gov/events/xml/PAAQAtom.xml` and `PHEBAtom.xml` when
