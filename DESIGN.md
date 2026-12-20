@@ -947,8 +947,8 @@ watches and warnings once a storm neared a US coast, and a marker from
 GDACS or EONET before that, with nothing of where the storm was headed:
 "add an NHC feed with the forecast track and cone". And the same day,
 of the first thing listed as not done: "add the wind field", and then
-"add the storm surge", "add the coastal watches and warnings" and "add
-the storm surge watches and warnings".
+"add the storm surge", "add the coastal watches and warnings", "add the
+storm surge watches and warnings" and "add the forecast wind radii".
 
 `sitrep/sources/nhc.py`. The National Hurricane Center's list of the
 storms it is writing advisories on, `CurrentStorms.json`, is one small
@@ -996,6 +996,18 @@ drawn here from a table would go quietly wrong.
   center; an outline that encloses nothing, or is not round the storm's
   center, is dropped (`wind_field`). A storm with all three is then
   about 10 KB of the picture.
+- **The forecast wind radii** are the list's `forecastWindRadiiGIS`,
+  a KMZ of the same three outlines for each forecast position. They
+  carry no hour, which is why they were first left out: only "34", "50",
+  "64". But they come a set to a position, weakest wind first, and each
+  set is round its position, so a set is given to the forecast point
+  its innermost outline holds (`forecast_radii`); a set that holds none
+  is dropped, not guessed at. Each outline is four exact quarter
+  circles, so what is kept is four numbers a wind, the reach to the
+  northeast, southeast, southwest and northwest in nautical miles, and
+  the page draws the arcs. For Milton that is the forecast advisory's
+  own table at all eight positions, every wind and every quarter
+  (`tests/test_nhc.py`), and under a kilobyte.
 - **The coastal watches and warnings** are the list's
   `windWatchesWarnings`, a small KMZ of lines from one of NHC's
   breakpoints to the next, each named Hurricane Warning, Hurricane
@@ -1035,7 +1047,7 @@ drawn here from a table would go quietly wrong.
   is thinned to forty corners or fewer as soon as it is read
   (`parse_surge`), and only that is kept or handed on: about 10 KB,
   which makes a storm with a surge forecast and all its warnings about
-  29 KB of the picture.
+  30 KB of the picture.
   A bay drawn from forty corners is rough, and the guide says so; it
   marks which water is meant.
 - **Read by its Placemark blocks, not as XML.** The files' descriptions
@@ -1101,10 +1113,18 @@ warnings already shade and pin the counties it is for.
 **What the wind field means** is said in its popup and on the card as
 the cone's meaning is: each outline is the farthest that wind reaches in
 each quarter of the storm, so it overstates, and not every place inside
-has that wind. It is the advisory's hour, not the forecast. NHC
-publishes forecast radii as well, a file of outlines for each forecast
-hour with no hour written on them; those are not drawn, since which
-outline belongs to which point would be a guess.
+has that wind. It is the advisory's hour, not the forecast.
+
+**The forecast wind field** is drawn round a forecast point only while
+that point's popup is open (`radiiField`), dashed where the present one
+is solid. All of them at once would be eight shapes up to 500 miles
+across, one over another along the track, and would read as a swath the
+wind will cover, which twelve-hour steps do not show. One at a time is
+the question an operator has: how big is it when it gets here. The popup
+is lifted to the field's northern edge so that it does not cover it, and
+says that the field is where the wind would be if the center is at the
+point. The forecast radii do not decide whose storm it is: the cone
+already does, for the same days.
 
 **What the cone means** is said wherever the cone can be touched: in its
 popup, in each point's, and on the detail card. NHC's own words for it
@@ -1138,7 +1158,7 @@ surge files as sent (the surge's zipped, to keep it under a megabyte), and the l
 no old list (`sitrep/demo.py`). A demo standing in Orlando or Lake
 Panasoffkee is inside the cone.
 
-Not done: the forecast wind radii (above), the potential storm surge
+Not done: the potential storm surge
 flooding map (a picture of every street, tens of megabytes, and the
 thing to send people to rather than to redraw), and the storms of the
 western Pacific and the Indian Ocean, which are other centers'; GDACS
@@ -2722,9 +2742,9 @@ list must change in the same commit as it does.
 - `www.nhc.noaa.gov/CurrentStorms.json` when `sources.nhc` is on: the
   Hurricane Center's list of active storms, the same file for every
   unit, every ten minutes; and under `www.nhc.noaa.gov/storm_graphics/api/`
-  the four KMZ files the list names for each storm, its forecast track,
-  its cone, its wind field and its coastal watches and warnings, once
-  for each advisory; under
+  the five KMZ files the list names for each storm, its forecast track,
+  its cone, its wind field now and forecast and its coastal watches and
+  warnings, once for each advisory; under
   `www.nhc.noaa.gov/gis/peakSurge/` its peak storm surge forecast, 2 MB,
   once for each advisory while it has one; and its storm surge watches
   and warnings, 70 KB, at the address the list gives, the same. Only an https address at

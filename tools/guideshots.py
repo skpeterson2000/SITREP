@@ -141,6 +141,16 @@ FIGURES = {
           l.getLatLng().lat === storm.track.points[6].lat);
         dot.openPopup(); await nap(1200);
         return box([$("#map")]);""", "@rect", 0),
+    # A forecast point touched: the wind field forecast there, drawn round it.
+    "storm-forecast-wind": ("demo", LAPTOP, "/", """
+        await ready(); tab("national"); await until(() => tracks.size > 0);
+        const storm = picture.events.find((e) => e.track);
+        const g = tracks.get(storm.key);
+        map.fitBounds([[20.5, -91], [32, -77]], { animate: false }); await nap(1500);
+        const dot = g.getLayers().find((l) => l instanceof L.Marker &&
+          l.getLatLng().lat === storm.track.points[2].lat);
+        dot.openPopup(); await nap(1500);
+        return box([$("#map")]);""", "@rect", 0),
     # The same storm close up, for its wind field: the three shapes round
     # the center, and the innermost touched.
     "storm-wind": ("demo", LAPTOP, "/", """

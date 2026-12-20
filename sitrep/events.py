@@ -93,7 +93,8 @@ class Event:
     shape: list = field(default_factory=list)      # its own polygon's rings of (lat, lon), drawn on the map
     figure: dict | None = None      # the number its map badge shows (sources/nws.py figure), or None
     # A tropical cyclone's forecast (sources/nhc.py), drawn on the map:
-    # {"points": [{"lat", "lon", "h", "t", "kt", "post"}], "cone": rings
+    # {"points": [{"lat", "lon", "h", "t", "kt", "post", and "radii":
+    # [{"kt", "nm": [NE, SE, SW, NW]}] where forecast}], "cone": rings
     # of (lat, lon), "wind": [{"kt", "ring", "nm"}], its wind field now,
     # "surge": [{"name", "ft", "line" or "rings"}], its peak storm surge,
     # "warn": [{"what", "line"}], the watches and warnings on the coast,

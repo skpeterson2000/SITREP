@@ -11,7 +11,7 @@ its highest sustained wind in knots, its lowest pressure, which way it
 moves, and the address of each of its products. The list is short, a
 few bytes when the basins are quiet.
 
-Four of those products are drawn, KMZ files (a zipped KML each) at
+Five of those products are drawn, KMZ files (a zipped KML each) at
 www.nhc.noaa.gov/storm_graphics/api/:
 
 - the forecast track: the center's forecast position at 12, 24, 36, 48,
@@ -28,6 +28,14 @@ www.nhc.noaa.gov/storm_graphics/api/:
   the same, its one outline 361 copies of the center, and that is
   dropped.
 
+- the forecast wind radii: the same three winds at each forecast
+  position, an outline each. The outlines carry no hour, only "34",
+  "50", "64", but they come in the forecast's order, a set for each
+  position, and each set is round its position: the innermost outline
+  of a set holds one forecast point and that is whose it is
+  (forecast_radii). Each outline is four quarter circles, exactly the
+  forecast advisory's table, "34 KT... 70NE 70SE 80SW 90NW", so what
+  is kept is those four numbers and the page draws the arcs.
 - the coastal watches and warnings ("wind watches/warnings"): a line
   along each stretch of coast under a hurricane warning, a hurricane
   watch, a tropical storm warning or a tropical storm watch, from one
@@ -37,7 +45,7 @@ www.nhc.noaa.gov/storm_graphics/api/:
   stretch is often under two at once, a hurricane watch and a tropical
   storm warning.
 
-A fifth is at www.nhc.noaa.gov/gis/peakSurge/, a bare KML, and only
+A sixth is at www.nhc.noaa.gov/gis/peakSurge/, a bare KML, and only
 while a storm threatens a US coast:
 
 - the peak storm surge forecast: each stretch of coast as a line, "Anclote
@@ -50,7 +58,7 @@ while a storm threatens a US coast:
   cut to a few KB as soon as it is read (parse_surge), and only that is
   kept.
 
-A sixth is the storm surge watches and warnings, a bare KML too, 70 KB:
+A seventh is the storm surge watches and warnings, a bare KML too, 70 KB:
 
 - the storm surge watch and warning: the land at risk, not a line along
   it, as outlines on the Weather Service's 2.5 km grid, each named
@@ -106,6 +114,7 @@ HOST = "nhc.noaa.gov"
 # the file: its KML whole, or for the surge what parse_surge makes of it.
 PARTS = (("track", "forecastTrack", "kmzFile", None), ("cone", "trackCone", "kmzFile", None),
          ("wind", "initialWindExtent", "kmzFile", None), ("warn", "windWatchesWarnings", "kmzFile", None),
+         ("radii", "forecastWindRadiiGIS", "kmzFile", lambda kml: wind_sets(kml)),
          ("surge", "peakSurgeKML", "peakSurgeKMLFile", lambda kml: parse_surge(kml)),
          ("flood", "stormSurgeWatchWarningGIS", "kmlFile", lambda kml: parse_surge_warnings(kml)))
 MAX_KML = 8 * 1024 * 1024
@@ -384,6 +393,59 @@ def wind_field(kml, lat, lon):
     return [out[kt] for kt in sorted(out)]
 
 
+def wind_sets(kml):
+    """The forecast wind radii's outlines in the sets they come in, one
+    set a forecast position: [[(knots, ring)], ...]. A set runs from its
+    weakest wind up, so an outline no stronger than the one before it
+    begins the next. Each ring is cut to a corner every nine degrees
+    round: enough to measure its four quarters by."""
+    sets = []
+    for kt, ring in parse_wind(kml):
+        if not sets or kt <= sets[-1][-1][0]:
+            sets.append([])
+        step = max(1, len(ring) // 40)
+        sets[-1].append((kt, [[round(a, 4), round(b, 4)] for a, b in ring[::step]]))
+    return sets[:40]
+
+
+def _quarters(ring, lat, lon):
+    """How far a wind's outline reaches from (lat, lon) to the northeast,
+    southeast, southwest and northwest, in nautical miles to the five:
+    the outline is a quarter circle in each, and none where the wind
+    does not reach that way."""
+    out = []
+    for q in range(4):
+        far = [geo.distance_km(lat, lon, a, ((b + 180.0) % 360.0) - 180.0) for a, b in ring
+               if 10.0 <= (geo.bearing_deg(lat, lon, a, b) % 360.0) - q * 90.0 <= 80.0]
+        far = sorted(d for d in far if d > 1.852)
+        out.append(int(round(far[len(far) // 2] / 1.852 / 5.0)) * 5 if far else 0)
+    return out
+
+
+def forecast_radii(sets, points):
+    """Each forecast point's wind radii from the sets of outlines, which
+    carry no hour: a set is the point's whose innermost outline holds
+    it, the nearest to that outline's middle if it holds two. Returns
+    {hours ahead: [{"kt", "nm": [NE, SE, SW, NW]}]}, the widest first;
+    a set that holds no point, or a second for a point, is left out."""
+    out = {}
+    for group in sets if isinstance(sets, list) else []:
+        try:
+            rings = [(int(kt), _unwrap([(float(a), float(b)) for a, b in ring], points[0]["lon"] if points else None))
+                     for kt, ring in group]
+            inner = rings[-1][1]
+            mid = (sum(a for a, _ in inner) / len(inner), sum(b for _, b in inner) / len(inner))
+            held = [p for p in points if p["h"] not in out and geo.inside(p["lat"], p["lon"], [inner])]
+            if not held:
+                continue
+            p = min(held, key=lambda q: (q["lat"] - mid[0]) ** 2 + (q["lon"] - mid[1]) ** 2)
+            radii = [{"kt": kt, "nm": _quarters(ring, p["lat"], p["lon"])} for kt, ring in rings if kt in WIND_FIELDS]
+            out[p["h"]] = [r for r in radii if any(r["nm"])]
+        except (TypeError, ValueError, IndexError, ZeroDivisionError):
+            continue
+    return out
+
+
 def reach_text(nm):
     """Nautical miles as NHC writes a wind's reach: "80 miles (130 km)"."""
     return "%d miles (%d km)" % (mph(nm), kmh(nm))
@@ -524,8 +586,8 @@ def graphic(storm, field, key="kmzFile"):
 
 def with_graphics(getter):
     """A getter that, for each storm in the list, fetches the file of its
-    track, of its cone, of its wind field, of its coastal watches and
-    warnings, of its storm surge and of the surge's watches and warnings
+    track, of its cone, of its wind field now and forecast, of its coastal
+    watches and warnings, of its storm surge and of the surge's watches and warnings
     as well,
     and hands what they hold to parse inside the list. Each is kept until the list names a newer one, so a file is
     fetched once an advisory and not every ten minutes. One that cannot
@@ -645,6 +707,13 @@ def parse(body, now=None):
             line = _unwrap([(lat, lon)] + [(p["lat"], p["lon"]) for p in ahead])
             for p, (plat, plon) in zip(ahead, line[1:]):
                 p["lat"], p["lon"] = round(plat, 3), round(plon, 3)
+            # Each point's forecast wind radii, matched to it by where they are.
+            sets = s.get("sitrep_radii")
+            sets = wind_sets(sets) if isinstance(sets, str) else sets
+            mine = forecast_radii(sets, [{"h": 0, "lat": lat, "lon": line[0][1]}] + ahead)
+            for p in ahead:
+                if mine.get(p["h"]):
+                    p["radii"] = mine[p["h"]]
             cone = [[(round(a, 3), round(b, 3)) for a, b in thin(_unwrap(ring, lon))]
                     for ring in parse_cone(s.get("sitrep_cone") or "")]
             wind = wind_field(s.get("sitrep_wind") or "", lat, lon)
@@ -686,9 +755,12 @@ def parse(body, now=None):
                 {"label": "Issued", "time": t},
             ) if d]
             for p in ahead:
+                far = {r["kt"]: max(r["nm"]) for r in p.get("radii") or []}
+                says = ["%s winds out to %s" % (WIND_NAMES[kt], reach_text(far[kt])) for kt in (64, 34) if far.get(kt)]
                 det.append({"label": "In %d hours" % p["h"],
-                            "text": "%s%s" % (_where(p["lat"], ((p["lon"] + 180.0) % 360.0) - 180.0),
-                                               ": " + _strength(p["kt"], p["post"]) if p["kt"] is not None else "")})
+                            "text": "%s%s%s" % (_where(p["lat"], ((p["lon"] + 180.0) % 360.0) - 180.0),
+                                                 ": " + _strength(p["kt"], p["post"]) if p["kt"] is not None else "",
+                                                 "; " + ", ".join(says) if says else "")})
             if ahead and forecast_adv and forecast_adv.lstrip("0") != number:
                 det.append({"label": "Forecast", "text": "from advisory %s" % forecast_adv.lstrip("0")})
             if not ahead and not cone:

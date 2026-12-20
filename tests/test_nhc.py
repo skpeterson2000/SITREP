@@ -61,6 +61,12 @@ Proves:
   Beach under the watch, as its advisory says, and Orlando under
   neither. The list's field for them has been null in every list seen:
   its shape is NHC's reference's.
+- The forecast wind radii (Scott, 2026-12-20: "add the forecast wind
+  radii") are NHC's outlines for each forecast position, which carry no
+  hour. Each set is matched to the forecast point its innermost outline
+  holds, and measured: Milton's come out as its forecast advisory's own
+  table, all eight positions, every quarter. A point touched on the page
+  has that wind field drawn round it while its popup is open.
 - A track across the date line is one line, and a place is found inside
   a cone that crosses it.
 - A storm with no position is passed over and the rest kept; a file that
@@ -156,7 +162,8 @@ check("the Saffir-Simpson category of a wind",
 # --- the list with its files: fetched once an advisory ---
 GERT = {API + "AL062023_011adv_TRACK.kmz": (DATA / "nhc_AL062023_011adv_TRACK.kmz").read_bytes(),
         API + "AL062023_011adv_CONE.kmz": (DATA / "nhc_AL062023_011adv_CONE.kmz").read_bytes(),
-        API + "AL062023_initialradii_011adv.kmz": (DATA / "nhc_AL062023_initialradii_011adv.kmz").read_bytes()}
+        API + "AL062023_initialradii_011adv.kmz": (DATA / "nhc_AL062023_initialradii_011adv.kmz").read_bytes(),
+        API + "AL062023_forecastradii_011adv.kmz": (DATA / "nhc_AL062023_forecastradii_011adv.kmz").read_bytes()}
 asked = []
 served = dict(GERT)
 listed = {"body": sample}
@@ -176,10 +183,12 @@ evs = nhc.parse(get(nhc.URL), NOW)
 gert = evs[0]
 check("the list, then each storm's track, cone, wind field, warnings and surge where it names them: Hilary's none",
       (asked[0], len(asked), sorted(u.rsplit("/", 1)[1] for u in asked[1:])),
-      (nhc.URL, 13, ["AL062023_011adv_CONE.kmz", "AL062023_011adv_TRACK.kmz", "AL062023_initialradii_011adv.kmz",
+      (nhc.URL, 16, ["AL062023_011adv_CONE.kmz", "AL062023_011adv_TRACK.kmz", "AL062023_forecastradii_011adv.kmz",
+                     "AL062023_initialradii_011adv.kmz",
                      "AL082023_006adv_CONE.kmz", "AL082023_006adv_TRACK.kmz", "AL082023_006adv_WW.kmz",
-                     "AL082023_initialradii_006adv.kmz", "AL092023_003adv_CONE.kmz", "AL092023_003adv_TRACK.kmz",
-                     "AL092023_003adv_WW.kmz", "AL092023_PeakStormSurge_003adv.kml",
+                     "AL082023_forecastradii_006adv.kmz", "AL082023_initialradii_006adv.kmz",
+                     "AL092023_003adv_CONE.kmz", "AL092023_003adv_TRACK.kmz",
+                     "AL092023_003adv_WW.kmz", "AL092023_PeakStormSurge_003adv.kml", "AL092023_forecastradii_003adv.kmz",
                      "AL092023_initialradii_003adv.kmz"]))
 check("  the surge from its own address, the others from theirs",
       sorted({u.rsplit("/", 1)[0] for u in asked[1:]}),
@@ -205,8 +214,8 @@ check("the storms whose files could not be had are still on the map, without a t
       [(e.title, e.track) for e in evs[1:3]], [("Tropical Storm Franklin", None), ("Tropical Depression Nine", None)])
 asked.clear()
 evs = nhc.parse(get(nhc.URL), NOW)
-check("the next poll does not fetch Gert's files again, and asks once more for the nine it could not get",
-      (len(asked), any("AL062023" in u for u in asked), evs[0].track == gert.track), (10, False, True))
+check("the next poll does not fetch Gert's files again, and asks once more for the eleven it could not get",
+      (len(asked), any("AL062023" in u for u in asked), evs[0].track == gert.track), (12, False, True))
 
 # Franklin's watches and warnings arrive, NHC's file of that advisory: Hispaniola's coast.
 FRANKLIN_WW = API + "AL082023_006adv_WW.kmz"
@@ -270,7 +279,7 @@ del served[NINE_SURGE]
 # A newer advisory for Gert: its files are fetched; when they cannot be, the last stand.
 newer = json.loads(sample)
 g = newer["activeStorms"][0]
-for part in ("forecastTrack", "trackCone", "initialWindExtent"):
+for part in ("forecastTrack", "trackCone", "initialWindExtent", "forecastWindRadiiGIS"):
     g[part]["advNum"] = "012"
     g[part]["issuance"] = "2023-08-22T09:00:00.000Z"
     g[part]["kmzFile"] = g[part]["kmzFile"].replace("_011adv", "_012adv")
@@ -280,7 +289,9 @@ evs = nhc.parse(get(nhc.URL), NOW)
 check("a newer advisory's files are asked for; not to be had, the storm keeps the last advisory's forecast",
       (sorted(u.rsplit("/", 1)[1] for u in asked if "AL062023" in u), evs[0].track["points"][0]["h"],
        [d["text"] for d in evs[0].details if d["label"] == "Forecast"]),
-      (["AL062023_012adv_CONE.kmz", "AL062023_012adv_TRACK.kmz", "AL062023_initialradii_012adv.kmz"], 12, []))
+      (["AL062023_012adv_CONE.kmz", "AL062023_012adv_TRACK.kmz", "AL062023_forecastradii_012adv.kmz",
+        "AL062023_initialradii_012adv.kmz"], 12, []))
+served[API + "AL062023_forecastradii_012adv.kmz"] = GERT[API + "AL062023_forecastradii_011adv.kmz"]
 served[API + "AL062023_initialradii_012adv.kmz"] = GERT[API + "AL062023_initialradii_011adv.kmz"]
 served[API + "AL062023_012adv_TRACK.kmz"] = GERT[API + "AL062023_011adv_TRACK.kmz"]
 served[API + "AL062023_012adv_CONE.kmz"] = GERT[API + "AL062023_011adv_CONE.kmz"]
@@ -290,7 +301,7 @@ first = [u for u in asked if "AL062023" in u]
 asked.clear()
 evs = nhc.parse(get(nhc.URL), NOW)
 check("  and they are asked for again at the next poll, read, and then left alone",
-      (len(first), [u for u in asked if "AL062023" in u]), (3, []))
+      (len(first), [u for u in asked if "AL062023" in u]), (4, []))
 check("  a point's time moves with its advisory's: six hours later",
       evs[0].track["points"][0]["t"], utc(2023, 8, 22, 18))
 
@@ -299,6 +310,7 @@ bad = json.loads(sample)
 bad["activeStorms"] = bad["activeStorms"][:1]
 bad["activeStorms"][0]["forecastTrack"]["kmzFile"] = "https://example.org/AL062023_011adv_TRACK.kmz"
 bad["activeStorms"][0]["trackCone"]["kmzFile"] = "http://www.nhc.noaa.gov/storm_graphics/api/AL062023_011adv_CONE.kmz"
+bad["activeStorms"][0]["forecastWindRadiiGIS"]["kmzFile"] = "ftp://www.nhc.noaa.gov/AL062023_forecastradii_011adv.kmz"
 bad["activeStorms"][0]["initialWindExtent"]["kmzFile"] = "https://www.nhc.noaa.gov.example.org/AL062023_initialradii_011adv.kmz"
 listed["body"] = json.dumps(bad).encode()
 asked.clear()
@@ -435,6 +447,39 @@ check("a line named for anything else, a point, or a file of something else is n
        nhc.parse_warnings(wind_kml), nhc.parse_warnings("")),
       ("Hurricane Watch", [], [], []))
 
+# --- the forecast wind radii ---
+radii_kml = nhc.kml_of(demo.getter(API + "AL142024_forecastradii_012adv.kmz"))
+sets = nhc.wind_sets(radii_kml)
+check("Milton's forecast wind radii as NHC sent them: 22 outlines with no hour on them, in nine sets, the weakest"
+      " wind first in each",
+      (len(nhc.parse_wind(radii_kml)), [[kt for kt, _ in g] for g in sets]),
+      (22, [[34, 50, 64]] * 5 + [[34, 50]] * 3 + [[34]]))
+here = [{"h": 0, "lat": 21.8, "lon": -89.9}] + nhc.parse_track(track_kml)[0][1:]
+radii = nhc.forecast_radii(json.loads(json.dumps(sets)), here)
+# The forecast advisory of that hour, al142024.fstadv.012: NE, SE, SW, NW.
+TABLE = {
+    12: {64: [20, 25, 25, 20], 50: [30, 35, 35, 40], 34: [70, 70, 80, 90]},
+    24: {64: [20, 30, 30, 20], 50: [40, 45, 45, 40], 34: [100, 90, 90, 110]},
+    36: {64: [30, 30, 30, 30], 50: [70, 50, 50, 60], 34: [130, 130, 100, 130]},
+    48: {64: [30, 40, 40, 40], 50: [70, 70, 70, 80], 34: [180, 150, 120, 150]},
+    60: {50: [70, 60, 50, 80], 34: [220, 160, 120, 160]},
+    72: {50: [90, 30, 60, 90], 34: [250, 170, 150, 180]},
+    96: {50: [40, 40, 60, 40], 34: [250, 170, 200, 160]},
+    120: {34: [120, 80, 120, 100]},
+}
+check("  each set is the forecast point's that its innermost outline holds, and measures as the forecast advisory's"
+      " table: all eight positions, every wind, every quarter",
+      {h: {r["kt"]: r["nm"] for r in radii[h]} for h in radii if h}, TABLE)
+check("  the first set is the storm's now, and agrees with its wind field",
+      [(r["kt"], max(r["nm"])) for r in radii[0]], [(w["kt"], w["nm"]) for w in field])
+check("  a set round no point is nobody's; nor are a depression's outlines, which NHC sends as one spot, for Gert"
+      " on the wrong side of the world",
+      (nhc.forecast_radii(sets, [{"h": 12, "lat": 40.0, "lon": -50.0}]),
+       nhc.forecast_radii(nhc.wind_sets(nhc.kml_of(GERT[API + "AL062023_forecastradii_011adv.kmz"])),
+                          [{"h": 0, "lat": 17.1, "lon": -58.4}, {"h": 12, "lat": 17.5, "lon": -59.5}]),
+       nhc.forecast_radii(None, here), nhc.forecast_radii([["junk"], 7], here)),
+      ({}, {}, {}, {}))
+
 # --- the storm surge watch and warning ---
 SS = API + "AL142024_WatchWarningSS_012adv.kml"
 flood_kml = nhc.kml_of(demo.getter(SS))
@@ -466,11 +511,11 @@ asked.clear()
 listed["body"] = demo.getter(nhc.URL)
 served.update({u: demo.getter(u) for u in (
     SS, API + "AL142024_012adv_TRACK.kmz", API + "AL142024_012adv_CONE.kmz", API + "AL142024_012adv_WW.kmz",
-    API + "AL142024_initialradii_012adv.kmz",
+    API + "AL142024_initialradii_012adv.kmz", API + "AL142024_forecastradii_012adv.kmz",
     "https://www.nhc.noaa.gov/gis/peakSurge/AL142024_PeakStormSurge_012adv.kml")})
 milton = nhc.parse(get(nhc.URL), NOW)[0]
-check("fetched with the storm's other five files, and on its card with NHC's meaning",
-      (len(asked), SS in asked, [f["what"] for f in milton.track["flood"]],
+check("fetched with the storm's other six files, and on its card with NHC's meaning",
+      (len(asked) - 1, SS in asked, [f["what"] for f in milton.track["flood"]],
        [d["text"] for d in milton.details if d["label"] == "Storm Surge Warning"]),
       (7, True, ["Storm Surge Warning", "Storm Surge Watch"],
        ["In effect where the map shows it. " + nhc.SURGE_WARNINGS["Storm Surge Warning"]]))
@@ -540,6 +585,11 @@ check("  the picture carries its eight forecast points and its cone, the times o
       ([p["h"] for p in row["track"]["points"]], len(row["track"]["cone"]),
        [round(p["t"] - row["time"]) for p in row["track"]["points"][:2]]),
       ([12, 24, 36, 48, 60, 72, 96, 120], 1, [9 * 3600, 21 * 3600]))
+check("  each point with its forecast wind radii, and the card says how far they reach in two days",
+      ([len(p.get("radii") or []) for p in row["track"]["points"]],
+       [d["text"].split("; ")[1] for d in st.detail("nhc:al142024") if d["label"] == "In 48 hours"]),
+      ([3, 3, 3, 3, 2, 2, 2, 1],
+       ["hurricane-force winds out to 45 miles (75 km), tropical-storm-force winds out to 205 miles (335 km)"]))
 check("  and its wind field, and the card says how far it reaches",
       ([w["kt"] for w in row["track"]["wind"]],
        [d["text"].split(",")[0] for d in st.detail("nhc:al142024") if d["label"] == "Wind field"]),
@@ -554,7 +604,7 @@ check("  and the watches and warnings on the coast, named in its line in the lis
            " Tropical Storm Warning, Tropical Storm Watch"))
 check("  and the surge's own warning and watch, in the order the advisory lists them all",
       [f["what"] for f in row["track"]["flood"]], ["Storm Surge Warning", "Storm Surge Watch"])
-check("  under 32 KB of the picture", len(json.dumps(row)) < 32000, True)
+check("  under 34 KB of the picture", len(json.dumps(row)) < 34000, True)
 ok, src, st, rows = placed(demo.STATION)
 check("outside it, Des Moines has it by its distance: National, not pinned",
       (rows[0]["tier"], rows[0]["pinned"], round(rows[0]["distance_km"])), ("national", False, 2228))
@@ -690,6 +740,23 @@ new Promise(async resolve => {
   out.opened = (document.querySelector(".leaflet-popup-content") || {}).textContent || "";
   map.closePopup();
   tab("all");
+  // A forecast point touched: its wind field round it while the popup is open.
+  const drawnRadii = () => { const f = []; map.eachLayer(l => { if (l.options && l.options.sitrepRadii) f.push(l); }); return f; };
+  const p48 = ev.track.points[3];
+  const dot48 = tracks.get(ev.key).getLayers().find(l => l instanceof L.Marker && l.getLatLng().lat === p48.lat);
+  out.radii0 = drawnRadii().length;
+  dot48.openPopup();
+  await nap(400);
+  const fr = drawnRadii();
+  out.radii = fr.map(l => [l.options.sitrepRadii, l.options.dashArray, l.options.interactive]);
+  // 180 nautical miles to the northeast is 3 degrees of latitude; 120 to the southwest, 2.
+  const b34 = fr.length ? fr[0].getBounds() : null;
+  out.reach = b34 ? [Math.round((b34.getNorth() - p48.lat) * 60), Math.round((p48.lat - b34.getSouth()) * 60)] : null;
+  out.radiiSays = (document.querySelector(".leaflet-popup-content") || {}).textContent || "";
+  out.lifted = dot48.getPopup().options.offset[1] < -20;
+  map.closePopup();
+  await nap(300);
+  out.radii1 = drawnRadii().length;
   out.cone = conePopup(ev).textContent.includes(CONE_SAYS) && conePopup(ev).textContent.includes("Hurricane Milton");
   tab("local");
   out.local = [ev.tier, tracks.size, dots().length, markers.has(ev.key)];
@@ -768,6 +835,15 @@ check("a point's popup: the storm, how far ahead and when, its wind, and what th
        "It is not the storm's size" in got.get("point", ""), got.get("timed")),
       (True, True, True, True))
 check("  the cone's popup is the storm's, and says what the cone is", got.get("cone"), True)
+check("a forecast point touched has its forecast wind field drawn round it, dashed, the widest first, and not"
+      " before", (got.get("radii0"), got.get("radii")), (0, [[34, "4 4", False], [50, "4 4", False], [64, "4 4", False]]))
+check("  as far as the advisory's table: in two days 180 nautical miles to the north side, 150 to the south",
+      got.get("reach"), [180, 150])
+check("  its popup says how far each wind reaches, and what the drawing is",
+      ("Winds of 74 mph or more out to 45 miles, 58 mph or more out to 90 miles, 39 mph or more out to 205 miles"
+       in got.get("radiiSays", ""), "if the center is there" in got.get("radiiSays", ""), got.get("lifted")),
+      (True, True, True))
+check("  and it is gone when the popup closes", got.get("radii1"), 0)
 check("the wind field is drawn round the center, widest first, in a depression's, a storm's and a hurricane's color",
       got.get("fields"), [[c, True] for c in got.get("sevs") or []])
 check("  each touched for its wind, exact, and how far it reaches as the advisory writes it",

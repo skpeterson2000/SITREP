@@ -35,7 +35,8 @@ distance is worked out on the unit, and your position is never sent anywhere.
   alert, the forecast for a tsunami.
 - **A hurricane's forecast**: each tropical storm's track and cone from
   the National Hurricane Center, drawn on the map, with its wind field:
-  how far the tropical-storm and hurricane winds reach now, the
+  how far the tropical-storm and hurricane winds reach now and at each
+  forecast point, the
   hurricane, tropical storm and storm surge watches and warnings on the
   coast, and its storm surge forecast along each stretch of coast and bay. A storm
   whose cone or wind takes in the station, or a place you follow, is
@@ -67,7 +68,7 @@ The public feeds need no key and are on by default:
 | USGS | earthquakes |
 | NOAA's tsunami warning centers (tsunami.gov) | tsunami warnings, advisories, watches and information statements |
 | NWS | warnings, watches and advisories |
-| National Hurricane Center | tropical depressions, storms and hurricanes, each with its forecast track and cone, its wind field now, its coastal watches and warnings and its storm surge forecast |
+| National Hurricane Center | tropical depressions, storms and hurricanes, each with its forecast track and cone, its wind field now and forecast, its coastal watches and warnings and its storm surge forecast |
 | NOAA SWPC | the K index, and space weather alerts |
 | USGS volcanoes, Smithsonian GVP | volcanoes above normal, US and world |
 | NASA EONET, GDACS | wildfires, storms and disasters |
@@ -269,9 +270,9 @@ Chrome, and fail rather than skip when none is installed.
   on: one in a country the headlines do not name is missed, and it sits
   at the middle of its country, not where it fell. No agency's feed
   reports one within days.
-- A tropical storm's street-by-street surge flooding map and its
-  forecast wind field: SITREP has its center, track and cone, where its
-  wind is now, the watches and warnings on the coast for wind and for
+- A tropical storm's street-by-street surge flooding map: SITREP has
+  its center, track and cone, where its wind is now and is forecast to
+  be, the watches and warnings on the coast for wind and for
   surge, and how high the surge may be on each stretch of it. The watches and warnings are
   drawn, not named place by place, and how fast the storm moves is not
   given. The feed has been checked against

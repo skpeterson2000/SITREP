@@ -2050,12 +2050,21 @@ function trackStrength(p) {
   };
 }
 
+const RADII_SAYS = "Drawn round the point while this is open: the farthest each wind is forecast to reach " +
+  "in each quarter of the storm, if the center is there.";
+
 function trackPopup(ev, p) {
   const box = el("div");
   box.append(el("div", "ptitle", ev.title.split(",")[0]));
   const st = trackStrength(p);
   box.append(el("div", "pmeta", "Forecast, " + p.h + " hours ahead" + (p.t ? ": " + whenText(p.t) : "")));
   if (st) box.append(el("div", "", windText(p.kt) + ", " + st.says));
+  const reach = (p.radii || []).slice().reverse().map((r) =>
+    fieldWind(r.kt) + " or more out to " + fieldReach(Math.max(...r.nm)));
+  if (reach.length) {
+    box.append(el("div", "", "Winds of " + reach.join(", ")));
+    box.append(el("div", "pmeta", RADII_SAYS));
+  }
   box.append(el("div", "pmeta", "The center's forecast position. " + CONE_SAYS));
   return box;
 }
@@ -2202,6 +2211,40 @@ function windPopup(ev, w) {
   return box;
 }
 
+// A forecast point's wind field, from the Hurricane Center's radii for
+// it: how far each wind reaches to the northeast, southeast, southwest
+// and northwest, a quarter circle each, as the forecast advisory's table
+// has them. It is drawn only while the point's popup is open: eight of
+// them at once, each hundreds of miles across, would bury the map, and
+// each is true only if the center is where its point is.
+function radiiRing(p, nm) {
+  const R = 3440.065, rad = Math.PI / 180;
+  const la = p.lat * rad, out = [];
+  for (let q = 0; q < 4; q++) {
+    if (!nm[q]) { out.push([p.lat, p.lon]); continue; }
+    const d = nm[q] / R;
+    for (let b = q * 90; b <= q * 90 + 90; b += 6) {
+      const lat = Math.asin(Math.sin(la) * Math.cos(d) + Math.cos(la) * Math.sin(d) * Math.cos(b * rad));
+      const lon = p.lon * rad + Math.atan2(Math.sin(b * rad) * Math.sin(d) * Math.cos(la),
+        Math.cos(d) - Math.sin(la) * Math.sin(lat));
+      out.push([lat / rad, lon / rad]);
+    }
+  }
+  return out;
+}
+
+function radiiField(p) {
+  const g = L.featureGroup();
+  for (const r of p.radii || []) {        // widest first
+    const c = sevColor(r.kt >= 64 ? 4 : r.kt >= 50 ? 3 : 2);
+    L.polygon(radiiRing(p, r.nm), {
+      pane: "areas", color: c, weight: 1.5, opacity: 0.9, dashArray: "4 4", fillColor: c, fillOpacity: 0.18,
+      interactive: false, sitrepRadii: r.kt,
+    }).addTo(g);
+  }
+  return g;
+}
+
 function drawTracks() {
   const keep = new Set();
   for (const ev of picture.events) {
@@ -2265,10 +2308,23 @@ function drawTracks() {
         const st = trackStrength(p);
         const b = el("span", "sev" + (st ? st.sev : ev.severity) + (p.post ? " post" : ""), st ? st.letter : "");
         b.title = "In " + p.h + " hours" + (st ? ": " + windText(p.kt) + ", " + st.says : "");
-        L.marker([p.lat, p.lon], {
+        const m = L.marker([p.lat, p.lon], {
           icon: L.divIcon({ html: b, className: "trkpt", iconSize: null, popupAnchor: [0, -8] }),
           keyboard: false, zIndexOffset: -500,     // under every event's own marker
         }).bindPopup(() => trackPopup(ev, p), { maxWidth: 300 }).addTo(g);
+        const clear = () => { if (m.sitrepField) { m.sitrepField.remove(); m.sitrepField = null; } };
+        m.on("popupopen", (e) => {
+          clear();
+          if (!p.radii || !p.radii.length) return;
+          m.sitrepField = radiiField(p).addTo(map);
+          // The popup is lifted to the field's northern edge, as far as
+          // 150 pixels, so that it does not cover what it speaks of.
+          const top = Math.max(p.radii[0].nm[0], p.radii[0].nm[3]) / 60;
+          const up = map.latLngToLayerPoint([p.lat, p.lon]).y - map.latLngToLayerPoint([p.lat + top, p.lon]).y;
+          e.popup.options.offset = [0, 7 - Math.min(150, Math.round(up))];
+          e.popup.update();
+        });
+        m.on("popupclose remove", clear);
       }
       g.sitrepLook = look;
       g.addTo(map);

@@ -239,8 +239,15 @@ its forecast, and SITREP draws all of it:
   reaches, and the detail card says the same in the advisory's words,
   "hurricane-force winds out to 30 miles". Each shape is the farthest
   that wind reaches in each quarter of the storm, so not every place
-  inside has it. A depression has no wind field. It is today's wind,
-  not the forecast's: where it will be in two days is not drawn.
+  inside has it. A depression has no wind field.
+- **The forecast wind field** is drawn when you touch a forecast point:
+  the same three winds as the Hurricane Center forecasts them for that
+  hour, dashed, round the point, and the popup says how far each
+  reaches, "39 mph or more out to 205 miles". It is there while the
+  popup is open and gone when it closes, since eight of them at once
+  would bury the map. It is where the wind would be if the center is
+  where the point is, and the cone is the reminder that it may not be.
+  The detail card gives each point's reach as well.
 
 ![Milton's wind field close up: tropical-storm force, 58 mph and hurricane force, with the popup of the hurricane-force winds, and the warnings on Yucatan's coast under it](docs/guide/storm-wind.png)
 
@@ -277,6 +284,8 @@ its forecast, and SITREP draws all of it:
   not this.
 
 ![Milton's watches and warnings and its storm surge forecast along the coast of Florida, with the popup for Jacksonville's coast: a storm surge watch, a hurricane watch and two surge heights](docs/guide/storm-surge.png)
+
+![The point 36 hours ahead touched: Milton's forecast wind field round it in the Gulf, dashed, and the popup lifted clear of it](docs/guide/storm-forecast-wind.png)
 
 A storm whose cone takes in your station is yours, however far off it
 still is: it is Local, pinned, and the Monitor shows it. So is one whose
@@ -791,7 +800,7 @@ that is off is never asked for.
 | Earthquakes (USGS) | magnitude 2.5 and up, worldwide |
 | Tsunami bulletins (NOAA's warning centers) | each tsunami warning, advisory, watch and threat message, and the statement that an earthquake brings no tsunami |
 | Weather alerts (NWS) | every warning, watch and advisory in the US |
-| Tropical storms and hurricanes (NHC) | from the National Hurricane Center: each depression, tropical storm and hurricane in the Atlantic and the eastern and central Pacific, with its forecast track and cone, its wind field now, the watches and warnings on the coast for wind and for surge, and its storm surge forecast for US coasts |
+| Tropical storms and hurricanes (NHC) | from the National Hurricane Center: each depression, tropical storm and hurricane in the Atlantic and the eastern and central Pacific, with its forecast track and cone, its wind field now and at each forecast point, the watches and warnings on the coast for wind and for surge, and its storm surge forecast for US coasts |
 | Space weather (NOAA SWPC) | the K index, and alerts for storms that affect radio |
 | Natural events (NASA EONET) | wildfires, severe storms, floods and the like, worldwide |
 | Disasters (GDACS) | floods, cyclones and earthquakes with their expected harm |
