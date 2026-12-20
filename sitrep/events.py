@@ -96,7 +96,8 @@ class Event:
     # {"points": [{"lat", "lon", "h", "t", "kt", "post"}], "cone": rings
     # of (lat, lon), "wind": [{"kt", "ring", "nm"}], its wind field now,
     # "surge": [{"name", "ft", "line" or "rings"}], its peak storm surge,
-    # "warn": [{"what", "line"}], the watches and warnings on the coast},
+    # "warn": [{"what", "line"}], the watches and warnings on the coast,
+    # "flood": [{"what", "rings"}], the storm surge watch and warning areas},
     # or None.
     track: dict | None = None
     country: str = ""       # a world weather warning's country (sources/wmo.py): placed there, not by distance

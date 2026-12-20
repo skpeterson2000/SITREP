@@ -158,7 +158,7 @@ FIGURES = {
         await ready(); tab("national"); await until(() => tracks.size > 0);
         const storm = picture.events.find((e) => e.track);
         const g = tracks.get(storm.key);
-        map.fitBounds([[24.3, -85.6], [32.6, -78.8]], { animate: false }); await nap(1500);
+        map.fitBounds([[23.0, -85.6], [33.6, -78.8]], { animate: false }); await nap(1500);
         coastOpen(storm, L.latLng(30.2, -81.33)); await nap(1200);
         return box([$("#map")]);""", "@rect", 0),
     "radio-tab": ("demo", WIDE, "/", """

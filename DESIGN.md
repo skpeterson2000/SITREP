@@ -947,7 +947,8 @@ watches and warnings once a storm neared a US coast, and a marker from
 GDACS or EONET before that, with nothing of where the storm was headed:
 "add an NHC feed with the forecast track and cone". And the same day,
 of the first thing listed as not done: "add the wind field", and then
-"add the storm surge" and "add the coastal watches and warnings".
+"add the storm surge", "add the coastal watches and warnings" and "add
+the storm surge watches and warnings".
 
 `sitrep/sources/nhc.py`. The National Hurricane Center's list of the
 storms it is writing advisories on, `CurrentStorms.json`, is one small
@@ -1005,6 +1006,19 @@ drawn here from a table would go quietly wrong.
   place names, only the lines; the advisory's text has the names and is
   not read, so the card says which kinds are in effect, with NHC's
   sentence for each, and the map says where.
+- **The storm surge watch and warning** are the list's
+  `stormSurgeWatchWarningGIS`: not lines but the land at risk, outlines
+  on the Weather Service's 2.5 km grid, named Storm Surge Warning or
+  Storm Surge Watch, a bare KML of 70 KB. An outline's stair-steps are
+  thinned away (755 corners to about 140, `parse_surge_warnings`) and
+  its holes dropped, which leaves the strip of coast; one of Milton's
+  five warning outlines, a single grid cell, is too small to survive
+  it. **This field has never been seen filled in**: it is null in NHC's
+  sample and was null for every storm on the day this was written. Its
+  shape is from NHC's reference for the file, which gives the address
+  under `kmlFile`, and the file proved on is Milton's from NHC's archive
+  (`/gis/wsurge/forecasts/`). If the live list names it otherwise, the
+  storm is shown without it and nothing else is lost.
 - **The storm surge is the peak surge forecast**, the list's
   `peakSurgeKML`, there only while a storm threatens a US coast: each
   stretch of coast a line of a few points just offshore, each bay its
@@ -1020,8 +1034,8 @@ drawn here from a table would go quietly wrong.
   bays' shorelines, 20,194 corners to the St. Johns River. Each outline
   is thinned to forty corners or fewer as soon as it is read
   (`parse_surge`), and only that is kept or handed on: about 10 KB,
-  which makes a storm with a surge forecast and its warnings about 23 KB
-  of the picture.
+  which makes a storm with a surge forecast and all its warnings about
+  29 KB of the picture.
   A bay drawn from forty corners is rough, and the guide says so; it
   marks which water is meant.
 - **Read by its Placemark blocks, not as XML.** The files' descriptions
@@ -1061,10 +1075,11 @@ hurricane's line is wide and translucent, the tropical storm's narrow
 and over it. SITREP draws them so, in NHC's colors (red, pink, blue,
 yellow), and puts the surge down the middle as a thin line edged in
 black, so three things on one coast are a band, a narrower band and a
-core. Since only the topmost can be touched, a touch on any of them
+core. The surge's watch and warning are shaded under all of it, in NHC's
+lilac and magenta. Since only the topmost can be touched, a touch on any of them
 opens one popup for the spot (`coastAt`): every warning whose line
-passes within 12 pixels, and the surge of each stretch that does, or
-of the bay the spot is in. The watches and warnings do not decide whose
+passes within 12 pixels, the surge watch or warning the spot is in, and
+the surge of each stretch that passes, or of the bay the spot is in. The watches and warnings do not decide whose
 storm it is, for the surge's reason: the Weather Service's alerts pin
 the US counties, and the cone and the wind field cover the rest.
 
@@ -1125,10 +1140,9 @@ Panasoffkee is inside the cone.
 
 Not done: the forecast wind radii (above), the potential storm surge
 flooding map (a picture of every street, tens of megabytes, and the
-thing to send people to rather than to redraw), the storm surge watches
-and warnings, a separate file of lines (the Weather Service's alerts
-shade those counties already), and the storms of the western Pacific and the Indian
-Ocean, which are other centers'; GDACS still marks those.
+thing to send people to rather than to redraw), and the storms of the
+western Pacific and the Indian Ocean, which are other centers'; GDACS
+still marks those.
 
 ## Landslides, from the headlines
 
@@ -2710,9 +2724,10 @@ list must change in the same commit as it does.
   unit, every ten minutes; and under `www.nhc.noaa.gov/storm_graphics/api/`
   the four KMZ files the list names for each storm, its forecast track,
   its cone, its wind field and its coastal watches and warnings, once
-  for each advisory; and under
+  for each advisory; under
   `www.nhc.noaa.gov/gis/peakSurge/` its peak storm surge forecast, 2 MB,
-  once for each advisory while it has one. Only an https address at
+  once for each advisory while it has one; and its storm surge watches
+  and warnings, 70 KB, at the address the list gives, the same. Only an https address at
   nhc.noaa.gov is fetched, whatever the list names
 - `services.swpc.noaa.gov`: the K index and the alerts list
 - `eonet.gsfc.nasa.gov`: open events for the last N days

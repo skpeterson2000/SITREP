@@ -2093,6 +2093,7 @@ function surgeText(ft) {
 // surge runs along the same line, so it is the thin core down the
 // middle of the band, edged in black. Whatever is touched, the popup is
 // for the spot: every warning there and every surge height (coastAt).
+// The strongest first: the surge's warnings, then the wind's.
 const WARN_LOOK = {
   "Hurricane Warning": { color: "#ff2020", weight: 16, opacity: 0.6, order: 1,
     says: "Hurricane conditions are expected somewhere in this area." },
@@ -2102,6 +2103,15 @@ const WARN_LOOK = {
     says: "Tropical storm conditions are expected somewhere in this area within 36 hours." },
   "Tropical Storm Watch": { color: "#f7e222", weight: 9, opacity: 0.95, order: 2,
     says: "Tropical storm conditions are possible in this area, generally within 48 hours." },
+};
+// The storm surge warning and watch are the land at risk, shaded in the
+// Hurricane Center's magenta and lilac under everything else on the
+// coast, and answered for in the same popup.
+const FLOOD_LOOK = {
+  "Storm Surge Warning": { color: "#dd1c77",
+    says: "There is a danger of life-threatening inundation from rising water moving inland, during the next 36 hours." },
+  "Storm Surge Watch": { color: "#c994c7",
+    says: "There is a possibility of life-threatening inundation from rising water moving inland, during the next 48 hours." },
 };
 const COAST_REACH_PX = 12;
 
@@ -2127,6 +2137,9 @@ function coastAt(ev, latlng) {
     return false;
   };
   const warn = [];
+  for (const f of ev.track.flood || []) {
+    if (FLOOD_LOOK[f.what] && f.rings.some((r) => ringHolds(r, latlng.lat, latlng.lng) || close(r))) warn.push(f.what);
+  }
   for (const w of ev.track.warn || []) {
     if (WARN_LOOK[w.what] && !warn.includes(w.what) && close(w.line)) warn.push(w.what);
   }
@@ -2142,9 +2155,10 @@ function coastPopup(ev, latlng) {
   for (const what of here.warn) {
     const row = el("div", "coastrow");
     const key = el("span", "coastkey");
-    key.style.background = WARN_LOOK[what].color;
+    const look = WARN_LOOK[what] || FLOOD_LOOK[what];
+    key.style.background = look.color;
     row.append(key, what);
-    box.append(row, el("div", "pmeta", WARN_LOOK[what].says));
+    box.append(row, el("div", "pmeta", look.says));
   }
   for (const a of here.surge) {
     const row = el("div", "coastrow");
@@ -2212,6 +2226,14 @@ function drawTracks() {
         }).bindPopup(() => windPopup(ev, w), { maxWidth: 300 }).addTo(g);
       }
       const touch = (layer) => layer.on("click", (e) => { L.DomEvent.stop(e); coastOpen(ev, e.latlng); }).addTo(g);
+      // The surge's watch, then its warning: the land at risk, under the rest.
+      for (const f of (ev.track.flood || []).slice().reverse()) {
+        if (!FLOOD_LOOK[f.what]) continue;
+        const c = FLOOD_LOOK[f.what].color;
+        touch(L.polygon(f.rings.map((r) => [r]), {      // each an outline of its own, not a hole in the first
+          pane: "areas", color: c, weight: 1, opacity: 0.9, fillColor: c, fillOpacity: 0.5, sitrepFlood: f.what,
+        }));
+      }
       // The watches and warnings: the wide bands, then the narrow over them.
       const warn = (ev.track.warn || []).filter((w) => WARN_LOOK[w.what]);
       warn.sort((a, b) => WARN_LOOK[a.what].order - WARN_LOOK[b.what].order);

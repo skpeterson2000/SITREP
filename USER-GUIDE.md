@@ -252,6 +252,13 @@ its forecast, and SITREP draws all of it:
   each. A warning means those conditions are expected there, a watch
   that they are possible. They are drawn on any country's coast, which
   the Weather Service's alerts are not: Mexico's, the islands'.
+- **The storm surge warning and watch** are the land shaded behind
+  those bands on a US coast: magenta where a storm surge warning is in
+  effect, a danger of life-threatening flooding from rising water
+  within 36 hours, and lilac for a watch, a possibility within 48. The
+  shape is the Hurricane Center's, coarse, a few kilometers to a step.
+  It says a coast is at risk, not which streets: for that, your
+  county's evacuation zones.
 - **The storm surge** is drawn where the storm threatens a US coast:
   the Hurricane Center's forecast of the highest water, each stretch of
   coast a thin line edged in black down the middle of the warnings'
@@ -259,7 +266,8 @@ its forecast, and SITREP draws all of it:
   color is the height, the Hurricane Center's own: blue to 3 feet,
   yellow over 3, orange over 6, red over 9, purple over 12. Touch the
   coast anywhere and the popup answers for that spot: each watch or
-  warning there, and the surge's height and name, "Anclote River, FL to
+  warning there, the surge's and the wind's, and the surge's height and
+  name, "Anclote River, FL to
   Englewood, FL, 10 to 15 ft". The detail card lists them all, the highest first, as
   the advisory does. The height is above ground: the water could reach
   it somewhere in that area if the peak surge comes at high tide. A
@@ -268,7 +276,7 @@ its forecast, and SITREP draws all of it:
   Hurricane Center's flooding map and your county's evacuation zones,
   not this.
 
-![Milton's watches and warnings and its storm surge forecast along the coast of Florida, with the popup for Jacksonville's coast: a hurricane watch and two surge heights](docs/guide/storm-surge.png)
+![Milton's watches and warnings and its storm surge forecast along the coast of Florida, with the popup for Jacksonville's coast: a storm surge watch, a hurricane watch and two surge heights](docs/guide/storm-surge.png)
 
 A storm whose cone takes in your station is yours, however far off it
 still is: it is Local, pinned, and the Monitor shows it. So is one whose
@@ -783,7 +791,7 @@ that is off is never asked for.
 | Earthquakes (USGS) | magnitude 2.5 and up, worldwide |
 | Tsunami bulletins (NOAA's warning centers) | each tsunami warning, advisory, watch and threat message, and the statement that an earthquake brings no tsunami |
 | Weather alerts (NWS) | every warning, watch and advisory in the US |
-| Tropical storms and hurricanes (NHC) | from the National Hurricane Center: each depression, tropical storm and hurricane in the Atlantic and the eastern and central Pacific, with its forecast track and cone, its wind field now, the watches and warnings on the coast, and its storm surge forecast for US coasts |
+| Tropical storms and hurricanes (NHC) | from the National Hurricane Center: each depression, tropical storm and hurricane in the Atlantic and the eastern and central Pacific, with its forecast track and cone, its wind field now, the watches and warnings on the coast for wind and for surge, and its storm surge forecast for US coasts |
 | Space weather (NOAA SWPC) | the K index, and alerts for storms that affect radio |
 | Natural events (NASA EONET) | wildfires, severe storms, floods and the like, worldwide |
 | Disasters (GDACS) | floods, cyclones and earthquakes with their expected harm |

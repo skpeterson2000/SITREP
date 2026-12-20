@@ -54,6 +54,13 @@ Proves:
   any country's coast. Milton's 19 lines are the four kinds its advisory
   lists, Yucatan's among them. On the page a coast touched answers for
   the spot: every warning there and every surge height.
+- The storm surge watch and warning are the land at risk (Scott,
+  2026-12-20: "add the storm surge watches and warnings"), NHC's
+  outlines on a 2.5 km grid. Milton's, from NHC's archive, have Fort
+  Myers Beach and St. Petersburg under the warning and Jacksonville
+  Beach under the watch, as its advisory says, and Orlando under
+  neither. The list's field for them has been null in every list seen:
+  its shape is NHC's reference's.
 - A track across the date line is one line, and a place is found inside
   a cone that crosses it.
 - A storm with no position is passed over and the rest kept; a file that
@@ -428,6 +435,46 @@ check("a line named for anything else, a point, or a file of something else is n
        nhc.parse_warnings(wind_kml), nhc.parse_warnings("")),
       ("Hurricane Watch", [], [], []))
 
+# --- the storm surge watch and warning ---
+SS = API + "AL142024_WatchWarningSS_012adv.kml"
+flood_kml = nhc.kml_of(demo.getter(SS))
+flood = nhc.parse_surge_warnings(flood_kml)
+check("Milton's storm surge watch and warning as NHC sent them, 71 KB bare, seven outlines: the warning first,"
+      " one of its five too small to keep",
+      (len(flood_kml), flood_kml.count("<outerBoundaryIs>"), [(f["what"], len(f["rings"])) for f in flood]),
+      (71011, 7, [("Storm Surge Warning", 4), ("Storm Surge Watch", 2)]))
+check("  thinned from 755 corners to under 200 an outline, under 7 KB in all",
+      (max(len(r) for f in flood for r in f["rings"]) <= 201, len(json.dumps(flood)) < 7000), (True, True))
+
+
+def under(lat, lon):
+    return [f["what"] for f in flood if geo.inside(lat, lon, f["rings"])]
+
+
+check("  the advisory's: the warning on Florida's west coast (Fort Myers Beach, St. Petersburg), the watch from"
+      " Sebastian Inlet to Edisto Beach (Jacksonville Beach); Orlando and Pensacola under neither",
+      [under(*q) for q in ((26.45, -81.95), (27.77, -82.64), (30.29, -81.39), (28.54, -81.38), (30.33, -87.14))],
+      [["Storm Surge Warning"], ["Storm Surge Warning"], ["Storm Surge Watch"], [], []])
+check("an outline named for anything else, or a file of something else, is no surge warning",
+      (nhc.parse_surge_warnings(flood_kml.replace("<name>Storm Surge Warning</name>", "<name>Proposed</name>"))[0]["what"],
+       nhc.parse_surge_warnings(warn_kml), nhc.parse_surge_warnings("")), ("Storm Surge Watch", [], []))
+check("the list's field for it gives the address as kmlFile, NHC's reference says; only NHC's own is taken",
+      [nhc.graphic({"stormSurgeWatchWarningGIS": {"advNum": "012", "kmlFile": u}}, "stormSurgeWatchWarningGIS",
+                   "kmlFile") is not None for u in (SS, "https://www.nhc.noaa.gov.example.org/x.kml", "")],
+      [True, False, False])
+asked.clear()
+listed["body"] = demo.getter(nhc.URL)
+served.update({u: demo.getter(u) for u in (
+    SS, API + "AL142024_012adv_TRACK.kmz", API + "AL142024_012adv_CONE.kmz", API + "AL142024_012adv_WW.kmz",
+    API + "AL142024_initialradii_012adv.kmz",
+    "https://www.nhc.noaa.gov/gis/peakSurge/AL142024_PeakStormSurge_012adv.kml")})
+milton = nhc.parse(get(nhc.URL), NOW)[0]
+check("fetched with the storm's other five files, and on its card with NHC's meaning",
+      (len(asked), SS in asked, [f["what"] for f in milton.track["flood"]],
+       [d["text"] for d in milton.details if d["label"] == "Storm Surge Warning"]),
+      (7, True, ["Storm Surge Warning", "Storm Surge Watch"],
+       ["In effect where the map shows it. " + nhc.SURGE_WARNINGS["Storm Surge Warning"]]))
+
 # --- the storm surge ---
 surge_file = demo.getter("https://www.nhc.noaa.gov/gis/peakSurge/AL142024_PeakStormSurge_012adv.kml")
 surge_kml = nhc.kml_of(surge_file)
@@ -503,8 +550,11 @@ check("  and its surge, with how high in its line in the list",
       (23, "Anclote River, FL to Englewood, FL", [10, 15], "Storm surge forecast up to 15 ft (4.6 m)."))
 check("  and the watches and warnings on the coast, named in its line in the list",
       (len(row["track"]["warn"]), row["summary"].split(". ")[1]),
-      (19, "In effect on the coast: Hurricane Warning, Hurricane Watch, Tropical Storm Warning, Tropical Storm Watch"))
-check("  under 25 KB of the picture", len(json.dumps(row)) < 25000, True)
+      (19, "In effect on the coast: Storm Surge Warning, Hurricane Warning, Storm Surge Watch, Hurricane Watch,"
+           " Tropical Storm Warning, Tropical Storm Watch"))
+check("  and the surge's own warning and watch, in the order the advisory lists them all",
+      [f["what"] for f in row["track"]["flood"]], ["Storm Surge Warning", "Storm Surge Watch"])
+check("  under 32 KB of the picture", len(json.dumps(row)) < 32000, True)
 ok, src, st, rows = placed(demo.STATION)
 check("outside it, Des Moines has it by its distance: National, not pinned",
       (rows[0]["tier"], rows[0]["pinned"], round(rows[0]["distance_km"])), ("national", False, 2228))
@@ -534,8 +584,8 @@ st.follow("nhc:al142024", clock())
 kept = follow._event(json.loads(json.dumps(dataclasses.asdict(st.follows()[0]["nhc:al142024"]["event"]))))
 check("a followed storm keeps its track, cone, wind field, surge and warnings through followed.json",
       (len(kept.track["points"]), geo.inside(27.95, -82.46, kept.track["cone"]), kept.figure["kt"],
-       [w["nm"] for w in kept.track["wind"]], len(kept.track["surge"]), len(kept.track["warn"])),
-      (8, True, 145, [70, 40, 25], 23, 19))
+       [w["nm"] for w in kept.track["wind"]], len(kept.track["surge"]), len(kept.track["warn"]),
+       len(kept.track["flood"])), (8, True, 145, [70, 40, 25], 23, 19, 2))
 
 # --- the switch ---
 srcs = catalog.build(cfg, Store(), getter=demo.getter, clock=clock)
@@ -620,6 +670,10 @@ new Promise(async resolve => {
   out.naples = at(26.1, -81.72);
   out.tampabay = at(27.75, -82.55);
   out.sea = at(27.0, -84.5);
+  out.jax = at(30.29, -81.39);
+  const land = g2.filter(l => l.options.sitrepFlood);
+  out.land = land.map(l => [l.options.sitrepFlood, l.options.color, l.getLatLngs().length]);
+  out.under = g2.indexOf(land[land.length - 1]) < g2.indexOf(bands[0]);
   map.setView([21.2, -89.5], 7, { animate: false });
   await nap(600);
   out.merida = at(21.29, -89.66);
@@ -659,8 +713,8 @@ finally:
     proc.wait(timeout=10)
 
 check("the page ran to its end", got.get("unfinished"), None)
-check("the storm's forecast is drawn: 15 outlines (a cone, three winds, eleven bays), 44 lines (a track, 19"
-      " warnings, twelve coasts and their edging), eight points", got.get("drawn"), [1, 15, 44, 8])
+check("the storm's forecast is drawn: 17 outlines (a cone, three winds, eleven bays, two surge areas), 44 lines (a track, 19"
+      " warnings, twelve coasts and their edging), eight points", got.get("drawn"), [1, 17, 44, 8])
 check("the surge is drawn: twelve stretches of coast as thick lines, eleven bays as outlines",
       got.get("surge"), [12, 11])
 check("  in NHC's colors by height: to 3 feet blue, over 3 yellow, over 6 orange, over 9 red, over 12 purple",
@@ -671,11 +725,21 @@ check("the watches and warnings are bands along the coast in NHC's colors, a hur
       got.get("bands"), ["Hurricane Watch 16 #ffaaff", "Hurricane Warning 16 #ff2020",
                          "Tropical Storm Watch 9 #f7e222", "Tropical Storm Warning 9 #5a3cff"])
 check("  the wide under the narrow, and the surge over them all", got.get("over"), True)
-check("a coast touched answers for the spot. Clearwater: a hurricane warning, and 10 to 15 feet",
-      got.get("clearwater"), [["Hurricane Warning"], ["Anclote River, FL to Englewood, FL 10-15"]])
-check("  Naples, under two at once: a hurricane watch and a tropical storm warning, and 4 to 7 feet",
-      got.get("naples"), [["Hurricane Watch", "Tropical Storm Warning"], ["Bonita Beach, FL to Chokoloskee, FL 4-7"]])
-check("  the middle of Tampa Bay: the bay's own surge", got.get("tampabay"), [[], ["Tampa Bay 10-15"]])
+check("the storm surge watch and warning are the land at risk, shaded in NHC's lilac and magenta, the watch"
+      " first, each outline its own and none a hole in another",
+      got.get("land"), [["Storm Surge Watch", "#c994c7", 2], ["Storm Surge Warning", "#dd1c77", 4]])
+check("  under the bands", got.get("under"), True)
+check("a coast touched answers for the spot. Clearwater: a storm surge warning, a hurricane warning, and 10 to"
+      " 15 feet",
+      got.get("clearwater"), [["Storm Surge Warning", "Hurricane Warning"], ["Anclote River, FL to Englewood, FL 10-15"]])
+check("  Naples, under three at once: a storm surge warning, a hurricane watch and a tropical storm warning,"
+      " and 4 to 7 feet",
+      got.get("naples"), [["Storm Surge Warning", "Hurricane Watch", "Tropical Storm Warning"],
+                          ["Bonita Beach, FL to Chokoloskee, FL 4-7"]])
+check("  Tampa Bay: the surge warning round it and the bay's own surge",
+      got.get("tampabay"), [["Storm Surge Warning"], ["Tampa Bay 10-15"]])
+check("  Jacksonville Beach, a little inland of the lines: the storm surge watch",
+      (got.get("jax") or [[]])[0][:1], ["Storm Surge Watch"])
 check("  Merida's coast, Mexico's: the hurricane warning, and no surge forecast, which is for US coasts",
       got.get("merida"), [["Hurricane Warning"], []])
 check("  open water: nothing", got.get("sea"), [[], []])
