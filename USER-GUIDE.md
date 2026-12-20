@@ -207,7 +207,7 @@ gives the whole of what the source said, where, when, and a link to the
 source's own page. On a unit set up to send reports, it also has
 **Report on GhostNet**; see [Passing it on](#passing-it-on-reporting-on-ghostnet).
 
-### A storm's track, cone and wind field
+### A storm's track, cone, wind field and surge
 
 ![Hurricane Milton off Yucatan, its wind field round it, its forecast track and cone across Florida, and the popup of the point four days ahead](docs/guide/storm-track.png)
 
@@ -243,6 +243,22 @@ its forecast, and SITREP draws all of it:
   not the forecast's: where it will be in two days is not drawn.
 
 ![Milton's wind field close up: tropical-storm force, 58 mph and hurricane force, with the popup of the hurricane-force winds](docs/guide/storm-wind.png)
+
+- **The storm surge** is drawn where the storm threatens a US coast:
+  the Hurricane Center's forecast of the highest water, each stretch of
+  coast a thick line just off its shore and each bay its outline. The
+  color is the height, the Hurricane Center's own: blue to 3 feet,
+  yellow over 3, orange over 6, red over 9, purple over 12. Touch one
+  for its height and its name, "Anclote River, FL to Englewood, FL, 10
+  to 15 ft", and the detail card lists them all, the highest first, as
+  the advisory does. The height is above ground: the water could reach
+  it somewhere in that area if the peak surge comes at high tide. A
+  bay's outline is rough, enough to tell which water is meant and no
+  more. Where on that coast the water will go, street by street, is the
+  Hurricane Center's flooding map and your county's evacuation zones,
+  not this.
+
+![Milton's storm surge forecast along the coasts of Florida, Georgia and South Carolina, purple at Tampa Bay, with the popup of one stretch](docs/guide/storm-surge.png)
 
 A storm whose cone takes in your station is yours, however far off it
 still is: it is Local, pinned, and the Monitor shows it. So is one whose
@@ -757,7 +773,7 @@ that is off is never asked for.
 | Earthquakes (USGS) | magnitude 2.5 and up, worldwide |
 | Tsunami bulletins (NOAA's warning centers) | each tsunami warning, advisory, watch and threat message, and the statement that an earthquake brings no tsunami |
 | Weather alerts (NWS) | every warning, watch and advisory in the US |
-| Tropical storms and hurricanes (NHC) | from the National Hurricane Center: each depression, tropical storm and hurricane in the Atlantic and the eastern and central Pacific, with its forecast track and cone, and its wind field now |
+| Tropical storms and hurricanes (NHC) | from the National Hurricane Center: each depression, tropical storm and hurricane in the Atlantic and the eastern and central Pacific, with its forecast track and cone, its wind field now, and its storm surge forecast for US coasts |
 | Space weather (NOAA SWPC) | the K index, and alerts for storms that affect radio |
 | Natural events (NASA EONET) | wildfires, severe storms, floods and the like, worldwide |
 | Disasters (GDACS) | floods, cyclones and earthquakes with their expected harm |

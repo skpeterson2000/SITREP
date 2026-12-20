@@ -35,7 +35,8 @@ distance is worked out on the unit, and your position is never sent anywhere.
   alert, the forecast for a tsunami.
 - **A hurricane's forecast**: each tropical storm's track and cone from
   the National Hurricane Center, drawn on the map, with its wind field:
-  how far the tropical-storm and hurricane winds reach now. A storm
+  how far the tropical-storm and hurricane winds reach now, and its
+  storm surge forecast along each stretch of coast and bay. A storm
   whose cone or wind takes in the station, or a place you follow, is
   pinned.
 - **News** from the RSS feeds you choose, in a column of its own on a
@@ -65,7 +66,7 @@ The public feeds need no key and are on by default:
 | USGS | earthquakes |
 | NOAA's tsunami warning centers (tsunami.gov) | tsunami warnings, advisories, watches and information statements |
 | NWS | warnings, watches and advisories |
-| National Hurricane Center | tropical depressions, storms and hurricanes, each with its forecast track and cone, and its wind field now |
+| National Hurricane Center | tropical depressions, storms and hurricanes, each with its forecast track and cone, its wind field now and its storm surge forecast |
 | NOAA SWPC | the K index, and space weather alerts |
 | USGS volcanoes, Smithsonian GVP | volcanoes above normal, US and world |
 | NASA EONET, GDACS | wildfires, storms and disasters |
@@ -267,10 +268,11 @@ Chrome, and fail rather than skip when none is installed.
   on: one in a country the headlines do not name is missed, and it sits
   at the middle of its country, not where it fell. No agency's feed
   reports one within days.
-- A tropical storm's surge and coastal watches as the Hurricane Center
-  draws them, and its forecast wind field: SITREP has its center, track
-  and cone and where its wind is now, not where the wind will be, and
-  how fast it moves is not given. The feed has been checked against
+- A tropical storm's coastal watches as the Hurricane Center draws
+  them, its street-by-street surge flooding map, and its forecast wind
+  field: SITREP has its center, track and cone, where its wind is now
+  and how high the surge may be on each stretch of coast. How fast it
+  moves is not given. The feed has been checked against
   the Hurricane Center's sample and two archived storms, not yet a live
   one. Storms of the western Pacific and Indian Ocean come from GDACS,
   as a marker.

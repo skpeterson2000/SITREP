@@ -1,5 +1,5 @@
 """The National Hurricane Center's storms, each with its forecast track,
-its cone and its wind field.
+its cone, its wind field and its storm surge.
 
 Scott, 2026-12-20, told that SITREP had a tropical storm only as the
 Weather Service's alerts once it neared a US coast and as a marker from
@@ -40,6 +40,13 @@ Proves:
   own "30 miles (45 km)" and "80 miles (130 km)". A depression's file,
   361 copies of its center, gives none. A station or a followed place
   inside it has the storm as its own, outside the cone too.
+- The storm surge is NHC's peak surge forecast (Scott, 2026-12-20: "add
+  the storm surge"): each stretch of coast and each bay with its height
+  above ground, the list the public advisory prints. Milton's file is
+  2.3 MB as sent, 20,194 corners to one river; what is kept of it is
+  under 12 KB, and its nine highest areas are the advisory's own. It is
+  a bare KML at another address than the other three, fetched and kept
+  the same way.
 - A track across the date line is one line, and a place is found inside
   a cone that crosses it.
 - A storm with no position is passed over and the rest kept; a file that
@@ -153,11 +160,15 @@ def getter(url, headers=None, **kw):
 get = nhc.with_graphics(getter)
 evs = nhc.parse(get(nhc.URL), NOW)
 gert = evs[0]
-check("the list, then each storm's track, cone and wind field where it names them: Hilary's names none",
+check("the list, then each storm's track, cone, wind field and surge where it names them: Hilary's names none",
       (asked[0], len(asked), sorted(u.rsplit("/", 1)[1] for u in asked[1:])),
-      (nhc.URL, 10, ["AL062023_011adv_CONE.kmz", "AL062023_011adv_TRACK.kmz", "AL062023_initialradii_011adv.kmz",
+      (nhc.URL, 11, ["AL062023_011adv_CONE.kmz", "AL062023_011adv_TRACK.kmz", "AL062023_initialradii_011adv.kmz",
                      "AL082023_006adv_CONE.kmz", "AL082023_006adv_TRACK.kmz", "AL082023_initialradii_006adv.kmz",
-                     "AL092023_003adv_CONE.kmz", "AL092023_003adv_TRACK.kmz", "AL092023_initialradii_003adv.kmz"]))
+                     "AL092023_003adv_CONE.kmz", "AL092023_003adv_TRACK.kmz", "AL092023_PeakStormSurge_003adv.kml",
+                     "AL092023_initialradii_003adv.kmz"]))
+check("  the surge from its own address, the others from theirs",
+      sorted({u.rsplit("/", 1)[0] for u in asked[1:]}),
+      ["https://www.nhc.noaa.gov/gis/peakSurge", "https://www.nhc.noaa.gov/storm_graphics/api"])
 check("Gert's forecast: one point, 12 hours on, a post-tropical low of 20 knots",
       gert.track["points"], [{"lat": 17.5, "lon": -59.5, "h": 12, "t": utc(2023, 8, 22, 12), "kt": 20, "post": True}])
 check("  its time is 8:00 AM AST, 12:00 UTC, counted from the advisory's 03:00 UTC in the list",
@@ -179,8 +190,48 @@ check("the storms whose files could not be had are still on the map, without a t
       [(e.title, e.track) for e in evs[1:3]], [("Tropical Storm Franklin", None), ("Tropical Depression Nine", None)])
 asked.clear()
 evs = nhc.parse(get(nhc.URL), NOW)
-check("the next poll does not fetch Gert's files again, and asks once more for the six it could not get",
-      (len(asked), any("AL062023" in u for u in asked), evs[0].track == gert.track), (7, False, True))
+check("the next poll does not fetch Gert's files again, and asks once more for the seven it could not get",
+      (len(asked), any("AL062023" in u for u in asked), evs[0].track == gert.track), (8, False, True))
+
+# Nine's surge forecast arrives, a bare KML: read once, and all that storm has.
+NINE_SURGE = "https://www.nhc.noaa.gov/gis/peakSurge/AL092023_PeakStormSurge_003adv.kml"
+SURGE_KML = """<?xml version='1.0' encoding='utf-8'?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>
+<Placemark><name>Baffin Bay...1-3 ft</name><description>1-3 ft</description><Polygon><outerBoundaryIs><LinearRing>
+<coordinates>-97.6,27.2,0 -97.4,27.2,0 -97.4,27.4,0 -97.6,27.4,0 -97.6,27.2,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>
+<Placemark><name>Sabine Lake...6-10 ft</name><Polygon><outerBoundaryIs><LinearRing>
+<coordinates>-93.9,29.8,0 -93.8,29.8,0 -93.8,29.9,0 -93.9,29.8,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>
+<Placemark><name>Sabine Lake...6-10 ft</name><Polygon><outerBoundaryIs><LinearRing>
+<coordinates>-93.9,30.0,0 -93.8,30.0,0 -93.8,30.1,0 -93.9,30.0,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>
+<Placemark><name>Mouth of the Rio Grande, TX to Sargent, TX...2-4 ft</name><LineString>
+<coordinates>-97.15,25.96,0 -97.2,27.0,0 -95.6,28.77,0</coordinates></LineString></Placemark>
+<Placemark><name>Nowhere...0-0 ft</name><LineString><coordinates>-97,25,0 -97,26,0</coordinates></LineString></Placemark>
+<Placemark><name>A point is not a stretch...2-4 ft</name><LineString><coordinates>-97,25,0</coordinates></LineString></Placemark>
+<Placemark><name>Sargent</name><Point><coordinates>-95.6,28.77,0</coordinates></Point></Placemark>
+<Placemark><name>2-4 ft</name><description>a label</description><Point><coordinates>-97,27,0</coordinates></Point></Placemark>
+</Document></kml>"""
+served[NINE_SURGE] = SURGE_KML.encode()
+evs = nhc.parse(get(nhc.URL), NOW)
+nine = evs[2]
+check("a storm's surge forecast, a bare KML: its stretches of coast and bays, the highest first; a bay sent in two"
+      " pieces is one; a height of nothing, a single point and the file's labels are not areas",
+      [(a["name"], a["ft"], len(a.get("line") or []), len(a.get("rings") or [])) for a in nine.track["surge"]],
+      [("Sabine Lake", [6, 10], 0, 2), ("Mouth of the Rio Grande, TX to Sargent, TX", [2, 4], 3, 0),
+       ("Baffin Bay", [1, 3], 0, 1)])
+check("  it is all Nine has, with no track; the card says both, the areas of a height together, and what the height is",
+      ((nine.track["points"], nine.track["cone"], nine.track["wind"]),
+       [(d["label"], d["text"]) for d in nine.details if d["label"] in ("Forecast", "Storm surge") or "Surge" in d["label"]]),
+      (([], [], []),
+       [("Forecast", "No forecast track with this advisory"), ("Surge 6-10 ft", "Sabine Lake (1.8-3.0 m)"),
+        ("Surge 2-4 ft", "Mouth of the Rio Grande, TX to Sargent, TX (0.6-1.2 m)"),
+        ("Surge 1-3 ft", "Baffin Bay (0.3-0.9 m)"), ("Storm surge", nhc.SURGE_CAVEAT)]))
+check("  and its line in the list says how high", nine.summary,
+      "Maximum sustained winds 35 mph (55 km/h), moving west-northwest, minimum pressure 1008 mb."
+      " Storm surge forecast up to 10 ft (3.0 m).")
+asked.clear()
+again = nhc.parse(get(nhc.URL), NOW)
+check("  it is not fetched again while the advisory stands", (NINE_SURGE in asked, again[2].track == nine.track),
+      (False, True))
+del served[NINE_SURGE]
 
 # A newer advisory for Gert: its files are fetched; when they cannot be, the last stand.
 newer = json.loads(sample)
@@ -332,6 +383,38 @@ check("  in the advisory's words, which were \"up to 30 miles (45 km)\" and \"up
       "winds out to 80 miles (130 km) from the center. " + nhc.WIND_CAVEAT)
 check("  a tropical storm's, with no 64 knot outline, names the one wind",
       nhc._reach(field[:2]).split(". ")[0], "Tropical-storm-force winds out to 80 miles (130 km) from the center")
+# --- the storm surge ---
+surge_file = demo.getter("https://www.nhc.noaa.gov/gis/peakSurge/AL142024_PeakStormSurge_012adv.kml")
+surge_kml = nhc.kml_of(surge_file)
+check("Milton's peak surge file as NHC sent it, 2.3 MB, read bare as it comes and zipped as the demo keeps it",
+      (len(surge_kml), nhc.kml_of(surge_kml.encode("utf-8")) == surge_kml, surge_kml.count("<coordinates>")),
+      (2330534, True, 58))
+surge = nhc.parse_surge(surge_kml)
+# The public advisory of that hour, al142024.public.012: its nine highest areas.
+ADVISORY = """Anclote River, FL to Englewood, FL...10-15 ft
+Tampa Bay...10-15 ft
+Englewood, FL to Bonita Beach, FL...6-10 ft
+Charlotte Harbor...6-10 ft
+Yankeetown, FL to Anclote River, FL...5-10 ft
+Bonita Beach, FL to Chokoloskee, FL...4-7 ft
+Suwannee River, FL to Yankeetown, FL...3-5 ft
+Chokoloskee, FL to Flamingo, FL...3-5 ft
+Flagler/Volusia County Line, FL to Altamaha Sound, GA...3-5 ft"""
+check("  23 stretches of coast and bays, the highest first: the nine over 4 feet are the advisory's own list",
+      (len(surge), sorted("%s...%d-%d ft" % (a["name"], a["ft"][0], a["ft"][1]) for a in surge[:9]),
+       [a["ft"][1] for a in surge] == sorted((a["ft"][1] for a in surge), reverse=True)),
+      (23, sorted(ADVISORY.split("\n")), True))
+check("  twelve are lines along the coast, eleven are bays, a bay's shoreline cut to forty corners or fewer",
+      (sum(1 for a in surge if a.get("line")), sum(1 for a in surge if a.get("rings")),
+       max(len(r) for a in surge for r in a.get("rings") or []) <= 41,
+       [len(r) for a in surge if a["name"] == "St. Johns River" for r in a["rings"]][0] >= 12),
+      (12, 11, True, True))
+check("  and what is kept of the 2.3 MB is under 12 KB", len(json.dumps(surge)) < 12000, True)
+tampa = [a for a in surge if a["name"] == "Tampa Bay"][0]
+check("  the outline that is left of Tampa Bay still holds the middle of the bay, and not Orlando",
+      (geo.inside(27.75, -82.55, tampa["rings"]), geo.inside(28.54, -81.38, tampa["rings"])), (True, False))
+check("a file with no surge in it gives none", (nhc.parse_surge("<kml>nothing</kml>"), nhc.parse_surge(wind_kml)), ([], []))
+
 check("an outline that is not round the storm's center is not its wind field",
       nhc.wind_field(wind_kml, 27.0, -84.0), [])
 check("  nor is one named for no wind NHC draws, or a file with nothing in it",
@@ -369,7 +452,11 @@ check("  and its wind field, and the card says how far it reaches",
       ([w["kt"] for w in row["track"]["wind"]],
        [d["text"].split(",")[0] for d in st.detail("nhc:al142024") if d["label"] == "Wind field"]),
       ([34, 50, 64], ["Hurricane-force winds out to 30 miles (45 km) from the center"]))
-check("  under 12 KB of the picture", len(json.dumps(row)) < 12000, True)
+check("  and its surge, with how high in its line in the list",
+      (len(row["track"]["surge"]), row["track"]["surge"][1]["name"], row["track"]["surge"][1]["ft"],
+       row["summary"].split(". ")[-1]),
+      (23, "Anclote River, FL to Englewood, FL", [10, 15], "Storm surge forecast up to 15 ft (4.6 m)."))
+check("  under 22 KB of the picture", len(json.dumps(row)) < 22000, True)
 ok, src, st, rows = placed(demo.STATION)
 check("outside it, Des Moines has it by its distance: National, not pinned",
       (rows[0]["tier"], rows[0]["pinned"], round(rows[0]["distance_km"])), ("national", False, 2228))
@@ -397,9 +484,9 @@ check("  and a followed place there is named on it, past the place's own reach",
 ok, src, st, rows = placed(demo.STATION, home)
 st.follow("nhc:al142024", clock())
 kept = follow._event(json.loads(json.dumps(dataclasses.asdict(st.follows()[0]["nhc:al142024"]["event"]))))
-check("a followed storm keeps its track, cone and wind field through followed.json",
+check("a followed storm keeps its track, cone, wind field and surge through followed.json",
       (len(kept.track["points"]), geo.inside(27.95, -82.46, kept.track["cone"]), kept.figure["kt"],
-       [w["nm"] for w in kept.track["wind"]]), (8, True, 145, [70, 40, 25]))
+       [w["nm"] for w in kept.track["wind"]], len(kept.track["surge"])), (8, True, 145, [70, 40, 25], 23))
 
 # --- the switch ---
 srcs = catalog.build(cfg, Store(), getter=demo.getter, clock=clock)
@@ -446,7 +533,7 @@ new Promise(async resolve => {
                layers.filter(l => l instanceof L.Marker).length];
   out.letters = dots().map(x => x.textContent + (x.classList.contains("post") ? "*" : "")).join(" ");
   out.colors = dots().map(x => x.className.replace(" post", ""));
-  out.line = layers.filter(l => l instanceof L.Polyline && !(l instanceof L.Polygon))
+  out.line = layers.filter(l => l instanceof L.Polyline && !(l instanceof L.Polygon) && l.options.weight === 2.5)
     .map(l => l.getLatLngs().map(p => [p.lat, p.lng]))[0];
   const badge = () => { const m = markers.get(ev.key); return m && m.getElement() ? m.getElement().textContent : null; };
   out.badge = [badge(), figureText(ev)];
@@ -463,6 +550,18 @@ new Promise(async resolve => {
   out.wind = ev.track.wind.map(w => windPopup(ev, w).textContent);
   settings.units = "km";
   out.windkm = windPopup(ev, ev.track.wind[2]).textContent;
+  settings.units = was;
+  const surge = ev.track.surge;
+  const coast = layers.filter(l => l instanceof L.Polyline && !(l instanceof L.Polygon) && l.options.weight === 6);
+  const bays = layers.filter(l => l instanceof L.Polygon && l.options.fillOpacity === 0.45);
+  out.surge = [coast.length, bays.length];
+  out.heights = [[1, 3], [2, 4], [4, 7], [6, 10], [10, 15]].map(surgeColor);
+  out.palette = [1, 2, 3, 4].map(sevColor);
+  out.top = [coast[coast.length - 1].options.color, bays[bays.length - 1].options.color, surgeColor([10, 15])];
+  out.water = surgePopup(ev, surge[1]).innerText.replace(/\\s+/g, " ");
+  out.says = surgePopup(ev, surge[1]).textContent.includes(SURGE_SAYS);
+  settings.units = "km";
+  out.waterm = surgePopup(ev, surge[1]).textContent;
   settings.units = was;
   out.cone = conePopup(ev).textContent.includes(CONE_SAYS) && conePopup(ev).textContent.includes("Hurricane Milton");
   tab("local");
@@ -487,8 +586,18 @@ finally:
     proc.wait(timeout=10)
 
 check("the page ran to its end", got.get("unfinished"), None)
-check("the storm's forecast is drawn: one cone and three wind outlines, one track, eight points",
-      got.get("drawn"), [1, 4, 1, 8])
+check("the storm's forecast is drawn: 15 outlines (a cone, three winds, eleven bays), 13 lines (a track, twelve"
+      " coasts), eight points", got.get("drawn"), [1, 15, 13, 8])
+check("the surge is drawn: twelve stretches of coast as thick lines, eleven bays as outlines",
+      got.get("surge"), [12, 11])
+check("  in NHC's colors by height: to 3 feet blue, over 3 yellow, over 6 orange, over 9 red, over 12 purple",
+      got.get("heights"), (got.get("palette") or []) + ["#b44cff"])
+check("  the highest water drawn last, on top", len(set(got.get("top") or [1, 2])), 1)
+check("  a stretch touched: the storm, how high, where, and that it is above ground at high tide",
+      (got.get("water", "").startswith("Hurricane Milton"),
+       "Storm surge forecast, 10 to 15 ft" in got.get("water", ""),
+       "Anclote River, FL to Englewood, FL" in got.get("water", ""), got.get("says")), (True, True, True, True))
+check("  in meters where the display is", "Storm surge forecast, 3.0 to 4.6 m" in (got.get("waterm") or ""), True)
 check("  each point the Hurricane Center's letter for its strength, the post-tropical ones marked",
       got.get("letters"), "M M M M H H S* S*")
 check("  in that strength's color: a hurricane extreme, a storm severe",

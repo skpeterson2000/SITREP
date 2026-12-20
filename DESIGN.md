@@ -946,7 +946,8 @@ and been told it had them only at second hand - the Weather Service's
 watches and warnings once a storm neared a US coast, and a marker from
 GDACS or EONET before that, with nothing of where the storm was headed:
 "add an NHC feed with the forecast track and cone". And the same day,
-of the first thing listed as not done: "add the wind field".
+of the first thing listed as not done: "add the wind field", and then
+"add the storm surge".
 
 `sitrep/sources/nhc.py`. The National Hurricane Center's list of the
 storms it is writing advisories on, `CurrentStorms.json`, is one small
@@ -994,6 +995,24 @@ drawn here from a table would go quietly wrong.
   center; an outline that encloses nothing, or is not round the storm's
   center, is dropped (`wind_field`). A storm with all three is then
   about 10 KB of the picture.
+- **The storm surge is the peak surge forecast**, the list's
+  `peakSurgeKML`, there only while a storm threatens a US coast: each
+  stretch of coast a line of a few points just offshore, each bay its
+  shoreline, each named with its height, "Tampa Bay...10-15 ft". It is
+  the list the public advisory prints, and Milton's nine highest areas
+  are that advisory's own (`tests/test_nhc.py`). The name is what is
+  read: the three files looked at (the sample, Nine of 2023, Milton)
+  write the description two ways and the name one.
+- **The surge file is big and is cut down at once.** It is a bare KML,
+  not a KMZ, at `/gis/peakSurge/`, 2.3 MB for Milton, and NHC's server
+  does not compress it: 2 MB a storm an advisory, four times a day,
+  which a unit on a phone's data will notice. Nearly all of it is the
+  bays' shorelines, 20,194 corners to the St. Johns River. Each outline
+  is thinned to forty corners or fewer as soon as it is read
+  (`parse_surge`), and only that is kept or handed on: about 10 KB,
+  which makes a storm with a surge forecast about 20 KB of the picture.
+  A bay drawn from forty corners is rough, and the guide says so; it
+  marks which water is meant.
 - **Read by its Placemark blocks, not as XML.** The files' descriptions
   are HTML, not all of it well formed, and a parser that refuses the
   whole file for one stray tag would cost the forecast.
@@ -1023,6 +1042,21 @@ center, the widest first and each stronger one over it, in the colors
 of a depression's, a storm's and a hurricane's points; its popup gives
 the wind exactly (39, 58, 74 mph: the thresholds, not rounded to five)
 and how far it reaches.
+
+The surge is a thick line for each stretch of coast and an outline for
+each bay, colored by its height as NHC's own map colors them: to 3 feet
+blue, over 3 yellow, over 6 orange, over 9 red, over 12 purple. (The
+steps are read off the three files' own colors.) The lowest is drawn
+first, so the highest is on top where two meet. Heights are feet, or
+meters where the display is metric.
+
+**What the surge height means** is NHC's sentence, kept: above ground,
+and the water "could reach the following heights above ground somewhere
+in the indicated areas if the peak surge occurs at the time of high
+tide". It is in the popup and on the card. The surge does not decide
+whose storm it is, as the cone and the wind do: it is a coast's hazard,
+not a distance's, and the Weather Service's storm surge watches and
+warnings already shade and pin the counties it is for.
 
 **What the wind field means** is said in its popup and on the card as
 the cone's meaning is: each outline is the farthest that wind reaches in
@@ -1059,15 +1093,17 @@ followed by hand.
 the tsunami centers share the earthquakes': the bar had no room for
 another.
 
-**The demo** has Milton, advisory 12: NHC's track, cone and wind files as
-sent, and the list set out from that advisory's figures, since NHC keeps
+**The demo** has Milton, advisory 12: NHC's track, cone, wind and surge
+files as sent (the surge's zipped, to keep it under a megabyte), and the list set out from that advisory's figures, since NHC keeps
 no old list (`sitrep/demo.py`). A demo standing in Orlando or Lake
 Panasoffkee is inside the cone.
 
-Not done: the forecast wind radii (above), the coastal watches and warnings as NHC draws them (the
-Weather Service's alerts shade those counties already), storm surge, and
-the storms of the western Pacific and the Indian Ocean, which are other
-centers'; GDACS still marks those.
+Not done: the forecast wind radii (above), the potential storm surge
+flooding map (a picture of every street, tens of megabytes, and the
+thing to send people to rather than to redraw), the coastal watches and
+warnings as NHC draws them (the Weather Service's alerts shade those
+counties already), and the storms of the western Pacific and the Indian
+Ocean, which are other centers'; GDACS still marks those.
 
 ## Landslides, from the headlines
 
@@ -2648,7 +2684,9 @@ list must change in the same commit as it does.
   Hurricane Center's list of active storms, the same file for every
   unit, every ten minutes; and under `www.nhc.noaa.gov/storm_graphics/api/`
   the three KMZ files the list names for each storm, its forecast track,
-  its cone and its wind field, once for each advisory. Only an https address at
+  its cone and its wind field, once for each advisory; and under
+  `www.nhc.noaa.gov/gis/peakSurge/` its peak storm surge forecast, 2 MB,
+  once for each advisory while it has one. Only an https address at
   nhc.noaa.gov is fetched, whatever the list names
 - `services.swpc.noaa.gov`: the K index and the alerts list
 - `eonet.gsfc.nasa.gov`: open events for the last N days

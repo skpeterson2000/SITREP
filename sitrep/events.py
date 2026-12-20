@@ -94,7 +94,8 @@ class Event:
     figure: dict | None = None      # the number its map badge shows (sources/nws.py figure), or None
     # A tropical cyclone's forecast (sources/nhc.py), drawn on the map:
     # {"points": [{"lat", "lon", "h", "t", "kt", "post"}], "cone": rings
-    # of (lat, lon), "wind": [{"kt", "ring", "nm"}], its wind field now},
+    # of (lat, lon), "wind": [{"kt", "ring", "nm"}], its wind field now,
+    # "surge": [{"name", "ft", "line" or "rings"}], its peak storm surge},
     # or None.
     track: dict | None = None
     country: str = ""       # a world weather warning's country (sources/wmo.py): placed there, not by distance

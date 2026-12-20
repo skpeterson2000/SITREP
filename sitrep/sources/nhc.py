@@ -1,5 +1,6 @@
 """Tropical cyclones from the National Hurricane Center: each storm's
-advisory, its forecast track, its cone and its wind field.
+advisory, its forecast track, its cone, its wind field and its storm
+surge.
 
 https://www.nhc.noaa.gov/CurrentStorms.json lists every tropical
 depression, tropical storm and hurricane the National Hurricane Center
@@ -26,6 +27,19 @@ www.nhc.noaa.gov/storm_graphics/api/:
   the same, its one outline 361 copies of the center, and that is
   dropped.
 
+A fourth is at www.nhc.noaa.gov/gis/peakSurge/, a bare KML, and only
+while a storm threatens a US coast:
+
+- the peak storm surge forecast: each stretch of coast as a line, "Anclote
+  River, FL to Englewood, FL...10-15 ft", and each bay as its outline,
+  "Tampa Bay...10-15 ft", the same list the public advisory prints. The
+  height is above ground, and NHC's words for it are kept: the water
+  could reach it somewhere in the area if the peak surge comes at high
+  tide. The file is 2 MB, nearly all of it the bays' shorelines at a
+  corner every few meters, and NHC's server does not compress it; it is
+  cut to a few KB as soon as it is read (parse_surge), and only that is
+  kept.
+
 They are fetched once for each advisory, not at every poll
 (with_graphics), and only from nhc.noaa.gov over https, whatever address
 the list names. A storm NHC forecasts no track for (a post-tropical one
@@ -49,6 +63,7 @@ The KML is read by its Placemark blocks, not as XML: its descriptions
 are HTML, not all of it well formed.
 """
 
+import html
 import io
 import json
 import logging
@@ -66,8 +81,12 @@ log = logging.getLogger("sitrep.sources.nhc")
 URL = "https://www.nhc.noaa.gov/CurrentStorms.json"
 HOST = "nhc.noaa.gov"
 # The list's field for each KMZ, and the key its KML is handed to parse under.
-PARTS = (("track", "forecastTrack"), ("cone", "trackCone"), ("wind", "initialWindExtent"))
-MAX_KML = 4 * 1024 * 1024
+# With the name the product gives its address under, and what is kept of
+# the file: its KML whole, or for the surge what parse_surge makes of it.
+PARTS = (("track", "forecastTrack", "kmzFile", None), ("cone", "trackCone", "kmzFile", None),
+         ("wind", "initialWindExtent", "kmzFile", None),
+         ("surge", "peakSurgeKML", "peakSurgeKMLFile", lambda kml: parse_surge(kml)))
+MAX_KML = 8 * 1024 * 1024
 # The list's classification, as NHC's notes on the file give them. PTC is
 # post-tropical, and PC the potential one: the sample's PTC is Hilary over
 # Idaho, "Post-Tropical Cyclone Hilary" in that hour's advisory.
@@ -103,6 +122,19 @@ WIND_STEP_DEG = 0.02
 WIND_MAX = 60
 WIND_CAVEAT = ("Each is the farthest that wind reaches in each quarter of the storm at the advisory's hour: "
                "not every place inside has it.")
+
+# "Tampa Bay...10-15 ft": the peak surge file's name for each of its
+# lines and outlines.
+SURGE = re.compile(r"<name>\s*(.*?)\s*\.\.\.\s*(\d+)\s*-\s*(\d+)\s*ft\s*</name>", re.S)
+# A bay's shoreline as sent has thousands of corners (the St. Johns
+# River, 20,194). One nearer than this to the last kept is dropped, and
+# no more than SURGE_MAX kept of any outline: a bay is told from its
+# neighbor, and that is all the map needs of it.
+SURGE_STEP_DEG = 0.02
+SURGE_MAX = 40
+SURGE_AREAS = 60        # stretches and bays kept of one forecast; Milton's has 23
+SURGE_CAVEAT = ("Above ground. NHC: the water could reach these heights somewhere in the indicated areas "
+                "if the peak surge occurs at the time of high tide.")
 
 MONTHS = {m: i + 1 for i, m in enumerate(
     ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"))}
@@ -302,8 +334,57 @@ def reach_text(nm):
     return "%d miles (%d km)" % (mph(nm), kmh(nm))
 
 
+def parse_surge(kml):
+    """The peak storm surge forecast from its KML, highest first:
+    [{"name": the stretch of coast or the bay, "ft": [low, high], and
+    "line": its (lat, lon) points, or "rings": a bay's outlines,
+    thinned}]. A name sent twice (a bay in two pieces) is one area."""
+    kml = kml.decode("utf-8", "replace") if isinstance(kml, bytes) else kml
+    out, by = [], {}
+    for block in PLACEMARK.findall(kml):
+        m = SURGE.search(block)
+        if m is None:
+            continue
+        name, ft = " ".join(html.unescape(m.group(1)).split())[:120], [int(m.group(2)), int(m.group(3))]
+        if not name or not 0 < ft[1] <= 60 or ft[0] > ft[1]:
+            continue
+        try:
+            if "<LineString" in block:
+                c = COORDS.search(block)
+                line = [[round(a, 3), round(b, 3)] for a, b in (_lonlat(c.group(1)) if c else [])]
+                if len(line) >= 2:
+                    out.append({"name": name, "ft": ft, "line": line[:200]})
+                continue
+            for text in OUTER.findall(block):
+                ring = [[round(a, 3), round(b, 3)] for a, b in thin(_lonlat(text), SURGE_STEP_DEG, SURGE_MAX)]
+                if len({tuple(q) for q in ring}) < 3:
+                    continue
+                area = by.get((name, ft[0], ft[1]))
+                if area is None:
+                    area = by[(name, ft[0], ft[1])] = {"name": name, "ft": ft, "rings": []}
+                    out.append(area)
+                area["rings"].append(ring)
+        except ValueError:
+            continue
+    out.sort(key=lambda a: (-a["ft"][1], -a["ft"][0]))      # stable: NHC's order within a height
+    return out[:SURGE_AREAS]
+
+
+def _surge(v):
+    """A storm's surge as with_graphics hands it over, or its KML."""
+    if isinstance(v, str):
+        return parse_surge(v)
+    return [a for a in v if isinstance(a, dict) and a.get("name") and a.get("ft")
+            and (a.get("line") or a.get("rings"))] if isinstance(v, list) else []
+
+
 def kml_of(body):
-    """The KML inside a KMZ, as text. Raises ValueError for anything else."""
+    """The KML a file holds, as text: a KMZ's, or the file itself where
+    it is a bare KML. Raises ValueError for anything else."""
+    if not body.startswith(b"PK") and b"<kml" in body[:2048]:
+        if len(body) > MAX_KML:
+            raise ValueError("its KML is %d bytes" % len(body))
+        return body.decode("utf-8", "replace")
     try:
         with zipfile.ZipFile(io.BytesIO(body)) as z:
             for info in z.infolist():
@@ -316,13 +397,13 @@ def kml_of(body):
     raise ValueError("no KML in it")
 
 
-def graphic(storm, field):
-    """(address, which advisory's) of one of a storm's KMZ files, or None
+def graphic(storm, field, key="kmzFile"):
+    """(address, which advisory's) of one of a storm's files, or None
     when the list names none, or one that is not NHC's over https."""
     product = storm.get(field)
     if not isinstance(product, dict):
         return None
-    link = str(product.get("kmzFile") or "")
+    link = str(product.get(key) or "")
     u = urlsplit(link)
     host = (u.hostname or "").lower()
     if u.scheme != "https" or not (host == HOST or host.endswith("." + HOST)):
@@ -333,13 +414,13 @@ def graphic(storm, field):
 
 
 def with_graphics(getter):
-    """A getter that, for each storm in the list, fetches the KMZ of its
-    track, of its cone and of its wind field as well, and hands their KML
-    to parse inside the list. Each is kept until the list names a newer one, so a file is
+    """A getter that, for each storm in the list, fetches the file of its
+    track, of its cone, of its wind field and of its storm surge as well,
+    and hands what they hold to parse inside the list. Each is kept until the list names a newer one, so a file is
     fetched once an advisory and not every ten minutes. One that cannot
     be had leaves the storm with its last, and a line in the log, and is
     asked for again at the next fetch."""
-    kept = {}       # storm id -> {part: (which advisory's, its KML)}
+    kept = {}       # storm id -> {part: (which advisory's, its KML or what was made of it)}
 
     def get(url, headers=None, **kw):
         body = getter(url, headers=headers, **kw)
@@ -350,15 +431,16 @@ def with_graphics(getter):
             return body         # parse will say what is wrong with it
         for s in storms:
             have = kept.setdefault(str(s.get("id") or ""), {})
-            for part, field in PARTS:
-                want = graphic(s, field)
+            for part, field, key, digest in PARTS:
+                want = graphic(s, field, key)
                 if want is None:
                     have.pop(part, None)        # NHC forecasts none now
                     continue
                 link, which = want
                 if have.get(part, ("",))[0] != which:
                     try:
-                        have[part] = (which, kml_of(getter(link, headers=headers)))
+                        kml = kml_of(getter(link, headers=headers))
+                        have[part] = (which, digest(kml) if digest else kml)
                         log.info("nhc: read %s", link)
                     except (FetchError, ValueError) as e:
                         log.warning("nhc: %s's %s could not be read: %s (keeping %s)", s.get("name") or s.get("id"),
@@ -455,7 +537,9 @@ def parse(body, now=None):
             cone = [[(round(a, 3), round(b, 3)) for a, b in thin(_unwrap(ring, lon))]
                     for ring in parse_cone(s.get("sitrep_cone") or "")]
             wind = wind_field(s.get("sitrep_wind") or "", lat, lon)
-            track = {"points": ahead, "cone": cone, "wind": wind} if ahead or cone or wind else None
+            surge = _surge(s.get("sitrep_surge"))
+            track = ({"points": ahead, "cone": cone, "wind": wind, "surge": surge}
+                     if ahead or cone or wind or surge else None)
 
             adv = s.get("publicAdvisory") if isinstance(s.get("publicAdvisory"), dict) else {}
             number = str(adv.get("advNum") or forecast_adv or "").lstrip("0")
@@ -469,6 +553,9 @@ def parse(body, now=None):
             summary = ", ".join(bits)
             if summary:
                 summary = summary[0].upper() + summary[1:] + "."
+            if surge:
+                top = surge[0]["ft"][1]
+                summary = (summary + " Storm surge forecast up to %d ft (%.1f m)." % (top, top * 0.3048)).strip()
             center = CENTERS.get(sid[:2], "National Hurricane Center")
             det = [d for d in (
                 {"label": "Kind", "text": CLASSES.get(code, "Tropical cyclone")
@@ -492,6 +579,15 @@ def parse(body, now=None):
                 det.append({"label": "Forecast", "text": "No forecast track with this advisory"})
             elif cone:
                 det.append({"label": "The cone", "text": CAVEAT})
+            # The surge as the advisory lists it, the areas of one height together.
+            heights = {}
+            for a in surge:
+                heights.setdefault(tuple(a["ft"]), []).append(a["name"])
+            for ft, names in heights.items():
+                det.append({"label": "Surge %d-%d ft" % ft,
+                            "text": "%s (%.1f-%.1f m)" % ("; ".join(names), ft[0] * 0.3048, ft[1] * 0.3048)})
+            if surge:
+                det.append({"label": "Storm surge", "text": SURGE_CAVEAT})
             det.append({"label": "From", "text": center})
             out.append(Event(
                 details=det,

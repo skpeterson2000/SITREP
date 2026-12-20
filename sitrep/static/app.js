@@ -13,7 +13,7 @@ let selected = null;
 let lastOk = 0;
 const markers = new Map();      // key -> Leaflet circle marker
 const areas = new Map();        // key -> Leaflet polygon of the counties an alert covers
-const tracks = new Map();       // key -> Leaflet group of a storm's cone, wind field, forecast track and points
+const tracks = new Map();       // key -> Leaflet group of a storm's cone, wind field, surge, forecast track and points
 let countyShapes = null;        // FIPS -> rings of [lat, lon], loaded when first wanted
 let countyLoad = null;
 let rings = [];
@@ -2066,6 +2066,33 @@ function conePopup(ev) {
   return box;
 }
 
+// The peak storm surge the Hurricane Center forecasts, where a storm
+// threatens a US coast: each stretch of coast a thick line and each bay
+// its outline, in the color of its height as NHC's own map has them
+// (to 3 feet blue, over 3 yellow, over 6 orange, over 9 red, over 12
+// purple). The line is NHC's, drawn just off the shore it speaks for,
+// and a bay's outline is rough: enough to tell which water is meant.
+const SURGE_SAYS = "Above ground. The water could reach this height somewhere in this area " +
+  "if the peak surge comes at high tide.";
+
+function surgeColor(ft) {
+  return ft[1] > 12 ? "#b44cff" : sevColor(ft[1] > 9 ? 4 : ft[1] > 6 ? 3 : ft[1] > 3 ? 2 : 1);
+}
+
+function surgeText(ft) {
+  if (settings && settings.units === "km") return (ft[0] * 0.3048).toFixed(1) + " to " + (ft[1] * 0.3048).toFixed(1) + " m";
+  return ft[0] + " to " + ft[1] + " ft";
+}
+
+function surgePopup(ev, a) {
+  const box = el("div");
+  box.append(el("div", "ptitle", ev.title.split(",")[0]));
+  box.append(el("div", "", "Storm surge forecast, " + surgeText(a.ft)));
+  box.append(el("div", "", a.name));
+  box.append(el("div", "pmeta", SURGE_SAYS));
+  return box;
+}
+
 const WIND_SAYS = "The farthest this wind reaches in each quarter of the storm, at the advisory's hour: " +
   "not every place inside has it.";
 
@@ -2115,6 +2142,19 @@ function drawTracks() {
         L.polygon(w.ring, {
           pane: "areas", color: c, weight: 1, opacity: 0.9, fillColor: c, fillOpacity: 0.3,
         }).bindPopup(() => windPopup(ev, w), { maxWidth: 300 }).addTo(g);
+      }
+      // The lowest first, so the highest water is on top where two meet.
+      for (const a of (ev.track.surge || []).slice().reverse()) {
+        const c = surgeColor(a.ft);
+        const say = { maxWidth: 300 };
+        for (const ring of a.rings || []) {
+          L.polygon(ring, { pane: "areas", color: c, weight: 2, opacity: 0.95, fillColor: c, fillOpacity: 0.45 })
+            .bindPopup(() => surgePopup(ev, a), say).addTo(g);
+        }
+        if (a.line) {
+          L.polyline(a.line, { pane: "areas", color: c, weight: 6, opacity: 0.95, lineCap: "butt" })
+            .bindPopup(() => surgePopup(ev, a), say).addTo(g);
+        }
       }
       const pts = ev.track.points || [];
       if (pts.length) {
