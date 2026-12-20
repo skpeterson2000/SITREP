@@ -948,8 +948,9 @@ GDACS or EONET before that, with nothing of where the storm was headed:
 "add an NHC feed with the forecast track and cone". And the same day,
 of the first thing listed as not done: "add the wind field", and then
 "add the storm surge", "add the coastal watches and warnings", "add the
-storm surge watches and warnings", "add the forecast wind radii" and "add
-the potential storm surge flooding map".
+storm surge watches and warnings", "add the forecast wind radii", "add
+the potential storm surge flooding map" and "add the storm's past
+track".
 
 `sitrep/sources/nhc.py`. The National Hurricane Center's list of the
 storms it is writing advisories on, `CurrentStorms.json`, is one small
@@ -1051,6 +1052,23 @@ drawn here from a table would go quietly wrong.
   30 KB of the picture.
   A bay drawn from forty corners is rough, and the guide says so; it
   marks which water is meant.
+- **Where it has been is the best track**, the list's `bestTrackGIS`,
+  a KMZ at `/gis/best_track/`: the center's position every six hours
+  since NHC first followed the storm, as a disturbance or a low before
+  it had a number, each with its hour, its wind and NHC's code for what
+  it was (`LO`, `TD`, `TS`, `HU`, `EX`). The file also has the wind's
+  reach at each of those hours as outlines, which is most of its 70 to
+  250 KB and is not read (`parse_past`). What is kept is five numbers a
+  position, no more than a month of them, and only those before the
+  advisory's own hour (`past_track`). The list gives this file no
+  advisory number, so it is fetched again when the list says the file
+  was written anew, its `fileUpdateTime`. **What the file holds partway
+  through a storm has not been seen**: NHC keeps only the finished one,
+  and the one proved on is Gert's of 2023, all 67 positions of its
+  life, cut here to the thirteen before the sample's advisory. These
+  are working positions while a storm is active, revised after the
+  season, and the popup and the card say so. The past track makes no
+  storm a place's own: it is where the storm is not.
 - **Read by its Placemark blocks, not as XML.** The files' descriptions
   are HTML, not all of it well formed, and a parser that refuses the
   whole file for one stray tag would cost the forecast.
@@ -1065,6 +1083,14 @@ drawn here from a table would go quietly wrong.
   `PTC` is post-tropical and `PC` the potential tropical cyclone: the
   sample's PTC is Hilary over Idaho, "Post-Tropical Cyclone Hilary" in
   that hour's advisory. The first live storm is the first real proof.
+
+The past track is a thinner, fainter line back from the marker, with a
+small dot at each position in the color of the storm's strength then,
+hollow where NHC's code is not a tropical cyclone's. It is drawn as
+vector dots, not markers: a storm three weeks old has 80 of them. The
+detail card's view of a storm (`select`) is its forecast still; the
+group's bounds leave the past track out, or a storm that formed off
+Africa would open on the whole Atlantic.
 
 **On the map** (`drawTracks` in app.js). The storm's own marker is its
 wind on a badge, in the display's units, rounded to five as NHC rounds
@@ -1202,7 +1228,10 @@ another.
 
 **The demo** has Milton, advisory 12: NHC's track, cone, wind, warnings and
 surge files as sent (the surge's zipped, to keep it under a megabyte), and the list set out from that advisory's figures, since NHC keeps
-no old list (`sitrep/demo.py`). A demo standing in Orlando or Lake
+no old list (`sitrep/demo.py`). Where it had been is cut from the best
+track NHC keeps now, the fifteen positions up to 00:00 UTC that day:
+NHC's after the season, since it does not keep that night's working
+ones. A demo standing in Orlando or Lake
 Panasoffkee is inside the cone.
 
 **Typhoons and cyclones.** Scott, 2026-12-20, of the last thing listed
@@ -1251,6 +1280,12 @@ here as not done: "add the western Pacific and Indian Ocean storms".
   the western Pacific, a super typhoon from 130, and a tropical cyclone
   (C) from 34 everywhere else; no category, since JTWC gives none.
   Severity is by the wind, the same thresholds as a hurricane's.
+- **Where it has been is in the data file**, under `//` after the
+  remarks: a line every six hours since JTWC first followed the storm,
+  `3026102518 133N1639E  80`, repeated once for each wind its radii
+  were given for and read once. It costs no fetch. A position has a
+  wind and no code for what the storm was, so each is named by its wind
+  as JTWC names a forecast point, and none is drawn hollow.
 - **The position is three hours old** when a warning is issued: the
   table's first line is the synoptic hour's. The card gives both times.
 - **One event a storm**, under its data file's name (`wp3026`). GDACS
@@ -1265,8 +1300,7 @@ Typhoon In-fa east of the Marianas and Tropical Cyclone Arnab on
 India's coast, the data files' dates moved to the demo's day and the
 overlays without their pictures.
 
-Not done: a storm's past track, which the data file has; JTWC's
-three-hourly position updates; the official centers' own forecasts.
+Not done: JTWC's three-hourly position updates; the official centers' own forecasts.
 
 ## Landslides, from the headlines
 
@@ -2850,8 +2884,11 @@ list must change in the same commit as it does.
   its cone, its wind field now and forecast and its coastal watches and
   warnings, once for each advisory; under
   `www.nhc.noaa.gov/gis/peakSurge/` its peak storm surge forecast, 2 MB,
-  once for each advisory while it has one; and its storm surge watches
-  and warnings, 70 KB, at the address the list gives, the same. Only an https address at
+  once for each advisory while it has one; its storm surge watches
+  and warnings, 70 KB, at the address the list gives, the same; and
+  under `www.nhc.noaa.gov/gis/best_track/` its past track, 70 to 250 KB,
+  each time the list says it was written anew, about once an advisory.
+  Only an https address at
   nhc.noaa.gov is fetched, whatever the list names
 - `www.metoc.navy.mil/jtwc/rss/jtwc.rss` when `sources.jtwc` is on: the
   Joint Typhoon Warning Center's feed, the same for every unit, every

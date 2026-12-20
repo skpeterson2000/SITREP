@@ -121,6 +121,7 @@ from sitrep.sources import nhc
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(__file__).resolve().parent / "data"
 API = "https://www.nhc.noaa.gov/storm_graphics/api/"
+BEST = "https://www.nhc.noaa.gov/gis/best_track/"
 logging.disable(logging.CRITICAL)       # the warnings are the feed's, and wanted; not on the test's screen
 
 
@@ -163,7 +164,8 @@ check("the Saffir-Simpson category of a wind",
 GERT = {API + "AL062023_011adv_TRACK.kmz": (DATA / "nhc_AL062023_011adv_TRACK.kmz").read_bytes(),
         API + "AL062023_011adv_CONE.kmz": (DATA / "nhc_AL062023_011adv_CONE.kmz").read_bytes(),
         API + "AL062023_initialradii_011adv.kmz": (DATA / "nhc_AL062023_initialradii_011adv.kmz").read_bytes(),
-        API + "AL062023_forecastradii_011adv.kmz": (DATA / "nhc_AL062023_forecastradii_011adv.kmz").read_bytes()}
+        API + "AL062023_forecastradii_011adv.kmz": (DATA / "nhc_AL062023_forecastradii_011adv.kmz").read_bytes(),
+        BEST + "al062023_best_track.kmz": (DATA / "nhc_al062023_best_track.kmz").read_bytes()}
 asked = []
 served = dict(GERT)
 listed = {"body": sample}
@@ -181,18 +183,21 @@ def getter(url, headers=None, **kw):
 get = nhc.with_graphics(getter)
 evs = nhc.parse(get(nhc.URL), NOW)
 gert = evs[0]
-check("the list, then each storm's track, cone, wind field, warnings and surge where it names them: Hilary's none",
+check("the list, then each storm's track, cone, wind field, warnings and surge where it names them, and its"
+      " past track: Hilary's only that",
       (asked[0], len(asked), sorted(u.rsplit("/", 1)[1] for u in asked[1:])),
-      (nhc.URL, 16, ["AL062023_011adv_CONE.kmz", "AL062023_011adv_TRACK.kmz", "AL062023_forecastradii_011adv.kmz",
+      (nhc.URL, 20, ["AL062023_011adv_CONE.kmz", "AL062023_011adv_TRACK.kmz", "AL062023_forecastradii_011adv.kmz",
                      "AL062023_initialradii_011adv.kmz",
                      "AL082023_006adv_CONE.kmz", "AL082023_006adv_TRACK.kmz", "AL082023_006adv_WW.kmz",
                      "AL082023_forecastradii_006adv.kmz", "AL082023_initialradii_006adv.kmz",
                      "AL092023_003adv_CONE.kmz", "AL092023_003adv_TRACK.kmz",
                      "AL092023_003adv_WW.kmz", "AL092023_PeakStormSurge_003adv.kml", "AL092023_forecastradii_003adv.kmz",
-                     "AL092023_initialradii_003adv.kmz"]))
+                     "AL092023_initialradii_003adv.kmz", "al062023_best_track.kmz", "al082023_best_track.kmz",
+                     "al092023_best_track.kmz", "ep092023_best_track.kmz"]))
 check("  the surge from its own address, the others from theirs",
       sorted({u.rsplit("/", 1)[0] for u in asked[1:]}),
-      ["https://www.nhc.noaa.gov/gis/peakSurge", "https://www.nhc.noaa.gov/storm_graphics/api"])
+      ["https://www.nhc.noaa.gov/gis/best_track", "https://www.nhc.noaa.gov/gis/peakSurge",
+       "https://www.nhc.noaa.gov/storm_graphics/api"])
 check("Gert's forecast: one point, 12 hours on, a post-tropical low of 20 knots",
       gert.track["points"], [{"lat": 17.5, "lon": -59.5, "h": 12, "t": utc(2023, 8, 22, 12), "kt": 20, "post": True}])
 check("  its time is 8:00 AM AST, 12:00 UTC, counted from the advisory's 03:00 UTC in the list",
@@ -214,8 +219,45 @@ check("the storms whose files could not be had are still on the map, without a t
       [(e.title, e.track) for e in evs[1:3]], [("Tropical Storm Franklin", None), ("Tropical Depression Nine", None)])
 asked.clear()
 evs = nhc.parse(get(nhc.URL), NOW)
-check("the next poll does not fetch Gert's files again, and asks once more for the eleven it could not get",
-      (len(asked), any("AL062023" in u for u in asked), evs[0].track == gert.track), (12, False, True))
+check("the next poll does not fetch Gert's files again, and asks once more for the fourteen it could not get",
+      (len(asked), any("AL062023" in u.upper() for u in asked), evs[0].track == gert.track), (15, False, True))
+
+# --- where a storm has been: NHC's best track, Gert's as NHC keeps it now ---
+rows = nhc.parse_past(nhc.kml_of(GERT[BEST + "al062023_best_track.kmz"]))
+check("the best track's positions, the oldest first: Gert's 67, from a low east of the islands on August 19 to"
+      " a low again on September 4; the wind's outlines in the file are passed over",
+      (len(rows), rows[0], rows[-1]),
+      (67, [utc(2023, 8, 19, 0), 14.7, -46.6, 30, "LO"], [utc(2023, 9, 4, 12), 39.4, -50.8, 40, "LO"]))
+past = gert.track["past"]
+check("a storm's past track is the positions before its advisory's hour: Gert's thirteen, to 00:00 UTC that day",
+      (len(past), past[0], past[-1]),
+      (13, {"lat": 14.7, "lon": -46.6, "t": utc(2023, 8, 19, 0), "kt": 30, "says": "low", "post": True},
+       {"lat": 17.0, "lon": -57.9, "t": utc(2023, 8, 22, 0), "kt": 25, "says": "tropical depression", "post": False}))
+check("  the card says since when, and that the positions are working ones",
+      [(d["label"], d.get("time") or d.get("text")) for d in gert.details if d["label"] in ("Followed since", "Past track")],
+      [("Followed since", utc(2023, 8, 19, 0)), ("Past track", nhc.PAST_CAVEAT)])
+check("what a position was, in words: a hurricane by its category, the rest by the best track's code",
+      [nhc._was(k, c) for k, c in ((145, "HU"), (70, "HU"), (45, "TS"), (60, "EX"), (30, "DB"), (30, "??"), (None, "HU"))],
+      ["category 5 hurricane", "category 1 hurricane", "tropical storm", "extratropical", "disturbance", "", "hurricane"])
+across = nhc.past_track([[1.0, 15.0, -179.0, 50, "TS"], [2.0, 15.0, 179.5, 50, "TS"], [3.0, 15.0, 178.0, 50, "TS"]],
+                        15.0, 177.0, 9.0, nhc._was)
+check("a track across the date line runs on to the center without a jump", [q["lon"] for q in across], [181.0, 179.5, 178.0])
+check("a file with no positions in it, or of something else, is no past track",
+      (nhc.parse_past(""), nhc.parse_past(nhc.kml_of(GERT[API + "AL062023_011adv_CONE.kmz"])),
+       nhc.past_track([["x"], None, [1.0, 2.0]], 0.0, 0.0, 9.0, nhc._was)), ([], [], []))
+# The list numbers the best track by no advisory: it is fetched again when its file is written anew.
+later = json.loads(sample)
+later["activeStorms"][0]["bestTrackGIS"]["fileUpdateTime"] = "2023-08-22T08:55:52.439Z"
+listed["body"] = json.dumps(later).encode()
+asked.clear()
+get(nhc.URL)
+first = [u for u in asked if "al062023" in u]
+asked.clear()
+get(nhc.URL)
+check("the best track is fetched again when the list says its file was written anew, and then left alone",
+      (first, [u for u in asked if "al062023" in u]), ([BEST + "al062023_best_track.kmz"], []))
+listed["body"] = sample
+get(nhc.URL)
 
 # Franklin's watches and warnings arrive, NHC's file of that advisory: Hispaniola's coast.
 FRANKLIN_WW = API + "AL082023_006adv_WW.kmz"
@@ -311,6 +353,7 @@ bad["activeStorms"] = bad["activeStorms"][:1]
 bad["activeStorms"][0]["forecastTrack"]["kmzFile"] = "https://example.org/AL062023_011adv_TRACK.kmz"
 bad["activeStorms"][0]["trackCone"]["kmzFile"] = "http://www.nhc.noaa.gov/storm_graphics/api/AL062023_011adv_CONE.kmz"
 bad["activeStorms"][0]["forecastWindRadiiGIS"]["kmzFile"] = "ftp://www.nhc.noaa.gov/AL062023_forecastradii_011adv.kmz"
+bad["activeStorms"][0]["bestTrackGIS"]["kmzFile"] = "https://example.org/gis/best_track/al062023_best_track.kmz"
 bad["activeStorms"][0]["initialWindExtent"]["kmzFile"] = "https://www.nhc.noaa.gov.example.org/AL062023_initialradii_011adv.kmz"
 listed["body"] = json.dumps(bad).encode()
 asked.clear()
@@ -512,12 +555,16 @@ listed["body"] = demo.getter(nhc.URL)
 served.update({u: demo.getter(u) for u in (
     SS, API + "AL142024_012adv_TRACK.kmz", API + "AL142024_012adv_CONE.kmz", API + "AL142024_012adv_WW.kmz",
     API + "AL142024_initialradii_012adv.kmz", API + "AL142024_forecastradii_012adv.kmz",
-    "https://www.nhc.noaa.gov/gis/peakSurge/AL142024_PeakStormSurge_012adv.kml")})
+    "https://www.nhc.noaa.gov/gis/peakSurge/AL142024_PeakStormSurge_012adv.kml", BEST + "al142024_best_track.kmz")})
 milton = nhc.parse(get(nhc.URL), NOW)[0]
-check("fetched with the storm's other six files, and on its card with NHC's meaning",
+check("the demo's Milton has where it had been, its hours moved to the demo's day: fifteen positions, the last"
+      " three hours before the advisory",
+      (len(milton.track["past"]), milton.track["past"][-1]["t"], milton.track["past"][-1]["says"]),
+      (15, milton.time - 3 * 3600, "category 5 hurricane"))
+check("fetched with the storm's other seven files, and on its card with NHC's meaning",
       (len(asked) - 1, SS in asked, [f["what"] for f in milton.track["flood"]],
        [d["text"] for d in milton.details if d["label"] == "Storm Surge Warning"]),
-      (7, True, ["Storm Surge Warning", "Storm Surge Watch"],
+      (8, True, ["Storm Surge Warning", "Storm Surge Watch"],
        ["In effect where the map shows it. " + nhc.SURGE_WARNINGS["Storm Surge Warning"]]))
 
 # --- the storm surge ---
@@ -698,6 +745,12 @@ new Promise(async resolve => {
   out.fields = fields.map(l => [l.options.color, l.getBounds().contains([21.8, -89.9])]);
   out.sevs = [2, 3, 4].map(sevColor);
   out.wind = ev.track.wind.map(w => windPopup(ev, w).textContent);
+  const pd = layers.filter(l => l.options.sitrepPast === "dot");
+  const pl = layers.filter(l => l.options.sitrepPast === "line");
+  out.past = [pl.length, pd.length, pd.filter(l => l.options.fillOpacity === 0).length, g.getBounds().contains(pd[0].getLatLng())];
+  out.pastline = pl.length ? [pl[0].getLatLngs()[0], pl[0].getLatLngs().slice(-1)[0]].map(p => [p.lat, p.lng]) : null;
+  out.pastcolors = pd.length ? [pd[0].options.color, pd[pd.length - 1].options.color] : null;
+  out.was = pastPopup(ev, ev.track.past[ev.track.past.length - 2]).textContent;
   settings.units = "km";
   out.windkm = windPopup(ev, ev.track.wind[2]).textContent;
   settings.units = was;
@@ -781,8 +834,19 @@ finally:
     proc.wait(timeout=10)
 
 check("the page ran to its end", got.get("unfinished"), None)
-check("the storm's forecast is drawn: 17 outlines (a cone, three winds, eleven bays, two surge areas), 44 lines (a track, 19"
-      " warnings, twelve coasts and their edging), eight points", got.get("drawn"), [1, 17, 44, 8])
+check("the storm's forecast is drawn: 17 outlines (a cone, three winds, eleven bays, two surge areas), 45 lines (a track,"
+      " a past track, 19 warnings, twelve coasts and their edging), eight points", got.get("drawn"), [1, 17, 45, 8])
+check("where the storm has been is drawn: one line and a dot each six hours, fifteen for Milton, the three before"
+      " it was a depression hollow", (got.get("past") or [])[:3], [1, 15, 3])
+check("  the line runs from the oldest position to the storm's own marker",
+      got.get("pastline"), [[21.0, -94.6], [21.8, -89.9]])
+check("  a dot in the color of the storm's strength then: a low's a depression's, the hurricane's a hurricane's",
+      got.get("pastcolors"), [(got.get("sevs") or [0, 0, 0])[0], (got.get("sevs") or [0, 0, 0])[2]])
+was = got.get("was") or ""
+check("  touched, it says when the center was there, its wind then and what it was, and whose positions they are",
+      [x in was for x in ("Milton", "Was here ", "180 mph, category 5 hurricane", "working positions")], [True] * 4)
+check("  the detail card's view of the storm is still its forecast: the oldest position is outside it",
+      (got.get("past") or [None] * 4)[3], False)
 check("the surge is drawn: twelve stretches of coast as thick lines, eleven bays as outlines",
       got.get("surge"), [12, 11])
 check("  in NHC's colors by height: to 3 feet blue, over 3 yellow, over 6 orange, over 9 red, over 12 purple",

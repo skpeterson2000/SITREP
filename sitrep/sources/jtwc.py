@@ -1,7 +1,7 @@
 """Tropical cyclones from the Joint Typhoon Warning Center: the typhoons
 of the western North Pacific, and the cyclones of the Indian Ocean and
 the South Pacific, each with its forecast track, its wind field now and
-forecast, and its danger swath.
+forecast, its danger swath, and where it has been.
 
 The National Hurricane Center's list (sources/nhc.py) stops at the date
 line. West of it the storms are other centers', a different one for each
@@ -27,7 +27,11 @@ www.metoc.navy.mil/jtwc/products/:
   average, as NHC's is), and how far the winds of 64, 50 and 34 knots
   reach in each quarter, in nautical miles. Under "AMP" it says where
   the storm is forecast to become extratropical or to dissipate, and the
-  remarks give the lowest pressure;
+  remarks give the lowest pressure. After the remarks, under "//", is
+  where the storm has been: a line every six hours since JTWC first
+  followed it, "3026102518 133N1639E  80", the storm's number and
+  season, the hour, the position and the wind. A line is repeated for
+  each wind its radii were given for, and is read once;
 - its overlay (wp3026.kmz, 450 KB, most of it JTWC's emblem): read for
   one outline, the "34 knot Danger Swath". JTWC has no cone. The swath
   is what its warning graphic shades: where winds of 34 knots could be
@@ -107,6 +111,9 @@ POSITION = re.compile(r"^\s*T(\d{3})\s+(\d{2,3})([NS])\s+(\d{3,4})([EW])\s+(\d{3
 RADIUS = re.compile(r"R(\d{3})\s+(\d{3})\s+NE\s+QD\s+(\d{3})\s+SE\s+QD\s+(\d{3})\s+SW\s+QD\s+(\d{3})\s+NW\s+QD")
 AMP = re.compile(r"^\s*(\d{3})HR\s+(\S.*?)\s*$", re.M)
 SUBJ = re.compile(r"SUBJ:\s*(.*?)\s+\d\d[A-Z]\s+\(")
+PAST = re.compile(r"^\s*\d\d(\d\d)(\d\d)(\d\d)(\d\d)\s+(\d{2,3})([NS])\s*(\d{3,4})([EW])\s+(\d{1,3})\s*$", re.M)
+PAST_MAX = nhc.PAST_MAX
+PAST_CAVEAT = "JTWC's working best track: its positions and winds are revised after the season."
 PRESSURE = re.compile(r"MINIMUM\s+CENTRAL\s+PRESSURE\s+AT\s+\d+Z\s+IS\s+(\d{3,4})\s+MB")
 SWATH = re.compile(r"<name>[^<]*Danger\s+Swath[^<]*</name>", re.I)
 
@@ -156,8 +163,9 @@ def parse_tcw(text):
     of, "num", "name", "warning", "heading", "knots": how it moves,
     "kind": JTWC's heading for it, "mb", "points": [{"h", "lat", "lon",
     "kt", "radii": [{"kt", "nm": [NE, SE, SW, NW]}] widest first,
-    "note": what JTWC says becomes of it there}]}, the first point the
-    position itself. Raises ValueError where there is no warning in it."""
+    "note": what JTWC says becomes of it there}], "past": where it has
+    been, [[epoch seconds, lat, lon, knots, ""]], the oldest first}, the
+    first point the position itself. Raises ValueError where there is no warning in it."""
     text = text.decode("ascii", "replace") if isinstance(text, bytes) else text
     w = WARNING.search(text)
     if not w:
@@ -185,10 +193,22 @@ def parse_tcw(text):
     points.sort(key=lambda p: p["h"])
     if not points or points[0]["h"] != 0:
         raise ValueError("no position in it")
+    # Where it has been: the lines under "//", before the warning's hour.
+    past = {}
+    for yy, mo, dd, hh, la, ns, lo, ew, kt in PAST.findall(text.split("\n//", 1)[1] if "\n//" in text else ""):
+        try:
+            t = float(calendar.timegm((int(w[1]) // 100 * 100 + int(yy), int(mo), int(dd), int(hh), 0, 0)))
+        except ValueError:
+            continue
+        plat = int(la) / 10.0 * (-1 if ns == "S" else 1)
+        plon = int(lo) / 10.0 * (-1 if ew == "W" else 1)
+        if t < at and geo.valid_position(plat, plon):
+            past[t] = [t, plat, plon, int(kt), ""]
+    past = [past[t] for t in sorted(past)][-PAST_MAX:]
     kind, mb = SUBJ.search(text), PRESSURE.search(text)
     return {"issued": float(issued), "at": float(at), "num": w[5], "name": w[6], "warning": w[7].lstrip("0") or "0",
             "heading": int(w[8]) % 360, "knots": int(w[9]), "kind": " ".join(kind[1].split()) if kind else "",
-            "mb": int(mb[1]) if mb else None, "points": points[:12]}
+            "mb": int(mb[1]) if mb else None, "points": points[:12], "past": past}
 
 
 def parse_swath(kml):
@@ -334,8 +354,11 @@ def parse(body, now=None):
             swath = s.get("swath") if isinstance(s.get("swath"), list) else []
             swath = nhc._unwrap([(float(a), float(b)) for a, b in swath], lon)
             swath = [[(round(a, 3), round(b, 3)) for a, b in swath]] if len(swath) >= 4 else []
+            past = nhc.past_track(w["past"], lat, lon, w["at"], lambda k, _: strength(sid, k)[1])
+            for q in past:
+                q["post"] = False
             track = {"points": points, "cone": [], "wind": wind, "surge": [], "warn": [], "flood": [],
-                     "swath": swath}
+                     "swath": swath, "past": past}
 
             name = _title(" ".join(str(s.get("name") or w["name"]).split()))
             kind = " ".join(str(w["kind"] or s.get("kind") or "Tropical Cyclone").split()).title()
@@ -371,6 +394,9 @@ def parse(body, now=None):
                 det.append({"label": "Forecast", "text": "No forecast track with this warning"})
             if swath:
                 det.append({"label": "Danger swath", "text": SWATH_CAVEAT})
+            if past:
+                det.append({"label": "Followed since", "time": past[0]["t"]})
+                det.append({"label": "Past track", "text": PAST_CAVEAT})
             det.append({"label": "From", "text": WHOSE})
             out.append(Event(
                 details=det,

@@ -122,6 +122,13 @@ check("a South Pacific cyclone: south is south", (v["num"], v["points"][0]["lat"
                                                   v["points"][-1]["lat"], v["points"][-1]["h"]),
       ("31P", -16.5, 173.8, -32.0, 120))
 check("  issued the same day", (v["at"], v["issued"]), (utc(2026, 4, 6, 12), utc(2026, 4, 6, 15)))
+check("where a storm has been, under the remarks: In-fa's 27 positions six hours apart, each read once though"
+      " written once for each wind, from 15 knots on the 21st to the one before the warning's own",
+      (len(w["past"]), w["past"][0], w["past"][-1]),
+      (27, [utc(2026, 10, 21, 12), 10.9, 166.5, 15, ""], [utc(2026, 10, 28, 0), 14.9, 159.9, 120, ""]))
+check("  a southern storm's are south, and a file cut off before them has none",
+      (v["past"][0], len(v["past"]), jtwc.parse_tcw((DATA / "jtwc_sh3126.tcw").read_text().split("\n//")[0])["past"]),
+      ([utc(2026, 4, 2, 12), -7.7, 176.6, 15, ""], 16, []))
 late = (DATA / "jtwc_sh3126.tcw").read_text().replace("PGTW 061500", "PGTW 010300").replace("2026040612 31P", "2026043118 31P")
 late = late.replace("2026043118", "2026043018")
 check("a warning issued after midnight on the first is next month's",
@@ -164,6 +171,12 @@ check("  it links to the warning's text and shows its wind", (infa.url, infa.fig
       (P + "wp3026web.txt", {"what": "wind", "value": 150, "kt": 130}))
 check("  it is kept half a day past the fetch", infa.expires, NOW + 12 * 3600)
 det = {d["label"]: d.get("text", d.get("time")) for d in infa.details}
+check("its past track for the page: each position with JTWC's name for that wind, none hollow",
+      (len(infa.track["past"]), infa.track["past"][0], infa.track["past"][-1], len(arnab.track["past"])),
+      (27, {"lat": 10.9, "lon": 166.5, "t": utc(2026, 10, 21, 12), "kt": 15, "says": "tropical depression", "post": False},
+       {"lat": 14.9, "lon": 159.9, "t": utc(2026, 10, 28, 0), "kt": 120, "says": "typhoon", "post": False}, 26))
+check("  the card says since when, and that the positions are working ones",
+      (det["Followed since"], det["Past track"]), (utc(2026, 10, 21, 12), jtwc.PAST_CAVEAT))
 check("its card: what it is, where, how it moves, whose it is",
       (det["Kind"], det["Winds"], det["Center"], det["Position as of"], det["Basin"], det["Warning"], det["Issued"],
        det["Moving"]),
@@ -265,6 +278,8 @@ hour = (demo.SAVED_AT // 3600 - 2) * 3600
 check("the demo has both storms, issued two hours before its clock's hour, each with a track",
       sorted((e["title"], e["time"], e["tier"], len(e["track"]["points"]), len(e["track"]["swath"])) for e in rows),
       [("Super Typhoon In-fa", hour, "global", 8, 1), ("Tropical Cyclone Arnab", hour, "global", 3, 1)])
+check("  its past positions moved to the demo's day too: the last six hours before the warning's own",
+      [e["track"]["past"][-1]["t"] for e in rows], [hour - 3 * 3600 - 6 * 3600] * 2)
 check("  its forecast points counted from the demo's day",
       [e["track"]["points"][0]["t"] for e in rows], [hour - 3 * 3600 + 12 * 3600] * 2)
 cfg = config.load(None)
@@ -304,8 +319,9 @@ new Promise(async resolve => {
   const ty = picture.events.find(e => e.title === "Super Typhoon In-fa");
   const cy = picture.events.find(e => e.title === "Tropical Cyclone Arnab");
   await until(() => tracks.has(ty.key) && tracks.has(cy.key));
-  const parts = (ev) => { const n = { swath: 0, wind: 0, line: 0, points: [] }; tracks.get(ev.key).eachLayer(l => {
+  const parts = (ev) => { const n = { swath: 0, wind: 0, line: 0, past: 0, points: [] }; tracks.get(ev.key).eachLayer(l => {
     if (l.options.sitrepSwath) n.swath++;
+    else if (l.options.sitrepPast) { if (l.options.sitrepPast === "dot") n.past++; }
     else if (l instanceof L.Marker) n.points.push(l.getElement().textContent);
     else if (l instanceof L.Polygon) n.wind++;
     else if (l instanceof L.Polyline) n.line++; }); return n; };
@@ -319,6 +335,9 @@ new Promise(async resolve => {
   out.field = map._layers ? Object.values(map._layers).filter(l => l.options && l.options.sitrepRadii).map(l => l.options.sitrepRadii) : [];
   map.closePopup(); await nap(300);
   out.cleared = Object.values(map._layers).filter(l => l.options && l.options.sitrepRadii).length;
+  const pd = g.getLayers().filter(l => l.options.sitrepPast === "dot");
+  out.was = pastPopup(ty, ty.track.past[ty.track.past.length - 1]).textContent;
+  out.outside = g.getBounds().contains(pd[0].getLatLng());
   const sw = g.getLayers().find(l => l.options.sitrepSwath);
   sw.openPopup(); await nap(600);
   out.swath = document.querySelector(".leaflet-popup-content").innerText;
@@ -340,10 +359,15 @@ finally:
     proc.wait(timeout=10)
 
 check("the page ran to its end", got.get("unfinished"), None)
-check("the typhoon is drawn: its swath, three winds, its track and eight points, each a T",
-      got.get("typhoon"), {"swath": 1, "wind": 3, "line": 1, "points": ["T"] * 8})
+check("the typhoon is drawn: its swath, three winds, its track, its past positions and eight points, each a T",
+      got.get("typhoon"), {"swath": 1, "wind": 3, "line": 1, "past": 27, "points": ["T"] * 8})
 check("the cyclone: its swath, two winds, its track, two points a C and the last a D",
-      got.get("cyclone"), {"swath": 1, "wind": 2, "line": 1, "points": ["C", "C", "D"]})
+      got.get("cyclone"), {"swath": 1, "wind": 2, "line": 1, "past": 26, "points": ["C", "C", "D"]})
+was = got.get("was") or ""
+check("where each has been is drawn, a dot each six hours (27 and 26, counted above); one touched says when, its"
+      " wind and JTWC's name for it",
+      [x in was for x in ("Super Typhoon In-fa", "Was here ", "140 mph, typhoon", "working positions")], [True] * 4)
+check("  and the detail card's view of the storm is still its forecast", got.get("outside"), False)
 check("a forecast point's tip says what JTWC forecasts there", got.get("title"), "In 12 hours: 155 mph, super typhoon")
 pop = got.get("popup") or ""
 check("touched, it gives its hours, its wind and name, and its winds' reach",

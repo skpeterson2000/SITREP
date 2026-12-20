@@ -2046,6 +2046,15 @@ function drawAreas() {
 // a tropical cyclone. And JTWC has no cone: in its place is the danger
 // swath, where winds of tropical-storm force could be found as the
 // storm passes, which does speak of the wind.
+//
+// Where a storm has been is drawn too, from either center: a thinner,
+// fainter line back from its marker through its center's position every
+// six hours since the center first followed it, each a small dot in the
+// color of the storm's strength then, hollow where it was not yet, or no
+// longer, a tropical cyclone. A dot is touched for its hour and its
+// wind. The detail card's view of a storm is still its forecast, not
+// the ocean it has crossed.
+const PAST_SAYS = "Where the center was. These are the forecasters' working positions, revised after the season.";
 const CONE_SAYS = "The cone is where the center may track, about two times in three. " +
   "It is not the storm's size: wind, rain and surge reach well outside it.";
 const SWATH_SAYS = "JTWC's danger swath: where winds of tropical-storm force could be found as the storm passes, " +
@@ -2080,6 +2089,16 @@ function trackPopup(ev, p) {
   }
   const swath = (ev.track.swath || []).length > 0;
   box.append(el("div", "pmeta", "The center's forecast position." + (swath ? "" : " " + CONE_SAYS)));
+  return box;
+}
+
+function pastPopup(ev, p) {
+  const box = el("div");
+  box.append(el("div", "ptitle", ev.title.split(",")[0]));
+  box.append(el("div", "pmeta", "Was here " + whenText(p.t)));
+  if (typeof p.kt === "number") box.append(el("div", "", windText(p.kt) + (p.says ? ", " + p.says : "")));
+  else if (p.says) box.append(el("div", "", p.says));
+  box.append(el("div", "pmeta", PAST_SAYS));
   return box;
 }
 
@@ -2429,6 +2448,21 @@ function drawTracks() {
           touch(L.polyline(a.line, { pane: "areas", color: c, weight: 4, opacity: 1, lineCap: "butt", sitrepSurge: true }));
         }
       }
+      // What a detail card flies to: the forecast, without the past track.
+      const ahead = g.getBounds();
+      const past = ev.track.past || [];
+      if (past.length) {
+        L.polyline(past.map((p) => [p.lat, p.lon]).concat([at]), {
+          pane: "areas", color: color, weight: 1.5, opacity: 0.6, interactive: false, sitrepPast: "line",
+        }).addTo(g);
+        for (const p of past) {
+          const c = sevColor(typeof p.kt !== "number" ? 2 : p.kt >= 64 ? 4 : p.kt >= 34 ? 3 : 2);
+          L.circleMarker([p.lat, p.lon], {
+            pane: "areas", radius: 3.5, color: c, weight: 1.5, opacity: 0.95, fillColor: c,
+            fillOpacity: p.post ? 0 : 0.95, sitrepPast: "dot",
+          }).bindPopup(() => pastPopup(ev, p), { maxWidth: 300 }).addTo(g);
+        }
+      }
       const pts = ev.track.points || [];
       if (pts.length) {
         L.polyline([at].concat(pts.map((p) => [p.lat, p.lon])), {
@@ -2456,6 +2490,10 @@ function drawTracks() {
           e.popup.update();
         });
         m.on("popupclose remove", clear);
+      }
+      if (past.length) {
+        const fore = pts.length ? ahead.extend(L.latLngBounds([at].concat(pts.map((p) => [p.lat, p.lon])))) : ahead;
+        if (fore.isValid()) g.getBounds = () => L.latLngBounds(fore.getSouthWest(), fore.getNorthEast());
       }
       g.sitrepLook = look;
       g.addTo(map);

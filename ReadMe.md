@@ -36,10 +36,11 @@ distance is worked out on the unit, and your position is never sent anywhere.
 - **Typhoons and cyclones too**: the storms of the western Pacific, the
   Indian Ocean and the South Pacific, from the Joint Typhoon Warning
   Center, each with its forecast track, its wind field now and
-  forecast, and its danger swath, where tropical-storm winds could be
-  found as it passes.
+  forecast, its danger swath, where tropical-storm winds could be
+  found as it passes, and where it has been.
 - **A hurricane's forecast**: each tropical storm's track and cone from
-  the National Hurricane Center, drawn on the map, with its wind field:
+  the National Hurricane Center, drawn on the map, with where it has
+  been and its wind field:
   how far the tropical-storm and hurricane winds reach now and at each
   forecast point, the
   hurricane, tropical storm and storm surge watches and warnings on the
@@ -75,8 +76,8 @@ The public feeds need no key and are on by default:
 | USGS | earthquakes |
 | NOAA's tsunami warning centers (tsunami.gov) | tsunami warnings, advisories, watches and information statements |
 | NWS | warnings, watches and advisories |
-| Joint Typhoon Warning Center | typhoons of the western Pacific and tropical cyclones of the Indian Ocean and South Pacific, each with its forecast track, danger swath and wind field |
-| National Hurricane Center | tropical depressions, storms and hurricanes, each with its forecast track and cone, its wind field now and forecast, its coastal watches and warnings and its storm surge forecast |
+| Joint Typhoon Warning Center | typhoons of the western Pacific and tropical cyclones of the Indian Ocean and South Pacific, each with its forecast track, danger swath, wind field and past track |
+| National Hurricane Center | tropical depressions, storms and hurricanes, each with its forecast track and cone, its past track, its wind field now and forecast, its coastal watches and warnings and its storm surge forecast |
 | NOAA SWPC | the K index, and space weather alerts |
 | USGS volcanoes, Smithsonian GVP | volcanoes above normal, US and world |
 | NASA EONET, GDACS | wildfires, storms and disasters |
@@ -289,7 +290,8 @@ Chrome, and fail rather than skip when none is installed.
   Typhoon Warning Center's, read from archived copies of four storms'
   files and not yet a live one; they have a track, a wind field and a
   danger swath, and no watches, warnings or surge, which are each
-  country's own to give. A storm's past track is not drawn.
+  country's own to give. A storm's past track is the forecasters'
+  working one, which they revise after the season.
 - A tsunami bulletin is placed at its earthquake; the coasts it warns are
   not read from it. A Warning, an Advisory and a Watch have not yet been
   checked against a real bulletin; a Threat message has.

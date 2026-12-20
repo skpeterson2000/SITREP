@@ -210,7 +210,7 @@ source's own page. On a unit set up to send reports, it also has
 
 ### A storm's track, cone, wind field, warnings, surge and flooding map
 
-![Hurricane Milton off Yucatan, its wind field round it, its forecast track and cone across Florida, and the popup of the point four days ahead](docs/guide/storm-track.png)
+![Hurricane Milton off Yucatan, its wind field round it, the dots of where it has been behind it, its forecast track and cone across Florida, and the popup of the point four days ahead](docs/guide/storm-track.png)
 
 A tropical depression, tropical storm or hurricane in the Atlantic or the
 eastern or central Pacific comes from the National Hurricane Center with
@@ -227,6 +227,16 @@ its forecast, and SITREP draws all of it:
   hurricane, **M** a major hurricane (category 3 and up). A hollow point
   is the storm after it is no longer tropical. Touch a point for its time
   and its wind.
+- **Where it has been** is the thinner, fainter line behind the storm,
+  with a small dot for its center every six hours since the Hurricane
+  Center first followed it, often a day or two before it had a name.
+  A dot is in the color of the storm's strength then, and hollow where
+  it was not yet, or no longer, a tropical cyclone. Touch one for the
+  hour, the wind then and what the storm was, "180 mph, category 5
+  hurricane". These are the forecasters' working positions, and the
+  Hurricane Center revises them after the season. Opening the storm's
+  detail card still turns the map to its forecast, not to the ocean it
+  has crossed.
 - **The cone** is the dashed outline round the track. The Hurricane
   Center draws it so that the center of the storm stays inside it about
   two times in three. It is where the center may go, not how big the
@@ -325,12 +335,14 @@ South Pacific. Each is drawn as a hurricane is, with these differences:
   is hollow and says so.
 - **The wind field**, now and at each forecast point, is the same three
   winds. JTWC gives how far they reach over open water only.
+- **Where it has been** is drawn as a hurricane's is, from JTWC's own
+  positions, each named as JTWC names that wind.
 - **There are no watches, warnings or surge.** Those are each
   country's own weather service's to give, and JTWC's are not they: the
   card says so, and links to JTWC's warning. Where the country's
   warnings are in the world's weather warnings, SITREP has them there.
 
-![Super Typhoon In-fa east of the Marianas: its danger swath across the islands, its wind field round the center, and the point 60 hours ahead touched](docs/guide/storm-typhoon.png)
+![Super Typhoon In-fa east of the Marianas: its danger swath across the islands, its wind field round the center, the dots of where it has been behind it, and the point 60 hours ahead touched](docs/guide/storm-typhoon.png)
 
 A storm whose cone or danger swath takes in your station is yours, however far off it
 still is: it is Local, pinned, and the Monitor shows it. So is one whose
@@ -846,8 +858,8 @@ that is off is never asked for.
 | Earthquakes (USGS) | magnitude 2.5 and up, worldwide |
 | Tsunami bulletins (NOAA's warning centers) | each tsunami warning, advisory, watch and threat message, and the statement that an earthquake brings no tsunami |
 | Weather alerts (NWS) | every warning, watch and advisory in the US |
-| Tropical storms and hurricanes (NHC) | from the National Hurricane Center: each depression, tropical storm and hurricane in the Atlantic and the eastern and central Pacific, with its forecast track and cone, its wind field now and at each forecast point, the watches and warnings on the coast for wind and for surge, and its storm surge forecast and flooding map for US coasts |
-| Typhoons and cyclones of the western Pacific, Indian Ocean and South Pacific (JTWC) | from the Joint Typhoon Warning Center: each typhoon and tropical cyclone west of the date line and south of the equator, with its forecast track, its danger swath, and its wind field now and at each forecast point |
+| Tropical storms and hurricanes (NHC) | from the National Hurricane Center: each depression, tropical storm and hurricane in the Atlantic and the eastern and central Pacific, with its forecast track and cone, where it has been, its wind field now and at each forecast point, the watches and warnings on the coast for wind and for surge, and its storm surge forecast and flooding map for US coasts |
+| Typhoons and cyclones of the western Pacific, Indian Ocean and South Pacific (JTWC) | from the Joint Typhoon Warning Center: each typhoon and tropical cyclone west of the date line and south of the equator, with its forecast track, its danger swath, where it has been, and its wind field now and at each forecast point |
 | Space weather (NOAA SWPC) | the K index, and alerts for storms that affect radio |
 | Natural events (NASA EONET) | wildfires, severe storms, floods and the like, worldwide |
 | Disasters (GDACS) | floods, cyclones and earthquakes with their expected harm |

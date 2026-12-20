@@ -99,10 +99,12 @@ class Event:
     # "surge": [{"name", "ft", "line" or "rings"}], its peak storm surge,
     # "warn": [{"what", "line"}], the watches and warnings on the coast,
     # "flood": [{"what", "rings"}], the storm surge watch and warning areas,
-    # "floodmap": {"bin", "adv", "issued"} where NHC has a flooding map},
+    # "floodmap": {"bin", "adv", "issued"} where NHC has a flooding map,
+    # "past": [{"lat", "lon", "t", "kt", "says", "post"}], where it has
+    # been, the oldest first},
     # or None. One of JTWC's (sources/jtwc.py) has the points, each with
     # its "letter" and "says", the wind, and "swath": its danger swath's
-    # rings, in the cone's place.
+    # rings, in the cone's place, and its "past" the same.
     track: dict | None = None
     country: str = ""       # a world weather warning's country (sources/wmo.py): placed there, not by distance
     # The particulars for the detail card, by the kind of event: rows of

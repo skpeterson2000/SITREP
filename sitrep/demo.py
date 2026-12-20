@@ -27,15 +27,20 @@ the watches and warnings, wind's and surge's, and the peak storm surge are NHC's
 but that the surge's, a bare 2.3 MB KML, is kept here zipped. NHC keeps no copy of its list of
 storms, so nhc.json is that advisory's figures set out as the list sets
 them out, its times moved to the demo's day: issued at 03:00 UTC, as it
-was, two hours before the demo's clock starts (nhc_answer). Nothing was
-active on the demo's own day in 2026.
+was, two hours before the demo's clock starts (nhc_answer). Where Milton
+had been (nhc_past.kml) is cut from the best track NHC keeps now, its
+positions up to 00:00 UTC that day as NHC sets them out, without the
+later ones, the wind's outlines or the pictures; they are NHC's after
+the season, not the working ones of that night, which it does not keep.
+Nothing was active on the demo's own day in 2026.
 
 The typhoon and the cyclone (sources/jtwc.py) are the Joint Typhoon
 Warning Center's of 09:00 UTC on 2026-10-28, from the Internet Archive's
 copies: Super Typhoon In-fa east of the Marianas, warning 20, and
 Tropical Cyclone Arnab on India's coast, its final warning. The feed
-and each storm's data file are as sent, but for the data files' two
-dates, moved to the demo's day (jtwc_answer); each overlay is JTWC's
+and each storm's data file are as sent, but for the data files' dates,
+the warning's two and those of where the storm had been, moved to the
+demo's day (jtwc_answer); each overlay is JTWC's
 with its pictures left out, 450 KB otherwise.
 """
 
@@ -353,8 +358,8 @@ JTWC_SHIFT = (SAVED_AT // 3600 - 2) * 3600 - JTWC_ISSUED
 def jtwc_answer(url):
     """The Joint Typhoon Warning Center's feed of 2026-10-28 as sent, or
     one of its two storms' files (sources/jtwc.py): a data file with its
-    two dates moved to the demo's day, which is all of its dates that are
-    read, or an overlay, JTWC's with its pictures left out."""
+    dates moved to the demo's day, the warning's two and its past
+    positions', which is all of its dates that are read, or an overlay, JTWC's with its pictures left out."""
     name = url.rsplit("/", 1)[-1]
     if name == "jtwc.rss":
         return (DIR / "jtwc.rss").read_bytes()
@@ -371,18 +376,32 @@ def jtwc_answer(url):
     text = text.replace(at, stamp(at, "%Y%m%d%H"), 1)
     day = re.match(r"(WT[A-Z]{2}\d\d [A-Z]{4} )(\d{6})", text)
     issued = stamp(at[:6] + day[2], "%Y%m%d%H%M")
-    return (day[1] + issued[6:] + text[day.end():]).encode("ascii", "replace")
+    text = day[1] + issued[6:] + text[day.end():]
+    # Where the storm has been, under "//": each line's hour, after the
+    # storm's number, moved the same way.
+    head, mark, past = text.partition("\n//")
+    past = re.sub(r"^(\d\d)(\d{8})(?= )", lambda m: m[1] + stamp("20" + m[2], "%Y%m%d%H")[2:], past, flags=re.M)
+    return (head + mark + past).encode("ascii", "replace")
 
 
 def nhc_answer(url):
     """The Hurricane Center's list, its times moved to the demo's day, or
     one of the storm's seven files as sent (the surge's zipped here, 2 MB
     as NHC sends it): a forecast point's time is
-    counted from the list's (sources/nhc.py), so the files need no change."""
+    counted from the list's (sources/nhc.py), so the files need no change.
+    The eighth, its past track, is cut from NHC's and its hours moved
+    with the list's."""
     for needle, name in NHC:
         if url.endswith(needle):
             return (DIR / name).read_bytes()
     shift = NHC_SHIFT
+    if url.endswith("_best_track.kmz"):
+        # Where Milton had been: each position's hour moved to the demo's day.
+        def hour(m):
+            t = calendar.timegm(time.strptime(m[1], "%Y%m%d%H")) + shift
+            return "<atcfdtg>%s</atcfdtg>" % time.strftime("%Y%m%d%H", time.gmtime(t))
+        text = (DIR / "nhc_past.kml").read_text(encoding="utf-8")
+        return re.sub(r"<atcfdtg>(\d{10})</atcfdtg>", hour, text).encode("utf-8")
 
     def moved(v):
         if isinstance(v, dict):

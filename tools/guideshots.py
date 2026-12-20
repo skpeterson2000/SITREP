@@ -136,7 +136,9 @@ FIGURES = {
         await ready(); tab("national"); await until(() => tracks.size > 0);
         const storm = picture.events.find((e) => e.track && e.source === "nhc");
         const g = tracks.get(storm.key);
-        map.fitBounds(g.getBounds().pad(0.12), { animate: false }); await nap(1500);
+        const all = g.getBounds();          // the forecast, and for this picture where it has been
+        for (const p of storm.track.past) all.extend([p.lat, p.lon]);
+        map.fitBounds(all.pad(0.12), { animate: false }); await nap(1500);
         const dot = g.getLayers().find((l) => l instanceof L.Marker &&
           l.getLatLng().lat === storm.track.points[6].lat);
         dot.openPopup(); await nap(1200);
@@ -147,7 +149,9 @@ FIGURES = {
         await ready(); tab("all"); await until(() => picture.events.some((e) => e.source === "jtwc" && e.track.points.length > 5 && tracks.has(e.key)));
         const storm = picture.events.find((e) => e.source === "jtwc" && e.track.points.length > 5);
         const g = tracks.get(storm.key);
-        map.fitBounds(g.getBounds().pad(0.1), { animate: false }); await nap(1500);
+        const all = g.getBounds();
+        for (const p of storm.track.past) all.extend([p.lat, p.lon]);
+        map.fitBounds(all.pad(0.1), { animate: false }); await nap(1500);
         const dot = g.getLayers().find((l) => l instanceof L.Marker &&
           l.getLatLng().lat === storm.track.points[4].lat);
         dot.openPopup(); await nap(1500);

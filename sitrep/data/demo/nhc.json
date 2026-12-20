@@ -74,7 +74,12 @@
     "zipFile": "https://www.nhc.noaa.gov/gis/forecast/archive/al142024_fcst_012.zip",
     "kmzFile": "https://www.nhc.noaa.gov/storm_graphics/api/AL142024_forecastradii_012adv.kmz"
    },
-   "bestTrackGIS": null,
+   "bestTrackGIS": {
+    "issuance": "2024-10-08T00:00:00.000Z",
+    "fileUpdateTime": "2024-10-08T02:57:10.000Z",
+    "zipFile": "https://www.nhc.noaa.gov/gis/best_track/al142024_best_track.zip",
+    "kmzFile": "https://www.nhc.noaa.gov/gis/best_track/al142024_best_track.kmz"
+   },
    "earliestArrivalTimeTSWindsGIS": null,
    "mostLikelyTimeTSWindsGIS": null,
    "windSpeedProbabilitiesGIS": null,

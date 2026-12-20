@@ -1,7 +1,7 @@
 """Tropical cyclones from the National Hurricane Center: each storm's
-advisory, its forecast track, its cone, its wind field, its storm surge
-and the watches and warnings on the coasts ahead of it, for wind and for
-surge.
+advisory, its forecast track, its cone, its wind field, its storm surge,
+the watches and warnings on the coasts ahead of it, for wind and for
+surge, and where it has been.
 
 https://www.nhc.noaa.gov/CurrentStorms.json lists every tropical
 depression, tropical storm and hurricane the National Hurricane Center
@@ -75,6 +75,17 @@ that a storm has one, and under which of NHC's bins ("AT4") NOAA's map
 service draws it. That goes with the storm as "floodmap", and the page
 asks for the picture of the coast it is looking at (surgemap.py).
 
+A ninth is at www.nhc.noaa.gov/gis/best_track/, a KMZ of 70 to 250 KB:
+
+- the best track: where the storm's center has been, every six hours
+  since NHC first followed it, as a disturbance or a low before it had
+  a name, each position with its hour, its wind and what the storm was
+  then ("TD", "TS", "HU", "EX"...). The rest of the file, the wind's
+  reach at each of those hours as outlines, is not read. While a storm
+  is active these are NHC's working positions, which it revises after
+  the season. The list gives the file no advisory number, so it is
+  fetched again when the list says the file was written anew.
+
 They are fetched once for each advisory, not at every poll
 (with_graphics), and only from nhc.noaa.gov over https, whatever address
 the list names. A storm NHC forecasts no track for (a post-tropical one
@@ -88,7 +99,9 @@ anything less moderate.
 
 Read on NHC's own sample of the list and on the files of two archived
 advisories (tests/data, tests/test_nhc.py): nothing was active on
-2026-12-20, when this was written.
+2026-12-20, when this was written. The best track read is Gert's of
+2023 as NHC keeps it now, the whole of its life, so what the file holds
+partway through a storm has not been seen.
 
 What the list does not settle is left out: its movementSpeed has no unit
 written beside it and the sample's four storms do not agree on one, so
@@ -98,6 +111,7 @@ The KML is read by its Placemark blocks, not as XML: its descriptions
 are HTML, not all of it well formed.
 """
 
+import calendar
 import html
 import io
 import json
@@ -122,7 +136,8 @@ PARTS = (("track", "forecastTrack", "kmzFile", None), ("cone", "trackCone", "kmz
          ("wind", "initialWindExtent", "kmzFile", None), ("warn", "windWatchesWarnings", "kmzFile", None),
          ("radii", "forecastWindRadiiGIS", "kmzFile", lambda kml: wind_sets(kml)),
          ("surge", "peakSurgeKML", "peakSurgeKMLFile", lambda kml: parse_surge(kml)),
-         ("flood", "stormSurgeWatchWarningGIS", "kmlFile", lambda kml: parse_surge_warnings(kml)))
+         ("flood", "stormSurgeWatchWarningGIS", "kmlFile", lambda kml: parse_surge_warnings(kml)),
+         ("past", "bestTrackGIS", "kmzFile", lambda kml: parse_past(kml)))
 MAX_KML = 8 * 1024 * 1024
 # The list's classification, as NHC's notes on the file give them. PTC is
 # post-tropical, and PC the potential one: the sample's PTC is Hilary over
@@ -207,6 +222,17 @@ SURGE_MAX = 40
 SURGE_AREAS = 60        # stretches and bays kept of one forecast; Milton's has 23
 SURGE_CAVEAT = ("Above ground. NHC: the water could reach these heights somewhere in the indicated areas "
                 "if the peak surge occurs at the time of high tide.")
+
+# The best track's word for what the storm was at each position, as the
+# ATCF's best-track files code it. A hurricane's is given by its category.
+PAST_KINDS = {"TD": "tropical depression", "TS": "tropical storm", "HU": "hurricane", "TY": "typhoon",
+              "ST": "super typhoon", "TC": "tropical cyclone", "SD": "subtropical depression",
+              "SS": "subtropical storm", "EX": "extratropical", "PT": "post-tropical", "LO": "low",
+              "DB": "disturbance", "WV": "tropical wave", "MD": "monsoon depression", "IN": "inland"}
+PAST_TROPICAL = ("TD", "TS", "HU", "TY", "ST", "TC", "SD", "SS")
+PAST_MAX = 124          # positions kept, the newest: a month of them, six hours apart
+PAST_CAVEAT = "NHC's working best track: its positions and winds are revised after the season."
+TAG = re.compile(r"<(atcfdtg|intensity|stormType)>\s*([^<]*?)\s*</\1>")
 
 MONTHS = {m: i + 1 for i, m in enumerate(
     ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"))}
@@ -482,6 +508,58 @@ def parse_warnings(kml):
     return [w for _, w in out[:WARN_LINES]]
 
 
+def parse_past(kml):
+    """The best track's positions from its KML, the oldest first:
+    [[epoch seconds, lat, lon, knots or None, NHC's code for what the
+    storm was]], no more than PAST_MAX, the newest. The outlines in the
+    file, the wind's reach at each position, are passed over."""
+    kml = kml.decode("utf-8", "replace") if isinstance(kml, bytes) else kml
+    out = {}
+    for block in PLACEMARK.findall(kml):
+        if "<Point>" not in block:
+            continue
+        try:
+            tags = dict(TAG.findall(block))
+            c = COORDS.search(block)
+            at = _lonlat(c.group(1)) if c else []
+            m = re.match(r"^(\d{4})(\d\d)(\d\d)(\d\d)$", tags.get("atcfdtg", ""))
+            if not at or not m:
+                continue
+            t = float(calendar.timegm((int(m[1]), int(m[2]), int(m[3]), int(m[4]), 0, 0)))
+            if not geo.valid_position(at[0][0], ((at[0][1] + 180.0) % 360.0) - 180.0):
+                continue
+            kt = int(tags["intensity"]) if tags.get("intensity", "").isdigit() else None
+            out[t] = [t, round(at[0][0], 2), round(at[0][1], 2), kt, tags.get("stormType", "").upper()[:4]]
+        except (ValueError, OverflowError):
+            continue
+    return [out[t] for t in sorted(out)][-PAST_MAX:]
+
+
+def past_track(rows, lat, lon, before, says):
+    """A storm's past track for the page from its positions as parse_past
+    gives them: [{"lat", "lon", "t", "kt", "says": what it was there,
+    "post": not tropical then}], the oldest first, each before the hour
+    `before`, and the longitudes running on to the center's at (lat,
+    lon) without a jump at the date line. says(kt, code) words a
+    position."""
+    rows = [r for r in rows if isinstance(r, (list, tuple)) and len(r) >= 5 and r[0] < before]
+    back = _unwrap([(float(r[1]), float(r[2])) for r in reversed(rows)], lon)
+    out = []
+    for r, (plat, plon) in zip(reversed(rows), back):
+        kt = int(r[3]) if r[3] is not None else None
+        code = str(r[4])
+        out.append({"lat": round(plat, 2), "lon": round(plon, 2), "t": float(r[0]), "kt": kt,
+                    "says": says(kt, code), "post": code not in PAST_TROPICAL})
+    return out[::-1]
+
+
+def _was(kt, code):
+    """What a best-track position's code and wind made the storm."""
+    if code in ("HU", "TY") and kt is not None and category(kt):
+        return "category %d hurricane" % category(kt)
+    return PAST_KINDS.get(code, "")
+
+
 def parse_surge_warnings(kml):
     """The storm surge watch and warning areas from their KML, the
     warning first: [{"what": "Storm Surge Warning", "rings": its
@@ -583,22 +661,25 @@ def graphic(storm, field, key="kmzFile"):
     if not isinstance(product, dict):
         return None
     link = str(product.get(key) or product.get("kmzFile") or "")
+    # Which one it is: its advisory's, or where the list numbers none
+    # (the best track) the hour the file was written.
+    number = product.get("advNum") or product.get("fileUpdateTime")
     u = urlsplit(link)
     host = (u.hostname or "").lower()
     if u.scheme != "https" or not (host == HOST or host.endswith("." + HOST)):
         if link:
             log.warning("nhc: not fetching %r: not an https address at %s", link[:200], HOST)
         return None
-    return link, "%s|%s|%s" % (link, product.get("advNum"), product.get("issuance"))
+    return link, "%s|%s|%s" % (link, number, product.get("issuance"))
 
 
 def with_graphics(getter):
     """A getter that, for each storm in the list, fetches the file of its
     track, of its cone, of its wind field now and forecast, of its coastal
-    watches and warnings, of its storm surge and of the surge's watches and warnings
-    as well,
-    and hands what they hold to parse inside the list. Each is kept until the list names a newer one, so a file is
-    fetched once an advisory and not every ten minutes. One that cannot
+    watches and warnings, of its storm surge, of the surge's watches and
+    warnings and of its past track as well, and hands what they hold to
+    parse inside the list. Each is kept until the list names a newer
+    one, so a file is fetched once an advisory and not every ten minutes. One that cannot
     be had leaves the storm with its last, and a line in the log, and is
     asked for again at the next fetch."""
     kept = {}       # storm id -> {part: (which advisory's, its KML or what was made of it)}
@@ -728,14 +809,19 @@ def parse(body, now=None):
             surge = _surge(s.get("sitrep_surge"))
             warn = parse_warnings(s.get("sitrep_warn") or "")
             flood = _flood(s.get("sitrep_flood"))
-            track = ({"points": ahead, "cone": cone, "wind": wind, "surge": surge, "warn": warn, "flood": flood}
-                     if ahead or cone or wind or surge or warn or flood else None)
+            past = s.get("sitrep_past")
+            past = past_track(parse_past(past) if isinstance(past, str) else past if isinstance(past, list) else [],
+                              lat, lon, t, _was)
+            track = ({"points": ahead, "cone": cone, "wind": wind, "surge": surge, "warn": warn, "flood": flood,
+                      "past": past}
+                     if ahead or cone or wind or surge or warn or flood or past else None)
             # The flooding map, where the list says the storm has one:
             # the bin NOAA's map service draws it under, and whose it is.
             pssf = s.get("potentialStormSurgeFloodingGIS")
             bin_ = str(s.get("binNumber") or "").strip().upper()
             if isinstance(pssf, dict) and BIN.match(bin_):
-                track = track or {"points": [], "cone": [], "wind": [], "surge": [], "warn": [], "flood": []}
+                track = track or {"points": [], "cone": [], "wind": [], "surge": [], "warn": [], "flood": [],
+                                  "past": []}
                 track["floodmap"] = {"bin": bin_, "adv": re.sub(r"[^0-9A-Za-z]", "", str(pssf.get("advNum") or ""))[:8],
                                      "issued": timeparse.iso(pssf.get("issuance"))}
 
@@ -798,6 +884,9 @@ def parse(body, now=None):
                             "text": "%s (%.1f-%.1f m)" % ("; ".join(names), ft[0] * 0.3048, ft[1] * 0.3048)})
             if surge:
                 det.append({"label": "Storm surge", "text": SURGE_CAVEAT})
+            if past:
+                det.append({"label": "Followed since", "time": past[0]["t"]})
+                det.append({"label": "Past track", "text": PAST_CAVEAT})
             det.append({"label": "From", "text": center})
             out.append(Event(
                 details=det,
