@@ -94,7 +94,8 @@ class Event:
     figure: dict | None = None      # the number its map badge shows (sources/nws.py figure), or None
     # A tropical cyclone's forecast (sources/nhc.py), drawn on the map:
     # {"points": [{"lat", "lon", "h", "t", "kt", "post"}], "cone": rings
-    # of (lat, lon)}, or None.
+    # of (lat, lon), "wind": [{"kt", "ring", "nm"}], its wind field now},
+    # or None.
     track: dict | None = None
     country: str = ""       # a world weather warning's country (sources/wmo.py): placed there, not by distance
     # The particulars for the detail card, by the kind of event: rows of
@@ -218,10 +219,10 @@ class Store:
         best = min(ev.points, key=lambda p: geo.distance_km(*self.station, *p))
         d = geo.distance_km(*self.station, *best)
         b = geo.bearing_deg(*self.station, *best)
-        # A storm whose cone takes in the station is the station's own,
-        # however far off its center still is: the distance stays the
-        # center's.
-        if d <= self.local_km or (ev.track and geo.inside(*self.station, ev.track.get("cone"))):
+        # A storm whose cone or wind field takes in the station is the
+        # station's own, however far off its center still is: the
+        # distance stays the center's.
+        if d <= self.local_km or geo.inside(*self.station, places.storm_rings(ev.track)):
             tier = "local"
         elif d <= self.regional_km:
             tier = "regional"

@@ -1,5 +1,5 @@
 """Tropical cyclones from the National Hurricane Center: each storm's
-advisory, its forecast track and its cone.
+advisory, its forecast track, its cone and its wind field.
 
 https://www.nhc.noaa.gov/CurrentStorms.json lists every tropical
 depression, tropical storm and hurricane the National Hurricane Center
@@ -9,20 +9,27 @@ its highest sustained wind in knots, its lowest pressure, which way it
 moves, and the address of each of its products. The list is short, a
 few bytes when the basins are quiet.
 
-Two of those products are the forecast, as KMZ files (a zipped KML each)
-at www.nhc.noaa.gov/storm_graphics/api/:
+Three of those products are drawn, KMZ files (a zipped KML each) at
+www.nhc.noaa.gov/storm_graphics/api/:
 
 - the forecast track: the center's forecast position at 12, 24, 36, 48,
   60, 72, 96 and 120 hours, each with its time and its wind;
 - the cone: one outline round the track. NHC draws it so that the
   center stays inside about two times in three. It says where the
   center may go, never how wide the storm is: wind, rain and surge
-  reach well outside it, and the page says so.
+  reach well outside it, and the page says so;
+- the wind field ("initial wind extent"): where the wind is at the
+  advisory's hour, as up to three outlines round the center, of 34 knots
+  (tropical-storm force), 50, and 64 (hurricane force). Each is the
+  farthest that wind reaches in each quarter of the storm, so not every
+  place inside has it. A depression has none: NHC sends the file all
+  the same, its one outline 361 copies of the center, and that is
+  dropped.
 
 They are fetched once for each advisory, not at every poll
 (with_graphics), and only from nhc.noaa.gov over https, whatever address
 the list names. A storm NHC forecasts no track for (a post-tropical one
-on its last advisories) is shown where it is, with neither.
+on its last advisories) is shown where it is, with none of them.
 
 A storm is one event, at its center, under its ATCF number ("al142024"),
 which it keeps from its first advisory to its last, so a storm followed
@@ -59,7 +66,7 @@ log = logging.getLogger("sitrep.sources.nhc")
 URL = "https://www.nhc.noaa.gov/CurrentStorms.json"
 HOST = "nhc.noaa.gov"
 # The list's field for each KMZ, and the key its KML is handed to parse under.
-PARTS = (("track", "forecastTrack"), ("cone", "trackCone"))
+PARTS = (("track", "forecastTrack"), ("cone", "trackCone"), ("wind", "initialWindExtent"))
 MAX_KML = 4 * 1024 * 1024
 # The list's classification, as NHC's notes on the file give them. PTC is
 # post-tropical, and PC the potential one: the sample's PTC is Hilary over
@@ -87,6 +94,16 @@ CONE_MAX = 500
 CAVEAT = ("NHC draws the cone so the center stays inside it about two times in three. "
           "It is not the storm's size: wind, rain and surge reach well outside it.")
 
+# The wind field's outlines, by their knots, and the two the advisory's
+# own words name. An outline as sent has a vertex each degree round the
+# center, 361; one in six is plenty for a shape that smooth.
+WIND_FIELDS = (34, 50, 64)
+WIND_NAMES = {64: "hurricane-force", 34: "tropical-storm-force"}
+WIND_STEP_DEG = 0.02
+WIND_MAX = 60
+WIND_CAVEAT = ("Each is the farthest that wind reaches in each quarter of the storm at the advisory's hour: "
+               "not every place inside has it.")
+
 MONTHS = {m: i + 1 for i, m in enumerate(
     ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"))}
 # Hours from UTC, for the one case the zones matter: a forecast point
@@ -95,6 +112,7 @@ ZONES = {"AST": -4, "EDT": -4, "EST": -5, "CDT": -5, "CST": -6, "MDT": -6, "MST"
          "PDT": -7, "PST": -8, "HST": -10, "CVT": -1, "GMT": 0, "UTC": 0}
 
 PLACEMARK = re.compile(r"<Placemark\b.*?</Placemark>", re.S)
+NAME = re.compile(r"<name>\s*(\d+)\s*</name>")
 COORDS = re.compile(r"<coordinates>(.*?)</coordinates>", re.S)
 OUTER = re.compile(r"<outerBoundaryIs>.*?<coordinates>(.*?)</coordinates>", re.S)
 DATA = re.compile(r'<Data name="([^"]+)">\s*<value>(.*?)</value>', re.S)
@@ -240,6 +258,50 @@ def parse_cone(kml):
     return rings
 
 
+def parse_wind(kml):
+    """The wind field's outlines from its KML: [(knots, ring of (lat,
+    lon))], as sent. An outline named for no wind of WIND_FIELDS is left
+    out."""
+    kml = kml.decode("utf-8", "replace") if isinstance(kml, bytes) else kml
+    out = []
+    for block in PLACEMARK.findall(kml):
+        name = NAME.search(block)
+        if name is None or int(name.group(1)) not in WIND_FIELDS:
+            continue
+        for text in OUTER.findall(block):
+            try:
+                ring = _lonlat(text)
+            except ValueError:
+                continue
+            if len(ring) >= 4:
+                out.append((int(name.group(1)), ring))
+    return out
+
+
+def wind_field(kml, lat, lon):
+    """A storm's wind field round its center at (lat, lon), widest first:
+    [{"kt", "ring": the outline thinned, "nm": how far from the center it
+    reaches, to the five nautical miles NHC gives its radii in}]. One
+    outline for each wind; one that encloses nothing, or does not hold
+    the center it is said to be round, is not the storm's and is left
+    out."""
+    out = {}
+    for kt, ring in parse_wind(kml):
+        ring = [(round(a, 3), round(b, 3)) for a, b in thin(_unwrap(ring, lon), WIND_STEP_DEG, WIND_MAX)]
+        if kt in out or len(set(ring)) < 4 or not geo.inside(lat, lon, [ring]):
+            continue
+        far = max(geo.distance_km(lat, lon, a, ((b + 180.0) % 360.0) - 180.0) for a, b in ring)
+        nm = int(round(far / 1.852 / 5.0)) * 5
+        if nm > 0:
+            out[kt] = {"kt": kt, "ring": ring, "nm": nm}
+    return [out[kt] for kt in sorted(out)]
+
+
+def reach_text(nm):
+    """Nautical miles as NHC writes a wind's reach: "80 miles (130 km)"."""
+    return "%d miles (%d km)" % (mph(nm), kmh(nm))
+
+
 def kml_of(body):
     """The KML inside a KMZ, as text. Raises ValueError for anything else."""
     try:
@@ -272,8 +334,8 @@ def graphic(storm, field):
 
 def with_graphics(getter):
     """A getter that, for each storm in the list, fetches the KMZ of its
-    track and of its cone as well, and hands their KML to parse inside the
-    list. Each is kept until the list names a newer one, so a file is
+    track, of its cone and of its wind field as well, and hands their KML
+    to parse inside the list. Each is kept until the list names a newer one, so a file is
     fetched once an advisory and not every ten minutes. One that cannot
     be had leaves the storm with its last, and a line in the log, and is
     asked for again at the next fetch."""
@@ -349,6 +411,16 @@ def _strength(kt, post=False):
     return "post-tropical, " + _winds(kt) if post else "%s, %s" % (what, _winds(kt))
 
 
+def _reach(wind):
+    """The wind field in the advisory's own words, the strongest first."""
+    says = ["%s winds out to %s from the center" % (WIND_NAMES[w["kt"]], reach_text(w["nm"]))
+            for w in reversed(wind) if w["kt"] in WIND_NAMES]
+    if not says:
+        return ""
+    text = ", ".join(says)
+    return text[0].upper() + text[1:] + ". " + WIND_CAVEAT
+
+
 def parse(body, now=None):
     data = json.loads(body)
     out = []
@@ -382,7 +454,8 @@ def parse(body, now=None):
                 p["lat"], p["lon"] = round(plat, 3), round(plon, 3)
             cone = [[(round(a, 3), round(b, 3)) for a, b in thin(_unwrap(ring, lon))]
                     for ring in parse_cone(s.get("sitrep_cone") or "")]
-            track = {"points": ahead, "cone": cone} if ahead or cone else None
+            wind = wind_field(s.get("sitrep_wind") or "", lat, lon)
+            track = {"points": ahead, "cone": cone, "wind": wind} if ahead or cone or wind else None
 
             adv = s.get("publicAdvisory") if isinstance(s.get("publicAdvisory"), dict) else {}
             number = str(adv.get("advNum") or forecast_adv or "").lstrip("0")
@@ -401,6 +474,7 @@ def parse(body, now=None):
                 {"label": "Kind", "text": CLASSES.get(code, "Tropical cyclone")
                  + (", category %d" % cat if cat else "")},
                 {"label": "Winds", "text": "Highest sustained, " + _winds(kt)} if kt is not None else None,
+                {"label": "Wind field", "text": _reach(wind)} if _reach(wind) else None,
                 {"label": "Pressure", "text": "%d mb at the center" % mb} if mb else None,
                 {"label": "Moving", "text": "Toward the %s, %d degrees" % (toward, heading % 360)} if toward else None,
                 {"label": "Center", "text": _where(lat, lon)},
@@ -414,7 +488,7 @@ def parse(body, now=None):
                                                ": " + _strength(p["kt"], p["post"]) if p["kt"] is not None else "")})
             if ahead and forecast_adv and forecast_adv.lstrip("0") != number:
                 det.append({"label": "Forecast", "text": "from advisory %s" % forecast_adv.lstrip("0")})
-            if not track:
+            if not ahead and not cone:
                 det.append({"label": "Forecast", "text": "No forecast track with this advisory"})
             elif cone:
                 det.append({"label": "The cone", "text": CAVEAT})

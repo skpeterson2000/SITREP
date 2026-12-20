@@ -45,7 +45,7 @@ DEFAULTS = {
         "tsunami": {"enabled": True, "interval": 120},
         "nws": {"enabled": True, "area": "", "min_severity": "Minor", "interval": 180},
         # The National Hurricane Center's storms, each with its forecast
-        # track and cone (sources/nhc.py).
+        # track and cone and its wind field (sources/nhc.py).
         "nhc": {"enabled": True, "interval": 600},
         "swpc": {"enabled": True, "interval": 300},
         "eonet": {"enabled": True, "days": 10, "interval": 1800},

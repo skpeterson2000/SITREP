@@ -18,8 +18,10 @@ Two ways an event is near a place:
 - By distance. An event with a position (a weather alert's counties, an
   earthquake, a fire) is near when any of its points is within the
   place's reach.
-- By a storm's cone. A tropical cyclone (sources/nhc.py) is near a place
-  inside its forecast cone, days before its center is within reach.
+- By a storm's cone or its wind. A tropical cyclone (sources/nhc.py) is
+  near a place inside its forecast cone, days before its center is
+  within reach, and near one inside its wind field, which reaches
+  outside the cone (storm_rings).
 - By country and words. The world's weather warnings (sources/wmo.py)
   come with their area in words only, "Rhône", and are put on the map at
   their country's middle, so distance says nothing. A place that names
@@ -133,6 +135,15 @@ def parse(rows):
     return out
 
 
+def storm_rings(track):
+    """The outlines that make a tropical cyclone a place's own
+    (Event.track, sources/nhc.py): its cone, and its wind field out to
+    tropical-storm force."""
+    if not track:
+        return []
+    return list(track.get("cone") or []) + [w["ring"] for w in track.get("wind") or [] if w.get("ring")]
+
+
 def near(ev, places):
     """The followed places an event is near, nearest first: [{place,
     distance_km, compass}], the last two None for one found by its country
@@ -152,7 +163,8 @@ def near(ev, places):
             d = geo.distance_km(p["lat"], p["lon"], *best)
             # Or inside a storm's cone (sources/nhc.py): its center may pass
             # over the place, and the distance given is the center's now.
-            if d <= p["radius_km"] or (ev.track and geo.inside(p["lat"], p["lon"], ev.track.get("cone"))):
+            # Or inside its wind field: the storm is there already.
+            if d <= p["radius_km"] or geo.inside(p["lat"], p["lon"], storm_rings(ev.track)):
                 out.append({"place": p["name"], "distance_km": round(d, 1),
                             "compass": geo.compass(geo.bearing_deg(p["lat"], p["lon"], *best))})
     out.sort(key=lambda n: (n["distance_km"] is None, n["distance_km"] or 0))

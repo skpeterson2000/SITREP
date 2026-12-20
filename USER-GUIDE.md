@@ -119,8 +119,8 @@ traffic: anything severe or extreme inside the Regional ring, and
 anything moderate inside it that is a hazard to the people round you
 (weather, a NOAA radio alert, an earthquake, a volcano, an incident), so
 the advisories and statements for the counties round you as well as your
-own. A tropical storm or hurricane whose forecast cone takes in your
-station counts as Local, wherever its center is. These are **pinned**
+own. A tropical storm or hurricane whose forecast cone or wind field
+takes in your station counts as Local, wherever its center is. These are **pinned**
 for as long as they are live.
 
 On a wide screen they leave the list for the bar under the map, on every
@@ -207,9 +207,9 @@ gives the whole of what the source said, where, when, and a link to the
 source's own page. On a unit set up to send reports, it also has
 **Report on GhostNet**; see [Passing it on](#passing-it-on-reporting-on-ghostnet).
 
-### A storm's track and cone
+### A storm's track, cone and wind field
 
-![Hurricane Milton off Yucatan, its forecast track and cone across Florida, and the popup of the point four days ahead](docs/guide/storm-track.png)
+![Hurricane Milton off Yucatan, its wind field round it, its forecast track and cone across Florida, and the popup of the point four days ahead](docs/guide/storm-track.png)
 
 A tropical depression, tropical storm or hurricane in the Atlantic or the
 eastern or central Pacific comes from the National Hurricane Center with
@@ -231,11 +231,24 @@ its forecast, and SITREP draws all of it:
   two times in three. It is where the center may go, not how big the
   storm is: wind, rain and surge reach well outside the cone, and a
   place outside it is not thereby safe.
+- **The wind field** is how big the storm is now: the shaded shapes
+  round its center, where the Hurricane Center has the wind at that
+  advisory's hour. The widest is tropical-storm force, 39 mph or more;
+  inside it 58 mph or more; and at the middle hurricane force, 74 mph
+  or more. Touch one for its wind and how far from the center it
+  reaches, and the detail card says the same in the advisory's words,
+  "hurricane-force winds out to 30 miles". Each shape is the farthest
+  that wind reaches in each quarter of the storm, so not every place
+  inside has it. A depression has no wind field. It is today's wind,
+  not the forecast's: where it will be in two days is not drawn.
+
+![Milton's wind field close up: tropical-storm force, 58 mph and hurricane force, with the popup of the hurricane-force winds](docs/guide/storm-wind.png)
 
 A storm whose cone takes in your station is yours, however far off it
 still is: it is Local, pinned, and the Monitor shows it. So is one whose
-cone takes in a place you follow, which wears that place's name. The
-distance beside it is still how far its center is now.
+wind field has reached you, and one whose cone or wind field takes in a
+place you follow, which wears that place's name. The distance beside it
+is still how far its center is now.
 
 The forecast is the Hurricane Center's newest advisory, every six hours
 while a storm lasts, and SITREP asks for it every ten minutes. The
@@ -744,7 +757,7 @@ that is off is never asked for.
 | Earthquakes (USGS) | magnitude 2.5 and up, worldwide |
 | Tsunami bulletins (NOAA's warning centers) | each tsunami warning, advisory, watch and threat message, and the statement that an earthquake brings no tsunami |
 | Weather alerts (NWS) | every warning, watch and advisory in the US |
-| Tropical storms and hurricanes (NHC) | from the National Hurricane Center: each depression, tropical storm and hurricane in the Atlantic and the eastern and central Pacific, with its forecast track and cone |
+| Tropical storms and hurricanes (NHC) | from the National Hurricane Center: each depression, tropical storm and hurricane in the Atlantic and the eastern and central Pacific, with its forecast track and cone, and its wind field now |
 | Space weather (NOAA SWPC) | the K index, and alerts for storms that affect radio |
 | Natural events (NASA EONET) | wildfires, severe storms, floods and the like, worldwide |
 | Disasters (GDACS) | floods, cyclones and earthquakes with their expected harm |
@@ -1094,7 +1107,7 @@ drawn round it.
 
 A tropical storm or hurricane is tagged for a place as soon as the place
 is inside its forecast cone, days before the storm is within the place's
-distance.
+distance, and when the place is inside its wind field.
 
 A place is written in `sitrep.toml` on your unit and sent nowhere. SITREP
 already receives the whole country's alerts and the world's earthquakes

@@ -22,8 +22,8 @@ clock, as it does for the roads.
 
 The hurricane (sources/nhc.py) is Milton as the National Hurricane
 Center had it in advisory 12, 03:00 UTC on 2024-10-08: a category 5 off
-Yucatan, its cone across Florida. The track and the cone are NHC's own
-files of that advisory, as sent. NHC keeps no copy of its list of
+Yucatan, its cone across Florida. The track, the cone and the wind field
+are NHC's own files of that advisory, as sent. NHC keeps no copy of its list of
 storms, so nhc.json is that advisory's figures set out as the list sets
 them out, its times moved to the demo's day: issued at 03:00 UTC, as it
 was, two hours before the demo's clock starts (nhc_answer). Nothing was
@@ -294,12 +294,12 @@ def demo_incidents():
 NHC_ISSUED = 1728356400.0       # Milton's advisory 12, 2024-10-08 03:00 UTC
 # It reads as issued on the hour, two hours before the hour the demo starts in.
 NHC_SHIFT = (SAVED_AT // 3600 - 2) * 3600 - NHC_ISSUED
-NHC = [("_TRACK.kmz", "nhc_track.kmz"), ("_CONE.kmz", "nhc_cone.kmz")]
+NHC = [("_TRACK.kmz", "nhc_track.kmz"), ("_CONE.kmz", "nhc_cone.kmz"), ("_initialradii_012adv.kmz", "nhc_wind.kmz")]
 
 
 def nhc_answer(url):
     """The Hurricane Center's list, its times moved to the demo's day, or
-    one of the storm's two files as sent: a forecast point's time is
+    one of the storm's three files as sent: a forecast point's time is
     counted from the list's (sources/nhc.py), so the files need no change."""
     for needle, name in NHC:
         if url.endswith(needle):

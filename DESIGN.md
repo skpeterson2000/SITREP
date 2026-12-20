@@ -43,7 +43,7 @@ Local, Regional, National and Global are distances from the station
 (150 km, 1,000 km and 2,500 km by default), never a guess from the text. An event with several
 points is ranked by the one nearest the station: a warning covering twenty
 counties is Local if one of them is. A tropical cyclone whose forecast
-cone takes in the station is Local wherever its center is (Tropical
+cone or wind field takes in the station is Local wherever its center is (Tropical
 storms and hurricanes, below). An event with no position takes its
 source's tier: Global for space weather and wire news, whatever the
 operator set for a feed.
@@ -945,7 +945,8 @@ Scott, 2026-12-20, having asked whether SITREP monitored tropical storms
 and been told it had them only at second hand - the Weather Service's
 watches and warnings once a storm neared a US coast, and a marker from
 GDACS or EONET before that, with nothing of where the storm was headed:
-"add an NHC feed with the forecast track and cone".
+"add an NHC feed with the forecast track and cone". And the same day,
+of the first thing listed as not done: "add the wind field".
 
 `sitrep/sources/nhc.py`. The National Hurricane Center's list of the
 storms it is writing advisories on, `CurrentStorms.json`, is one small
@@ -965,7 +966,7 @@ drawn here from a table would go quietly wrong.
   strengthens; the cost is that an upgrade from tropical storm to
   hurricane is not "new" and is not announced again.
 - **Fetched once an advisory.** The list is asked for every ten minutes.
-  The two KMZ files are fetched when the list names an advisory SITREP
+  The KMZ files are fetched when the list names an advisory SITREP
   has not read, about every six hours a storm, and kept in memory until
   the next (`with_graphics`). One that cannot be had leaves the storm on
   the map with the last advisory's forecast, or with none, a line in the
@@ -982,6 +983,17 @@ drawn here from a table would go quietly wrong.
   last one kept is dropped, which leaves about 300 and moves the outline
   less than a pixel until the map is zoomed to a county. A storm is then
   about 7 KB of the picture every display polls.
+- **The wind field is NHC's too**, a third KMZ the list names
+  ("initial wind extent"), fetched with the other two: an outline each
+  for 34, 50 and 64 knots at the advisory's hour, 361 corners apiece,
+  thinned to about 45. How far each reaches is measured from the outline
+  and rounded to the five nautical miles NHC gives its radii in, then
+  written as the public advisory writes it: Milton's come out as that
+  advisory's own "30 miles (45 km)" and "80 miles (130 km)". A
+  depression's file is still sent, its one outline 361 copies of the
+  center; an outline that encloses nothing, or is not round the storm's
+  center, is dropped (`wind_field`). A storm with all three is then
+  about 10 KB of the picture.
 - **Read by its Placemark blocks, not as XML.** The files' descriptions
   are HTML, not all of it well formed, and a parser that refuses the
   whole file for one stray tag would cost the forecast.
@@ -1006,7 +1018,19 @@ where the storm is post-tropical. They are drawn for every storm the tab
 shows, not only those in the Regional ring as an alert's counties are:
 there are seldom more than a few, and a storm five days out is the
 reason to have the feed. A point's popup gives its time and wind; the
-cone's is the storm's.
+cone's is the storm's. The wind field is three solid shapes round the
+center, the widest first and each stronger one over it, in the colors
+of a depression's, a storm's and a hurricane's points; its popup gives
+the wind exactly (39, 58, 74 mph: the thresholds, not rounded to five)
+and how far it reaches.
+
+**What the wind field means** is said in its popup and on the card as
+the cone's meaning is: each outline is the farthest that wind reaches in
+each quarter of the storm, so it overstates, and not every place inside
+has that wind. It is the advisory's hour, not the forecast. NHC
+publishes forecast radii as well, a file of outlines for each forecast
+hour with no hour written on them; those are not drawn, since which
+outline belongs to which point would be a guess.
 
 **What the cone means** is said wherever the cone can be touched: in its
 popup, in each point's, and on the detail card. NHC's own words for it
@@ -1019,7 +1043,10 @@ that outside the cone is safe.
 at its center, so its distance and bearing are true. But a station
 inside the cone has the storm as Local whatever that distance
 (`Store._place`), which pins it and brings the Monitor to it; and a
-followed place inside the cone is near it (`places.near`). The cone is
+followed place inside the cone is near it (`places.near`). The wind
+field does the same (`places.storm_rings`): it reaches outside the cone,
+which at the storm itself is no wider than a point, and a place in it
+has the storm already. The cone is
 the Hurricane Center saying the center may pass over that spot within
 five days, which is what a ring round the station was standing in for.
 Outside the cone the storm takes its tier from its distance, like
@@ -1032,14 +1059,12 @@ followed by hand.
 the tsunami centers share the earthquakes': the bar had no room for
 another.
 
-**The demo** has Milton, advisory 12: NHC's track and cone files as
+**The demo** has Milton, advisory 12: NHC's track, cone and wind files as
 sent, and the list set out from that advisory's figures, since NHC keeps
 no old list (`sitrep/demo.py`). A demo standing in Orlando or Lake
 Panasoffkee is inside the cone.
 
-Not done: the wind field (how far the tropical-storm and hurricane winds
-reach, which NHC also publishes and which would answer what the cone
-does not), the coastal watches and warnings as NHC draws them (the
+Not done: the forecast wind radii (above), the coastal watches and warnings as NHC draws them (the
 Weather Service's alerts shade those counties already), storm surge, and
 the storms of the western Pacific and the Indian Ocean, which are other
 centers'; GDACS still marks those.
@@ -2622,8 +2647,8 @@ list must change in the same commit as it does.
 - `www.nhc.noaa.gov/CurrentStorms.json` when `sources.nhc` is on: the
   Hurricane Center's list of active storms, the same file for every
   unit, every ten minutes; and under `www.nhc.noaa.gov/storm_graphics/api/`
-  the two KMZ files the list names for each storm, its forecast track
-  and its cone, once for each advisory. Only an https address at
+  the three KMZ files the list names for each storm, its forecast track,
+  its cone and its wind field, once for each advisory. Only an https address at
   nhc.noaa.gov is fetched, whatever the list names
 - `services.swpc.noaa.gov`: the K index and the alerts list
 - `eonet.gsfc.nasa.gov`: open events for the last N days

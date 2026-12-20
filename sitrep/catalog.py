@@ -74,8 +74,8 @@ def build(cfg, store, getter=None, clock=None, watchers=None, finder=None):
             n["interval"], headers=nws.HEADERS, group="weather")
     if s["nhc"]["enabled"]:
         # The Hurricane Center's storms share the Weather Service's chip on
-        # the bar, "Weather 2". Each storm's track and cone are fetched
-        # with the list, once an advisory (sources/nhc.py).
+        # the bar, "Weather 2". Each storm's track, cone and wind field are
+        # fetched with the list, once an advisory (sources/nhc.py).
         add("nhc", "Hurricanes", nhc.URL, nhc.parse, s["nhc"]["interval"], group="weather",
             get=nhc.with_graphics(getter or fetch_get))
     if s["swpc"]["enabled"]:

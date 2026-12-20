@@ -13,7 +13,7 @@ let selected = null;
 let lastOk = 0;
 const markers = new Map();      // key -> Leaflet circle marker
 const areas = new Map();        // key -> Leaflet polygon of the counties an alert covers
-const tracks = new Map();       // key -> Leaflet group of a storm's cone, forecast track and points
+const tracks = new Map();       // key -> Leaflet group of a storm's cone, wind field, forecast track and points
 let countyShapes = null;        // FIPS -> rings of [lat, lon], loaded when first wanted
 let countyLoad = null;
 let rings = [];
@@ -2032,7 +2032,11 @@ function drawAreas() {
 // major hurricane (category 3 and up), in the color of that strength. A
 // point is touched for its time and its wind, the cone for the storm.
 // The cone is where the center may go and not how wide the storm is; the
-// popups say so.
+// popups say so. How wide it is now is its wind field, drawn round the
+// center: where the wind is tropical-storm force (34 knots), 50 knots
+// and hurricane force (64), each shaded over the last, in the colors of
+// a depression's, a storm's and a hurricane's points. It is the farthest
+// each wind reaches in each quarter of the storm, and its popup says so.
 const CONE_SAYS = "The cone is where the center may track, about two times in three. " +
   "It is not the storm's size: wind, rain and surge reach well outside it.";
 
@@ -2062,6 +2066,33 @@ function conePopup(ev) {
   return box;
 }
 
+const WIND_SAYS = "The farthest this wind reaches in each quarter of the storm, at the advisory's hour: " +
+  "not every place inside has it.";
+
+// A wind field's own wind, exact and not to the nearest five: 34 knots
+// is 39 mph, the least a tropical storm has.
+function fieldWind(kt) {
+  const km = settings && settings.units === "km";
+  return Math.round(kt * (km ? 1.852 : 1.15078)) + (km ? " km/h" : " mph");
+}
+
+// How far it reaches, as the advisory writes it: 70 nautical miles is
+// "80 miles", to the nearest five.
+function fieldReach(nm) {
+  const km = settings && settings.units === "km";
+  return Math.round(nm * (km ? 1.852 : 1.15078) / 5) * 5 + (km ? " km" : " miles");
+}
+
+function windPopup(ev, w) {
+  const box = el("div");
+  box.append(el("div", "ptitle", ev.title.split(",")[0]));
+  box.append(el("div", "", "Winds of " + fieldWind(w.kt) + " or more" +
+    (w.kt >= 64 ? " (hurricane force)" : w.kt < 50 ? " (tropical-storm force)" : "") +
+    ", out to " + fieldReach(w.nm) + " from the center"));
+  box.append(el("div", "pmeta", WIND_SAYS));
+  return box;
+}
+
 function drawTracks() {
   const keep = new Set();
   for (const ev of picture.events) {
@@ -2078,6 +2109,12 @@ function drawTracks() {
           pane: "areas", color: color, weight: 1.5, opacity: 0.8, dashArray: "6 5",
           fillColor: color, fillOpacity: 0.1,
         }).bindPopup(() => conePopup(ev), { maxWidth: 320 }).addTo(g);
+      }
+      for (const w of ev.track.wind || []) {      // widest first, each stronger one over it
+        const c = sevColor(w.kt >= 64 ? 4 : w.kt >= 50 ? 3 : 2);
+        L.polygon(w.ring, {
+          pane: "areas", color: c, weight: 1, opacity: 0.9, fillColor: c, fillOpacity: 0.3,
+        }).bindPopup(() => windPopup(ev, w), { maxWidth: 300 }).addTo(g);
       }
       const pts = ev.track.points || [];
       if (pts.length) {

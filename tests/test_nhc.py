@@ -1,5 +1,5 @@
-"""The National Hurricane Center's storms, each with its forecast track
-and cone.
+"""The National Hurricane Center's storms, each with its forecast track,
+its cone and its wind field.
 
 Scott, 2026-12-20, told that SITREP had a tropical storm only as the
 Weather Service's alerts once it neared a US coast and as a marker from
@@ -34,6 +34,12 @@ Proves:
   for at the next poll. Nothing is fetched from an address that is not
   the Hurricane Center's own over https. A storm NHC forecasts no track
   for is shown without one, and says so.
+- The wind field is where the wind is at the advisory's hour (Scott,
+  2026-12-20: "add the wind field"): an outline each for 34, 50 and 64
+  knots, and how far each reaches, which for Milton is the advisory's
+  own "30 miles (45 km)" and "80 miles (130 km)". A depression's file,
+  361 copies of its center, gives none. A station or a followed place
+  inside it has the storm as its own, outside the cone too.
 - A track across the date line is one line, and a place is found inside
   a cone that crosses it.
 - A storm with no position is passed over and the rest kept; a file that
@@ -75,6 +81,9 @@ import zipfile
 from pathlib import Path
 
 from _check import check, finish
+
+WIND_SAYS = ("The farthest this wind reaches in each quarter of the storm, at the advisory's hour: "
+             "not every place inside has it.")
 
 import _browser
 from sitrep import catalog, config, demo, follow, geo, voice
@@ -125,7 +134,8 @@ check("the Saffir-Simpson category of a wind",
 
 # --- the list with its files: fetched once an advisory ---
 GERT = {API + "AL062023_011adv_TRACK.kmz": (DATA / "nhc_AL062023_011adv_TRACK.kmz").read_bytes(),
-        API + "AL062023_011adv_CONE.kmz": (DATA / "nhc_AL062023_011adv_CONE.kmz").read_bytes()}
+        API + "AL062023_011adv_CONE.kmz": (DATA / "nhc_AL062023_011adv_CONE.kmz").read_bytes(),
+        API + "AL062023_initialradii_011adv.kmz": (DATA / "nhc_AL062023_initialradii_011adv.kmz").read_bytes()}
 asked = []
 served = dict(GERT)
 listed = {"body": sample}
@@ -143,10 +153,11 @@ def getter(url, headers=None, **kw):
 get = nhc.with_graphics(getter)
 evs = nhc.parse(get(nhc.URL), NOW)
 gert = evs[0]
-check("the list, then each storm's track and cone where it names them: Hilary's names none",
+check("the list, then each storm's track, cone and wind field where it names them: Hilary's names none",
       (asked[0], len(asked), sorted(u.rsplit("/", 1)[1] for u in asked[1:])),
-      (nhc.URL, 7, ["AL062023_011adv_CONE.kmz", "AL062023_011adv_TRACK.kmz", "AL082023_006adv_CONE.kmz",
-                    "AL082023_006adv_TRACK.kmz", "AL092023_003adv_CONE.kmz", "AL092023_003adv_TRACK.kmz"]))
+      (nhc.URL, 10, ["AL062023_011adv_CONE.kmz", "AL062023_011adv_TRACK.kmz", "AL062023_initialradii_011adv.kmz",
+                     "AL082023_006adv_CONE.kmz", "AL082023_006adv_TRACK.kmz", "AL082023_initialradii_006adv.kmz",
+                     "AL092023_003adv_CONE.kmz", "AL092023_003adv_TRACK.kmz", "AL092023_initialradii_003adv.kmz"]))
 check("Gert's forecast: one point, 12 hours on, a post-tropical low of 20 knots",
       gert.track["points"], [{"lat": 17.5, "lon": -59.5, "h": 12, "t": utc(2023, 8, 22, 12), "kt": 20, "post": True}])
 check("  its time is 8:00 AM AST, 12:00 UTC, counted from the advisory's 03:00 UTC in the list",
@@ -159,27 +170,33 @@ check("  its cone: one outline, closed, round the center and the point",
 check("  the card lists the point and says what the cone is",
       [(d["label"], d["text"]) for d in gert.details if d["label"] in ("In 12 hours", "The cone")],
       [("In 12 hours", "17.5 N, 59.5 W: post-tropical, 25 mph (35 km/h, 20 knots)"), ("The cone", nhc.CAVEAT)])
+gert_wind = nhc.parse_wind(nhc.kml_of(GERT[API + "AL062023_initialradii_011adv.kmz"]))
+check("a depression has no wind field: NHC's file for Gert is one outline, 361 copies of its center, and is dropped",
+      ([(kt, len(ring), len(set(ring))) for kt, ring in gert_wind], gert.track["wind"],
+       [d for d in gert.details if d["label"] == "Wind field"]),
+      ([(34, 361, 2)], [], []))
 check("the storms whose files could not be had are still on the map, without a track",
       [(e.title, e.track) for e in evs[1:3]], [("Tropical Storm Franklin", None), ("Tropical Depression Nine", None)])
 asked.clear()
 evs = nhc.parse(get(nhc.URL), NOW)
-check("the next poll does not fetch Gert's files again, and asks once more for the four it could not get",
-      (len(asked), any("AL062023" in u for u in asked), evs[0].track == gert.track), (5, False, True))
+check("the next poll does not fetch Gert's files again, and asks once more for the six it could not get",
+      (len(asked), any("AL062023" in u for u in asked), evs[0].track == gert.track), (7, False, True))
 
 # A newer advisory for Gert: its files are fetched; when they cannot be, the last stand.
 newer = json.loads(sample)
 g = newer["activeStorms"][0]
-for part in ("forecastTrack", "trackCone"):
+for part in ("forecastTrack", "trackCone", "initialWindExtent"):
     g[part]["advNum"] = "012"
     g[part]["issuance"] = "2023-08-22T09:00:00.000Z"
-    g[part]["kmzFile"] = g[part]["kmzFile"].replace("_011adv_", "_012adv_")
+    g[part]["kmzFile"] = g[part]["kmzFile"].replace("_011adv", "_012adv")
 listed["body"] = json.dumps(newer).encode()
 asked.clear()
 evs = nhc.parse(get(nhc.URL), NOW)
 check("a newer advisory's files are asked for; not to be had, the storm keeps the last advisory's forecast",
       (sorted(u.rsplit("/", 1)[1] for u in asked if "AL062023" in u), evs[0].track["points"][0]["h"],
        [d["text"] for d in evs[0].details if d["label"] == "Forecast"]),
-      (["AL062023_012adv_CONE.kmz", "AL062023_012adv_TRACK.kmz"], 12, []))
+      (["AL062023_012adv_CONE.kmz", "AL062023_012adv_TRACK.kmz", "AL062023_initialradii_012adv.kmz"], 12, []))
+served[API + "AL062023_initialradii_012adv.kmz"] = GERT[API + "AL062023_initialradii_011adv.kmz"]
 served[API + "AL062023_012adv_TRACK.kmz"] = GERT[API + "AL062023_011adv_TRACK.kmz"]
 served[API + "AL062023_012adv_CONE.kmz"] = GERT[API + "AL062023_011adv_CONE.kmz"]
 asked.clear()
@@ -188,7 +205,7 @@ first = [u for u in asked if "AL062023" in u]
 asked.clear()
 evs = nhc.parse(get(nhc.URL), NOW)
 check("  and they are asked for again at the next poll, read, and then left alone",
-      (len(first), [u for u in asked if "AL062023" in u]), (2, []))
+      (len(first), [u for u in asked if "AL062023" in u]), (3, []))
 check("  a point's time moves with its advisory's: six hours later",
       evs[0].track["points"][0]["t"], utc(2023, 8, 22, 18))
 
@@ -197,6 +214,7 @@ bad = json.loads(sample)
 bad["activeStorms"] = bad["activeStorms"][:1]
 bad["activeStorms"][0]["forecastTrack"]["kmzFile"] = "https://example.org/AL062023_011adv_TRACK.kmz"
 bad["activeStorms"][0]["trackCone"]["kmzFile"] = "http://www.nhc.noaa.gov/storm_graphics/api/AL062023_011adv_CONE.kmz"
+bad["activeStorms"][0]["initialWindExtent"]["kmzFile"] = "https://www.nhc.noaa.gov.example.org/AL062023_initialradii_011adv.kmz"
 listed["body"] = json.dumps(bad).encode()
 asked.clear()
 evs = nhc.parse(nhc.with_graphics(getter)(nhc.URL), NOW)
@@ -296,6 +314,30 @@ with zipfile.ZipFile(empty, "w") as z:
 check("a file that is not a KMZ, or has no KML in it, is refused with a reason",
       (refused(b"<html>404</html>"), refused(empty.getvalue())), ("not a KM", "no KML i"))
 
+# --- the wind field ---
+wind_kml = nhc.kml_of(demo.getter(API + "AL142024_initialradii_012adv.kmz"))
+check("Milton's wind field as NHC sent it: an outline each for 34, 50 and 64 knots, 361 corners apiece",
+      [(kt, len(ring)) for kt, ring in nhc.parse_wind(wind_kml)], [(34, 361), (50, 361), (64, 361)])
+field = nhc.wind_field(wind_kml, 21.8, -89.9)
+check("  round its center, widest first, each as far as the forecast advisory's radii: 70, 40 and 25 nautical miles",
+      [(w["kt"], w["nm"]) for w in field], [(34, 70), (50, 40), (64, 25)])
+check("  each thinned to a few dozen corners, closed, the center inside",
+      [(12 < len(w["ring"]) <= 61, w["ring"][0] == w["ring"][-1], geo.inside(21.8, -89.9, [w["ring"]])) for w in field],
+      [(True, True, True)] * 3)
+check("  Progreso, 63 km off, is in the 50 knot wind and not the 64; Merida, 97 km, in the 34 only",
+      [[geo.inside(a, b, [w["ring"]]) for w in field] for a, b in ((21.28, -89.66), (20.97, -89.62))],
+      [[True, True, False], [True, False, False]])
+check("  in the advisory's words, which were \"up to 30 miles (45 km)\" and \"up to 80 miles (130 km)\"",
+      nhc._reach(field), "Hurricane-force winds out to 30 miles (45 km) from the center, tropical-storm-force "
+      "winds out to 80 miles (130 km) from the center. " + nhc.WIND_CAVEAT)
+check("  a tropical storm's, with no 64 knot outline, names the one wind",
+      nhc._reach(field[:2]).split(". ")[0], "Tropical-storm-force winds out to 80 miles (130 km) from the center")
+check("an outline that is not round the storm's center is not its wind field",
+      nhc.wind_field(wind_kml, 27.0, -84.0), [])
+check("  nor is one named for no wind NHC draws, or a file with nothing in it",
+      (nhc.wind_field(wind_kml.replace("<name>34</name>", "<name>35</name>"), 21.8, -89.9)[0]["kt"],
+       nhc.wind_field("<kml>nothing</kml>", 21.8, -89.9), nhc.wind_field("", 21.8, -89.9)), (50, [], []))
+
 # --- the store: the cone decides whose storm it is ---
 cfg = config.load(None)
 
@@ -323,7 +365,11 @@ check("  the picture carries its eight forecast points and its cone, the times o
       ([p["h"] for p in row["track"]["points"]], len(row["track"]["cone"]),
        [round(p["t"] - row["time"]) for p in row["track"]["points"][:2]]),
       ([12, 24, 36, 48, 60, 72, 96, 120], 1, [9 * 3600, 21 * 3600]))
-check("  under 10 KB of the picture", len(json.dumps(row)) < 10000, True)
+check("  and its wind field, and the card says how far it reaches",
+      ([w["kt"] for w in row["track"]["wind"]],
+       [d["text"].split(",")[0] for d in st.detail("nhc:al142024") if d["label"] == "Wind field"]),
+      ([34, 50, 64], ["Hurricane-force winds out to 30 miles (45 km) from the center"]))
+check("  under 12 KB of the picture", len(json.dumps(row)) < 12000, True)
 ok, src, st, rows = placed(demo.STATION)
 check("outside it, Des Moines has it by its distance: National, not pinned",
       (rows[0]["tier"], rows[0]["pinned"], round(rows[0]["distance_km"])), ("national", False, 2228))
@@ -336,10 +382,24 @@ check("a followed place inside the cone is named on it, by the center's distance
       ([{"place": "Mom's", "distance_km": 1014.9, "compass": "SW"}], True))
 check("  and the voice says whose it is, the storm and its category",
       voice.spoken(rows[0]), "For Mom's. Hurricane Milton, category 5")
+# Merida is in the 34 knot wind, 97 km from the center, and outside the cone.
+MERIDA = (20.97, -89.62)
+st = Store(station=MERIDA, local_km=50.0)
+src = [x for x in catalog.build(cfg, st, getter=demo.getter, clock=clock) if x.name == "nhc"][0]
+src.poll()
+row = [e for e in st.snapshot(clock()) if e["source"] == "nhc"][0]
+check("a station in the storm's wind and outside its cone has it as Local, though past its Local distance",
+      (geo.inside(*MERIDA, row["track"]["cone"]), row["tier"], round(row["distance_km"])), (False, "local", 97))
+ok, src, st, rows = placed(demo.STATION, [{"name": "Merida", "lat": MERIDA[0], "lon": MERIDA[1], "radius_km": 50.0,
+                                           "country": "", "areas": []}])
+check("  and a followed place there is named on it, past the place's own reach",
+      rows[0]["near"], [{"place": "Merida", "distance_km": 96.7, "compass": "NNW"}])
+ok, src, st, rows = placed(demo.STATION, home)
 st.follow("nhc:al142024", clock())
 kept = follow._event(json.loads(json.dumps(dataclasses.asdict(st.follows()[0]["nhc:al142024"]["event"]))))
-check("a followed storm keeps its track and cone through followed.json",
-      (len(kept.track["points"]), geo.inside(27.95, -82.46, kept.track["cone"]), kept.figure["kt"]), (8, True, 145))
+check("a followed storm keeps its track, cone and wind field through followed.json",
+      (len(kept.track["points"]), geo.inside(27.95, -82.46, kept.track["cone"]), kept.figure["kt"],
+       [w["nm"] for w in kept.track["wind"]]), (8, True, 145, [70, 40, 25]))
 
 # --- the switch ---
 srcs = catalog.build(cfg, Store(), getter=demo.getter, clock=clock)
@@ -397,6 +457,13 @@ new Promise(async resolve => {
   out.title = dots()[4].title;
   out.point = trackPopup(ev, ev.track.points[0]).innerText.replace(/\\s+/g, " ");
   out.timed = /Forecast, 12 hours ahead: \\w{3}, \\w{3} \\d+, \\d+:\\d\\d/.test(trackPopup(ev, ev.track.points[0]).textContent);
+  const fields = layers.filter(l => l instanceof L.Polygon && l.options.fillOpacity === 0.3);
+  out.fields = fields.map(l => [l.options.color, l.getBounds().contains([21.8, -89.9])]);
+  out.sevs = [2, 3, 4].map(sevColor);
+  out.wind = ev.track.wind.map(w => windPopup(ev, w).textContent);
+  settings.units = "km";
+  out.windkm = windPopup(ev, ev.track.wind[2]).textContent;
+  settings.units = was;
   out.cone = conePopup(ev).textContent.includes(CONE_SAYS) && conePopup(ev).textContent.includes("Hurricane Milton");
   tab("local");
   out.local = [ev.tier, tracks.size, dots().length, markers.has(ev.key)];
@@ -420,7 +487,8 @@ finally:
     proc.wait(timeout=10)
 
 check("the page ran to its end", got.get("unfinished"), None)
-check("the storm's forecast is drawn: one cone, one track, eight points", got.get("drawn"), [1, 1, 1, 8])
+check("the storm's forecast is drawn: one cone and three wind outlines, one track, eight points",
+      got.get("drawn"), [1, 4, 1, 8])
 check("  each point the Hurricane Center's letter for its strength, the post-tropical ones marked",
       got.get("letters"), "M M M M H H S* S*")
 check("  in that strength's color: a hurricane extreme, a storm severe",
@@ -436,6 +504,18 @@ check("a point's popup: the storm, how far ahead and when, its wind, and what th
        "It is not the storm's size" in got.get("point", ""), got.get("timed")),
       (True, True, True, True))
 check("  the cone's popup is the storm's, and says what the cone is", got.get("cone"), True)
+check("the wind field is drawn round the center, widest first, in a depression's, a storm's and a hurricane's color",
+      got.get("fields"), [[c, True] for c in got.get("sevs") or []])
+check("  each touched for its wind, exact, and how far it reaches as the advisory writes it",
+      [w.replace("Hurricane Milton", "").split(WIND_SAYS)[0] for w in got.get("wind") or []],
+      ["Winds of 39 mph or more (tropical-storm force), out to 80 miles from the center",
+       "Winds of 58 mph or more, out to 45 miles from the center",
+       "Winds of 74 mph or more (hurricane force), out to 30 miles from the center"])
+check("  and says it is the farthest reach, not every place inside",
+      [WIND_SAYS in w for w in got.get("wind") or []], [True] * 3)
+check("  in kilometers where the display is",
+      (got.get("windkm") or "").split(WIND_SAYS)[0],
+      "Hurricane MiltonWinds of 119 km/h or more (hurricane force), out to 45 km from the center")
 check("from Des Moines it is National: not drawn on the Local tab", got.get("local"), ["national", 0, 0, False])
 check("  drawn on the National tab", got.get("national"), [1, 8, True])
 check("chosen for its card, the map frames the whole forecast, from its center to the last point",

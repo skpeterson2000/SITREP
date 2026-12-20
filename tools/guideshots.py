@@ -141,6 +141,16 @@ FIGURES = {
           l.getLatLng().lat === storm.track.points[6].lat);
         dot.openPopup(); await nap(1200);
         return box([$("#map")]);""", "@rect", 0),
+    # The same storm close up, for its wind field: the three shapes round
+    # the center, and the innermost touched.
+    "storm-wind": ("demo", LAPTOP, "/", """
+        await ready(); tab("national"); await until(() => tracks.size > 0);
+        const storm = picture.events.find((e) => e.track);
+        const g = tracks.get(storm.key);
+        const field = g.getLayers().filter((l) => l instanceof L.Polygon && l.options.fillOpacity === 0.3);
+        map.fitBounds(field[0].getBounds().pad(0.6), { animate: false }); await nap(1500);
+        field[2].openPopup([22.05, -89.9]); await nap(1200);
+        return box([$("#map")]);""", "@rect", 0),
     "radio-tab": ("demo", WIDE, "/", """
         await ready(); tab("radio"); await nap(2500);""", None, 0),
     "snow-ice": ("demo", LAPTOP, "/", """
