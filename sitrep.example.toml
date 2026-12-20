@@ -43,6 +43,10 @@ area = ""                 # "" asks for the whole US and filters here; "MN,WI" a
 min_severity = "Minor"    # Minor, Moderate, Severe or Extreme
 interval = 180
 
+[sources.nhc]
+enabled = true            # the National Hurricane Center: each tropical depression, storm and
+interval = 600            # hurricane, with its forecast track and cone
+
 [sources.swpc]
 enabled = true
 interval = 300

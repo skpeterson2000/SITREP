@@ -42,7 +42,9 @@ so twenty connections do not open at once over a Pi's wifi.
 Local, Regional, National and Global are distances from the station
 (150 km, 1,000 km and 2,500 km by default), never a guess from the text. An event with several
 points is ranked by the one nearest the station: a warning covering twenty
-counties is Local if one of them is. An event with no position takes its
+counties is Local if one of them is. A tropical cyclone whose forecast
+cone takes in the station is Local wherever its center is (Tropical
+storms and hurricanes, below). An event with no position takes its
 source's tier: Global for space weather and wire news, whatever the
 operator set for a feed.
 
@@ -735,6 +737,7 @@ extreme. Each source's own scale maps onto it:
 | USGS | M4 minor, M5 moderate, M6 severe, M7 extreme; PAGER yellow, orange or red raises it |
 | Tsunami centers | Warning extreme; Advisory and Threat message severe; Watch moderate; Information Statement and a cancellation info |
 | NWS | its own Minor, Moderate, Severe, Extreme |
+| NHC | by the storm's wind: 64 knots and up (a hurricane) extreme, 34 (a tropical storm) severe, less moderate |
 | SWPC | NOAA scale level 1 to 4; level 5 is shown as extreme |
 | GDACS | green minor, orange severe, red extreme |
 | EONET | storms, volcanoes, floods moderate; others minor |
@@ -935,6 +938,111 @@ Pacific-wide threat to another nation's coast came by none of them.
   not a buzzer"; these are sirens because Scott asked for them. Like
   every sound of the Monitor's they are silent until a display turns the
   Monitor on.
+
+## Tropical storms and hurricanes
+
+Scott, 2026-12-20, having asked whether SITREP monitored tropical storms
+and been told it had them only at second hand - the Weather Service's
+watches and warnings once a storm neared a US coast, and a marker from
+GDACS or EONET before that, with nothing of where the storm was headed:
+"add an NHC feed with the forecast track and cone".
+
+`sitrep/sources/nhc.py`. The National Hurricane Center's list of the
+storms it is writing advisories on, `CurrentStorms.json`, is one small
+file for the Atlantic and the eastern and central Pacific (the Central
+Pacific Hurricane Center's storms are in it). It gives each storm's
+center, its highest sustained wind in knots, its pressure and heading,
+and the address of each of its products. Two of them are the forecast,
+a KMZ each: the track, the center's forecast position at 12 to 120 hours
+with a time and a wind at each, and the cone. Both are NHC's own
+geometry. SITREP computes neither: the cone's width is set from the
+last five years' forecast errors and changes each season, and a cone
+drawn here from a table would go quietly wrong.
+
+- **One event a storm**, at its center, kind `weather`, under its ATCF
+  number (`al142024`), which it keeps for its whole life. The number is
+  the id so that a storm followed by hand stays one event as it
+  strengthens; the cost is that an upgrade from tropical storm to
+  hurricane is not "new" and is not announced again.
+- **Fetched once an advisory.** The list is asked for every ten minutes.
+  The two KMZ files are fetched when the list names an advisory SITREP
+  has not read, about every six hours a storm, and kept in memory until
+  the next (`with_graphics`). One that cannot be had leaves the storm on
+  the map with the last advisory's forecast, or with none, a line in the
+  log, and another try at the next poll. Only an https address at
+  nhc.noaa.gov is fetched, whatever the list names.
+- **Times need no time zone.** A forecast point's time is written on the
+  advisory's own clock ("7:00 AM CDT"), and the advisory's on the same
+  clock in the same file. The list gives the advisory's time in UTC, so a
+  point is placed by how long after its advisory it is. A table of zones
+  is used only for a point written in another zone than its advisory,
+  across a clock change.
+- **The cone is thinned.** As sent it has a corner every 3 km, 2,388 of
+  them for Milton's five days; a corner nearer than 0.05 degrees to the
+  last one kept is dropped, which leaves about 300 and moves the outline
+  less than a pixel until the map is zoomed to a county. A storm is then
+  about 7 KB of the picture every display polls.
+- **Read by its Placemark blocks, not as XML.** The files' descriptions
+  are HTML, not all of it well formed, and a parser that refuses the
+  whole file for one stray tag would cost the forecast.
+- **The speed it moves at is left out.** The list's `movementSpeed` has
+  no unit written beside it, and the four storms of NHC's sample do not
+  agree with their advisories on one (two fit miles an hour, one fits
+  neither). The heading is given, in words and degrees.
+- **Nothing was active when this was written.** It is proved on NHC's
+  published sample of the list, on the files of an advisory of that
+  sample still on NHC's server (Gert, 2023), and on Hurricane Milton's
+  advisory 12 of 2024-10-08 (`tests/test_nhc.py`). The classification
+  `PTC` is post-tropical and `PC` the potential tropical cyclone: the
+  sample's PTC is Hilary over Idaho, "Post-Tropical Cyclone Hilary" in
+  that hour's advisory. The first live storm is the first real proof.
+
+**On the map** (`drawTracks` in app.js). The storm's own marker is its
+wind on a badge, in the display's units, rounded to five as NHC rounds
+it. The cone is shaded and dashed in the storm's color, the track a line
+from the marker through the forecast points, and each point a disc with
+NHC's own letter - D, S, H, M - in the color of that strength, hollow
+where the storm is post-tropical. They are drawn for every storm the tab
+shows, not only those in the Regional ring as an alert's counties are:
+there are seldom more than a few, and a storm five days out is the
+reason to have the feed. A point's popup gives its time and wind; the
+cone's is the storm's.
+
+**What the cone means** is said wherever the cone can be touched: in its
+popup, in each point's, and on the detail card. NHC's own words for it
+are that the center stays inside about 60 to 70 percent of the time, and
+that the storm's effects reach well outside. A display that drew the
+cone and left that out would teach the one thing NHC most wants untaught,
+that outside the cone is safe.
+
+**The cone decides whose storm it is.** A storm is placed and measured
+at its center, so its distance and bearing are true. But a station
+inside the cone has the storm as Local whatever that distance
+(`Store._place`), which pins it and brings the Monitor to it; and a
+followed place inside the cone is near it (`places.near`). The cone is
+the Hurricane Center saying the center may pass over that spot within
+five days, which is what a ring round the station was standing in for.
+Outside the cone the storm takes its tier from its distance, like
+anything else. It is not one of the world's worst (`WORLD_KINDS`): those
+are kept in sight by themselves, and a hurricane in mid-ocean with no one
+of the unit's in its cone is in the list and on the map, and can be
+followed by hand.
+
+**The bar.** The feed shares the Weather Service's chip, "Weather 2", as
+the tsunami centers share the earthquakes': the bar had no room for
+another.
+
+**The demo** has Milton, advisory 12: NHC's track and cone files as
+sent, and the list set out from that advisory's figures, since NHC keeps
+no old list (`sitrep/demo.py`). A demo standing in Orlando or Lake
+Panasoffkee is inside the cone.
+
+Not done: the wind field (how far the tropical-storm and hurricane winds
+reach, which NHC also publishes and which would answer what the cone
+does not), the coastal watches and warnings as NHC draws them (the
+Weather Service's alerts shade those counties already), storm surge, and
+the storms of the western Pacific and the Indian Ocean, which are other
+centers'; GDACS still marks those.
 
 ## Landslides, from the headlines
 
@@ -2511,6 +2619,12 @@ list must change in the same commit as it does.
   has no entry, once for each message
 - `api.weather.gov/alerts/active`: the whole country, or the states named
   in `sources.nws.area` if the operator set them
+- `www.nhc.noaa.gov/CurrentStorms.json` when `sources.nhc` is on: the
+  Hurricane Center's list of active storms, the same file for every
+  unit, every ten minutes; and under `www.nhc.noaa.gov/storm_graphics/api/`
+  the two KMZ files the list names for each storm, its forecast track
+  and its cone, once for each advisory. Only an https address at
+  nhc.noaa.gov is fetched, whatever the list names
 - `services.swpc.noaa.gov`: the K index and the alerts list
 - `eonet.gsfc.nasa.gov`: open events for the last N days
 - `www.gdacs.org/xml/rss.xml`

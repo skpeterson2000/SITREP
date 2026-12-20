@@ -53,6 +53,28 @@ def valid_position(lat, lon):
     return not (lat == 0.0 and lon == 0.0)
 
 
+def inside(lat, lon, rings):
+    """Whether a position is inside any of rings, each a closed outline of
+    (lat, lon). A ring may run past 180 degrees (a hurricane's cone across
+    the date line, sources/nhc.py), so the position is tried a turn of the
+    world to each side too."""
+    for ring in rings or []:
+        if len(ring) < 3:
+            continue
+        for x in (lon, lon - 360.0, lon + 360.0):
+            hit = False
+            j = len(ring) - 1
+            for i in range(len(ring)):
+                yi, xi = ring[i][0], ring[i][1]
+                yj, xj = ring[j][0], ring[j][1]
+                if (yi > lat) != (yj > lat) and x < (xj - xi) * (lat - yi) / (yj - yi) + xi:
+                    hit = not hit
+                j = i
+            if hit:
+                return True
+    return False
+
+
 def ring_centroid(ring):
     """The mean of a polygon ring's vertices, as (lat, lon). Good enough to
     put a marker inside a warning box; not a true area centroid."""

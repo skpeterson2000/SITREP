@@ -92,6 +92,10 @@ class Event:
     states: list = field(default_factory=list)     # the states it is in, postal abbreviations, for the voice
     shape: list = field(default_factory=list)      # its own polygon's rings of (lat, lon), drawn on the map
     figure: dict | None = None      # the number its map badge shows (sources/nws.py figure), or None
+    # A tropical cyclone's forecast (sources/nhc.py), drawn on the map:
+    # {"points": [{"lat", "lon", "h", "t", "kt", "post"}], "cone": rings
+    # of (lat, lon)}, or None.
+    track: dict | None = None
     country: str = ""       # a world weather warning's country (sources/wmo.py): placed there, not by distance
     # The particulars for the detail card, by the kind of event: rows of
     # {"label", "text"} or {"label", "time"} (epoch seconds, written in
@@ -214,7 +218,10 @@ class Store:
         best = min(ev.points, key=lambda p: geo.distance_km(*self.station, *p))
         d = geo.distance_km(*self.station, *best)
         b = geo.bearing_deg(*self.station, *best)
-        if d <= self.local_km:
+        # A storm whose cone takes in the station is the station's own,
+        # however far off its center still is: the distance stays the
+        # center's.
+        if d <= self.local_km or (ev.track and geo.inside(*self.station, ev.track.get("cone"))):
             tier = "local"
         elif d <= self.regional_km:
             tier = "regional"
@@ -278,6 +285,7 @@ class Store:
                 "lon": None if pos is None else round(pos[1], 4),
                 "mark": None if mark is None else [round(mark[0], 4), round(mark[1], 4)],
                 "figure": ev.figure,
+                "track": ev.track,
                 "areas": len(ev.points),
                 "counties": list(ev.counties),
                 "states": list(ev.states),

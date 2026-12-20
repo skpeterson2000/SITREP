@@ -13,6 +13,7 @@ let selected = null;
 let lastOk = 0;
 const markers = new Map();      // key -> Leaflet circle marker
 const areas = new Map();        // key -> Leaflet polygon of the counties an alert covers
+const tracks = new Map();       // key -> Leaflet group of a storm's cone, forecast track and points
 let countyShapes = null;        // FIPS -> rings of [lat, lon], loaded when first wanted
 let countyLoad = null;
 let rings = [];
@@ -1788,6 +1789,8 @@ function figureText(ev) {
   const neg = (n) => (n < 0 ? "−" + Math.abs(n) : String(n));
   switch (f.what) {
     case "gust": return km ? Math.round(f.value * 1.609344) + " km/h" : f.value + " mph";
+    // A storm's sustained wind, from its knots, as the Hurricane Center rounds it.
+    case "wind": return typeof f.kt === "number" ? windText(f.kt) : f.value + " mph";
     case "snow": {
       const v = (n) => (km ? Math.round(n * 2.54) : n);
       return (f.low !== null && f.low !== undefined ? v(f.low) + "–" : "") + v(f.value) + (km ? " cm" : " in");
@@ -1799,12 +1802,20 @@ function figureText(ev) {
   }
 }
 
-const FIGURE_SAYS = { gust: "gusts to", snow: "snow", hail: "hail", chill: "wind chill", low: "low", heat: "heat index" };
+const FIGURE_SAYS = { gust: "gusts to", wind: "winds", snow: "snow", hail: "hail", chill: "wind chill", low: "low", heat: "heat index" };
+
+// Knots in the display's units, to the nearest five, as the Hurricane
+// Center writes a storm's wind: 145 knots is 165 mph, or 270 km/h.
+function windText(kt) {
+  const km = settings && settings.units === "km";
+  return Math.round(kt * (km ? 1.852 : 1.15078) / 5) * 5 + (km ? " km/h" : " mph");
+}
 
 function drawMarkers() {
   // The areas first: an alert whose counties are shaded needs no dot over
   // them (Scott, 2026-12-09); the shading is what is clicked.
   drawAreas();
+  drawTracks();
   const keep = new Set();
   // Low severity first, so the worst sits on top.
   const evs = picture.events.filter((e) => e.lat !== null && shown(e))
@@ -2004,6 +2015,95 @@ function drawAreas() {
     if (!keep.has(key)) {
       p.remove();
       areas.delete(key);
+    }
+  }
+}
+
+// --- a storm's forecast track and cone ---
+
+// A tropical cyclone from the National Hurricane Center (sources/nhc.py)
+// comes with its forecast: where its center is expected in 12 hours, 24,
+// and on to five days, and the cone round those points. Both are drawn
+// for every storm the tab shows, near or far, since there are seldom
+// more than a few: the cone shaded and dashed in the storm's color, the
+// track a line from the storm's own marker, and each forecast point a
+// letter for what the storm is forecast to be there, the Hurricane
+// Center's own: D a depression, S a tropical storm, H a hurricane, M a
+// major hurricane (category 3 and up), in the color of that strength. A
+// point is touched for its time and its wind, the cone for the storm.
+// The cone is where the center may go and not how wide the storm is; the
+// popups say so.
+const CONE_SAYS = "The cone is where the center may track, about two times in three. " +
+  "It is not the storm's size: wind, rain and surge reach well outside it.";
+
+function trackStrength(p) {
+  if (typeof p.kt !== "number") return null;
+  const cat = [64, 83, 96, 113, 137].filter((f) => p.kt >= f).length;
+  return {
+    letter: p.kt >= 96 ? "M" : p.kt >= 64 ? "H" : p.kt >= 34 ? "S" : "D",
+    sev: p.kt >= 64 ? 4 : p.kt >= 34 ? 3 : 2,
+    says: p.post ? "post-tropical" : cat ? "category " + cat + " hurricane" : p.kt >= 34 ? "tropical storm" : "tropical depression",
+  };
+}
+
+function trackPopup(ev, p) {
+  const box = el("div");
+  box.append(el("div", "ptitle", ev.title.split(",")[0]));
+  const st = trackStrength(p);
+  box.append(el("div", "pmeta", "Forecast, " + p.h + " hours ahead" + (p.t ? ": " + whenText(p.t) : "")));
+  if (st) box.append(el("div", "", windText(p.kt) + ", " + st.says));
+  box.append(el("div", "pmeta", "The center's forecast position. " + CONE_SAYS));
+  return box;
+}
+
+function conePopup(ev) {
+  const box = popup(ev);
+  box.append(el("div", "pmeta", CONE_SAYS));
+  return box;
+}
+
+function drawTracks() {
+  const keep = new Set();
+  for (const ev of picture.events) {
+    if (!ev.track || ev.lat === null || !shown(ev)) continue;
+    const at = ev.mark || [ev.lat, ev.lon];
+    const look = ev.severity + ":" + (settings && settings.units) + ":" + at + ":" + JSON.stringify(ev.track);
+    let g = tracks.get(ev.key);
+    if (!g || g.sitrepLook !== look) {
+      if (g) g.remove();
+      g = L.featureGroup();
+      const color = sevColor(ev.severity);
+      for (const ring of ev.track.cone || []) {
+        L.polygon(ring, {
+          pane: "areas", color: color, weight: 1.5, opacity: 0.8, dashArray: "6 5",
+          fillColor: color, fillOpacity: 0.1,
+        }).bindPopup(() => conePopup(ev), { maxWidth: 320 }).addTo(g);
+      }
+      const pts = ev.track.points || [];
+      if (pts.length) {
+        L.polyline([at].concat(pts.map((p) => [p.lat, p.lon])), {
+          pane: "areas", color: color, weight: 2.5, opacity: 0.9, interactive: false,
+        }).addTo(g);
+      }
+      for (const p of pts) {
+        const st = trackStrength(p);
+        const b = el("span", "sev" + (st ? st.sev : ev.severity) + (p.post ? " post" : ""), st ? st.letter : "");
+        b.title = "In " + p.h + " hours" + (st ? ": " + windText(p.kt) + ", " + st.says : "");
+        L.marker([p.lat, p.lon], {
+          icon: L.divIcon({ html: b, className: "trkpt", iconSize: null, popupAnchor: [0, -8] }),
+          keyboard: false, zIndexOffset: -500,     // under every event's own marker
+        }).bindPopup(() => trackPopup(ev, p), { maxWidth: 300 }).addTo(g);
+      }
+      g.sitrepLook = look;
+      g.addTo(map);
+      tracks.set(ev.key, g);
+    }
+    keep.add(ev.key);
+  }
+  for (const [key, g] of tracks) {
+    if (!keep.has(key)) {
+      g.remove();
+      tracks.delete(key);
     }
   }
 }
@@ -2367,7 +2467,7 @@ function select(key, fly, clicked, quiet) {
   }
   for (const b of document.querySelectorAll("#rail .pin")) b.classList.toggle("sel", b.dataset.key === key);
   const m = markers.get(key);
-  const p = areas.get(key);
+  const p = areas.get(key) || tracks.get(key);    // a storm: the whole of its forecast
   if (quiet) {
     // For the detail card: the whole of the alert's area on the map, room
     // left for the card, and no popup, which the card stands in for.

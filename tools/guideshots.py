@@ -130,6 +130,17 @@ FIGURES = {
         await ready(); tab("regional"); await nap(1500);
         row("Flood Warning").click(); await nap(2500);
         return box([$("#map")]);""", "@rect", 0),
+    # The demo's hurricane (sitrep/demo.py): the whole of its forecast on
+    # the map, and the point four days ahead touched for its time and wind.
+    "storm-track": ("demo", LAPTOP, "/", """
+        await ready(); tab("national"); await until(() => tracks.size > 0);
+        const storm = picture.events.find((e) => e.track);
+        const g = tracks.get(storm.key);
+        map.fitBounds(g.getBounds().pad(0.12), { animate: false }); await nap(1500);
+        const dot = g.getLayers().find((l) => l instanceof L.Marker &&
+          l.getLatLng().lat === storm.track.points[6].lat);
+        dot.openPopup(); await nap(1200);
+        return box([$("#map")]);""", "@rect", 0),
     "radio-tab": ("demo", WIDE, "/", """
         await ready(); tab("radio"); await nap(2500);""", None, 0),
     "snow-ice": ("demo", LAPTOP, "/", """

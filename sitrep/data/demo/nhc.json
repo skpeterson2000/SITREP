@@ -1,0 +1,68 @@
+{
+ "activeStorms": [
+  {
+   "id": "al142024",
+   "binNumber": "AT4",
+   "name": "Milton",
+   "classification": "HU",
+   "intensity": "145",
+   "pressure": "914",
+   "latitude": "21.8N",
+   "longitude": "89.9W",
+   "latitudeNumeric": 21.8,
+   "longitudeNumeric": -89.9,
+   "movementDir": 90,
+   "movementSpeed": 9,
+   "lastUpdate": "2024-10-08T03:00:00.000Z",
+   "publicAdvisory": {
+    "advNum": "012",
+    "issuance": "2024-10-08T03:00:00.000Z",
+    "fileUpdateTime": "2024-10-08T02:57:10.000Z",
+    "url": "https://www.nhc.noaa.gov/text/MIATCPAT4.shtml"
+   },
+   "forecastAdvisory": {
+    "advNum": "012",
+    "issuance": "2024-10-08T03:00:00.000Z",
+    "fileUpdateTime": "2024-10-08T02:57:10.000Z",
+    "url": "https://www.nhc.noaa.gov/text/MIATCMAT4.shtml"
+   },
+   "windSpeedProbabilities": null,
+   "forecastDiscussion": {
+    "advNum": "012",
+    "issuance": "2024-10-08T03:00:00.000Z",
+    "fileUpdateTime": "2024-10-08T02:57:10.000Z",
+    "url": "https://www.nhc.noaa.gov/text/MIATCDAT4.shtml"
+   },
+   "forecastGraphics": {
+    "advNum": "012",
+    "issuance": "2024-10-08T03:00:00.000Z",
+    "fileUpdateTime": "2024-10-08T02:57:10.000Z",
+    "url": "https://www.nhc.noaa.gov/graphics_at4.shtml"
+   },
+   "forecastTrack": {
+    "advNum": "012",
+    "issuance": "2024-10-08T03:00:00.000Z",
+    "fileUpdateTime": "2024-10-08T02:57:10.000Z",
+    "zipFile": "https://www.nhc.noaa.gov/gis/forecast/archive/al142024_5day_012.zip",
+    "kmzFile": "https://www.nhc.noaa.gov/storm_graphics/api/AL142024_012adv_TRACK.kmz"
+   },
+   "windWatchesWarnings": null,
+   "trackCone": {
+    "advNum": "012",
+    "issuance": "2024-10-08T03:00:00.000Z",
+    "fileUpdateTime": "2024-10-08T02:57:10.000Z",
+    "zipFile": "https://www.nhc.noaa.gov/gis/forecast/archive/al142024_5day_012.zip",
+    "kmzFile": "https://www.nhc.noaa.gov/storm_graphics/api/AL142024_012adv_CONE.kmz"
+   },
+   "initialWindExtent": null,
+   "forecastWindRadiiGIS": null,
+   "bestTrackGIS": null,
+   "earliestArrivalTimeTSWindsGIS": null,
+   "mostLikelyTimeTSWindsGIS": null,
+   "windSpeedProbabilitiesGIS": null,
+   "stormSurgeWatchWarningGIS": null,
+   "potentialStormSurgeFloodingGIS": null,
+   "peakSurgeKML": null
+  }
+ ]
+}

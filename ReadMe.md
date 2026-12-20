@@ -33,6 +33,9 @@ distance is worked out on the unit, and your position is never sent anywhere.
   A card touched opens the map to the alert and a detail card: depth and
   shaking for an earthquake, times, impacts, gusts and hail for a weather
   alert, the forecast for a tsunami.
+- **A hurricane's forecast**: each tropical storm's track and cone from
+  the National Hurricane Center, drawn on the map. A storm whose cone
+  takes in the station, or a place you follow, is pinned.
 - **News** from the RSS feeds you choose, in a column of its own on a
   wide screen, or one headline at a time along the bottom of a narrower
   one.
@@ -60,6 +63,7 @@ The public feeds need no key and are on by default:
 | USGS | earthquakes |
 | NOAA's tsunami warning centers (tsunami.gov) | tsunami warnings, advisories, watches and information statements |
 | NWS | warnings, watches and advisories |
+| National Hurricane Center | tropical depressions, storms and hurricanes, each with its forecast track and cone |
 | NOAA SWPC | the K index, and space weather alerts |
 | USGS volcanoes, Smithsonian GVP | volcanoes above normal, US and world |
 | NASA EONET, GDACS | wildfires, storms and disasters |
@@ -261,6 +265,12 @@ Chrome, and fail rather than skip when none is installed.
   on: one in a country the headlines do not name is missed, and it sits
   at the middle of its country, not where it fell. No agency's feed
   reports one within days.
+- A tropical storm's wind field, surge and coastal watches as the
+  Hurricane Center draws them: SITREP has its center, track and cone,
+  and how fast it moves is not given. The feed has been checked against
+  the Hurricane Center's sample and two archived storms, not yet a live
+  one. Storms of the western Pacific and Indian Ocean come from GDACS,
+  as a marker.
 - A tsunami bulletin is placed at its earthquake; the coasts it warns are
   not read from it. A Warning, an Advisory and a Watch have not yet been
   checked against a real bulletin; a Threat message has.

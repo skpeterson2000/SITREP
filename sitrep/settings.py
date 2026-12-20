@@ -45,6 +45,7 @@ PUBLIC = {
     "usgs": "Earthquakes (USGS)",
     "tsunami": "Tsunami bulletins (NOAA's warning centers)",
     "nws": "Weather alerts (NWS)",
+    "nhc": "Tropical storms and hurricanes (NHC)",
     "swpc": "Space weather (NOAA SWPC)",
     "eonet": "Natural events (NASA EONET)",
     "gdacs": "Disasters (GDACS)",

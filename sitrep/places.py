@@ -18,6 +18,8 @@ Two ways an event is near a place:
 - By distance. An event with a position (a weather alert's counties, an
   earthquake, a fire) is near when any of its points is within the
   place's reach.
+- By a storm's cone. A tropical cyclone (sources/nhc.py) is near a place
+  inside its forecast cone, days before its center is within reach.
 - By country and words. The world's weather warnings (sources/wmo.py)
   come with their area in words only, "Rhône", and are put on the map at
   their country's middle, so distance says nothing. A place that names
@@ -148,7 +150,9 @@ def near(ev, places):
         elif ev.points:
             best = min(ev.points, key=lambda q: geo.distance_km(p["lat"], p["lon"], *q))
             d = geo.distance_km(p["lat"], p["lon"], *best)
-            if d <= p["radius_km"]:
+            # Or inside a storm's cone (sources/nhc.py): its center may pass
+            # over the place, and the distance given is the center's now.
+            if d <= p["radius_km"] or (ev.track and geo.inside(p["lat"], p["lon"], ev.track.get("cone"))):
                 out.append({"place": p["name"], "distance_km": round(d, 1),
                             "compass": geo.compass(geo.bearing_deg(p["lat"], p["lon"], *best))})
     out.sort(key=lambda n: (n["distance_km"] is None, n["distance_km"] or 0))

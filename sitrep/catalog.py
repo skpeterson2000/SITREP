@@ -9,7 +9,7 @@ import re
 from . import ravens
 from .fetch import FetchError
 from .fetch import get as fetch_get
-from .sources import Source, eonet, ghost, landslides, nws, raven, rss, s2, swpc, tsunami, usgs, volcano, wmo
+from .sources import Source, eonet, ghost, landslides, nhc, nws, raven, rss, s2, swpc, tsunami, usgs, volcano, wmo
 
 NWS_LEVEL = {"unknown": 0, "minor": 1, "moderate": 2, "severe": 3, "extreme": 4}
 GDACS_LEVEL = {"green": 1, "orange": 3, "red": 4}
@@ -19,7 +19,7 @@ GDACS_LEVEL = {"green": 1, "orange": 3, "red": 4}
 STAGGER_S = 2.0
 NAME = re.compile(r"^[a-z0-9_-]{1,32}$")
 BUILTIN = {"usgs", "nws", "swpc", "swpc_kp", "eonet", "gdacs", "ghost", "raven", "usgs_volcano", "gvp",
-           "s2_wire", "s2_cip", "wmo", "ntwc", "ptwc", "landslides"}
+           "s2_wire", "s2_cip", "wmo", "ntwc", "ptwc", "landslides", "nhc"}
 
 
 def raven_url(where):
@@ -71,7 +71,13 @@ def build(cfg, store, getter=None, clock=None, watchers=None, finder=None):
         add("nws", "NWS", nws.url(area),
             functools.partial(nws.parse, min_severity=floor,
                               unplaced_tier="regional" if area.strip() else "global"),
-            n["interval"], headers=nws.HEADERS)
+            n["interval"], headers=nws.HEADERS, group="weather")
+    if s["nhc"]["enabled"]:
+        # The Hurricane Center's storms share the Weather Service's chip on
+        # the bar, "Weather 2". Each storm's track and cone are fetched
+        # with the list, once an advisory (sources/nhc.py).
+        add("nhc", "Hurricanes", nhc.URL, nhc.parse, s["nhc"]["interval"], group="weather",
+            get=nhc.with_graphics(getter or fetch_get))
     if s["swpc"]["enabled"]:
         add("swpc_kp", "Kp", swpc.KP_URL, swpc.parse_kp, s["swpc"]["interval"])
         add("swpc", "Space wx", swpc.ALERTS_URL, swpc.parse_alerts, s["swpc"]["interval"])

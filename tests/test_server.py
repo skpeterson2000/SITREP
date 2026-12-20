@@ -44,7 +44,7 @@ clock = demo.Clock()
 store = Store(station=demo.STATION)
 sources = catalog.build(cfg, store, getter=demo.getter, clock=clock)
 check("every built-in source", [s.name for s in sources],
-      ["usgs", "ntwc", "ptwc", "nws", "swpc_kp", "swpc", "eonet", "gdacs", "usgs_volcano", "gvp"])
+      ["usgs", "ntwc", "ptwc", "nws", "nhc", "swpc_kp", "swpc", "eonet", "gdacs", "usgs_volcano", "gvp"])
 check("no source fetches anything but https",
       all(s.url.startswith("https://") for s in sources), True)
 for s in sources:
@@ -59,7 +59,7 @@ code, ctype, body = get(base, "/api/events")
 pic = json.loads(body)
 check("events served as JSON", (code, ctype), (200, "application/json"))
 check("every source live", {s["name"]: s["state"] for s in pic["sources"]},
-      {n: "live" for n in ("usgs", "ntwc", "ptwc", "nws", "swpc_kp", "swpc", "eonet", "gdacs",
+      {n: "live" for n in ("usgs", "ntwc", "ptwc", "nws", "nhc", "swpc_kp", "swpc", "eonet", "gdacs",
                               "usgs_volcano", "gvp")})
 check("  so SITREP is done cataloging them, and says when it started on the events' clock",
       (pic["cataloging"], abs(pic["started_at"] - httpd.started_at) < 1e-6, pic["started_at"] <= pic["time"]),

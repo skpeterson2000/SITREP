@@ -587,6 +587,15 @@ path.pulse.hi { stroke-width: 9; stroke-opacity: 0.35; }
 .evfig.pulse.hi { opacity: 0.45; }
 /* One that would cover a worse one, tucked to a dot (app.js declutter). */
 .evfig.tucked span { font-size: 0; padding: 0; width: 10px; height: 10px; border-radius: 50%; }
+/* A storm's forecast points (app.js drawTracks): a letter on a disc of
+   its strength's color; hollow when the storm is post-tropical there. */
+.trkpt { width: 0; height: 0; }
+.trkpt span {
+  position: absolute; transform: translate(-50%, -50%); width: 18px; height: 18px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+  font: 700 11px/1 system-ui, sans-serif; color: #000; border: 1px solid rgba(0, 0, 0, 0.55); cursor: pointer;
+}
+.trkpt span.post { background: var(--panel); color: var(--fg); border: 2px solid var(--sev2); }
 
 .leaflet-popup-content { font-size: 14px; }
 .leaflet-popup-content .ptitle { font-weight: 700; margin-bottom: 4px; }

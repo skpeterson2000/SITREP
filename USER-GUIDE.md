@@ -33,8 +33,10 @@ at random each time, and the bar says which.
 1. **The sources.** Each feed SITREP reads has a chip on the bar, with a
    dot: green is live, amber is stale (it has not answered lately, and
    its last picture is kept), red is down. Hover over a chip, or tap it
-   on a touch screen, to read why and how many events it holds. A radio
-   chip opens the Radio tab.
+   on a touch screen, to read why and how many events it holds. Feeds
+   of one kind share a chip, "Weather 2" for the Weather Service and
+   the Hurricane Center, and it names each of them. A radio chip opens
+   the Radio tab.
 2. **The clocks.** UTC and your local time, and the planetary K index
    (Kp) from NOAA's Space Weather Prediction Center. Kp 5 and above is a
    geomagnetic storm: HF gets worse and aurora reaches farther south.
@@ -117,7 +119,9 @@ traffic: anything severe or extreme inside the Regional ring, and
 anything moderate inside it that is a hazard to the people round you
 (weather, a NOAA radio alert, an earthquake, a volcano, an incident), so
 the advisories and statements for the counties round you as well as your
-own. These are **pinned** for as long as they are live.
+own. A tropical storm or hurricane whose forecast cone takes in your
+station counts as Local, wherever its center is. These are **pinned**
+for as long as they are live.
 
 On a wide screen they leave the list for the bar under the map, on every
 tab, worst first. Each card gives the severity, how far and how long ago,
@@ -202,6 +206,43 @@ Touch a dot, a shaded county or an entry in the list, and the popup
 gives the whole of what the source said, where, when, and a link to the
 source's own page. On a unit set up to send reports, it also has
 **Report on GhostNet**; see [Passing it on](#passing-it-on-reporting-on-ghostnet).
+
+### A storm's track and cone
+
+![Hurricane Milton off Yucatan, its forecast track and cone across Florida, and the popup of the point four days ahead](docs/guide/storm-track.png)
+
+A tropical depression, tropical storm or hurricane in the Atlantic or the
+eastern or central Pacific comes from the National Hurricane Center with
+its forecast, and SITREP draws all of it:
+
+- **The storm** is where its center is now, marked with its highest
+  sustained wind, "165 mph", in your units. Its entry in the list gives
+  its wind, which way it is moving and its pressure; its detail card adds
+  each forecast position.
+- **The track** is the line from the storm through its forecast points,
+  12 hours ahead, 24, 36, 48, 60, 72, and then 4 and 5 days. Each point
+  wears the Hurricane Center's letter for what the storm is forecast to
+  be there: **D** a depression, **S** a tropical storm, **H** a
+  hurricane, **M** a major hurricane (category 3 and up). A hollow point
+  is the storm after it is no longer tropical. Touch a point for its time
+  and its wind.
+- **The cone** is the dashed outline round the track. The Hurricane
+  Center draws it so that the center of the storm stays inside it about
+  two times in three. It is where the center may go, not how big the
+  storm is: wind, rain and surge reach well outside the cone, and a
+  place outside it is not thereby safe.
+
+A storm whose cone takes in your station is yours, however far off it
+still is: it is Local, pinned, and the Monitor shows it. So is one whose
+cone takes in a place you follow, which wears that place's name. The
+distance beside it is still how far its center is now.
+
+The forecast is the Hurricane Center's newest advisory, every six hours
+while a storm lasts, and SITREP asks for it every ten minutes. The
+Weather Service's own hurricane and tropical storm watches and warnings
+for a coast arrive as weather alerts, as before, and shade their
+counties. When no storm is out there, there is nothing to see: the
+feed is quiet from December to May most years.
 
 ### The map panel
 
@@ -703,6 +744,7 @@ that is off is never asked for.
 | Earthquakes (USGS) | magnitude 2.5 and up, worldwide |
 | Tsunami bulletins (NOAA's warning centers) | each tsunami warning, advisory, watch and threat message, and the statement that an earthquake brings no tsunami |
 | Weather alerts (NWS) | every warning, watch and advisory in the US |
+| Tropical storms and hurricanes (NHC) | from the National Hurricane Center: each depression, tropical storm and hurricane in the Atlantic and the eastern and central Pacific, with its forecast track and cone |
 | Space weather (NOAA SWPC) | the K index, and alerts for storms that affect radio |
 | Natural events (NASA EONET) | wildfires, severe storms, floods and the like, worldwide |
 | Disasters (GDACS) | floods, cyclones and earthquakes with their expected harm |
@@ -1049,6 +1091,10 @@ one is pinned at the top, the Monitor visits it, and the voice names the
 place first: "For Lake cabin. Winter Storm Warning. Cass; Crow Wing, in
 Minnesota." The place has its own marker on the map, with its reach
 drawn round it.
+
+A tropical storm or hurricane is tagged for a place as soon as the place
+is inside its forecast cone, days before the storm is within the place's
+distance.
 
 A place is written in `sitrep.toml` on your unit and sent nowhere. SITREP
 already receives the whole country's alerts and the world's earthquakes
