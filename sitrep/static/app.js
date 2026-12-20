@@ -406,6 +406,8 @@ function setupMap() {
   map.getPane("clouds").style.pointerEvents = "none";
   map.createPane("wind").style.zIndex = 347;    // over the clouds, under the radar
   map.getPane("wind").style.pointerEvents = "none";
+  map.createPane("surgemap").style.zIndex = 335;  // a storm's flooding map: on the ground, under the weather
+  map.getPane("surgemap").style.pointerEvents = "none";
   map.createPane("radar").style.zIndex = 350;   // over the ground, under the events
   map.getPane("radar").style.pointerEvents = "none";
   map.createPane("areas").style.zIndex = 360;   // over the radar, under the events' dots
@@ -556,7 +558,7 @@ function setupMap() {
     });
   }
   setGround();                  // and with it the radar, the snow and the roads
-  map.on("moveend", () => { radarPlace(); roadsAsk(false); });
+  map.on("moveend", () => { radarPlace(); roadsAsk(false); floodKey(); });
   if (settings.op25_stream || settings.p25_feed) setupAudio(pick("audio", "sitrep-audio", ["on", "off"], "off") === "on");
   // The play log's page, for looking back: not on the kiosk, which has no way back from it.
   document.getElementById("open-playlog").hidden = !settings.p25_feed || KIOSK;
@@ -2211,6 +2213,107 @@ function windPopup(ev, w) {
   return box;
 }
 
+// The Hurricane Center's potential storm surge flooding map, for a storm
+// that has one (ev.track.floodmap): where the surge could put water on
+// dry ground, block by block. It is tiles this unit asks of NOAA's map
+// service (sitrep/surgemap.py), asked for only at the zooms where it can
+// be read, 8 and in, and only inside the box of the storm's own coast,
+// so nothing is asked for until a display zooms in on that coast. While
+// it is in sight its key is on the map, and the rough shapes that stand
+// for the surge from far off, the bays and the warning's shading, are
+// outlines only, so they do not cover the thing they were standing for.
+const floodMaps = new Map();    // key -> its tile layer
+let surgeInfo = null;           // /api/surgemap: the zooms, the key, what it means
+let surgeAsked = 0;
+
+function floodBounds(tr) {
+  const pts = [];
+  for (const a of tr.surge || []) pts.push(...(a.line || []), ...[].concat(...(a.rings || [])));
+  for (const f of tr.flood || []) pts.push(...[].concat(...f.rings));
+  return pts.length ? L.latLngBounds(pts).pad(0.15) : null;
+}
+
+function drawFloodMaps() {
+  const keep = new Set();
+  // Asked for when the first storm with a map is seen, and again a
+  // minute after an ask that failed.
+  if (!surgeInfo && Date.now() - surgeAsked > 60000 && picture.events.some((e) => e.track && e.track.floodmap)) {
+    surgeAsk();
+    return;
+  }
+  for (const ev of picture.events) {
+    const fm = ev.track && ev.track.floodmap;
+    if (!fm || !surgeInfo || !surgeInfo.available || !shown(ev)) continue;
+    const look = fm.bin + ":" + fm.adv + ":" + fm.issued;
+    let layer = floodMaps.get(ev.key);
+    if (!layer || layer.sitrepLook !== look) {
+      if (layer) layer.remove();
+      const box = floodBounds(ev.track);
+      layer = L.tileLayer("api/surgemap/" + fm.bin + "/{z}/{x}/{y}.png?a=" + encodeURIComponent(look), {
+        pane: "surgemap", opacity: 0.75, minZoom: surgeInfo.min_zoom, maxNativeZoom: surgeInfo.max_zoom,
+        maxZoom: 19, bounds: box || undefined, interactive: false,
+        attribution: "Surge flooding: NOAA/NWS National Hurricane Center",
+      });
+      layer.sitrepLook = look;
+      layer.sitrepBox = box;
+      layer.addTo(map);
+      floodMaps.set(ev.key, layer);
+    }
+    keep.add(ev.key);
+  }
+  for (const [key, layer] of floodMaps) {
+    if (!keep.has(key)) {
+      layer.remove();
+      floodMaps.delete(key);
+    }
+  }
+  floodKey();
+}
+
+// Whether a flooding map is in sight: drawn, at a zoom it is asked for, on this part of the map.
+function floodSeen() {
+  if (!surgeInfo || map.getZoom() < surgeInfo.min_zoom) return false;
+  for (const layer of floodMaps.values()) {
+    if (!layer.sitrepBox || layer.sitrepBox.intersects(map.getBounds())) return true;
+  }
+  return false;
+}
+
+function floodKey() {
+  let box = document.getElementById("surgekey");
+  const seen = floodSeen();
+  if (seen && !box) {
+    box = L.DomUtil.create("div", "surgekey", map.getContainer());
+    box.id = "surgekey";
+    box.append(el("b", "", "Potential storm surge flooding"));
+    for (const k of surgeInfo.key) {
+      const row = el("div", "sk");
+      const sw = el("i");
+      sw.style.background = k.color;
+      row.append(sw, k.label);
+      box.append(row);
+    }
+    box.append(el("div", "sk-say", surgeInfo.says));
+  }
+  if (box) box.hidden = !seen;
+  // The far-off stand-ins give way to the map itself.
+  for (const g of tracks.values()) {
+    g.eachLayer((l) => {
+      if (l.options.sitrepBay) l.setStyle({ fillOpacity: seen ? 0 : l.options.sitrepFill });
+      // The warning's shading goes altogether, and is still there to touch.
+      if (l.options.sitrepFlood) l.setStyle({ fillOpacity: seen ? 0 : l.options.sitrepFill, opacity: seen ? 0 : 0.9 });
+    });
+  }
+}
+
+async function surgeAsk() {
+  surgeAsked = Date.now();
+  try {
+    surgeInfo = await (await fetch("api/surgemap", { cache: "no-store" })).json();
+  } catch (e) { surgeInfo = null; }
+  if (picture) drawFloodMaps();
+}
+
 // A forecast point's wind field, from the Hurricane Center's radii for
 // it: how far each wind reaches to the northeast, southeast, southwest
 // and northwest, a quarter circle each, as the forecast advisory's table
@@ -2275,6 +2378,7 @@ function drawTracks() {
         const c = FLOOD_LOOK[f.what].color;
         touch(L.polygon(f.rings.map((r) => [r]), {      // each an outline of its own, not a hole in the first
           pane: "areas", color: c, weight: 1, opacity: 0.9, fillColor: c, fillOpacity: 0.5, sitrepFlood: f.what,
+          sitrepFill: 0.5,
         }));
       }
       // The watches and warnings: the wide bands, then the narrow over them.
@@ -2291,7 +2395,10 @@ function drawTracks() {
       for (const a of (ev.track.surge || []).slice().reverse()) {
         const c = surgeColor(a.ft);
         for (const ring of a.rings || []) {
-          touch(L.polygon(ring, { pane: "areas", color: c, weight: 2, opacity: 0.95, fillColor: c, fillOpacity: 0.45 }));
+          touch(L.polygon(ring, {
+            pane: "areas", color: c, weight: 2, opacity: 0.95, fillColor: c, fillOpacity: 0.45,
+            sitrepBay: true, sitrepFill: 0.45,
+          }));
         }
         if (a.line) {
           L.polyline(a.line, { pane: "areas", color: "#000", weight: 6, opacity: 0.9, lineCap: "butt", interactive: false }).addTo(g);
@@ -2338,6 +2445,7 @@ function drawTracks() {
       tracks.delete(key);
     }
   }
+  drawFloodMaps();
 }
 
 // --- the list ---

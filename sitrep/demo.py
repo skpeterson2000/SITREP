@@ -300,6 +300,43 @@ NHC = [("_TRACK.kmz", "nhc_track.kmz"), ("_CONE.kmz", "nhc_cone.kmz"), ("_initia
        ("_PeakStormSurge_012adv.kml", "nhc_surge.kmz")]
 
 
+# The flooding map's tiles (surgemap.py): Milton's, advisory 12, cut
+# from NHC's archived GeoTIFF for Tampa Bay to Fort Myers at the zooms
+# the page asks for (tools/surgemapdemo.py), each named z_x_y.png. A
+# tile there is none of is clear, as NOAA's is over open water.
+SURGEMAP = DIR / "surgemap"
+SURGEMAP_ZOOM = 11          # the deepest the saved tiles go
+_R = 6378137.0
+
+
+def clear_png():
+    """A 256 by 256 picture of nothing, as PNG."""
+    import struct
+    import zlib
+
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+    rows = (b"\x00" + b"\x00" * 256 * 4) * 256
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 256, 256, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b""))
+
+
+def surgemap_answer(url):
+    """NOAA's map service as the demo has it: its list of layers, and
+    the picture of a tile's box."""
+    if "/export?" not in url:
+        return (DIR / "surgemap_layers.json").read_bytes()
+    try:
+        w, s, e, n = (float(v) for v in url.split("bbox=")[1].split("&")[0].split(","))
+        z = int(round(math.log2(2 * math.pi * _R / (e - w))))
+        span = 2 * math.pi * _R / 2 ** z
+        name = "%d_%d_%d.png" % (z, int(round((w + math.pi * _R) / span)), int(round((math.pi * _R - n) / span)))
+    except (IndexError, ValueError, ZeroDivisionError):
+        raise FetchError("HTTP 400 from %s" % url) from None
+    tile = SURGEMAP / name
+    return tile.read_bytes() if tile.is_file() else clear_png()
+
+
 def nhc_answer(url):
     """The Hurricane Center's list, its times moved to the demo's day, or
     one of the storm's seven files as sent (the surge's zipped here, 2 MB
@@ -389,6 +426,8 @@ def make_getter(clock):
 
 
 def getter(url, headers=None, **_):
+    if "/NHC_tropical_weather/MapServer" in url:
+        return surgemap_answer(url)
     if "nhc.noaa.gov" in url:
         return nhc_answer(url)
     for needle, name in FILES:

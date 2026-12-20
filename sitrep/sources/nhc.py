@@ -69,6 +69,12 @@ A seventh is the storm surge watches and warnings, a bare KML too, 70 KB:
   the address under "kmlFile", and the file read is Milton's from NHC's
   archive (/gis/wsurge/forecasts/).
 
+The eighth is not fetched here at all. The potential storm surge
+flooding map is 40 to 55 MB an advisory to download; the list says only
+that a storm has one, and under which of NHC's bins ("AT4") NOAA's map
+service draws it. That goes with the storm as "floodmap", and the page
+asks for the picture of the coast it is looking at (surgemap.py).
+
 They are fetched once for each advisory, not at every poll
 (with_graphics), and only from nhc.noaa.gov over https, whatever address
 the list names. A storm NHC forecasts no track for (a post-tropical one
@@ -186,6 +192,8 @@ FLOOD_MAX = 200
 FLOOD_RINGS = 40
 WARNING = re.compile(r"<name>\s*(%s)\s*</name>" % "|".join(WARNINGS), re.I)
 WARN_LINES = 80         # kept of one advisory; Milton's has 19
+
+BIN = re.compile(r"^(AT|EP|CP)[1-5]$")       # NHC's bins, as the map service names its layers
 
 # "Tampa Bay...10-15 ft": the peak surge file's name for each of its
 # lines and outlines.
@@ -722,6 +730,14 @@ def parse(body, now=None):
             flood = _flood(s.get("sitrep_flood"))
             track = ({"points": ahead, "cone": cone, "wind": wind, "surge": surge, "warn": warn, "flood": flood}
                      if ahead or cone or wind or surge or warn or flood else None)
+            # The flooding map, where the list says the storm has one:
+            # the bin NOAA's map service draws it under, and whose it is.
+            pssf = s.get("potentialStormSurgeFloodingGIS")
+            bin_ = str(s.get("binNumber") or "").strip().upper()
+            if isinstance(pssf, dict) and BIN.match(bin_):
+                track = track or {"points": [], "cone": [], "wind": [], "surge": [], "warn": [], "flood": []}
+                track["floodmap"] = {"bin": bin_, "adv": re.sub(r"[^0-9A-Za-z]", "", str(pssf.get("advNum") or ""))[:8],
+                                     "issued": timeparse.iso(pssf.get("issuance"))}
 
             adv = s.get("publicAdvisory") if isinstance(s.get("publicAdvisory"), dict) else {}
             number = str(adv.get("advNum") or forecast_adv or "").lstrip("0")
@@ -767,6 +783,9 @@ def parse(body, now=None):
                 det.append({"label": "Forecast", "text": "No forecast track with this advisory"})
             elif cone:
                 det.append({"label": "The cone", "text": CAVEAT})
+            if track and track.get("floodmap"):
+                det.append({"label": "Flooding map", "text": "NHC's potential storm surge flooding map is drawn "
+                            "on this coast when the map is zoomed in to it."})
             for w in kinds:
                 det.append({"label": w, "text": "In effect where the map shows it. "
                             + (WARNINGS.get(w) or SURGE_WARNINGS[w])})

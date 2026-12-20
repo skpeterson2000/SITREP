@@ -664,6 +664,15 @@ path.pulse.hi { stroke-width: 9; stroke-opacity: 0.35; }
   background: var(--panel); color: var(--fg); border-radius: 6px; padding: 6px 12px;
   font-size: 13px; box-shadow: 0 1px 6px rgba(0,0,0,.4); max-width: min(560px, 70%); }
 .rot-cap[hidden] { display: none; }
+/* The key of a storm's flooding map, while the map is in sight (app.js, floodKey). */
+.surgekey { position: absolute; left: 10px; bottom: 26px; z-index: 800; max-width: 300px;
+  background: var(--panel); color: var(--fg); border-radius: 6px; padding: 8px 12px;
+  font-size: 12px; box-shadow: 0 1px 6px rgba(0,0,0,.4); }
+.surgekey[hidden] { display: none; }
+.surgekey b { display: block; font-size: 13px; margin-bottom: 3px; }
+.surgekey .sk { display: flex; align-items: center; gap: 6px; }
+.surgekey .sk i { display: inline-block; flex: none; width: 14px; height: 11px; border: 1px solid rgba(255,255,255,.25); }
+.surgekey .sk-say { color: var(--muted); font-size: 11px; margin-top: 4px; }
 .quake-cap { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); z-index: 800;
   background: var(--panel); color: var(--fg); border-radius: 6px; padding: 6px 12px;
   font-size: 13px; box-shadow: 0 1px 6px rgba(0,0,0,.4); max-width: min(560px, 80%); }

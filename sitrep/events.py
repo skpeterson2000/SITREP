@@ -98,7 +98,8 @@ class Event:
     # of (lat, lon), "wind": [{"kt", "ring", "nm"}], its wind field now,
     # "surge": [{"name", "ft", "line" or "rings"}], its peak storm surge,
     # "warn": [{"what", "line"}], the watches and warnings on the coast,
-    # "flood": [{"what", "rings"}], the storm surge watch and warning areas},
+    # "flood": [{"what", "rings"}], the storm surge watch and warning areas,
+    # "floodmap": {"bin", "adv", "issued"} where NHC has a flooding map},
     # or None.
     track: dict | None = None
     country: str = ""       # a world weather warning's country (sources/wmo.py): placed there, not by distance
@@ -181,6 +182,17 @@ class Store:
         with self._lock:
             if self._follows.pop(key, None) is None:
                 self._off[key] = now
+
+    def flood_maps(self):
+        """{NHC bin: which advisory's} for the storms that have a
+        potential storm surge flooding map now (surgemap.py)."""
+        with self._lock:
+            out = {}
+            for ev in self._by_source.get("nhc", {}).values():
+                fm = (ev.track or {}).get("floodmap")
+                if fm and fm.get("bin"):
+                    out[fm["bin"]] = "%s-%s" % (fm.get("adv") or "", int(fm.get("issued") or 0))
+            return out
 
     def detail(self, key):
         """An event's particulars for its detail card, or None when the

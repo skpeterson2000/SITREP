@@ -141,6 +141,13 @@ FIGURES = {
           l.getLatLng().lat === storm.track.points[6].lat);
         dot.openPopup(); await nap(1200);
         return box([$("#map")]);""", "@rect", 0),
+    # The flooding map, in sight once the map is zoomed in on Tampa Bay.
+    "storm-flooding": ("demo", LAPTOP, "/", """
+        await ready(); tab("national"); await until(() => tracks.size > 0 && floodMaps.size > 0);
+        map.setView([27.82, -82.55], 10, { animate: false });
+        await until(() => document.querySelectorAll(".leaflet-surgemap-pane img.leaflet-tile-loaded").length >= 6);
+        await nap(2000);
+        return box([$("#map")]);""", "@rect", 0),
     # A forecast point touched: the wind field forecast there, drawn round it.
     "storm-forecast-wind": ("demo", LAPTOP, "/", """
         await ready(); tab("national"); await until(() => tracks.size > 0);

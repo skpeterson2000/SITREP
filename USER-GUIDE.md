@@ -207,7 +207,7 @@ gives the whole of what the source said, where, when, and a link to the
 source's own page. On a unit set up to send reports, it also has
 **Report on GhostNet**; see [Passing it on](#passing-it-on-reporting-on-ghostnet).
 
-### A storm's track, cone, wind field, warnings and surge
+### A storm's track, cone, wind field, warnings, surge and flooding map
 
 ![Hurricane Milton off Yucatan, its wind field round it, its forecast track and cone across Florida, and the popup of the point four days ahead](docs/guide/storm-track.png)
 
@@ -279,13 +279,31 @@ its forecast, and SITREP draws all of it:
   the advisory does. The height is above ground: the water could reach
   it somewhere in that area if the peak surge comes at high tide. A
   bay's outline is rough, enough to tell which water is meant and no
-  more. Where on that coast the water will go, street by street, is the
-  Hurricane Center's flooding map and your county's evacuation zones,
-  not this.
+  more.
+- **The flooding map** is the Hurricane Center's Potential Storm Surge
+  Flooding Map: where on that coast the surge could put water on dry
+  ground, block by block, and how deep. It appears by itself when you
+  zoom in on a coast whose storm has one, from about the width of a
+  county in, with its key at the foot of the map: blue more than 1 foot
+  above ground, yellow more than 3, orange more than 6, red more than
+  9, and gray for tidal wetland and leveed areas, where no depth is
+  drawn. The bays' rough outlines and the warning's shading stop being
+  filled in while it is in sight, and come back when you zoom out.
+
+  It is the Hurricane Center's reasonable worst case, not its forecast
+  of what will happen: at each place, water that deep has about a 1 in
+  10 chance of being exceeded. It is a guide to where surge flooding
+  could occur. **Your local officials' evacuation orders come first,
+  whatever the map shows.**
+
+  The whole map is 50 MB an advisory, so SITREP asks only for the part
+  on your screen, a few KB a piece, and nothing until you zoom in.
 
 ![Milton's watches and warnings and its storm surge forecast along the coast of Florida, with the popup for Jacksonville's coast: a storm surge watch, a hurricane watch and two surge heights](docs/guide/storm-surge.png)
 
 ![The point 36 hours ahead touched: Milton's forecast wind field round it in the Gulf, dashed, and the popup lifted clear of it](docs/guide/storm-forecast-wind.png)
+
+![Tampa Bay zoomed in: the Hurricane Center's flooding map for Milton, red where water could be more than 9 feet above ground, with its key](docs/guide/storm-flooding.png)
 
 A storm whose cone takes in your station is yours, however far off it
 still is: it is Local, pinned, and the Monitor shows it. So is one whose
@@ -800,7 +818,7 @@ that is off is never asked for.
 | Earthquakes (USGS) | magnitude 2.5 and up, worldwide |
 | Tsunami bulletins (NOAA's warning centers) | each tsunami warning, advisory, watch and threat message, and the statement that an earthquake brings no tsunami |
 | Weather alerts (NWS) | every warning, watch and advisory in the US |
-| Tropical storms and hurricanes (NHC) | from the National Hurricane Center: each depression, tropical storm and hurricane in the Atlantic and the eastern and central Pacific, with its forecast track and cone, its wind field now and at each forecast point, the watches and warnings on the coast for wind and for surge, and its storm surge forecast for US coasts |
+| Tropical storms and hurricanes (NHC) | from the National Hurricane Center: each depression, tropical storm and hurricane in the Atlantic and the eastern and central Pacific, with its forecast track and cone, its wind field now and at each forecast point, the watches and warnings on the coast for wind and for surge, and its storm surge forecast and flooding map for US coasts |
 | Space weather (NOAA SWPC) | the K index, and alerts for storms that affect radio |
 | Natural events (NASA EONET) | wildfires, severe storms, floods and the like, worldwide |
 | Disasters (GDACS) | floods, cyclones and earthquakes with their expected harm |

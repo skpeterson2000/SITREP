@@ -33,7 +33,7 @@ import sys
 from pathlib import Path
 
 from sitrep import (busy, catalog, config, demo, desktop, dongles, follow, ghostmaps, incidents, listen, names, op25, overlays, playlog, quakes, radar,
-                    ravens, receiver, relay, report, roads, server, settings, sites, snowice, talkgroups, update, voice)
+                    ravens, receiver, relay, report, roads, server, settings, sites, snowice, surgemap, talkgroups, update, voice)
 from sitrep.events import Store
 
 HERE = Path(__file__).resolve().parent
@@ -313,6 +313,10 @@ def main(argv=None):
                                 radar=None if args.demo else radar.Radar(),
                                 # The demo's clouds and temperature are a saved copy.
                                 overlays=overlays.Overlays(getter=getter if args.demo else None, clock=clock),
+                                # NHC's flooding map, for a coast whose storm has one: the demo's
+                                # tiles are cut from Milton's.
+                                surgemap=surgemap.SurgeMap(store.flood_maps, getter=getter if args.demo else None,
+                                                           clock=clock, max_zoom=demo.SURGEMAP_ZOOM if args.demo else 99),
                                 # The demo's from a saved day, the rest from NSIDC.
                                 snow=snowice.SnowIce(getter=getter if args.demo else None, clock=clock,
                                                      keep=None if args.demo else state / "snowice"),

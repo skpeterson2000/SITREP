@@ -38,7 +38,9 @@ distance is worked out on the unit, and your position is never sent anywhere.
   how far the tropical-storm and hurricane winds reach now and at each
   forecast point, the
   hurricane, tropical storm and storm surge watches and warnings on the
-  coast, and its storm surge forecast along each stretch of coast and bay. A storm
+  coast, and its storm surge forecast along each stretch of coast and bay.
+  Zoomed in on that coast, the Hurricane Center's flooding map shows
+  where the water could go, block by block. A storm
   whose cone or wind takes in the station, or a place you follow, is
   pinned.
 - **News** from the RSS feeds you choose, in a column of its own on a
@@ -270,8 +272,8 @@ Chrome, and fail rather than skip when none is installed.
   on: one in a country the headlines do not name is missed, and it sits
   at the middle of its country, not where it fell. No agency's feed
   reports one within days.
-- A tropical storm's street-by-street surge flooding map: SITREP has
-  its center, track and cone, where its wind is now and is forecast to
+- A tropical storm's forecasts have been proved on archived storms and
+  not yet on a live one: SITREP has its center, track and cone, where its wind is now and is forecast to
   be, the watches and warnings on the coast for wind and for
   surge, and how high the surge may be on each stretch of it. The watches and warnings are
   drawn, not named place by place, and how fast the storm moves is not

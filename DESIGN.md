@@ -948,7 +948,8 @@ GDACS or EONET before that, with nothing of where the storm was headed:
 "add an NHC feed with the forecast track and cone". And the same day,
 of the first thing listed as not done: "add the wind field", and then
 "add the storm surge", "add the coastal watches and warnings", "add the
-storm surge watches and warnings" and "add the forecast wind radii".
+storm surge watches and warnings", "add the forecast wind radii" and "add
+the potential storm surge flooding map".
 
 `sitrep/sources/nhc.py`. The National Hurricane Center's list of the
 storms it is writing advisories on, `CurrentStorms.json`, is one small
@@ -1149,6 +1150,51 @@ are kept in sight by themselves, and a hurricane in mid-ocean with no one
 of the unit's in its cone is in the list and on the map, and can be
 followed by hand.
 
+**The flooding map** (`sitrep/surgemap.py`, `drawFloodMaps` in app.js)
+is NHC's Potential Storm Surge Flooding Map: the depth of water above
+ground the surge could bring, at 30 m a cell, in four steps (more than
+1, 3, 6 and 9 feet), with the intertidal zone and leveed areas gray.
+NHC offers it as a GeoTIFF of the whole coast, 40 to 55 MB an advisory.
+A unit on a phone's data cannot take 200 MB a day, and has no use for a
+coast nobody is looking at, so SITREP never downloads it. The list says
+only that a storm has one and which of NHC's bins it is filed under
+("AT4"); the page asks this unit for the map tiles in its view, and this
+unit asks NOAA's map service
+(`mapservices.weather.noaa.gov/tropical/.../NHC_tropical_weather/MapServer`,
+the host the temperature map comes from) for the picture of each tile's
+box, as the radar's world tiles are had.
+
+- **Nothing is asked for until someone zooms in on that coast.** The
+  layer is asked for from zoom 8 in, where a tile is a county or two and
+  the cells can be read, and only inside the box of the storm's own
+  surge forecast and warnings. A wall display on the Regional view in
+  Iowa asks for nothing, all season.
+- **The layer's number is looked up**, once a day, from the service's
+  list of its layers ("Image_TMask_AT4", the picture with the tidal
+  mask, which is the one NHC shows). It is 107 today and is not written
+  down anywhere.
+- **Refused before NOAA is asked**: a bin no live storm has a map for, a
+  zoom outside 8 to 13, an address that is not a tile. A tile is kept
+  for its advisory, and no more than 240 are asked for in a minute.
+- **It is shown by itself, with no switch.** A storm with a flooding map
+  is the occasion for it, and a switch nobody knew to press would hide
+  it from the person who needs it. While it is in sight its key is on
+  the map with what it means, and the rough shapes that stand for the
+  surge from far off (the bays, the warning's shading) stop being filled
+  in, so that they do not cover it.
+- **What it means is NHC's**: a reasonable worst case, the depth with a
+  1 in 10 chance of being exceeded at each place (its metadata: "the 10
+  percent exceedance values from P-Surge"), a general guideline, and
+  "always follow evacuation and other instructions from your local
+  emergency management officials". The key says so in fewer words.
+- **Not proved live.** On 2026-12-20 the service's layers were there and
+  answered an empty picture: no storm. The request's shape, the layers'
+  names and the legend's colors are the service's own that day; the
+  demo's tiles are cut from NHC's archived GeoTIFF of Milton's advisory
+  12, in those colors, by `tools/surgemapdemo.py` (Pillow and numpy, on
+  the machine that makes the demo, never on a unit). Whether the live
+  picture looks as the demo's does is for the first storm to say.
+
 **The bar.** The feed shares the Weather Service's chip, "Weather 2", as
 the tsunami centers share the earthquakes': the bar had no room for
 another.
@@ -1158,11 +1204,8 @@ surge files as sent (the surge's zipped, to keep it under a megabyte), and the l
 no old list (`sitrep/demo.py`). A demo standing in Orlando or Lake
 Panasoffkee is inside the cone.
 
-Not done: the potential storm surge
-flooding map (a picture of every street, tens of megabytes, and the
-thing to send people to rather than to redraw), and the storms of the
-western Pacific and the Indian Ocean, which are other centers'; GDACS
-still marks those.
+Not done: the storms of the western Pacific and the Indian Ocean, which
+are other centers'; GDACS still marks those.
 
 ## Landslides, from the headlines
 
@@ -2749,6 +2792,12 @@ list must change in the same commit as it does.
   once for each advisory while it has one; and its storm surge watches
   and warnings, 70 KB, at the address the list gives, the same. Only an https address at
   nhc.noaa.gov is fetched, whatever the list names
+- `mapservices.weather.noaa.gov/tropical/` when a storm has a potential
+  storm surge flooding map and a display is zoomed in on its coast: the
+  map service's list of its layers, once a day, and the picture of each
+  map tile in that display's view, named by the tile's box and the
+  layer. NOAA learns which coast is being looked at, not where the unit
+  is
 - `services.swpc.noaa.gov`: the K index and the alerts list
 - `eonet.gsfc.nasa.gov`: open events for the last N days
 - `www.gdacs.org/xml/rss.xml`

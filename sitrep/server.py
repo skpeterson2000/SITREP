@@ -21,7 +21,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, awareness, follow, icons, incidents, listen, names, overlays, playlog, quakes, radar, report, settings, snowice, update, voice
+from . import __version__, awareness, follow, icons, incidents, listen, names, overlays, playlog, quakes, radar, report, settings, snowice, surgemap, update, voice
 from .events import crawl
 from . import dongles as dongles_mod
 
@@ -71,7 +71,7 @@ class SitrepServer(_Server):
                  relay=None, incidents=None, editor=None, restart=False, radar=None, snow=None,
                  receiver=None, station=None, voice=None, p25busy=None, playlog=None, roads=None,
                  dongles=None, overlays=None, ravens=None, updater=None, names=None, shaking=None,
-                 follows=None):
+                 follows=None, surgemap=None):
         super().__init__(address, Handler)
         # The events followed by hand, a follow.Book; one that keeps
         # nothing when none is given (the demo, the tests).
@@ -96,6 +96,10 @@ class SitrepServer(_Server):
         # None: asked for outside only while a page shows one (the demo's
         # from a saved copy).
         self.overlays = overlays
+        # NHC's potential storm surge flooding map, a surgemap.SurgeMap, or
+        # None: its tiles are asked of NOAA only when a page zoomed in on a
+        # coast whose storm has one asks for them.
+        self.surgemap = surgemap
         # The RAVEN meters: a receiver.Receiver, a list of them (the station's
         # RAVEN and the NOAA watch's), or None when they are off. Each asks
         # its RAVEN only when a page showing the meters asks it.
@@ -470,6 +474,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._snowice(path)
         if path == "/api/roads":
             return self._roads()
+        if path == "/api/surgemap" or path.startswith("/api/surgemap/"):
+            return self._surgemap(path)
         if path == "/api/overlays" or path.startswith("/api/overlays/"):
             return self._overlays(path)
         if path == "/api/receiver":
@@ -541,6 +547,32 @@ class Handler(BaseHTTPRequestHandler):
         # The page names the picture's time in the address, so an address
         # is one picture and a browser may keep it.
         self.send_header("Cache-Control", "max-age=600")
+        self.send_header("Content-Length", str(len(png)))
+        self.end_headers()
+        self.wfile.write(png)
+
+    def _surgemap(self, path):
+        sm = self.server.surgemap
+        if sm is None:
+            if path != "/api/surgemap":
+                return self.send_error(404)
+            return self._json({"available": False})
+        if path == "/api/surgemap":
+            return self._json(sm.status())
+        m = re.fullmatch(r"/api/surgemap/([A-Za-z]{2}\d)/(\d{1,2})/(\d{1,5})/(\d{1,5})\.png", path)
+        if not m:
+            return self.send_error(404)
+        try:
+            png = sm.tile(m.group(1), *(int(g) for g in m.groups()[1:]))
+        except surgemap.Refused:
+            return self.send_error(404)
+        except surgemap.Unavailable as e:
+            return self._json({"error": str(e)}, 503)
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        # The page names the advisory in the address, so an address is
+        # one picture and a browser may keep it.
+        self.send_header("Cache-Control", "max-age=1800")
         self.send_header("Content-Length", str(len(png)))
         self.end_headers()
         self.wfile.write(png)
