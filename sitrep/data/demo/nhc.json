@@ -46,7 +46,13 @@
     "zipFile": "https://www.nhc.noaa.gov/gis/forecast/archive/al142024_5day_012.zip",
     "kmzFile": "https://www.nhc.noaa.gov/storm_graphics/api/AL142024_012adv_TRACK.kmz"
    },
-   "windWatchesWarnings": null,
+   "windWatchesWarnings": {
+    "advNum": "012",
+    "issuance": "2024-10-08T03:00:00.000Z",
+    "fileUpdateTime": "2024-10-08T02:57:10.000Z",
+    "zipFile": "https://www.nhc.noaa.gov/gis/forecast/archive/al142024_5day_012.zip",
+    "kmzFile": "https://www.nhc.noaa.gov/storm_graphics/api/AL142024_012adv_WW.kmz"
+   },
    "trackCone": {
     "advNum": "012",
     "issuance": "2024-10-08T03:00:00.000Z",

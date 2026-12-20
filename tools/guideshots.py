@@ -151,16 +151,15 @@ FIGURES = {
         map.fitBounds(field[0].getBounds().pad(0.6), { animate: false }); await nap(1500);
         field[2].openPopup([22.05, -89.9]); await nap(1200);
         return box([$("#map")]);""", "@rect", 0),
-    # And its storm surge along the Florida coast, with a stretch of Georgia's touched
-    # so that the popup leaves Florida in sight.
+    # And what it has on the coast: the watches and warnings as bands, the
+    # storm surge down the middle of them, and Jacksonville's coast touched,
+    # where the popup leaves the rest of Florida in sight.
     "storm-surge": ("demo", LAPTOP, "/", """
         await ready(); tab("national"); await until(() => tracks.size > 0);
         const storm = picture.events.find((e) => e.track);
         const g = tracks.get(storm.key);
-        map.fitBounds([[24.3, -85.6], [33.3, -78.8]], { animate: false }); await nap(1500);
-        const line = g.getLayers().find((l) => l instanceof L.Polyline && !(l instanceof L.Polygon) &&
-          l.options.weight === 6 && l.getLatLngs().some((p) => p.lat === 31.29) && l.getLatLngs()[0].lat < 30);
-        line.openPopup([31.2, -81.3]); await nap(1200);
+        map.fitBounds([[24.3, -85.6], [32.6, -78.8]], { animate: false }); await nap(1500);
+        coastOpen(storm, L.latLng(30.2, -81.33)); await nap(1200);
         return box([$("#map")]);""", "@rect", 0),
     "radio-tab": ("demo", WIDE, "/", """
         await ready(); tab("radio"); await nap(2500);""", None, 0),

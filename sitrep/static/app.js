@@ -13,7 +13,7 @@ let selected = null;
 let lastOk = 0;
 const markers = new Map();      // key -> Leaflet circle marker
 const areas = new Map();        // key -> Leaflet polygon of the counties an alert covers
-const tracks = new Map();       // key -> Leaflet group of a storm's cone, wind field, surge, forecast track and points
+const tracks = new Map();       // key -> Leaflet group of a storm's cone, wind field, warnings, surge, track and points
 let countyShapes = null;        // FIPS -> rings of [lat, lon], loaded when first wanted
 let countyLoad = null;
 let rings = [];
@@ -2072,6 +2072,7 @@ function conePopup(ev) {
 // (to 3 feet blue, over 3 yellow, over 6 orange, over 9 red, over 12
 // purple). The line is NHC's, drawn just off the shore it speaks for,
 // and a bay's outline is rough: enough to tell which water is meant.
+// It is touched for coastPopup, below, with the warnings of that coast.
 const SURGE_SAYS = "Above ground. The water could reach this height somewhere in this area " +
   "if the peak surge comes at high tide.";
 
@@ -2084,13 +2085,80 @@ function surgeText(ft) {
   return ft[0] + " to " + ft[1] + " ft";
 }
 
-function surgePopup(ev, a) {
+// The watches and warnings on the coast ahead of a storm, the Hurricane
+// Center's lines from breakpoint to breakpoint, in its own colors and
+// drawn as it draws them: a hurricane warning (red) or watch (pink) a
+// wide band, a tropical storm warning (blue) or watch (yellow) a
+// narrower one over it, since a coast is often under one of each. The
+// surge runs along the same line, so it is the thin core down the
+// middle of the band, edged in black. Whatever is touched, the popup is
+// for the spot: every warning there and every surge height (coastAt).
+const WARN_LOOK = {
+  "Hurricane Warning": { color: "#ff2020", weight: 16, opacity: 0.6, order: 1,
+    says: "Hurricane conditions are expected somewhere in this area." },
+  "Hurricane Watch": { color: "#ffaaff", weight: 16, opacity: 0.6, order: 0,
+    says: "Hurricane conditions are possible in this area." },
+  "Tropical Storm Warning": { color: "#5a3cff", weight: 9, opacity: 0.95, order: 3,
+    says: "Tropical storm conditions are expected somewhere in this area within 36 hours." },
+  "Tropical Storm Watch": { color: "#f7e222", weight: 9, opacity: 0.95, order: 2,
+    says: "Tropical storm conditions are possible in this area, generally within 48 hours." },
+};
+const COAST_REACH_PX = 12;
+
+function ringHolds(ring, lat, lon) {
+  let hit = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i], b = ring[j];
+    if ((a[0] > lat) !== (b[0] > lat) && lon < (b[1] - a[1]) * (lat - a[0]) / (b[0] - a[0]) + a[1]) hit = !hit;
+  }
+  return hit;
+}
+
+// What a storm has on the coast at a spot: the warnings whose lines pass
+// within a finger's width of it, the strongest first, and the surge of
+// each stretch that does, or of the bay it is in.
+function coastAt(ev, latlng) {
+  const at = map.latLngToLayerPoint(latlng);
+  const close = (line) => {
+    for (let i = 1; i < line.length; i++) {
+      if (L.LineUtil.pointToSegmentDistance(at, map.latLngToLayerPoint(line[i - 1]),
+        map.latLngToLayerPoint(line[i])) <= COAST_REACH_PX) return true;
+    }
+    return false;
+  };
+  const warn = [];
+  for (const w of ev.track.warn || []) {
+    if (WARN_LOOK[w.what] && !warn.includes(w.what) && close(w.line)) warn.push(w.what);
+  }
+  const surge = (ev.track.surge || []).filter((a) => (a.line && close(a.line)) ||
+    (a.rings || []).some((r) => ringHolds(r, latlng.lat, latlng.lng) || close(r)));
+  return { warn: warn, surge: surge };
+}
+
+function coastPopup(ev, latlng) {
+  const here = coastAt(ev, latlng);
   const box = el("div");
   box.append(el("div", "ptitle", ev.title.split(",")[0]));
-  box.append(el("div", "", "Storm surge forecast, " + surgeText(a.ft)));
-  box.append(el("div", "", a.name));
-  box.append(el("div", "pmeta", SURGE_SAYS));
+  for (const what of here.warn) {
+    const row = el("div", "coastrow");
+    const key = el("span", "coastkey");
+    key.style.background = WARN_LOOK[what].color;
+    row.append(key, what);
+    box.append(row, el("div", "pmeta", WARN_LOOK[what].says));
+  }
+  for (const a of here.surge) {
+    const row = el("div", "coastrow");
+    const key = el("span", "coastkey");
+    key.style.background = surgeColor(a.ft);
+    row.append(key, "Storm surge forecast, " + surgeText(a.ft));
+    box.append(row, el("div", "", a.name));
+  }
+  if (here.surge.length) box.append(el("div", "pmeta", SURGE_SAYS));
   return box;
+}
+
+function coastOpen(ev, latlng) {
+  L.popup({ maxWidth: 320 }).setLatLng(latlng).setContent(coastPopup(ev, latlng)).openOn(map);
 }
 
 const WIND_SAYS = "The farthest this wind reaches in each quarter of the storm, at the advisory's hour: " +
@@ -2143,17 +2211,26 @@ function drawTracks() {
           pane: "areas", color: c, weight: 1, opacity: 0.9, fillColor: c, fillOpacity: 0.3,
         }).bindPopup(() => windPopup(ev, w), { maxWidth: 300 }).addTo(g);
       }
-      // The lowest first, so the highest water is on top where two meet.
+      const touch = (layer) => layer.on("click", (e) => { L.DomEvent.stop(e); coastOpen(ev, e.latlng); }).addTo(g);
+      // The watches and warnings: the wide bands, then the narrow over them.
+      const warn = (ev.track.warn || []).filter((w) => WARN_LOOK[w.what]);
+      warn.sort((a, b) => WARN_LOOK[a.what].order - WARN_LOOK[b.what].order);
+      for (const w of warn) {
+        const look = WARN_LOOK[w.what];
+        touch(L.polyline(w.line, {
+          pane: "areas", color: look.color, weight: look.weight, opacity: look.opacity, lineCap: "butt", sitrepWarn: w.what,
+        }));
+      }
+      // The surge over them, the lowest first, so the highest water is on
+      // top where two meet.
       for (const a of (ev.track.surge || []).slice().reverse()) {
         const c = surgeColor(a.ft);
-        const say = { maxWidth: 300 };
         for (const ring of a.rings || []) {
-          L.polygon(ring, { pane: "areas", color: c, weight: 2, opacity: 0.95, fillColor: c, fillOpacity: 0.45 })
-            .bindPopup(() => surgePopup(ev, a), say).addTo(g);
+          touch(L.polygon(ring, { pane: "areas", color: c, weight: 2, opacity: 0.95, fillColor: c, fillOpacity: 0.45 }));
         }
         if (a.line) {
-          L.polyline(a.line, { pane: "areas", color: c, weight: 6, opacity: 0.95, lineCap: "butt" })
-            .bindPopup(() => surgePopup(ev, a), say).addTo(g);
+          L.polyline(a.line, { pane: "areas", color: "#000", weight: 6, opacity: 0.9, lineCap: "butt", interactive: false }).addTo(g);
+          touch(L.polyline(a.line, { pane: "areas", color: c, weight: 4, opacity: 1, lineCap: "butt", sitrepSurge: true }));
         }
       }
       const pts = ev.track.points || [];

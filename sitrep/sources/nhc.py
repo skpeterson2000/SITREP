@@ -1,6 +1,6 @@
 """Tropical cyclones from the National Hurricane Center: each storm's
-advisory, its forecast track, its cone, its wind field and its storm
-surge.
+advisory, its forecast track, its cone, its wind field, its storm surge
+and the watches and warnings on the coasts ahead of it.
 
 https://www.nhc.noaa.gov/CurrentStorms.json lists every tropical
 depression, tropical storm and hurricane the National Hurricane Center
@@ -10,7 +10,7 @@ its highest sustained wind in knots, its lowest pressure, which way it
 moves, and the address of each of its products. The list is short, a
 few bytes when the basins are quiet.
 
-Three of those products are drawn, KMZ files (a zipped KML each) at
+Four of those products are drawn, KMZ files (a zipped KML each) at
 www.nhc.noaa.gov/storm_graphics/api/:
 
 - the forecast track: the center's forecast position at 12, 24, 36, 48,
@@ -27,7 +27,16 @@ www.nhc.noaa.gov/storm_graphics/api/:
   the same, its one outline 361 copies of the center, and that is
   dropped.
 
-A fourth is at www.nhc.noaa.gov/gis/peakSurge/, a bare KML, and only
+- the coastal watches and warnings ("wind watches/warnings"): a line
+  along each stretch of coast under a hurricane warning, a hurricane
+  watch, a tropical storm warning or a tropical storm watch, from one
+  of NHC's breakpoints to the next. They are any country's coast, not
+  only the US's: Milton's had Yucatan's. The file names the kind of
+  each line and not the places, which only the advisory's text does. A
+  stretch is often under two at once, a hurricane watch and a tropical
+  storm warning.
+
+A fifth is at www.nhc.noaa.gov/gis/peakSurge/, a bare KML, and only
 while a storm threatens a US coast:
 
 - the peak storm surge forecast: each stretch of coast as a line, "Anclote
@@ -84,7 +93,7 @@ HOST = "nhc.noaa.gov"
 # With the name the product gives its address under, and what is kept of
 # the file: its KML whole, or for the surge what parse_surge makes of it.
 PARTS = (("track", "forecastTrack", "kmzFile", None), ("cone", "trackCone", "kmzFile", None),
-         ("wind", "initialWindExtent", "kmzFile", None),
+         ("wind", "initialWindExtent", "kmzFile", None), ("warn", "windWatchesWarnings", "kmzFile", None),
          ("surge", "peakSurgeKML", "peakSurgeKMLFile", lambda kml: parse_surge(kml)))
 MAX_KML = 8 * 1024 * 1024
 # The list's classification, as NHC's notes on the file give them. PTC is
@@ -122,6 +131,22 @@ WIND_STEP_DEG = 0.02
 WIND_MAX = 60
 WIND_CAVEAT = ("Each is the farthest that wind reaches in each quarter of the storm at the advisory's hour: "
                "not every place inside has it.")
+
+# The watches and warnings, the strongest first, each with NHC's own
+# sentence for it from the public advisory.
+WARNINGS = {
+    "Hurricane Warning": "Hurricane conditions are expected somewhere within the warning area. A warning is "
+                         "typically issued 36 hours before the anticipated first occurrence of "
+                         "tropical-storm-force winds.",
+    "Hurricane Watch": "Hurricane conditions are possible within the watch area. A watch is typically issued "
+                       "48 hours before the anticipated first occurrence of tropical-storm-force winds.",
+    "Tropical Storm Warning": "Tropical storm conditions are expected somewhere within the warning area "
+                              "within 36 hours.",
+    "Tropical Storm Watch": "Tropical storm conditions are possible within the watch area, generally within "
+                            "48 hours.",
+}
+WARNING = re.compile(r"<name>\s*(%s)\s*</name>" % "|".join(WARNINGS), re.I)
+WARN_LINES = 80         # kept of one advisory; Milton's has 19
 
 # "Tampa Bay...10-15 ft": the peak surge file's name for each of its
 # lines and outlines.
@@ -334,6 +359,29 @@ def reach_text(nm):
     return "%d miles (%d km)" % (mph(nm), kmh(nm))
 
 
+def parse_warnings(kml):
+    """The coastal watches and warnings from their KML, the strongest
+    first: [{"what": "Hurricane Warning", "line": its (lat, lon)
+    points}]. A line named for anything else is left out."""
+    kml = kml.decode("utf-8", "replace") if isinstance(kml, bytes) else kml
+    order = {w.lower(): (i, w) for i, w in enumerate(WARNINGS)}
+    out = []
+    for block in PLACEMARK.findall(kml):
+        m = WARNING.search(block)
+        c = COORDS.search(block) if m and "<LineString" in block else None
+        if c is None:
+            continue
+        try:
+            line = [[round(a, 3), round(b, 3)] for a, b in _lonlat(c.group(1))][:200]
+        except ValueError:
+            continue
+        if len(line) >= 2:
+            rank, what = order[" ".join(m.group(1).lower().split())]
+            out.append((rank, {"what": what, "line": line}))
+    out.sort(key=lambda x: x[0])
+    return [w for _, w in out[:WARN_LINES]]
+
+
 def parse_surge(kml):
     """The peak storm surge forecast from its KML, highest first:
     [{"name": the stretch of coast or the bay, "ft": [low, high], and
@@ -415,7 +463,8 @@ def graphic(storm, field, key="kmzFile"):
 
 def with_graphics(getter):
     """A getter that, for each storm in the list, fetches the file of its
-    track, of its cone, of its wind field and of its storm surge as well,
+    track, of its cone, of its wind field, of its coastal watches and
+    warnings and of its storm surge as well,
     and hands what they hold to parse inside the list. Each is kept until the list names a newer one, so a file is
     fetched once an advisory and not every ten minutes. One that cannot
     be had leaves the storm with its last, and a line in the log, and is
@@ -538,8 +587,9 @@ def parse(body, now=None):
                     for ring in parse_cone(s.get("sitrep_cone") or "")]
             wind = wind_field(s.get("sitrep_wind") or "", lat, lon)
             surge = _surge(s.get("sitrep_surge"))
-            track = ({"points": ahead, "cone": cone, "wind": wind, "surge": surge}
-                     if ahead or cone or wind or surge else None)
+            warn = parse_warnings(s.get("sitrep_warn") or "")
+            track = ({"points": ahead, "cone": cone, "wind": wind, "surge": surge, "warn": warn}
+                     if ahead or cone or wind or surge or warn else None)
 
             adv = s.get("publicAdvisory") if isinstance(s.get("publicAdvisory"), dict) else {}
             number = str(adv.get("advNum") or forecast_adv or "").lstrip("0")
@@ -553,6 +603,9 @@ def parse(body, now=None):
             summary = ", ".join(bits)
             if summary:
                 summary = summary[0].upper() + summary[1:] + "."
+            kinds = [w for w in WARNINGS if any(x["what"] == w for x in warn)]
+            if kinds:
+                summary = (summary + " In effect on the coast: %s." % ", ".join(kinds)).strip()
             if surge:
                 top = surge[0]["ft"][1]
                 summary = (summary + " Storm surge forecast up to %d ft (%.1f m)." % (top, top * 0.3048)).strip()
@@ -579,6 +632,8 @@ def parse(body, now=None):
                 det.append({"label": "Forecast", "text": "No forecast track with this advisory"})
             elif cone:
                 det.append({"label": "The cone", "text": CAVEAT})
+            for w in kinds:
+                det.append({"label": w, "text": "In effect where the map shows it. " + WARNINGS[w]})
             # The surge as the advisory lists it, the areas of one height together.
             heights = {}
             for a in surge:

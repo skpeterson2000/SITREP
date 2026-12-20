@@ -599,6 +599,11 @@ path.pulse.hi { stroke-width: 9; stroke-opacity: 0.35; }
 
 .leaflet-popup-content { font-size: 14px; }
 .leaflet-popup-content .ptitle { font-weight: 700; margin-bottom: 4px; }
+.leaflet-popup-content .coastrow { font-weight: 600; margin-top: 4px; }
+.leaflet-popup-content .coastkey {
+  display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px;
+  border: 1px solid rgba(0, 0, 0, 0.6);
+}
 .leaflet-popup-content .pmeta { color: #555; margin-bottom: 4px; }
 
 @media (max-width: 800px) {

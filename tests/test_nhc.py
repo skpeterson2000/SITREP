@@ -1,5 +1,6 @@
 """The National Hurricane Center's storms, each with its forecast track,
-its cone, its wind field and its storm surge.
+its cone, its wind field, its storm surge and the watches and warnings
+on the coast.
 
 Scott, 2026-12-20, told that SITREP had a tropical storm only as the
 Weather Service's alerts once it neared a US coast and as a marker from
@@ -47,6 +48,12 @@ Proves:
   under 12 KB, and its nine highest areas are the advisory's own. It is
   a bare KML at another address than the other three, fetched and kept
   the same way.
+- The coastal watches and warnings are NHC's lines from breakpoint to
+  breakpoint (Scott, 2026-12-20: "add the coastal watches and
+  warnings"), each a hurricane or tropical storm watch or warning, on
+  any country's coast. Milton's 19 lines are the four kinds its advisory
+  lists, Yucatan's among them. On the page a coast touched answers for
+  the spot: every warning there and every surge height.
 - A track across the date line is one line, and a place is found inside
   a cone that crosses it.
 - A storm with no position is passed over and the rest kept; a file that
@@ -160,11 +167,12 @@ def getter(url, headers=None, **kw):
 get = nhc.with_graphics(getter)
 evs = nhc.parse(get(nhc.URL), NOW)
 gert = evs[0]
-check("the list, then each storm's track, cone, wind field and surge where it names them: Hilary's names none",
+check("the list, then each storm's track, cone, wind field, warnings and surge where it names them: Hilary's none",
       (asked[0], len(asked), sorted(u.rsplit("/", 1)[1] for u in asked[1:])),
-      (nhc.URL, 11, ["AL062023_011adv_CONE.kmz", "AL062023_011adv_TRACK.kmz", "AL062023_initialradii_011adv.kmz",
-                     "AL082023_006adv_CONE.kmz", "AL082023_006adv_TRACK.kmz", "AL082023_initialradii_006adv.kmz",
-                     "AL092023_003adv_CONE.kmz", "AL092023_003adv_TRACK.kmz", "AL092023_PeakStormSurge_003adv.kml",
+      (nhc.URL, 13, ["AL062023_011adv_CONE.kmz", "AL062023_011adv_TRACK.kmz", "AL062023_initialradii_011adv.kmz",
+                     "AL082023_006adv_CONE.kmz", "AL082023_006adv_TRACK.kmz", "AL082023_006adv_WW.kmz",
+                     "AL082023_initialradii_006adv.kmz", "AL092023_003adv_CONE.kmz", "AL092023_003adv_TRACK.kmz",
+                     "AL092023_003adv_WW.kmz", "AL092023_PeakStormSurge_003adv.kml",
                      "AL092023_initialradii_003adv.kmz"]))
 check("  the surge from its own address, the others from theirs",
       sorted({u.rsplit("/", 1)[0] for u in asked[1:]}),
@@ -190,8 +198,27 @@ check("the storms whose files could not be had are still on the map, without a t
       [(e.title, e.track) for e in evs[1:3]], [("Tropical Storm Franklin", None), ("Tropical Depression Nine", None)])
 asked.clear()
 evs = nhc.parse(get(nhc.URL), NOW)
-check("the next poll does not fetch Gert's files again, and asks once more for the seven it could not get",
-      (len(asked), any("AL062023" in u for u in asked), evs[0].track == gert.track), (8, False, True))
+check("the next poll does not fetch Gert's files again, and asks once more for the nine it could not get",
+      (len(asked), any("AL062023" in u for u in asked), evs[0].track == gert.track), (10, False, True))
+
+# Franklin's watches and warnings arrive, NHC's file of that advisory: Hispaniola's coast.
+FRANKLIN_WW = API + "AL082023_006adv_WW.kmz"
+served[FRANKLIN_WW] = (DATA / "nhc_AL082023_006adv_WW.kmz").read_bytes()
+franklin = nhc.parse(get(nhc.URL), NOW)[1]
+check("a storm's watches and warnings: Franklin's four lines on Hispaniola and the Turks and Caicos, the warning"
+      " first",
+      [(w["what"], len(w["line"]), w["line"][0]) for w in franklin.track["warn"]],
+      [("Tropical Storm Warning", 13, [18.15, -68.68]), ("Tropical Storm Watch", 11, [19.7, -71.74]),
+       ("Tropical Storm Watch", 4, [21.31, -71.65]), ("Tropical Storm Watch", 2, [21.31, -71.2])])
+check("  its line in the list names them, and the card gives NHC's meaning for each",
+      (franklin.summary.split(". ")[-1],
+       [(d["label"], d["text"]) for d in franklin.details if d["label"] in nhc.WARNINGS]),
+      ("In effect on the coast: Tropical Storm Warning, Tropical Storm Watch.",
+       [("Tropical Storm Warning", "In effect where the map shows it. Tropical storm conditions are expected"
+         " somewhere within the warning area within 36 hours."),
+        ("Tropical Storm Watch", "In effect where the map shows it. Tropical storm conditions are possible"
+         " within the watch area, generally within 48 hours.")]))
+del served[FRANKLIN_WW]
 
 # Nine's surge forecast arrives, a bare KML: read once, and all that storm has.
 NINE_SURGE = "https://www.nhc.noaa.gov/gis/peakSurge/AL092023_PeakStormSurge_003adv.kml"
@@ -383,6 +410,24 @@ check("  in the advisory's words, which were \"up to 30 miles (45 km)\" and \"up
       "winds out to 80 miles (130 km) from the center. " + nhc.WIND_CAVEAT)
 check("  a tropical storm's, with no 64 knot outline, names the one wind",
       nhc._reach(field[:2]).split(". ")[0], "Tropical-storm-force winds out to 80 miles (130 km) from the center")
+# --- the coastal watches and warnings ---
+warn_kml = nhc.kml_of(demo.getter(API + "AL142024_012adv_WW.kmz"))
+warns = nhc.parse_warnings(warn_kml)
+check("Milton's watches and warnings as NHC sent them: 19 lines, the strongest first, the four kinds its advisory"
+      " lists",
+      [(k, sum(1 for w in warns if w["what"] == k)) for k in dict.fromkeys(w["what"] for w in warns)],
+      [("Hurricane Warning", 2), ("Hurricane Watch", 6), ("Tropical Storm Warning", 9), ("Tropical Storm Watch", 2)])
+check("  the hurricane warning is Florida's west coast, Suwannee River to Bonita Beach, and Yucatan's, Celestun"
+      " to Rio Lagartos",
+      [(w["line"][0], w["line"][-1]) for w in warns[:2]],
+      [([29.3, -83.17], [26.32, -81.84]), ([20.86, -90.4], [21.61, -88.18])])
+check("a line named for anything else, a point, or a file of something else is no warning",
+      (nhc.parse_warnings(warn_kml.replace("<name>Hurricane Warning</name>", "<name>Storm Surge Warning</name>"))[0]["what"],
+       nhc.parse_warnings("<Placemark><name>Hurricane Warning</name><LineString><coordinates>-80,25,0</coordinates>"
+                          "</LineString></Placemark>"),
+       nhc.parse_warnings(wind_kml), nhc.parse_warnings("")),
+      ("Hurricane Watch", [], [], []))
+
 # --- the storm surge ---
 surge_file = demo.getter("https://www.nhc.noaa.gov/gis/peakSurge/AL142024_PeakStormSurge_012adv.kml")
 surge_kml = nhc.kml_of(surge_file)
@@ -456,7 +501,10 @@ check("  and its surge, with how high in its line in the list",
       (len(row["track"]["surge"]), row["track"]["surge"][1]["name"], row["track"]["surge"][1]["ft"],
        row["summary"].split(". ")[-1]),
       (23, "Anclote River, FL to Englewood, FL", [10, 15], "Storm surge forecast up to 15 ft (4.6 m)."))
-check("  under 22 KB of the picture", len(json.dumps(row)) < 22000, True)
+check("  and the watches and warnings on the coast, named in its line in the list",
+      (len(row["track"]["warn"]), row["summary"].split(". ")[1]),
+      (19, "In effect on the coast: Hurricane Warning, Hurricane Watch, Tropical Storm Warning, Tropical Storm Watch"))
+check("  under 25 KB of the picture", len(json.dumps(row)) < 25000, True)
 ok, src, st, rows = placed(demo.STATION)
 check("outside it, Des Moines has it by its distance: National, not pinned",
       (rows[0]["tier"], rows[0]["pinned"], round(rows[0]["distance_km"])), ("national", False, 2228))
@@ -484,9 +532,10 @@ check("  and a followed place there is named on it, past the place's own reach",
 ok, src, st, rows = placed(demo.STATION, home)
 st.follow("nhc:al142024", clock())
 kept = follow._event(json.loads(json.dumps(dataclasses.asdict(st.follows()[0]["nhc:al142024"]["event"]))))
-check("a followed storm keeps its track, cone, wind field and surge through followed.json",
+check("a followed storm keeps its track, cone, wind field, surge and warnings through followed.json",
       (len(kept.track["points"]), geo.inside(27.95, -82.46, kept.track["cone"]), kept.figure["kt"],
-       [w["nm"] for w in kept.track["wind"]], len(kept.track["surge"])), (8, True, 145, [70, 40, 25], 23))
+       [w["nm"] for w in kept.track["wind"]], len(kept.track["surge"]), len(kept.track["warn"])),
+      (8, True, 145, [70, 40, 25], 23, 19))
 
 # --- the switch ---
 srcs = catalog.build(cfg, Store(), getter=demo.getter, clock=clock)
@@ -552,17 +601,41 @@ new Promise(async resolve => {
   out.windkm = windPopup(ev, ev.track.wind[2]).textContent;
   settings.units = was;
   const surge = ev.track.surge;
-  const coast = layers.filter(l => l instanceof L.Polyline && !(l instanceof L.Polygon) && l.options.weight === 6);
+  const coast = layers.filter(l => l.options.sitrepSurge);
   const bays = layers.filter(l => l instanceof L.Polygon && l.options.fillOpacity === 0.45);
   out.surge = [coast.length, bays.length];
   out.heights = [[1, 3], [2, 4], [4, 7], [6, 10], [10, 15]].map(surgeColor);
   out.palette = [1, 2, 3, 4].map(sevColor);
   out.top = [coast[coast.length - 1].options.color, bays[bays.length - 1].options.color, surgeColor([10, 15])];
-  out.water = surgePopup(ev, surge[1]).innerText.replace(/\\s+/g, " ");
-  out.says = surgePopup(ev, surge[1]).textContent.includes(SURGE_SAYS);
+  // The coast, looked at close: Clearwater's, Naples's, Merida's, and open water.
+  map.setView([27.5, -82.5], 7, { animate: false });
+  await nap(600);
+  const g2 = tracks.get(ev.key).getLayers();
+  const bands = g2.filter(l => l.options.sitrepWarn);
+  out.bands = [...new Set(bands.map(l => [l.options.sitrepWarn, l.options.weight, l.options.color].join(" ")))];
+  out.order = [...new Set(bands.map(l => l.options.sitrepWarn))];
+  out.over = g2.findIndex(l => l.options.sitrepSurge) > g2.findIndex(l => l === bands[bands.length - 1]);
+  const at = (lat, lon) => { const h = coastAt(ev, L.latLng(lat, lon)); return [h.warn, h.surge.map(a => a.name + " " + a.ft.join("-"))]; };
+  out.clearwater = at(27.97, -82.86);
+  out.naples = at(26.1, -81.72);
+  out.tampabay = at(27.75, -82.55);
+  out.sea = at(27.0, -84.5);
+  map.setView([21.2, -89.5], 7, { animate: false });
+  await nap(600);
+  out.merida = at(21.29, -89.66);
+  map.setView([27.5, -82.5], 7, { animate: false });
+  await nap(600);
+  const here = L.latLng(27.97, -82.86);
+  out.water = coastPopup(ev, here).innerText.replace(/\\s+/g, " ");
+  out.says = coastPopup(ev, here).textContent.includes(SURGE_SAYS);
   settings.units = "km";
-  out.waterm = surgePopup(ev, surge[1]).textContent;
+  out.waterm = coastPopup(ev, here).textContent;
   settings.units = was;
+  coast[coast.length - 1].fire("click", { latlng: here });
+  await nap(300);
+  out.opened = (document.querySelector(".leaflet-popup-content") || {}).textContent || "";
+  map.closePopup();
+  tab("all");
   out.cone = conePopup(ev).textContent.includes(CONE_SAYS) && conePopup(ev).textContent.includes("Hurricane Milton");
   tab("local");
   out.local = [ev.tier, tracks.size, dots().length, markers.has(ev.key)];
@@ -586,17 +659,35 @@ finally:
     proc.wait(timeout=10)
 
 check("the page ran to its end", got.get("unfinished"), None)
-check("the storm's forecast is drawn: 15 outlines (a cone, three winds, eleven bays), 13 lines (a track, twelve"
-      " coasts), eight points", got.get("drawn"), [1, 15, 13, 8])
+check("the storm's forecast is drawn: 15 outlines (a cone, three winds, eleven bays), 44 lines (a track, 19"
+      " warnings, twelve coasts and their edging), eight points", got.get("drawn"), [1, 15, 44, 8])
 check("the surge is drawn: twelve stretches of coast as thick lines, eleven bays as outlines",
       got.get("surge"), [12, 11])
 check("  in NHC's colors by height: to 3 feet blue, over 3 yellow, over 6 orange, over 9 red, over 12 purple",
       got.get("heights"), (got.get("palette") or []) + ["#b44cff"])
 check("  the highest water drawn last, on top", len(set(got.get("top") or [1, 2])), 1)
-check("  a stretch touched: the storm, how high, where, and that it is above ground at high tide",
+check("the watches and warnings are bands along the coast in NHC's colors, a hurricane's wide, a tropical"
+      " storm's narrower",
+      got.get("bands"), ["Hurricane Watch 16 #ffaaff", "Hurricane Warning 16 #ff2020",
+                         "Tropical Storm Watch 9 #f7e222", "Tropical Storm Warning 9 #5a3cff"])
+check("  the wide under the narrow, and the surge over them all", got.get("over"), True)
+check("a coast touched answers for the spot. Clearwater: a hurricane warning, and 10 to 15 feet",
+      got.get("clearwater"), [["Hurricane Warning"], ["Anclote River, FL to Englewood, FL 10-15"]])
+check("  Naples, under two at once: a hurricane watch and a tropical storm warning, and 4 to 7 feet",
+      got.get("naples"), [["Hurricane Watch", "Tropical Storm Warning"], ["Bonita Beach, FL to Chokoloskee, FL 4-7"]])
+check("  the middle of Tampa Bay: the bay's own surge", got.get("tampabay"), [[], ["Tampa Bay 10-15"]])
+check("  Merida's coast, Mexico's: the hurricane warning, and no surge forecast, which is for US coasts",
+      got.get("merida"), [["Hurricane Warning"], []])
+check("  open water: nothing", got.get("sea"), [[], []])
+check("  its popup: the storm, the warning and its meaning, how high, where, and that it is above ground at"
+      " high tide",
       (got.get("water", "").startswith("Hurricane Milton"),
+       "Hurricane Warning" in got.get("water", "")
+       and "Hurricane conditions are expected somewhere in this area." in got.get("water", ""),
        "Storm surge forecast, 10 to 15 ft" in got.get("water", ""),
-       "Anclote River, FL to Englewood, FL" in got.get("water", ""), got.get("says")), (True, True, True, True))
+       "Anclote River, FL to Englewood, FL" in got.get("water", ""), got.get("says")), (True, True, True, True, True))
+check("  and the line touched opens it", "Hurricane Warning" in got.get("opened", "")
+      and "10 to 15 ft" in got.get("opened", ""), True)
 check("  in meters where the display is", "Storm surge forecast, 3.0 to 4.6 m" in (got.get("waterm") or ""), True)
 check("  each point the Hurricane Center's letter for its strength, the post-tropical ones marked",
       got.get("letters"), "M M M M H H S* S*")

@@ -95,7 +95,8 @@ class Event:
     # A tropical cyclone's forecast (sources/nhc.py), drawn on the map:
     # {"points": [{"lat", "lon", "h", "t", "kt", "post"}], "cone": rings
     # of (lat, lon), "wind": [{"kt", "ring", "nm"}], its wind field now,
-    # "surge": [{"name", "ft", "line" or "rings"}], its peak storm surge},
+    # "surge": [{"name", "ft", "line" or "rings"}], its peak storm surge,
+    # "warn": [{"what", "line"}], the watches and warnings on the coast},
     # or None.
     track: dict | None = None
     country: str = ""       # a world weather warning's country (sources/wmo.py): placed there, not by distance

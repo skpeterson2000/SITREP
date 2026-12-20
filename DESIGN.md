@@ -947,7 +947,7 @@ watches and warnings once a storm neared a US coast, and a marker from
 GDACS or EONET before that, with nothing of where the storm was headed:
 "add an NHC feed with the forecast track and cone". And the same day,
 of the first thing listed as not done: "add the wind field", and then
-"add the storm surge".
+"add the storm surge" and "add the coastal watches and warnings".
 
 `sitrep/sources/nhc.py`. The National Hurricane Center's list of the
 storms it is writing advisories on, `CurrentStorms.json`, is one small
@@ -995,6 +995,16 @@ drawn here from a table would go quietly wrong.
   center; an outline that encloses nothing, or is not round the storm's
   center, is dropped (`wind_field`). A storm with all three is then
   about 10 KB of the picture.
+- **The coastal watches and warnings** are the list's
+  `windWatchesWarnings`, a small KMZ of lines from one of NHC's
+  breakpoints to the next, each named Hurricane Warning, Hurricane
+  Watch, Tropical Storm Warning or Tropical Storm Watch. A line named
+  anything else is left out. They are on any country's coast (Milton's
+  had Yucatan's, Franklin's Hispaniola's), where the Weather Service's
+  alerts, which shade the US counties, say nothing. The file gives no
+  place names, only the lines; the advisory's text has the names and is
+  not read, so the card says which kinds are in effect, with NHC's
+  sentence for each, and the map says where.
 - **The storm surge is the peak surge forecast**, the list's
   `peakSurgeKML`, there only while a storm threatens a US coast: each
   stretch of coast a line of a few points just offshore, each bay its
@@ -1010,7 +1020,8 @@ drawn here from a table would go quietly wrong.
   bays' shorelines, 20,194 corners to the St. Johns River. Each outline
   is thinned to forty corners or fewer as soon as it is read
   (`parse_surge`), and only that is kept or handed on: about 10 KB,
-  which makes a storm with a surge forecast about 20 KB of the picture.
+  which makes a storm with a surge forecast and its warnings about 23 KB
+  of the picture.
   A bay drawn from forty corners is rough, and the guide says so; it
   marks which water is meant.
 - **Read by its Placemark blocks, not as XML.** The files' descriptions
@@ -1043,7 +1054,21 @@ of a depression's, a storm's and a hurricane's points; its popup gives
 the wind exactly (39, 58, 74 mph: the thresholds, not rounded to five)
 and how far it reaches.
 
-The surge is a thick line for each stretch of coast and an outline for
+The watches and warnings and the surge run along the same line, NHC's
+breakpoints, and a coast is often under a hurricane watch and a tropical
+storm warning at once. NHC's own picture answers the second: the
+hurricane's line is wide and translucent, the tropical storm's narrow
+and over it. SITREP draws them so, in NHC's colors (red, pink, blue,
+yellow), and puts the surge down the middle as a thin line edged in
+black, so three things on one coast are a band, a narrower band and a
+core. Since only the topmost can be touched, a touch on any of them
+opens one popup for the spot (`coastAt`): every warning whose line
+passes within 12 pixels, and the surge of each stretch that does, or
+of the bay the spot is in. The watches and warnings do not decide whose
+storm it is, for the surge's reason: the Weather Service's alerts pin
+the US counties, and the cone and the wind field cover the rest.
+
+The surge is a line for each stretch of coast and an outline for
 each bay, colored by its height as NHC's own map colors them: to 3 feet
 blue, over 3 yellow, over 6 orange, over 9 red, over 12 purple. (The
 steps are read off the three files' own colors.) The lowest is drawn
@@ -1053,7 +1078,7 @@ meters where the display is metric.
 **What the surge height means** is NHC's sentence, kept: above ground,
 and the water "could reach the following heights above ground somewhere
 in the indicated areas if the peak surge occurs at the time of high
-tide". It is in the popup and on the card. The surge does not decide
+tide". It is in the coast's popup and on the card. The surge does not decide
 whose storm it is, as the cone and the wind do: it is a coast's hazard,
 not a distance's, and the Weather Service's storm surge watches and
 warnings already shade and pin the counties it is for.
@@ -1093,16 +1118,16 @@ followed by hand.
 the tsunami centers share the earthquakes': the bar had no room for
 another.
 
-**The demo** has Milton, advisory 12: NHC's track, cone, wind and surge
-files as sent (the surge's zipped, to keep it under a megabyte), and the list set out from that advisory's figures, since NHC keeps
+**The demo** has Milton, advisory 12: NHC's track, cone, wind, warnings and
+surge files as sent (the surge's zipped, to keep it under a megabyte), and the list set out from that advisory's figures, since NHC keeps
 no old list (`sitrep/demo.py`). A demo standing in Orlando or Lake
 Panasoffkee is inside the cone.
 
 Not done: the forecast wind radii (above), the potential storm surge
 flooding map (a picture of every street, tens of megabytes, and the
-thing to send people to rather than to redraw), the coastal watches and
-warnings as NHC draws them (the Weather Service's alerts shade those
-counties already), and the storms of the western Pacific and the Indian
+thing to send people to rather than to redraw), the storm surge watches
+and warnings, a separate file of lines (the Weather Service's alerts
+shade those counties already), and the storms of the western Pacific and the Indian
 Ocean, which are other centers'; GDACS still marks those.
 
 ## Landslides, from the headlines
@@ -2683,8 +2708,9 @@ list must change in the same commit as it does.
 - `www.nhc.noaa.gov/CurrentStorms.json` when `sources.nhc` is on: the
   Hurricane Center's list of active storms, the same file for every
   unit, every ten minutes; and under `www.nhc.noaa.gov/storm_graphics/api/`
-  the three KMZ files the list names for each storm, its forecast track,
-  its cone and its wind field, once for each advisory; and under
+  the four KMZ files the list names for each storm, its forecast track,
+  its cone, its wind field and its coastal watches and warnings, once
+  for each advisory; and under
   `www.nhc.noaa.gov/gis/peakSurge/` its peak storm surge forecast, 2 MB,
   once for each advisory while it has one. Only an https address at
   nhc.noaa.gov is fetched, whatever the list names
