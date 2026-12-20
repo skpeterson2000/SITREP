@@ -134,12 +134,23 @@ FIGURES = {
     # the map, and the point four days ahead touched for its time and wind.
     "storm-track": ("demo", LAPTOP, "/", """
         await ready(); tab("national"); await until(() => tracks.size > 0);
-        const storm = picture.events.find((e) => e.track);
+        const storm = picture.events.find((e) => e.track && e.source === "nhc");
         const g = tracks.get(storm.key);
         map.fitBounds(g.getBounds().pad(0.12), { animate: false }); await nap(1500);
         const dot = g.getLayers().find((l) => l instanceof L.Marker &&
           l.getLatLng().lat === storm.track.points[6].lat);
         dot.openPopup(); await nap(1200);
+        return box([$("#map")]);""", "@rect", 0),
+    # The demo's typhoon (sources/jtwc.py): its danger swath, its wind
+    # field and its track, the point two days ahead touched.
+    "storm-typhoon": ("demo", LAPTOP, "/", """
+        await ready(); tab("all"); await until(() => picture.events.some((e) => e.source === "jtwc" && e.track.points.length > 5 && tracks.has(e.key)));
+        const storm = picture.events.find((e) => e.source === "jtwc" && e.track.points.length > 5);
+        const g = tracks.get(storm.key);
+        map.fitBounds(g.getBounds().pad(0.1), { animate: false }); await nap(1500);
+        const dot = g.getLayers().find((l) => l instanceof L.Marker &&
+          l.getLatLng().lat === storm.track.points[4].lat);
+        dot.openPopup(); await nap(1500);
         return box([$("#map")]);""", "@rect", 0),
     # The flooding map, in sight once the map is zoomed in on Tampa Bay.
     "storm-flooding": ("demo", LAPTOP, "/", """
@@ -151,7 +162,7 @@ FIGURES = {
     # A forecast point touched: the wind field forecast there, drawn round it.
     "storm-forecast-wind": ("demo", LAPTOP, "/", """
         await ready(); tab("national"); await until(() => tracks.size > 0);
-        const storm = picture.events.find((e) => e.track);
+        const storm = picture.events.find((e) => e.track && e.source === "nhc");
         const g = tracks.get(storm.key);
         map.fitBounds([[20.5, -91], [32, -77]], { animate: false }); await nap(1500);
         const dot = g.getLayers().find((l) => l instanceof L.Marker &&
@@ -162,7 +173,7 @@ FIGURES = {
     # the center, and the innermost touched.
     "storm-wind": ("demo", LAPTOP, "/", """
         await ready(); tab("national"); await until(() => tracks.size > 0);
-        const storm = picture.events.find((e) => e.track);
+        const storm = picture.events.find((e) => e.track && e.source === "nhc");
         const g = tracks.get(storm.key);
         const field = g.getLayers().filter((l) => l instanceof L.Polygon && l.options.fillOpacity === 0.3);
         map.fitBounds(field[0].getBounds().pad(0.6), { animate: false }); await nap(1500);
@@ -173,7 +184,7 @@ FIGURES = {
     # where the popup leaves the rest of Florida in sight.
     "storm-surge": ("demo", LAPTOP, "/", """
         await ready(); tab("national"); await until(() => tracks.size > 0);
-        const storm = picture.events.find((e) => e.track);
+        const storm = picture.events.find((e) => e.track && e.source === "nhc");
         const g = tracks.get(storm.key);
         map.fitBounds([[23.0, -85.6], [33.6, -78.8]], { animate: false }); await nap(1500);
         coastOpen(storm, L.latLng(30.2, -81.33)); await nap(1200);

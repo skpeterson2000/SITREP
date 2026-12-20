@@ -2039,15 +2039,26 @@ function drawAreas() {
 // and hurricane force (64), each shaded over the last, in the colors of
 // a depression's, a storm's and a hurricane's points. It is the farthest
 // each wind reaches in each quarter of the storm, and its popup says so.
+//
+// A typhoon or cyclone from the Joint Typhoon Warning Center
+// (sources/jtwc.py) is drawn the same way, with two differences. Its
+// points come with JTWC's own name and letter for each: T a typhoon, C
+// a tropical cyclone. And JTWC has no cone: in its place is the danger
+// swath, where winds of tropical-storm force could be found as the
+// storm passes, which does speak of the wind.
 const CONE_SAYS = "The cone is where the center may track, about two times in three. " +
   "It is not the storm's size: wind, rain and surge reach well outside it.";
+const SWATH_SAYS = "JTWC's danger swath: where winds of tropical-storm force could be found as the storm passes, " +
+  "from its forecast track, its forecast size and JTWC's past track errors.";
 
 function trackStrength(p) {
   if (typeof p.kt !== "number") return null;
   const cat = [64, 83, 96, 113, 137].filter((f) => p.kt >= f).length;
+  const sev = p.kt >= 64 ? 4 : p.kt >= 34 ? 3 : 2;
+  if (p.letter && p.says) return { letter: String(p.letter).slice(0, 1), sev: sev, says: String(p.says) };
   return {
     letter: p.kt >= 96 ? "M" : p.kt >= 64 ? "H" : p.kt >= 34 ? "S" : "D",
-    sev: p.kt >= 64 ? 4 : p.kt >= 34 ? 3 : 2,
+    sev: sev,
     says: p.post ? "post-tropical" : cat ? "category " + cat + " hurricane" : p.kt >= 34 ? "tropical storm" : "tropical depression",
   };
 }
@@ -2067,13 +2078,20 @@ function trackPopup(ev, p) {
     box.append(el("div", "", "Winds of " + reach.join(", ")));
     box.append(el("div", "pmeta", RADII_SAYS));
   }
-  box.append(el("div", "pmeta", "The center's forecast position. " + CONE_SAYS));
+  const swath = (ev.track.swath || []).length > 0;
+  box.append(el("div", "pmeta", "The center's forecast position." + (swath ? "" : " " + CONE_SAYS)));
   return box;
 }
 
 function conePopup(ev) {
   const box = popup(ev);
   box.append(el("div", "pmeta", CONE_SAYS));
+  return box;
+}
+
+function swathPopup(ev) {
+  const box = popup(ev);
+  box.append(el("div", "pmeta", SWATH_SAYS));
   return box;
 }
 
@@ -2364,6 +2382,12 @@ function drawTracks() {
           pane: "areas", color: color, weight: 1.5, opacity: 0.8, dashArray: "6 5",
           fillColor: color, fillOpacity: 0.1,
         }).bindPopup(() => conePopup(ev), { maxWidth: 320 }).addTo(g);
+      }
+      for (const ring of ev.track.swath || []) {
+        L.polygon(ring, {
+          pane: "areas", color: color, weight: 1.5, opacity: 0.8, dashArray: "2 5",
+          fillColor: color, fillOpacity: 0.1, sitrepSwath: true,
+        }).bindPopup(() => swathPopup(ev), { maxWidth: 320 }).addTo(g);
       }
       for (const w of ev.track.wind || []) {      // widest first, each stronger one over it
         const c = sevColor(w.kt >= 64 ? 4 : w.kt >= 50 ? 3 : 2);

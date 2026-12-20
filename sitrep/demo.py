@@ -29,6 +29,14 @@ storms, so nhc.json is that advisory's figures set out as the list sets
 them out, its times moved to the demo's day: issued at 03:00 UTC, as it
 was, two hours before the demo's clock starts (nhc_answer). Nothing was
 active on the demo's own day in 2026.
+
+The typhoon and the cyclone (sources/jtwc.py) are the Joint Typhoon
+Warning Center's of 09:00 UTC on 2026-10-28, from the Internet Archive's
+copies: Super Typhoon In-fa east of the Marianas, warning 20, and
+Tropical Cyclone Arnab on India's coast, its final warning. The feed
+and each storm's data file are as sent, but for the data files' two
+dates, moved to the demo's day (jtwc_answer); each overlay is JTWC's
+with its pictures left out, 450 KB otherwise.
 """
 
 import calendar
@@ -37,6 +45,7 @@ import json
 import logging
 import math
 import random
+import re
 import time
 from pathlib import Path
 
@@ -337,6 +346,34 @@ def surgemap_answer(url):
     return tile.read_bytes() if tile.is_file() else clear_png()
 
 
+JTWC_ISSUED = 1793178000.0      # In-fa's warning 20 and Arnab's 10, 2026-10-28 09:00 UTC
+JTWC_SHIFT = (SAVED_AT // 3600 - 2) * 3600 - JTWC_ISSUED
+
+
+def jtwc_answer(url):
+    """The Joint Typhoon Warning Center's feed of 2026-10-28 as sent, or
+    one of its two storms' files (sources/jtwc.py): a data file with its
+    two dates moved to the demo's day, which is all of its dates that are
+    read, or an overlay, JTWC's with its pictures left out."""
+    name = url.rsplit("/", 1)[-1]
+    if name == "jtwc.rss":
+        return (DIR / "jtwc.rss").read_bytes()
+    if not re.match(r"^(wp3026|io0226)\.(tcw|kmz)$", name):
+        raise FetchError("the demo has no saved copy of %s" % url)
+    body = (DIR / ("jtwc_" + name)).read_bytes()
+    if name.endswith(".kmz"):
+        return body
+
+    def stamp(t, form):
+        return time.strftime(form, time.gmtime(calendar.timegm(time.strptime(t, form)) + JTWC_SHIFT))
+    text = body.decode("ascii", "replace")
+    at = re.search(r"^(\d{10})(?= +\d\d[A-Z] )", text, re.M)[1]
+    text = text.replace(at, stamp(at, "%Y%m%d%H"), 1)
+    day = re.match(r"(WT[A-Z]{2}\d\d [A-Z]{4} )(\d{6})", text)
+    issued = stamp(at[:6] + day[2], "%Y%m%d%H%M")
+    return (day[1] + issued[6:] + text[day.end():]).encode("ascii", "replace")
+
+
 def nhc_answer(url):
     """The Hurricane Center's list, its times moved to the demo's day, or
     one of the storm's seven files as sent (the surge's zipped here, 2 MB
@@ -430,6 +467,8 @@ def getter(url, headers=None, **_):
         return surgemap_answer(url)
     if "nhc.noaa.gov" in url:
         return nhc_answer(url)
+    if "metoc.navy.mil/jtwc/" in url:
+        return jtwc_answer(url)
     for needle, name in FILES:
         if needle in url:
             return (DIR / name).read_bytes()

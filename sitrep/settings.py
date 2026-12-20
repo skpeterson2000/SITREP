@@ -46,6 +46,7 @@ PUBLIC = {
     "tsunami": "Tsunami bulletins (NOAA's warning centers)",
     "nws": "Weather alerts (NWS)",
     "nhc": "Tropical storms and hurricanes (NHC)",
+    "jtwc": "Typhoons and cyclones of the western Pacific, Indian Ocean and South Pacific (JTWC)",
     "swpc": "Space weather (NOAA SWPC)",
     "eonet": "Natural events (NASA EONET)",
     "gdacs": "Disasters (GDACS)",

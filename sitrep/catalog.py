@@ -9,7 +9,7 @@ import re
 from . import ravens
 from .fetch import FetchError
 from .fetch import get as fetch_get
-from .sources import Source, eonet, ghost, landslides, nhc, nws, raven, rss, s2, swpc, tsunami, usgs, volcano, wmo
+from .sources import Source, eonet, ghost, jtwc, landslides, nhc, nws, raven, rss, s2, swpc, tsunami, usgs, volcano, wmo
 
 NWS_LEVEL = {"unknown": 0, "minor": 1, "moderate": 2, "severe": 3, "extreme": 4}
 GDACS_LEVEL = {"green": 1, "orange": 3, "red": 4}
@@ -19,7 +19,7 @@ GDACS_LEVEL = {"green": 1, "orange": 3, "red": 4}
 STAGGER_S = 2.0
 NAME = re.compile(r"^[a-z0-9_-]{1,32}$")
 BUILTIN = {"usgs", "nws", "swpc", "swpc_kp", "eonet", "gdacs", "ghost", "raven", "usgs_volcano", "gvp",
-           "s2_wire", "s2_cip", "wmo", "ntwc", "ptwc", "landslides", "nhc"}
+           "s2_wire", "s2_cip", "wmo", "ntwc", "ptwc", "landslides", "nhc", "jtwc"}
 
 
 def raven_url(where):
@@ -74,10 +74,16 @@ def build(cfg, store, getter=None, clock=None, watchers=None, finder=None):
             n["interval"], headers=nws.HEADERS, group="weather")
     if s["nhc"]["enabled"]:
         # The Hurricane Center's storms share the Weather Service's chip on
-        # the bar, "Weather 2". Each storm's track, cone, wind field,
+        # the bar, "Weather 2" ("Weather 3" with the typhoons'). Each storm's track, cone, wind field,
         # warnings, surge and surge warnings are fetched with the list, once an advisory (sources/nhc.py).
         add("nhc", "Hurricanes", nhc.URL, nhc.parse, s["nhc"]["interval"], group="weather",
             get=nhc.with_graphics(getter or fetch_get))
+    if s["jtwc"]["enabled"]:
+        # The typhoons and cyclones of the rest of the world's seas, on the
+        # same chip. A storm's data file and overlay are fetched with the
+        # feed, once a warning (sources/jtwc.py).
+        add("jtwc", "Typhoons", jtwc.URL, jtwc.parse, s["jtwc"]["interval"], group="weather",
+            get=jtwc.with_files(getter or fetch_get))
     if s["swpc"]["enabled"]:
         add("swpc_kp", "Kp", swpc.KP_URL, swpc.parse_kp, s["swpc"]["interval"])
         add("swpc", "Space wx", swpc.ALERTS_URL, swpc.parse_alerts, s["swpc"]["interval"])

@@ -33,6 +33,11 @@ distance is worked out on the unit, and your position is never sent anywhere.
   A card touched opens the map to the alert and a detail card: depth and
   shaking for an earthquake, times, impacts, gusts and hail for a weather
   alert, the forecast for a tsunami.
+- **Typhoons and cyclones too**: the storms of the western Pacific, the
+  Indian Ocean and the South Pacific, from the Joint Typhoon Warning
+  Center, each with its forecast track, its wind field now and
+  forecast, and its danger swath, where tropical-storm winds could be
+  found as it passes.
 - **A hurricane's forecast**: each tropical storm's track and cone from
   the National Hurricane Center, drawn on the map, with its wind field:
   how far the tropical-storm and hurricane winds reach now and at each
@@ -70,6 +75,7 @@ The public feeds need no key and are on by default:
 | USGS | earthquakes |
 | NOAA's tsunami warning centers (tsunami.gov) | tsunami warnings, advisories, watches and information statements |
 | NWS | warnings, watches and advisories |
+| Joint Typhoon Warning Center | typhoons of the western Pacific and tropical cyclones of the Indian Ocean and South Pacific, each with its forecast track, danger swath and wind field |
 | National Hurricane Center | tropical depressions, storms and hurricanes, each with its forecast track and cone, its wind field now and forecast, its coastal watches and warnings and its storm surge forecast |
 | NOAA SWPC | the K index, and space weather alerts |
 | USGS volcanoes, Smithsonian GVP | volcanoes above normal, US and world |
@@ -279,8 +285,11 @@ Chrome, and fail rather than skip when none is installed.
   drawn, not named place by place, and how fast the storm moves is not
   given. The feed has been checked against
   the Hurricane Center's sample and two archived storms, not yet a live
-  one. Storms of the western Pacific and Indian Ocean come from GDACS,
-  as a marker.
+  one. Typhoons and cyclones west of the date line are the Joint
+  Typhoon Warning Center's, read from archived copies of four storms'
+  files and not yet a live one; they have a track, a wind field and a
+  danger swath, and no watches, warnings or surge, which are each
+  country's own to give. A storm's past track is not drawn.
 - A tsunami bulletin is placed at its earthquake; the coasts it warns are
   not read from it. A Warning, an Advisory and a Watch have not yet been
   checked against a real bulletin; a Threat message has.

@@ -138,10 +138,12 @@ def parse(rows):
 def storm_rings(track):
     """The outlines that make a tropical cyclone a place's own
     (Event.track, sources/nhc.py): its cone, and its wind field out to
-    tropical-storm force."""
+    tropical-storm force. A typhoon or cyclone (sources/jtwc.py) has no
+    cone; its danger swath stands for one."""
     if not track:
         return []
-    return list(track.get("cone") or []) + [w["ring"] for w in track.get("wind") or [] if w.get("ring")]
+    return (list(track.get("cone") or []) + list(track.get("swath") or [])
+            + [w["ring"] for w in track.get("wind") or [] if w.get("ring")])
 
 
 def near(ev, places):

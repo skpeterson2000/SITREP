@@ -640,7 +640,7 @@ check("a followed storm keeps its track, cone, wind field, surge and warnings th
 # --- the switch ---
 srcs = catalog.build(cfg, Store(), getter=demo.getter, clock=clock)
 check("on unless turned off, https, every ten minutes, sharing the Weather Service's chip",
-      [(s.name, s.label, s.url, s.interval, s.group) for s in srcs if s.group == "weather"],
+      [(s.name, s.label, s.url, s.interval, s.group) for s in srcs if s.group == "weather" and s.name != "jtwc"],
       [("nws", "NWS", "https://api.weather.gov/alerts/active?status=actual", 180.0, "weather"),
        ("nhc", "Hurricanes", "https://www.nhc.noaa.gov/CurrentStorms.json", 600.0, "weather")])
 cfg["sources"]["nhc"]["enabled"] = False
@@ -673,11 +673,12 @@ new Promise(async resolve => {
   await until(() => picture && stationMarker && settings && picture.events.some(e => e.source === "nhc"), 30000);
   const ev = picture.events.find(e => e.source === "nhc");
   const tab = (t) => { tier = t; drawMarkers(); };
-  const dots = () => [...document.querySelectorAll(".trkpt span")];
+  // This storm's own points: the typhoons' (test_jtwc.py) are on the map too.
+  const dots = () => { const t = tracks.get(ev.key); return t ? t.getLayers().filter(l => l instanceof L.Marker).map(l => l.getElement().querySelector("span")) : []; };
   tab("all");
   const g = tracks.get(ev.key);
   const layers = g ? g.getLayers() : [];
-  out.drawn = [tracks.size, layers.filter(l => l instanceof L.Polygon).length,
+  out.drawn = [[...tracks.keys()].filter(k => k === ev.key).length, layers.filter(l => l instanceof L.Polygon).length,
                layers.filter(l => l instanceof L.Polyline && !(l instanceof L.Polygon)).length,
                layers.filter(l => l instanceof L.Marker).length];
   out.letters = dots().map(x => x.textContent + (x.classList.contains("post") ? "*" : "")).join(" ");
@@ -860,7 +861,7 @@ check("from Des Moines it is National: not drawn on the Local tab", got.get("loc
 check("  drawn on the National tab", got.get("national"), [1, 8, True])
 check("chosen for its card, the map frames the whole forecast, from its center to the last point",
       got.get("framed"), [True, True, True])
-check("it shares the Weather Service's chip on the bar", got.get("chips"), ["Weather 2"])
-check("  which names both feeds", [line.split(":")[0] for line in (got.get("chip") or "").split("\n")],
-      ["NWS", "Hurricanes"])
+check("it shares the Weather Service's chip on the bar", got.get("chips"), ["Weather 3"])
+check("  which names its feeds, the typhoons' with them", [line.split(":")[0] for line in (got.get("chip") or "").split("\n")],
+      ["NWS", "Hurricanes", "Typhoons"])
 finish()

@@ -100,7 +100,9 @@ class Event:
     # "warn": [{"what", "line"}], the watches and warnings on the coast,
     # "flood": [{"what", "rings"}], the storm surge watch and warning areas,
     # "floodmap": {"bin", "adv", "issued"} where NHC has a flooding map},
-    # or None.
+    # or None. One of JTWC's (sources/jtwc.py) has the points, each with
+    # its "letter" and "says", the wind, and "swath": its danger swath's
+    # rings, in the cone's place.
     track: dict | None = None
     country: str = ""       # a world weather warning's country (sources/wmo.py): placed there, not by distance
     # The particulars for the detail card, by the kind of event: rows of

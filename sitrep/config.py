@@ -47,6 +47,10 @@ DEFAULTS = {
         # The National Hurricane Center's storms, each with its forecast
         # track and cone and its wind field (sources/nhc.py).
         "nhc": {"enabled": True, "interval": 600},
+        # The Joint Typhoon Warning Center's: the typhoons of the western
+        # Pacific and the cyclones of the Indian Ocean and South Pacific
+        # (sources/jtwc.py).
+        "jtwc": {"enabled": True, "interval": 600},
         "swpc": {"enabled": True, "interval": 300},
         "eonet": {"enabled": True, "days": 10, "interval": 1800},
         "gdacs": {"enabled": True, "min_alert": "green", "wildfire_min_alert": "orange",

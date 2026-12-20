@@ -1195,7 +1195,8 @@ box, as the radar's world tiles are had.
   the machine that makes the demo, never on a unit). Whether the live
   picture looks as the demo's does is for the first storm to say.
 
-**The bar.** The feed shares the Weather Service's chip, "Weather 2", as
+**The bar.** The feed shares the Weather Service's chip, "Weather 2"
+("Weather 3" with the typhoons' feed, below), as
 the tsunami centers share the earthquakes': the bar had no room for
 another.
 
@@ -1204,8 +1205,68 @@ surge files as sent (the surge's zipped, to keep it under a megabyte), and the l
 no old list (`sitrep/demo.py`). A demo standing in Orlando or Lake
 Panasoffkee is inside the cone.
 
-Not done: the storms of the western Pacific and the Indian Ocean, which
-are other centers'; GDACS still marks those.
+**Typhoons and cyclones.** Scott, 2026-12-20, of the last thing listed
+here as not done: "add the western Pacific and Indian Ocean storms".
+`sitrep/sources/jtwc.py`.
+
+- **Whose.** West of the date line each sea has its own center (Tokyo,
+  New Delhi, La Reunion, Australia's three, Fiji), each with its own
+  files, its own wind average and its own names for a storm's strength.
+  The Joint Typhoon Warning Center, the US Navy's and Air Force's,
+  writes on all of those seas in one form, in one-minute winds as the
+  Hurricane Center does, and its work is the US government's. So it is
+  the one source, and a typhoon and a hurricane read alike on the
+  screen. The cost: JTWC is nobody's official warning center, and the
+  card says so. A country's own warnings, where SITREP has them, are in
+  the world's weather warnings (WMO).
+- **What is read.** JTWC's feed, 2 KB, every ten minutes: three
+  paragraphs of HTML, each storm a heading over the addresses of its
+  products. For each storm west of the date line or south of the
+  equator, two files, once a warning (`with_files`): its data file
+  (`wp3026.tcw`, 10 KB), the warning as a table, and its overlay
+  (`wp3026.kmz`, 450 KB, most of it JTWC's emblem), for the danger
+  swath's outline alone. The eastern and central Pacific's storms are
+  in the feed too and are left to the Hurricane Center, which has more
+  on each. A formation alert is not a storm yet and is not read.
+- **The data file and not the bulletin.** The same numbers are in the
+  warning's text, in sentences across 150 lines. The data file has them
+  a position to a line, `T012 155N 1563E 135 R064 040 NE QD ...`, and
+  it is what JTWC publishes for programs to read.
+- **No cone.** JTWC draws none. What its graphic shades is the "34 knot
+  danger swath": where winds of that strength could be found, from the
+  forecast track, the storm's forecast size and JTWC's past track
+  errors. It is drawn in the cone's place, dotted where the cone is
+  dashed, and named for what it is; the cone's sentence, that it says
+  nothing of the storm's size, is not said of it, being untrue of it.
+  The method is as the Navy and NOAA describe it; JTWC's own page for
+  it would not answer a program on 2026-12-20. A station or followed
+  place inside the swath has the storm as its own, as inside a cone.
+- **The wind field is computed** from the table's radii, a quarter
+  circle a quarter, where the Hurricane Center's is its own outline:
+  the outline is nothing but those four numbers, as JTWC's overlay
+  shows. JTWC gives its radii over open water only, and the card says
+  so.
+- **Its own names.** "Super Typhoon", "Tropical Cyclone": the title is
+  JTWC's heading. A forecast point is a typhoon (T) from 64 knots in
+  the western Pacific, a super typhoon from 130, and a tropical cyclone
+  (C) from 34 everywhere else; no category, since JTWC gives none.
+  Severity is by the wind, the same thresholds as a hurricane's.
+- **The position is three hours old** when a warning is issued: the
+  table's first line is the synoptic hour's. The card gives both times.
+- **One event a storm**, under its data file's name (`wp3026`). GDACS
+  marks the same storms, and both markers show, as for a hurricane.
+- **Proved on archived copies** of the feed and of four storms' files
+  of 2026, from the Internet Archive: nothing was active the day it was
+  written. The southern hemisphere's paragraph of the feed has not been
+  seen with a storm in it; its storms' data files have.
+
+**The demo** has JTWC's feed of 2026-10-28 with its two storms, Super
+Typhoon In-fa east of the Marianas and Tropical Cyclone Arnab on
+India's coast, the data files' dates moved to the demo's day and the
+overlays without their pictures.
+
+Not done: a storm's past track, which the data file has; JTWC's
+three-hourly position updates; the official centers' own forecasts.
 
 ## Landslides, from the headlines
 
@@ -2792,6 +2853,12 @@ list must change in the same commit as it does.
   once for each advisory while it has one; and its storm surge watches
   and warnings, 70 KB, at the address the list gives, the same. Only an https address at
   nhc.noaa.gov is fetched, whatever the list names
+- `www.metoc.navy.mil/jtwc/rss/jtwc.rss` when `sources.jtwc` is on: the
+  Joint Typhoon Warning Center's feed, the same for every unit, every
+  ten minutes; and under `www.metoc.navy.mil/jtwc/products/` each
+  storm's data file, 10 KB, and its overlay, 450 KB, once a warning.
+  Only an https address at metoc.navy.mil is fetched, whatever the feed
+  names
 - `mapservices.weather.noaa.gov/tropical/` when a storm has a potential
   storm surge flooding map and a display is zoomed in on its coast: the
   map service's list of its layers, once a day, and the picture of each
