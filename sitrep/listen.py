@@ -52,6 +52,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from . import ravens
 from .fetch import USER_AGENT
@@ -92,6 +93,72 @@ def systemctl(action, unit):
     except (OSError, subprocess.SubprocessError) as e:
         return False, str(e)
     return r.returncode == 0, (r.stderr or r.stdout).strip()
+
+
+RAVEN_UNIT = "raven.service"    # what raven.py --install writes
+
+
+def exit_units(cfg):
+    """The systemd user units the kiosk's Exit stops with SITREP: RAVEN's,
+    when this SITREP uses the RAVEN on its own machine ([listen] or
+    [sources.raven] at a loopback address, or "auto" with [raven] from =
+    "unit"). Its name is [listen] service when that is set, else the one
+    raven.py --install writes. A RAVEN on another machine is that
+    machine's, and is never stopped from here."""
+    ls, rv = cfg.get("listen") or {}, (cfg.get("sources") or {}).get("raven") or {}
+    use = (cfg.get("raven") or {}).get("from")
+
+    def here(spec):
+        spec = str(spec or ravens.AUTO).strip()
+        if spec == ravens.AUTO:
+            return use == "unit"
+        return urlsplit(spec).hostname in ("127.0.0.1", "localhost", "::1")
+    used = [s["url"] for s, on in ((ls, ls.get("enabled")), (rv, rv.get("enabled") or rv.get("meter"))) if on]
+    if not any(here(u) for u in used):
+        return []
+    return [str(ls.get("service") or "").strip() or RAVEN_UNIT]
+
+
+def stop_at_exit(units, marker, runner=None):
+    """The kiosk's Exit: stop each of these systemd user units that is
+    running (RAVEN's, which keeps its NOAA watch whether a display plays
+    it or not), and write down which stopped, so the next start can bring
+    them back. One that is not running (a RAVEN started by hand, or
+    resting) is passed over. Returns [(unit, ok, what systemctl said)]."""
+    runner = runner or systemctl
+    out, stopped = [], []
+    for unit in units:
+        if not SERVICE.match(str(unit or "")) or not runner("is-active", unit)[0]:
+            continue
+        ok, said = runner("stop", unit)
+        out.append((unit, ok, said))
+        if ok:
+            stopped.append(unit)
+    if stopped and marker is not None:
+        try:
+            marker.parent.mkdir(parents=True, exist_ok=True)
+            marker.write_text(json.dumps({"stopped": stopped, "at": time.time()}), encoding="utf-8")
+        except OSError as e:
+            log.warning("exit: could not write %s (%s); start %s by hand", marker, e, ", ".join(stopped))
+    return out
+
+
+def start_after_exit(marker, runner=None):
+    """A start after Exit: the units Exit stopped are started again, and
+    the note of them removed. Returns [(unit, ok, what systemctl said)];
+    empty when the last stop was not an Exit."""
+    runner = runner or systemctl
+    try:
+        units = json.loads(marker.read_text(encoding="utf-8")).get("stopped") or []
+    except (OSError, ValueError, AttributeError):
+        units = []
+    try:
+        marker.unlink()
+    except OSError:
+        pass
+    # The file is the unit's own, but a name is still checked before it
+    # is handed to systemctl.
+    return [(u,) + tuple(runner("start", u)) for u in units if isinstance(u, str) and SERVICE.match(u)]
 
 
 class Invalid(ValueError):

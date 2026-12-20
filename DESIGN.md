@@ -2091,9 +2091,41 @@ the on-screen keyboard (`--enable-wayland-ime`, text-input v3, which
 squeekboard speaks). It adds kiosk=1 to the address, and with it the page
 shows an Exit button, which closes the window (a window the browser
 opened from the command line, with one page in its history, may close
-itself), blocks the long-press menu, and leaves out the links to a
+itself) after shutting SITREP down (below), blocks the long-press menu, and leaves out the links to a
 source's own page and a news story: in a kiosk each would open a
 full-screen window with no Exit and no keyboard to leave by.
+
+Exit shuts the program down, not only its window (Scott, 2026-12-19:
+"the EXIT button should shut down the program and all background
+monitoring and services, not just close the webpage"). Until then a
+SITREP run as a service went on fetching behind a dark screen, and RAVEN
+with it. Now the page, told by `/api/settings` that it is the unit's own
+screen (`at_unit`, the same test a calibration is answered by), asks
+once and POSTs `/api/exit`. The server answers, stops serving, and
+`sitrep.py` ends as at any stop (requests finished, sources and the
+update check stopped, the station's buffer cleared), then stops this
+unit's RAVEN when SITREP uses it (`[listen]` or `[sources.raven]` at a
+loopback address, or "auto" with `[raven] from = "unit"`), whoever
+started it: the unit `[listen] service` names, else `raven.service`,
+which `raven.py --install` writes; one that is not running is passed
+over. It then returns 0. SaintPaul is why the name is not taken from
+`[listen] service` alone: its RAVEN is a service of its own, running
+all the time for the NOAA watch, and SITREP there names no service. Its own
+unit says `Restart=on-failure`, so a clean end leaves it stopped until
+it is opened again or the unit boots; a unit typed by hand with
+`Restart=always` would bring it straight back. What it stopped is
+written to `state/stopped-at-exit.json`, and the next start reads that,
+starts those units again and removes it: Exit switches the unit's
+monitoring off, and opening SITREP switches it back on, the NOAA watch
+included. SITREP stops only
+what it runs on this unit. OP25, Switchboard and a RAVEN on another
+machine are other units' work, and are left alone.
+
+From any other screen `/api/exit` is refused (403) and Exit closes that
+window only, so nobody on the network can switch a unit's monitoring
+off. The question is asked because one stray touch on a kiosk would
+otherwise silence the weather watch (`tests/test_exit.py`,
+`tests/test_touch.py`).
 
 The browser's own pages are kept off the display (2026-12-12). After the
 OP25 Pi's nightly upgrades its kiosk showed one of Chromium's own

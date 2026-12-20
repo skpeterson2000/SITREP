@@ -27,7 +27,9 @@
 # swipe back, no menu on a long press, and under Wayland the on-screen
 # keyboard for the Settings dialog. The page is opened with kiosk=1, which
 # gives it an Exit button and leaves out links that would open a window
-# nobody could close.
+# nobody could close. Exit on the unit's own screen shuts SITREP down
+# (and RAVEN's unit, when SITREP runs it), service or not; on a screen
+# showing another unit's SITREP it closes the window only.
 #
 # When it started SITREP itself, it stops it again when the browser closes;
 # a SITREP that was already running (a service, another window) is left

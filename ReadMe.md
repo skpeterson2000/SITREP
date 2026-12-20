@@ -142,7 +142,8 @@ On a unit that boots to its screen, `./sitrep.py --install` and then
 by themselves after a power cut.
 
 `launch.sh` opens Chromium or Chrome with settings for a finger: no pinch
-zoom of the page, no swipe back, and an Exit button in place of links out.
+zoom of the page, no swipe back, and an Exit button in place of links out. On the unit's own screen Exit
+shuts SITREP down, and the RAVEN it runs, until SITREP is opened again.
 It keeps a browser profile of its own, and an update to the browser cannot
 put its welcome, sign-in or "what's new" pages in front of the display.
 

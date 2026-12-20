@@ -133,6 +133,9 @@ class SitrepServer(_Server):
         self.restart = restart
         self.restart_requested = False
         self.restart_why = ""
+        # The kiosk's Exit, pressed at the unit: sitrep.py stops what SITREP
+        # runs on this unit and does not start again.
+        self.exit_requested = False
         self.incidents = incidents
         self.enter_from = set(cfg.get("incidents", {}).get("allow_from", ["127.0.0.1", "::1"]))
         self.reporter = reporter
@@ -230,6 +233,13 @@ class SitrepServer(_Server):
         log: a save in Settings, or an update."""
         self.restart_why = why
         self.restart_requested = True
+        self.shutdown()
+
+    def request_exit(self):
+        """Stop serving, for good: the kiosk's Exit, pressed at the unit.
+        Called on its own thread, a moment after the press was answered.
+        sitrep.py then stops RAVEN's unit too, if SITREP runs one."""
+        self.exit_requested = True
         self.shutdown()
 
     def p25_secure(self):
@@ -434,7 +444,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/events":
             return self._json(self.server.picture())
         if path == "/api/settings":
-            return self._json(self.server.settings())
+            # at_unit: this is the unit's own screen, where Exit shuts
+            # SITREP down; on any other it only closes the window.
+            return self._json(dict(self.server.settings(), at_unit=self._at_unit()))
         if path == "/api/report":
             out = self._reporter_status()
             key = parse_qs(urlsplit(self.path).query).get("key", [""])[0]
@@ -655,6 +667,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._follow_post()
         if path == "/api/dongles":
             return self._dongles_post()
+        if path == "/api/exit":
+            return self._exit_post()
         if path not in ("/api/report", "/api/emergency"):
             return self.send_error(404)
         r = self.server.reporter
@@ -700,6 +714,18 @@ class Handler(BaseHTTPRequestHandler):
         if parse_qs(urlsplit(self.path).query).get("view", [""])[0] == "remote":
             return False
         return self.server.at_unit(self.client_address[0])
+
+    def _exit_post(self):
+        """The kiosk's Exit: SITREP shut down, from the unit's own screen
+        only. Another screen's Exit closes its own window and no more, so
+        nobody on the network can switch a unit's monitoring off."""
+        if not self._at_unit():
+            return self._json({"error": "SITREP is shut down at the unit: on its own screen, or over ssh."
+                                        " From here, Exit closes this window only."}, 403)
+        log.info("Exit pressed at the unit (%s): shutting down", self.client_address[0])
+        # Answered first, so the page can close its window knowing it took.
+        threading.Timer(0.5, self.server.request_exit).start()
+        return self._json({"stopping": True})
 
     def _dongles_post(self):
         """An answer to a calibration suggestion, from the unit's screen

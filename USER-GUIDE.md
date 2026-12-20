@@ -826,7 +826,18 @@ right of the map, so they do not cover it.
 `launch.sh` opens SITREP full screen, with no pinch zoom of the page
 (the map still zooms), no swipe back, sound without a tap first, and an
 **EXIT** button, dark red like the sign over a door, that lights up
-under the mouse or your finger. It starts SITREP if it is not running; with `--wait` it
+under the mouse or your finger.
+
+**EXIT** shuts SITREP down, not only its window. On the unit's own
+screen it asks first, then stops the program and everything it was
+watching, and this unit's RAVEN with it when SITREP uses it, so the
+radio and its NOAA watch stop too. Nothing is left running behind
+a dark screen. Opening SITREP again starts it all, RAVEN included. On a
+screen showing another unit's SITREP (`--url`), EXIT closes that window
+only: the other unit carries on, and nobody on the network can switch
+its monitoring off.
+
+`launch.sh` starts SITREP if it is not running; with `--wait` it
 waits for it instead, which is what a screen opened at login wants on a
 unit where SITREP runs as a service. The browser has a profile of its
 own, so an update to it cannot put its welcome, sign-in or "what's new"

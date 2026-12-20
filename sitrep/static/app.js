@@ -2391,7 +2391,16 @@ function wireTouch() {
   if (KIOSK) {
     const exit = document.getElementById("exit");
     exit.hidden = false;
-    exit.addEventListener("click", () => {
+    exit.addEventListener("click", async () => {
+      // At the unit's own screen Exit shuts SITREP down, and RAVEN with
+      // it when SITREP runs it here (Scott, 2026-12-19). On any other
+      // screen it closes this window and the unit carries on.
+      if (settings && settings.at_unit) {
+        if (!confirm("Shut SITREP down? Its monitoring and its radio stop on this unit until SITREP is opened again.")) return;
+        try {
+          await fetch("api/exit", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+        } catch (e) { /* already gone, or going: the window closes all the same */ }
+      }
       window.close();
       // Still here: a window the launcher did not open cannot close itself.
       setTimeout(() => showTip("This window was not opened by launch.sh, so it cannot close itself."), 400);

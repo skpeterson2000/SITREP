@@ -232,6 +232,16 @@ def main(argv=None):
     # (Not `station`, which is the unit's position, given to the Store and
     # the talk group directory above.)
     listening = None
+    # Last stopped by the kiosk's Exit, which stopped RAVEN's unit with it:
+    # that unit is started again, so opening SITREP brings back what Exit
+    # switched off (the NOAA watch, which RAVEN keeps with no display).
+    exit_note = state / "stopped-at-exit.json"
+    if not args.demo:
+        for unit, ok, said in listen.start_after_exit(exit_note):
+            if ok:
+                log.info("exit: started %s again, stopped when Exit was last pressed", unit)
+            else:
+                log.warning("exit: could not start %s again: %s", unit, said)
     if ls.get("enabled") and not args.demo:
         # SITREP starts a RAVEN only on this unit: [listen] service is
         # used with from = "unit", or an address written out, never for
@@ -352,6 +362,19 @@ def main(argv=None):
         httpd.server_close()        # waits for requests still being answered
         if listening is not None:
             listening.stop()
+    if httpd.exit_requested:
+        # The kiosk's Exit, pressed at the unit: the program and what it
+        # runs here are shut down, not only its window. This unit's RAVEN,
+        # when SITREP uses it, is stopped whoever started it, and noted,
+        # so the next start brings it back. Ending with 0 leaves SITREP's own service stopped
+        # (Restart=on-failure) until it is opened again or the unit boots.
+        for unit, ok, said in listen.stop_at_exit([] if args.demo else listen.exit_units(cfg), exit_note):
+            if ok:
+                log.info("exit: stopped %s", unit)
+            else:
+                log.warning("exit: could not stop %s: %s", unit, said)
+        log.info("exit: SITREP is shut down")
+        return 0
     if httpd.restart_requested:
         # The same program, arguments and process id, so a service manager
         # sees nothing stop. The new settings are read as at any start.

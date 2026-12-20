@@ -15,8 +15,10 @@ on touch screens"):
   rotation's caption stands beside the button, not under it.
 - A tap on a source chip shows what a mouse reads in its tooltip, and
   the tip goes when tapped; a radio chip still opens the Radio tab.
-- With kiosk=1, as launch.sh opens it, the bar has an Exit button that
-  closes the window, a long press opens no browser menu, and a popup and
+- With kiosk=1, as launch.sh opens it, the bar has an Exit button (on the
+  unit's own screen it asks, then has the unit shut SITREP down and
+  closes the window; on another unit's it only closes the window), a
+  long press opens no browser menu, and a popup and
   the news dialog carry no links out: a page opened from one would fill
   the screen with no way back. Without kiosk=1 there is no Exit button
   and the links are there.
@@ -95,12 +97,29 @@ new Promise(async resolve => {
   // The kiosk: Exit, no menu on a long press, no links out.
   const exit = document.getElementById("exit");
   out.exit_shown = !exit.hidden;
-  let closed = 0;
-  const realClose = window.close;
+  // Its window's close, the question it asks and its POST are stood in
+  // for: the real ones would end this page and the SITREP under test.
+  let closed = 0, posted = 0;
+  const asked = [];
+  const realClose = window.close, realConfirm = window.confirm, realFetch = window.fetch;
   window.close = () => { closed += 1; };
-  if (!exit.hidden) exit.click();
-  window.close = realClose;
-  out.exit_closes = closed;
+  window.fetch = (u, o) => (String(u) === "api/exit" && o && o.method === "POST"
+    ? (posted += 1, Promise.resolve(new Response("{}"))) : realFetch(u, o));
+  out.at_unit = settings.at_unit;
+  if (!exit.hidden) {
+    window.confirm = (q) => { asked.push(q); return false; };
+    exit.click(); await nap();
+    out.exit_declined = [asked.length, posted, closed];
+    window.confirm = (q) => { asked.push(q); return true; };
+    exit.click(); await nap();
+    out.exit_shuts = [asked.length, posted, closed];
+    out.exit_asks = asked[0];
+    settings.at_unit = false;       // as another unit's screen is told
+    exit.click(); await nap();
+    out.exit_remote = [asked.length, posted, closed];
+    settings.at_unit = true;
+  }
+  window.close = realClose; window.confirm = realConfirm; window.fetch = realFetch;
   const menu = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
   document.getElementById("map").dispatchEvent(menu);
   out.menu_blocked = menu.defaultPrevented;
@@ -168,8 +187,15 @@ if _browser.available():
         check("  tapped, the tip goes", kiosk.get("tip_gone"), True)
         check("  a radio chip still opens the Radio tab, and shows no tip", kiosk.get("radio_chip"),
               ["radio", True])
-        check("kiosk=1: an Exit button, which closes the window", (kiosk.get("exit_shown"), kiosk.get("exit_closes")),
-              (True, 1))
+        check("kiosk=1: an Exit button, on the unit's own screen", (kiosk.get("exit_shown"), kiosk.get("at_unit")),
+              (True, True))
+        check("  it asks before shutting SITREP down, and says what stops",
+              "Shut SITREP down?" in (kiosk.get("exit_asks") or "") and "until SITREP is opened again" in kiosk.get("exit_asks"),
+              True)
+        check("  answered no: nothing asked of the unit, and the window stays", kiosk.get("exit_declined"), [1, 0, 0])
+        check("  answered yes: the unit is asked to shut down, and the window closes", kiosk.get("exit_shuts"), [2, 1, 1])
+        check("  on another unit's screen: the window closes, with no question and nothing asked of the unit",
+              kiosk.get("exit_remote"), [2, 1, 2])
         check("  a long press opens no browser menu", kiosk.get("menu_blocked"), True)
         check("  no link out of a popup", kiosk.get("popup_link"), False)
         check("  nor out of the news dialog", kiosk.get("news_link"), False)
@@ -186,8 +212,8 @@ if _browser.available():
 
         plain = json.loads(_browser.evaluate(base, LOOK, 1024, 600) or "{}")
         check("without kiosk=1: no Exit button, and a popup keeps its link",
-              (plain.get("exit_shown"), plain.get("exit_closes"), plain.get("menu_blocked"), plain.get("popup_link")),
-              (False, 0, False, True))
+              (plain.get("exit_shown"), plain.get("exit_shuts"), plain.get("menu_blocked"), plain.get("popup_link")),
+              (False, None, False, True))
         check("  and the news dialog its stories", plain.get("news_link"), True)
     finally:
         server.terminate()
