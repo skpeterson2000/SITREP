@@ -1286,6 +1286,29 @@ here as not done: "add the western Pacific and Indian Ocean storms".
   were given for and read once. It costs no fetch. A position has a
   wind and no code for what the storm was, so each is named by its wind
   as JTWC names a forecast point, and none is drawn hollow.
+- **The newer position is a satellite fix, not JTWC's update.** Scott,
+  2026-12-20: "add JTWC's three-hourly position updates". JTWC's "3
+  hour position update" is its forecasters' composite of every sensor,
+  and it is published as a picture only, a map with the position
+  printed in its title (`wp25262715.gif`), and for some storms only.
+  Reading a position out of a picture's lettering was offered and not
+  chosen: one sample to build on, and a misread digit moves a typhoon.
+  What is text is the satellite fix bulletin (`wp3026fix.txt`, under
+  1 KB), which the feed names for most storms: where an analyst put the
+  center on one satellite's picture, about every three hours, as
+  lettered lines, "B. 28/0830Z", "C. 15.21N", "D. 158.38E", "E.
+  ONE/GK2A". Scott chose that. It is marked as a fix: a white ring off
+  the storm's marker on a dashed line, and the popup and card say it is
+  one reading of one picture and not the position JTWC warns on. The
+  marker, the wind field and the forecast stay the warning's, since
+  they are all of that hour. A fix is shown only if it is this storm's
+  by its number, newer than the warning's position by no more than
+  twelve hours, and within 700 km of it (`parse`). The bulletin gives a
+  day and no month; it is the day nearest the warning's (`_near`). The
+  feed does not say when a bulletin changes, so it is asked for every
+  half hour a storm. Where the feed does have the update picture, the
+  card says so with its hour, from the picture's address, and links to
+  it: a card row may now carry an https address (`detailDraw`).
 - **The position is three hours old** when a warning is issued: the
   table's first line is the synoptic hour's. The card gives both times.
 - **One event a storm**, under its data file's name (`wp3026`). GDACS
@@ -1298,9 +1321,10 @@ here as not done: "add the western Pacific and Indian Ocean storms".
 **The demo** has JTWC's feed of 2026-10-28 with its two storms, Super
 Typhoon In-fa east of the Marianas and Tropical Cyclone Arnab on
 India's coast, the data files' dates moved to the demo's day and the
-overlays without their pictures.
+overlays without their pictures, and each storm's fix bulletin of that
+hour, its hours moved too and the analyst's name left off.
 
-Not done: JTWC's three-hourly position updates; the official centers' own forecasts.
+Not done: reading JTWC's 3-hour position update, a picture; the official centers' own forecasts.
 
 ## Landslides, from the headlines
 
@@ -2893,7 +2917,8 @@ list must change in the same commit as it does.
 - `www.metoc.navy.mil/jtwc/rss/jtwc.rss` when `sources.jtwc` is on: the
   Joint Typhoon Warning Center's feed, the same for every unit, every
   ten minutes; and under `www.metoc.navy.mil/jtwc/products/` each
-  storm's data file, 10 KB, and its overlay, 450 KB, once a warning.
+  storm's data file, 10 KB, and its overlay, 450 KB, once a warning,
+  and its satellite fix bulletin, under 1 KB, every half hour.
   Only an https address at metoc.navy.mil is fetched, whatever the feed
   names
 - `mapservices.weather.noaa.gov/tropical/` when a storm has a potential

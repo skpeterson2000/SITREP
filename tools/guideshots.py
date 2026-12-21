@@ -145,6 +145,14 @@ FIGURES = {
         return box([$("#map")]);""", "@rect", 0),
     # The demo's typhoon (sources/jtwc.py): its danger swath, its wind
     # field and its track, the point two days ahead touched.
+    # The typhoon close up: its satellite fix off its marker, touched.
+    "storm-fix": ("demo", LAPTOP, "/", """
+        await ready(); tab("all"); await until(() => picture.events.some((e) => e.source === "jtwc" && e.track.fix && e.track.points.length > 5 && tracks.has(e.key)));
+        const storm = picture.events.find((e) => e.source === "jtwc" && e.track.fix && e.track.points.length > 5);
+        map.setView([storm.lat - 0.5, (storm.lon + storm.track.fix.lon) / 2], 8, { animate: false }); await nap(1500);
+        const ring = tracks.get(storm.key).getLayers().find((l) => l.options.sitrepFix);
+        ring.openPopup(); await nap(1500);
+        return box([$("#map")]);""", "@rect", 0),
     "storm-typhoon": ("demo", LAPTOP, "/", """
         await ready(); tab("all"); await until(() => picture.events.some((e) => e.source === "jtwc" && e.track.points.length > 5 && tracks.has(e.key)));
         const storm = picture.events.find((e) => e.source === "jtwc" && e.track.points.length > 5);

@@ -2054,6 +2054,14 @@ function drawAreas() {
 // longer, a tropical cyclone. A dot is touched for its hour and its
 // wind. The detail card's view of a storm is still its forecast, not
 // the ocean it has crossed.
+//
+// A typhoon or cyclone may also have a satellite fix (ev.track.fix):
+// where one satellite's picture put its center, up to nine hours newer
+// than the warning's position. It is a ring ahead of the storm's marker
+// on a dashed line from it, touched for its hour. The marker stays at
+// the warning's position, which the wind field and forecast are of.
+const FIX_SAYS = "Where one satellite's picture put the center, newer than the warning's position. " +
+  "It is a raw fix, not the position JTWC warns on: the storm's marker, wind field and forecast are the warning's.";
 const PAST_SAYS = "Where the center was. These are the forecasters' working positions, revised after the season.";
 const CONE_SAYS = "The cone is where the center may track, about two times in three. " +
   "It is not the storm's size: wind, rain and surge reach well outside it.";
@@ -2099,6 +2107,17 @@ function pastPopup(ev, p) {
   if (typeof p.kt === "number") box.append(el("div", "", windText(p.kt) + (p.says ? ", " + p.says : "")));
   else if (p.says) box.append(el("div", "", p.says));
   box.append(el("div", "pmeta", PAST_SAYS));
+  return box;
+}
+
+function fixPopup(ev, f) {
+  const box = el("div");
+  box.append(el("div", "ptitle", ev.title.split(",")[0]));
+  box.append(el("div", "pmeta", "Satellite fix, " + whenText(f.t)));
+  box.append(el("div", "", Math.abs(f.lat).toFixed(1) + (f.lat < 0 ? " S, " : " N, ") +
+    Math.abs(((f.lon + 540) % 360) - 180).toFixed(1) + ((((f.lon + 540) % 360) - 180) < 0 ? " W" : " E") +
+    (f.by ? ", from " + f.by : "")));
+  box.append(el("div", "pmeta", FIX_SAYS));
   return box;
 }
 
@@ -2448,6 +2467,16 @@ function drawTracks() {
           touch(L.polyline(a.line, { pane: "areas", color: c, weight: 4, opacity: 1, lineCap: "butt", sitrepSurge: true }));
         }
       }
+      const fix = ev.track.fix;
+      if (fix && typeof fix.lat === "number") {
+        L.polyline([at, [fix.lat, fix.lon]], {
+          pane: "areas", color: "#fff", weight: 1.5, opacity: 0.9, dashArray: "3 4", interactive: false,
+        }).addTo(g);
+        L.circleMarker([fix.lat, fix.lon], {
+          pane: "areas", radius: 6, color: "#fff", weight: 2.5, opacity: 1, fillColor: color, fillOpacity: 0.9,
+          sitrepFix: true,
+        }).bindPopup(() => fixPopup(ev, fix), { maxWidth: 300 }).addTo(g);
+      }
       // What a detail card flies to: the forecast, without the past track.
       const ahead = g.getBounds();
       const past = ev.track.past || [];
@@ -2728,7 +2757,16 @@ function detailDraw(ev, rows, note) {
   const body = el("div", "d-body");
   if (ev.place) body.append(detailRow("Place", ev.place.length > 400 ? ev.place.slice(0, 399) + "\u2026" : ev.place));
   for (const r of rows || []) {
-    body.append(detailRow(r.label, typeof r.time === "number" ? whenText(r.time) : String(r.text || "")));
+    const row = detailRow(r.label, typeof r.time === "number" ? whenText(r.time) : String(r.text || ""));
+    // A row may link to its source's own page for it: an https address only.
+    if (typeof r.url === "string" && /^https:\/\//.test(r.url)) {
+      const a = el("a", "", row.lastChild.textContent);
+      a.href = r.url;
+      a.target = "_blank";
+      a.rel = "noopener";
+      row.lastChild.replaceChildren(a);
+    }
+    body.append(row);
   }
   const fig = figureText(ev);
   const figLabel = { gust: "Gusts up to", snow: "Snow", hail: "Hail up to", chill: "Wind chill", low: "Low", heat: "Heat index" };

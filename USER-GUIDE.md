@@ -337,6 +337,21 @@ South Pacific. Each is drawn as a hurricane is, with these differences:
   winds. JTWC gives how far they reach over open water only.
 - **Where it has been** is drawn as a hurricane's is, from JTWC's own
   positions, each named as JTWC names that wind.
+- **The satellite fix** is the white ring a little way from the storm's
+  marker, on a dashed line from it. A warning's position is three hours
+  old when JTWC issues it and stands for six more. Between warnings
+  JTWC's analysts fix the center on a satellite picture about every
+  three hours, and the ring is the newest of those: touch it for its
+  hour, its position and the satellite. It is one reading of one
+  picture, not the position JTWC warns on, so the storm's marker, its
+  wind field and its forecast stay where the warning put them. SITREP
+  looks for a newer fix every half hour. Where JTWC has also put out
+  its own 3-hour position update, which it publishes only as a picture,
+  the detail card says so, gives its hour and links to it. Zoomed out
+  to the whole storm the ring is under the storm's own marker; it shows
+  from about the width of a state in.
+
+![Super Typhoon In-fa close up: the white ring of its satellite fix west of its marker, touched, with the hour, the position and the satellite](docs/guide/storm-fix.png)
 - **There are no watches, warnings or surge.** Those are each
   country's own weather service's to give, and JTWC's are not they: the
   card says so, and links to JTWC's warning. Where the country's
@@ -859,7 +874,7 @@ that is off is never asked for.
 | Tsunami bulletins (NOAA's warning centers) | each tsunami warning, advisory, watch and threat message, and the statement that an earthquake brings no tsunami |
 | Weather alerts (NWS) | every warning, watch and advisory in the US |
 | Tropical storms and hurricanes (NHC) | from the National Hurricane Center: each depression, tropical storm and hurricane in the Atlantic and the eastern and central Pacific, with its forecast track and cone, where it has been, its wind field now and at each forecast point, the watches and warnings on the coast for wind and for surge, and its storm surge forecast and flooding map for US coasts |
-| Typhoons and cyclones of the western Pacific, Indian Ocean and South Pacific (JTWC) | from the Joint Typhoon Warning Center: each typhoon and tropical cyclone west of the date line and south of the equator, with its forecast track, its danger swath, where it has been, and its wind field now and at each forecast point |
+| Typhoons and cyclones of the western Pacific, Indian Ocean and South Pacific (JTWC) | from the Joint Typhoon Warning Center: each typhoon and tropical cyclone west of the date line and south of the equator, with its forecast track, its danger swath, where it has been, its newest satellite fix, and its wind field now and at each forecast point |
 | Space weather (NOAA SWPC) | the K index, and alerts for storms that affect radio |
 | Natural events (NASA EONET) | wildfires, severe storms, floods and the like, worldwide |
 | Disasters (GDACS) | floods, cyclones and earthquakes with their expected harm |

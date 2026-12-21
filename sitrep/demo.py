@@ -40,7 +40,9 @@ copies: Super Typhoon In-fa east of the Marianas, warning 20, and
 Tropical Cyclone Arnab on India's coast, its final warning. The feed
 and each storm's data file are as sent, but for the data files' dates,
 the warning's two and those of where the storm had been, moved to the
-demo's day (jtwc_answer); each overlay is JTWC's
+demo's day (jtwc_answer); each storm's satellite fix bulletin is that
+hour's too, its hours moved the same way and the analyst's name left
+off; each overlay is JTWC's
 with its pictures left out, 450 KB otherwise.
 """
 
@@ -359,11 +361,12 @@ def jtwc_answer(url):
     """The Joint Typhoon Warning Center's feed of 2026-10-28 as sent, or
     one of its two storms' files (sources/jtwc.py): a data file with its
     dates moved to the demo's day, the warning's two and its past
-    positions', which is all of its dates that are read, or an overlay, JTWC's with its pictures left out."""
+    positions', which is all of its dates that are read, a satellite
+    fix bulletin with its hours moved too, or an overlay, JTWC's with its pictures left out."""
     name = url.rsplit("/", 1)[-1]
     if name == "jtwc.rss":
         return (DIR / "jtwc.rss").read_bytes()
-    if not re.match(r"^(wp3026|io0226)\.(tcw|kmz)$", name):
+    if not re.match(r"^(wp3026|io0226)(\.tcw|\.kmz|fix\.txt)$", name):
         raise FetchError("the demo has no saved copy of %s" % url)
     body = (DIR / ("jtwc_" + name)).read_bytes()
     if name.endswith(".kmz"):
@@ -371,6 +374,13 @@ def jtwc_answer(url):
 
     def stamp(t, form):
         return time.strftime(form, time.gmtime(calendar.timegm(time.strptime(t, form)) + JTWC_SHIFT))
+    if name.endswith("fix.txt"):
+        # A fix bulletin's days and hours, of October 2026, moved the same way.
+        text = body.decode("ascii", "replace")
+        text = re.sub(r"\b(\d\d)/(\d{4})Z", lambda m: "%s/%sZ" % tuple(
+            stamp("202610" + m[1] + m[2], "%Y%m%d%H%M")[i:j] for i, j in ((6, 8), (8, 12))), text)
+        text = re.sub(r"^(\w+ \w+ )(\d{6})", lambda m: m[1] + stamp("202610" + m[2], "%Y%m%d%H%M")[6:], text)
+        return text.encode("ascii", "replace")
     text = body.decode("ascii", "replace")
     at = re.search(r"^(\d{10})(?= +\d\d[A-Z] )", text, re.M)[1]
     text = text.replace(at, stamp(at, "%Y%m%d%H"), 1)

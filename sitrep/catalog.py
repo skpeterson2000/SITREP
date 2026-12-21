@@ -5,6 +5,7 @@ lists them all."""
 
 import functools
 import re
+import time
 
 from . import ravens
 from .fetch import FetchError
@@ -83,7 +84,7 @@ def build(cfg, store, getter=None, clock=None, watchers=None, finder=None):
         # same chip. A storm's data file and overlay are fetched with the
         # feed, once a warning (sources/jtwc.py).
         add("jtwc", "Typhoons", jtwc.URL, jtwc.parse, s["jtwc"]["interval"], group="weather",
-            get=jtwc.with_files(getter or fetch_get))
+            get=jtwc.with_files(getter or fetch_get, clock or time.time))
     if s["swpc"]["enabled"]:
         add("swpc_kp", "Kp", swpc.KP_URL, swpc.parse_kp, s["swpc"]["interval"])
         add("swpc", "Space wx", swpc.ALERTS_URL, swpc.parse_alerts, s["swpc"]["interval"])

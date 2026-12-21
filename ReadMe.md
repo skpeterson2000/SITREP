@@ -37,7 +37,8 @@ distance is worked out on the unit, and your position is never sent anywhere.
   Indian Ocean and the South Pacific, from the Joint Typhoon Warning
   Center, each with its forecast track, its wind field now and
   forecast, its danger swath, where tropical-storm winds could be
-  found as it passes, and where it has been.
+  found as it passes, where it has been, and the newest satellite fix
+  of its center between warnings.
 - **A hurricane's forecast**: each tropical storm's track and cone from
   the National Hurricane Center, drawn on the map, with where it has
   been and its wind field:
@@ -76,7 +77,7 @@ The public feeds need no key and are on by default:
 | USGS | earthquakes |
 | NOAA's tsunami warning centers (tsunami.gov) | tsunami warnings, advisories, watches and information statements |
 | NWS | warnings, watches and advisories |
-| Joint Typhoon Warning Center | typhoons of the western Pacific and tropical cyclones of the Indian Ocean and South Pacific, each with its forecast track, danger swath, wind field and past track |
+| Joint Typhoon Warning Center | typhoons of the western Pacific and tropical cyclones of the Indian Ocean and South Pacific, each with its forecast track, danger swath, wind field, past track and newest satellite fix |
 | National Hurricane Center | tropical depressions, storms and hurricanes, each with its forecast track and cone, its past track, its wind field now and forecast, its coastal watches and warnings and its storm surge forecast |
 | NOAA SWPC | the K index, and space weather alerts |
 | USGS volcanoes, Smithsonian GVP | volcanoes above normal, US and world |
@@ -291,7 +292,9 @@ Chrome, and fail rather than skip when none is installed.
   files and not yet a live one; they have a track, a wind field and a
   danger swath, and no watches, warnings or surge, which are each
   country's own to give. A storm's past track is the forecasters'
-  working one, which they revise after the season.
+  working one, which they revise after the season. JTWC's own 3-hour
+  position update is a picture and is linked, not read; the newer
+  position on the map is a satellite fix.
 - A tsunami bulletin is placed at its earthquake; the coasts it warns are
   not read from it. A Warning, an Advisory and a Watch have not yet been
   checked against a real bulletin; a Threat message has.

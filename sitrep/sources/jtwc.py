@@ -1,7 +1,8 @@
 """Tropical cyclones from the Joint Typhoon Warning Center: the typhoons
 of the western North Pacific, and the cyclones of the Indian Ocean and
 the South Pacific, each with its forecast track, its wind field now and
-forecast, its danger swath, and where it has been.
+forecast, its danger swath, where it has been, and the newest satellite
+fix of its center.
 
 The National Hurricane Center's list (sources/nhc.py) stops at the date
 line. West of it the storms are other centers', a different one for each
@@ -39,6 +40,24 @@ www.metoc.navy.mil/jtwc/products/:
   past track errors. So it is wider than a cone, and unlike one it does
   speak of the wind.
 
+A third is read more often, where the feed names it, as it does for
+most storms:
+
+- its satellite fix bulletin (wp3026fix.txt, under 1 KB): where one
+  satellite's picture put the center, about every three hours, as
+  lettered lines: "B. 28/0830Z", "C. 15.21N", "D. 158.38E", "E.
+  ONE/GK2A", the hour, the position and the satellite. A warning's own
+  position is three hours old when it is issued and stands six, so the
+  fix is up to nine hours newer. It is a raw fix, one analyst's reading
+  of one picture, and not the position JTWC warns on, and it is marked
+  and worded as that. The feed does not say when the bulletin changes,
+  so it is asked for every half hour.
+
+JTWC's own "3 hour position update", its forecasters' composite, is
+published only as a picture, the position printed in its title, and
+for some storms only. It is not read. Where the feed has one, the card
+says so and links to it.
+
 The wind field is drawn from the table's numbers, a quarter circle for
 each quarter, which is all JTWC's own outlines are.
 
@@ -72,6 +91,7 @@ import json
 import logging
 import math
 import re
+import time
 from urllib.parse import urlsplit
 
 from .. import geo
@@ -114,6 +134,18 @@ SUBJ = re.compile(r"SUBJ:\s*(.*?)\s+\d\d[A-Z]\s+\(")
 PAST = re.compile(r"^\s*\d\d(\d\d)(\d\d)(\d\d)(\d\d)\s+(\d{2,3})([NS])\s*(\d{3,4})([EW])\s+(\d{1,3})\s*$", re.M)
 PAST_MAX = nhc.PAST_MAX
 PAST_CAVEAT = "JTWC's working best track: its positions and winds are revised after the season."
+FIX_EVERY_S = 1800      # how often a storm's fix bulletin is asked for
+FIX_MAX = 8 * 1024
+FIX_NEW_S = 12 * 3600   # a fix this much newer than the warning's position is some other warning's
+FIX_FAR_KM = 700.0      # and one this far from it is some other storm's, or misread
+FIX_NUM = re.compile(r"^\s*A\.\s.*?\b(\d\d[A-Z])\s*\(", re.M)
+FIX_HOUR = re.compile(r"^\s*B\.\s*(\d\d)/(\d\d)(\d\d)Z", re.M)
+FIX_LAT = re.compile(r"^\s*C\.\s*(\d{1,2}(?:\.\d+)?)\s*([NS])\b", re.M)
+FIX_LON = re.compile(r"^\s*D\.\s*(\d{1,3}(?:\.\d+)?)\s*([EW])\b", re.M)
+FIX_BY = re.compile(r"^\s*E\.\s*\w+\s*/\s*([A-Z0-9-]{2,12})\b", re.M)
+FIX_CAVEAT = ("Where one satellite's picture put the center, newer than the warning's position. It is a raw fix, "
+              "not the position JTWC warns on: the storm's marker, its wind field and its forecast are the warning's.")
+UPDATE = re.compile(r"/jtwc/products/(?:wp|io|sh)\d{4}(\d\d)(\d\d)\.gif$", re.I)
 PRESSURE = re.compile(r"MINIMUM\s+CENTRAL\s+PRESSURE\s+AT\s+\d+Z\s+IS\s+(\d{3,4})\s+MB")
 SWATH = re.compile(r"<name>[^<]*Danger\s+Swath[^<]*</name>", re.I)
 
@@ -128,7 +160,7 @@ def _ours(link):
 def listed(body):
     """The storms the feed has warnings on, west of the date line and
     south of the equator: [{"id", "kind", "num", "name", "warning",
-    "final", "tcw", "kmz", "url"}]. Raises ValueError for anything that
+    "final", "tcw", "kmz", "url", "fixes", "update"}]. Raises ValueError for anything that
     is not the feed."""
     text = body.decode("utf-8", "replace") if isinstance(body, bytes) else body
     if "<rss" not in text or "<channel" not in text:
@@ -154,6 +186,10 @@ def listed(body):
                 "tcw": tcw[0],
                 "kmz": next((x for x in links if urlsplit(x).path.lower().endswith("/%s.kmz" % stem)), ""),
                 "url": next((x for x in links if urlsplit(x).path.lower().endswith("/%sweb.txt" % stem)), ""),
+                "fixes": next((x for x in links if urlsplit(x).path.lower().endswith("/%sfix.txt" % stem)), ""),
+                # The 3-hour position update, a picture: its address says its day and hour.
+                "update": next((x for x in links if UPDATE.search(urlsplit(x).path)
+                                and "/%s" % stem in urlsplit(x).path.lower()), ""),
             })
     return out
 
@@ -211,6 +247,38 @@ def parse_tcw(text):
             "mb": int(mb[1]) if mb else None, "points": points[:12], "past": past}
 
 
+def parse_fix(text):
+    """A satellite fix bulletin: {"num": the storm's number, "day",
+    "hour", "minute": when the picture was taken, of no month, "lat",
+    "lon", "by": the satellite}. Raises ValueError where it is not one."""
+    text = text.decode("ascii", "replace") if isinstance(text, bytes) else text
+    num, at, la, lo, by = (r.search(text) for r in (FIX_NUM, FIX_HOUR, FIX_LAT, FIX_LON, FIX_BY))
+    if not (num and at and la and lo):
+        raise ValueError("no fix in it")
+    lat = float(la[1]) * (-1 if la[2] == "S" else 1)
+    lon = float(lo[1]) * (-1 if lo[2] == "W" else 1)
+    day, hour, minute = int(at[1]), int(at[2]), int(at[3])
+    if not (geo.valid_position(lat, lon) and 1 <= day <= 31 and hour < 24 and minute < 60):
+        raise ValueError("not a position and an hour")
+    return {"num": num[1], "day": day, "hour": hour, "minute": minute, "lat": lat, "lon": lon,
+            "by": by[1] if by else ""}
+
+
+def _near(t, day, hour, minute=0):
+    """The time nearest to t that is that day of a month at that hour:
+    the bulletins give a day and no month."""
+    y, m = time.gmtime(t)[:2]
+    best = None
+    for dm in (-1, 0, 1):
+        yy, mm = (y - 1, 12) if m + dm < 1 else (y + 1, 1) if m + dm > 12 else (y, m + dm)
+        if day > calendar.monthrange(yy, mm)[1]:
+            continue
+        c = float(calendar.timegm((yy, mm, day, hour, minute, 0)))
+        if best is None or abs(c - t) < abs(best - t):
+            best = c
+    return best
+
+
 def parse_swath(kml):
     """The danger swath's outline in a storm's overlay, [(lat, lon)],
     thinned; [] where it has none."""
@@ -244,11 +312,14 @@ def arc_ring(lat, lon, nm):
     return out
 
 
-def with_files(getter):
+def with_files(getter, clock=time.time):
     """A getter that reads the feed and, for each storm in it, fetches
-    its data file and its overlay, and answers with the lot as JSON for
-    parse: {"storms": [the feed's entry, with "data": the data file's
-    text and "swath": the overlay's outline]}. A storm's files are kept
+    its data file, its overlay and its fix bulletin, and answers with
+    the lot as JSON for parse: {"storms": [the feed's entry, with
+    "data": the data file's text, "swath": the overlay's outline and
+    "fix": the bulletin's text]}. The fix bulletin is asked for again
+    every FIX_EVERY_S, and one that cannot be had leaves the storm with
+    its last. A storm's files are kept
     until the feed names a newer warning, so they are fetched once a
     warning and not every ten minutes. A data file that cannot be had
     leaves the storm with its last, or out; an overlay that cannot,
@@ -285,6 +356,23 @@ def with_files(getter):
                                     "the last warning's" if part in have else "none")
                 if part in have:
                     s[part] = have[part][1]
+            if not s["fixes"]:
+                have.pop("fix", None)
+            elif have.get("fix", ("", 0.0))[0] != s["warning"] or clock() - have["fix"][1] >= FIX_EVERY_S:
+                last = have["fix"][2] if "fix" in have else None
+                try:
+                    raw = getter(s["fixes"], headers=headers)
+                    if len(raw) > FIX_MAX:
+                        raise ValueError("it is %d bytes" % len(raw))
+                    last = raw.decode("ascii", "replace")
+                    parse_fix(last)
+                except (FetchError, ValueError) as e:
+                    log.warning("jtwc: %s's %s could not be read: %s (keeping %s)", s["name"], s["fixes"], e,
+                                "the last fix" if "fix" in have else "none")
+                    last = have["fix"][2] if "fix" in have else None
+                have["fix"] = (s["warning"], clock(), last)
+            if have.get("fix", (0, 0, None))[2]:
+                s["fix"] = have["fix"][2]
         live = {s["id"] for s in storms}
         for sid in [k for k in kept if k not in live]:
             del kept[sid]
@@ -357,8 +445,23 @@ def parse(body, now=None):
             past = nhc.past_track(w["past"], lat, lon, w["at"], lambda k, _: strength(sid, k)[1])
             for q in past:
                 q["post"] = False
+            # The newest satellite fix, where it is this storm's and newer
+            # than the warning's position.
+            fix = None
+            try:
+                f = parse_fix(s["fix"]) if s.get("fix") else None
+            except ValueError:
+                f = None
+            if f and f["num"] == w["num"]:
+                ft = _near(w["at"], f["day"], f["hour"], f["minute"])
+                if (ft is not None and w["at"] < ft <= w["at"] + FIX_NEW_S
+                        and geo.distance_km(lat, lon, f["lat"], f["lon"]) <= FIX_FAR_KM):
+                    fix = {"lat": round(f["lat"], 2), "lon": round(nhc._unwrap([(f["lat"], f["lon"])], lon)[0][1], 2),
+                           "t": ft, "by": f["by"]}
             track = {"points": points, "cone": [], "wind": wind, "surge": [], "warn": [], "flood": [],
                      "swath": swath, "past": past}
+            if fix:
+                track["fix"] = fix
 
             name = _title(" ".join(str(s.get("name") or w["name"]).split()))
             kind = " ".join(str(w["kind"] or s.get("kind") or "Tropical Cyclone").split()).title()
@@ -378,6 +481,9 @@ def parse(body, now=None):
                     toward, w["heading"], w["knots"], round(w["knots"] * 1.15078), round(w["knots"] * 1.852))},
                 {"label": "Center", "text": nhc._where(lat, lon)},
                 {"label": "Position as of", "time": w["at"]},
+                {"label": "Satellite fix", "text": "%s%s. %s" % (
+                    nhc._where(f["lat"], f["lon"]), ", from " + fix["by"] if fix["by"] else "", FIX_CAVEAT)} if fix else None,
+                {"label": "Fix as of", "time": fix["t"]} if fix else None,
                 {"label": "Basin", "text": BASINS.get(w["num"][-1], "")} if w["num"][-1] in BASINS else None,
                 {"label": "Warning", "text": w["warning"] + (", JTWC's final on this storm" if s.get("final") else "")},
                 {"label": "Issued", "time": w["issued"]},
@@ -397,6 +503,13 @@ def parse(body, now=None):
             if past:
                 det.append({"label": "Followed since", "time": past[0]["t"]})
                 det.append({"label": "Past track", "text": PAST_CAVEAT})
+            # JTWC's own 3-hour update, a picture: said and linked, not read.
+            up = UPDATE.search(urlsplit(_ours(str(s.get("update") or ""))).path)
+            ut = _near(w["at"], int(up[1]), int(up[2])) if up and 1 <= int(up[1]) <= 31 and int(up[2]) < 24 else None
+            if ut is not None and w["at"] < ut <= w["at"] + FIX_NEW_S:
+                det.append({"label": "Position update", "text": "JTWC's 3-hour position update, a picture",
+                            "url": _ours(str(s["update"]))})
+                det.append({"label": "Update as of", "time": ut})
             det.append({"label": "From", "text": WHOSE})
             out.append(Event(
                 details=det,

@@ -84,6 +84,9 @@ check("  each with its data file, its overlay and its warning's text",
 sep = jtwc.listed((DATA / "jtwc_rss_2026-09-27.xml").read_bytes())
 check("the feed of 2026-09-27: the typhoon, and none of the four the Hurricane Center has",
       [(s["id"], s["name"], s["warning"]) for s in sep], [("wp2526", "Surigae", "17")])
+check("  each with its satellite fix bulletin, and the typhoon of September with its 3-hour update picture",
+      [(x["fixes"], x["update"]) for x in got + sep],
+      [(P + "io0226fix.txt", ""), (P + "wp3026fix.txt", ""), (P + "wp2526fix.txt", P + "wp25262709.gif")])
 check("a quiet feed is no storms", jtwc.listed((DATA / "jtwc_rss_quiet_2026-12-20.xml").read_bytes()), [])
 try:
     jtwc.listed(b"<html><body>Access denied</body></html>")
@@ -139,8 +142,54 @@ try:
 except ValueError:
     check("a file with no warning in it is an error", "refused", "refused")
 
+# --- a satellite fix bulletin ---
+check("a fix bulletin: the storm's number, the picture's day and hour, where it put the center, and the satellite",
+      [jtwc.parse_fix((d / n).read_bytes()) for d, n in ((DEMO, "jtwc_wp3026fix.txt"), (DATA, "jtwc_sh3126fix.txt"))],
+      [{"num": "30W", "day": 28, "hour": 8, "minute": 30, "lat": 15.21, "lon": 158.38, "by": "GK2A"},
+       {"num": "31P", "day": 6, "hour": 14, "minute": 30, "lat": -16.9, "lon": 174.09, "by": "HMWRI9"}])
+try:
+    jtwc.parse_fix("TPPN11 PGTW 280851\nA. SUPER TYPHOON 30W (IN-FA)\nB. 28/0830Z\nC. N/A\n")
+    check("one with no position in it is an error", "read", "refused")
+except ValueError:
+    check("one with no position in it is an error", "refused", "refused")
+check("a day and hour with no month is the one nearest the warning's: the 1st after the 30th is next month's, the"
+      " 31st after the 2nd last month's, and across New Year",
+      [jtwc._near(utc(*a), *b) for a, b in (((2026, 9, 30, 18), (1, 2, 30)), ((2026, 11, 2, 0), (31, 21, 0)),
+                                             ((2026, 12, 31, 18), (1, 0, 30)), ((2026, 3, 1, 0), (31, 0, 0)))],
+      [utc(2026, 10, 1, 2, 30), utc(2026, 10, 31, 21), utc(2027, 1, 1, 0, 30), utc(2026, 3, 31)])
+
+
+def one(sid, tcw, **more):
+    """A storm as with_files hands it to parse, from its data file."""
+    return jtwc.parse(json.dumps({"storms": [dict({"id": sid, "data": tcw}, **more)]}).encode(), utc(2026, 9, 27, 18))
+
+
+surigae = (DATA / "jtwc_wp2526.tcw").read_text()
+sfix = (DATA / "jtwc_wp2526fix.txt").read_text()
+ev = one("wp2526", surigae, fix=sfix)[0]
+check("a storm's newest fix goes with it: Surigae's of 17:30 UTC, five and a half hours after its warning's position",
+      (ev.track["fix"], ev.points), ({"lat": 26.31, "lon": 129.94, "t": utc(2026, 9, 27, 17, 30), "by": "GK2A"}, [(25.9, 129.1)]))
+det = {d["label"]: d.get("text", d.get("time")) for d in ev.details}
+check("  the storm stays at its warning's position, and the card gives the fix, its hour, and what it is",
+      (det["Satellite fix"], det["Fix as of"]),
+      ("26.3 N, 129.9 E, from GK2A. " + jtwc.FIX_CAVEAT, utc(2026, 9, 27, 17, 30)))
+check("a fix no newer than the warning's position, one of another storm, one far from it, and a bulletin that is"
+      " not one are none",
+      [one("wp2526", surigae, fix=f)[0].track.get("fix") for f in (
+          sfix.replace("B. 27/1730Z", "B. 27/1130Z"), sfix.replace("25W", "26W"), sfix.replace("C. 26.31N", "C. 36.31N"),
+          "Service unavailable")], [None] * 4)
+ev = one("wp2526", surigae, update=P + "wp25262715.gif")[0]
+check("JTWC's 3-hour update, a picture, is said on the card with its hour and linked, and not read",
+      [d for d in ev.details if d["label"] in ("Position update", "Update as of")],
+      [{"label": "Position update", "text": "JTWC's 3-hour position update, a picture", "url": P + "wp25262715.gif"},
+       {"label": "Update as of", "time": utc(2026, 9, 27, 15)}])
+check("  one older than the warning's position, or at another address, is not",
+      [[d for d in one("wp2526", surigae, update=u)[0].details if d["label"] == "Position update"]
+       for u in (P + "wp25262709.gif", "https://example.com/jtwc/products/wp25262715.gif")], [[], []])
+
 # --- the storms as events, and what is fetched for them ---
 asked, broken = [], set()
+ticks = [0.0]
 
 
 def getter(url, headers=None, **kw):
@@ -154,10 +203,12 @@ def getter(url, headers=None, **kw):
 
 
 NOW = utc(2026, 10, 28, 10)
-get = jtwc.with_files(getter)
+get = jtwc.with_files(getter, clock=lambda: ticks[0])
 evs = jtwc.parse(get(jtwc.URL), NOW)
-check("the feed, and each storm's two files, are fetched", asked,
-      [jtwc.URL, P + "io0226.tcw", P + "io0226.kmz", P + "wp3026.tcw", P + "wp3026.kmz"])
+check("the feed, and each storm's three files, are fetched", asked,
+      [jtwc.URL, P + "io0226.tcw", P + "io0226.kmz", P + "io0226fix.txt", P + "wp3026.tcw", P + "wp3026.kmz",
+       P + "wp3026fix.txt"])
+check("each has its fix of 08:30 UTC", [e.track["fix"]["t"] for e in evs], [utc(2026, 10, 28, 8, 30)] * 2)
 check("each storm is one event, named as JTWC names it, severity by its wind",
       [(e.id, e.source, e.kind, e.title, e.severity, e.points, e.time) for e in evs],
       [("io0226", "jtwc", "weather", "Tropical Cyclone Arnab", 3, [(16.4, 81.8)], utc(2026, 10, 28, 9)),
@@ -231,11 +282,26 @@ del asked[:]
 again = jtwc.parse(get(jtwc.URL), NOW + 600)
 check("while the warnings stand only the feed is fetched", (asked, [e.track == o.track for e, o in zip(again, evs)]),
       ([jtwc.URL], [True, True]))
+ticks[0] = jtwc.FIX_EVERY_S - 1
+del asked[:]
+get(jtwc.URL)
+quiet = list(asked)
+ticks[0] = jtwc.FIX_EVERY_S
+del asked[:]
+get(jtwc.URL)
+check("the fix bulletins are asked for again half an hour on, and not before",
+      (quiet, asked), ([jtwc.URL], [jtwc.URL, P + "io0226fix.txt", P + "wp3026fix.txt"]))
+ticks[0] = 2 * jtwc.FIX_EVERY_S
+broken.add(P + "wp3026fix.txt")
+kept = jtwc.parse(get(jtwc.URL), NOW)
+broken.clear()
+check("  one that cannot be had leaves the storm with its last fix", kept[1].track["fix"], evs[1].track["fix"])
 newer = feed.replace(b"(In-fa) Warning #20", b"(In-fa) Warning #21")
 del asked[:]
 feed, old = newer, feed
 jtwc.parse(get(jtwc.URL), NOW + 6 * 3600)
-check("a newer warning's files are fetched, and only that storm's", asked, [jtwc.URL, P + "wp3026.tcw", P + "wp3026.kmz"])
+check("a newer warning's files are fetched, and only that storm's",
+      asked, [jtwc.URL, P + "wp3026.tcw", P + "wp3026.kmz", P + "wp3026fix.txt"])
 feed = old
 
 get = jtwc.with_files(getter)
@@ -278,6 +344,8 @@ hour = (demo.SAVED_AT // 3600 - 2) * 3600
 check("the demo has both storms, issued two hours before its clock's hour, each with a track",
       sorted((e["title"], e["time"], e["tier"], len(e["track"]["points"]), len(e["track"]["swath"])) for e in rows),
       [("Super Typhoon In-fa", hour, "global", 8, 1), ("Tropical Cyclone Arnab", hour, "global", 3, 1)])
+check("  its satellite fix moved to the demo's day too: half an hour before the warning was issued",
+      [e["track"]["fix"]["t"] for e in rows], [hour - 1800] * 2)
 check("  its past positions moved to the demo's day too: the last six hours before the warning's own",
       [e["track"]["past"][-1]["t"] for e in rows], [hour - 3 * 3600 - 6 * 3600] * 2)
 check("  its forecast points counted from the demo's day",
@@ -322,6 +390,7 @@ new Promise(async resolve => {
   const parts = (ev) => { const n = { swath: 0, wind: 0, line: 0, past: 0, points: [] }; tracks.get(ev.key).eachLayer(l => {
     if (l.options.sitrepSwath) n.swath++;
     else if (l.options.sitrepPast) { if (l.options.sitrepPast === "dot") n.past++; }
+    else if (l.options.sitrepFix) n.fix = (n.fix || 0) + 1;
     else if (l instanceof L.Marker) n.points.push(l.getElement().textContent);
     else if (l instanceof L.Polygon) n.wind++;
     else if (l instanceof L.Polyline) n.line++; }); return n; };
@@ -338,6 +407,12 @@ new Promise(async resolve => {
   const pd = g.getLayers().filter(l => l.options.sitrepPast === "dot");
   out.was = pastPopup(ty, ty.track.past[ty.track.past.length - 1]).textContent;
   out.outside = g.getBounds().contains(pd[0].getLatLng());
+  out.fix = fixPopup(ty, ty.track.fix).textContent;
+  out.fixIn = g.getBounds().contains([ty.track.fix.lat, ty.track.fix.lon]);
+  detailDraw(ty, [{ label: "Position update", text: "JTWC's picture", url: "https://www.metoc.navy.mil/jtwc/products/wp30262809.gif" },
+                  { label: "Bad", text: "no link", url: "javascript:alert(1)" }]);
+  out.links = [...document.querySelectorAll(".d-row a")].map(a => [a.textContent, a.href, a.rel]);
+  detailClose();
   const sw = g.getLayers().find(l => l.options.sitrepSwath);
   sw.openPopup(); await nap(600);
   out.swath = document.querySelector(".leaflet-popup-content").innerText;
@@ -360,14 +435,21 @@ finally:
 
 check("the page ran to its end", got.get("unfinished"), None)
 check("the typhoon is drawn: its swath, three winds, its track, its past positions and eight points, each a T",
-      got.get("typhoon"), {"swath": 1, "wind": 3, "line": 1, "past": 27, "points": ["T"] * 8})
+      got.get("typhoon"), {"swath": 1, "wind": 3, "line": 2, "past": 27, "points": ["T"] * 8, "fix": 1})
 check("the cyclone: its swath, two winds, its track, two points a C and the last a D",
-      got.get("cyclone"), {"swath": 1, "wind": 2, "line": 1, "past": 26, "points": ["C", "C", "D"]})
+      got.get("cyclone"), {"swath": 1, "wind": 2, "line": 2, "past": 26, "points": ["C", "C", "D"], "fix": 1})
 was = got.get("was") or ""
 check("where each has been is drawn, a dot each six hours (27 and 26, counted above); one touched says when, its"
       " wind and JTWC's name for it",
       [x in was for x in ("Super Typhoon In-fa", "Was here ", "140 mph, typhoon", "working positions")], [True] * 4)
 check("  and the detail card's view of the storm is still its forecast", got.get("outside"), False)
+fx = got.get("fix") or ""
+check("the satellite fix is a ring ahead of the marker on a dashed line (the second line, counted above); touched,"
+      " it says its hour, where, the satellite, and that it is not the warning's position",
+      ([x in fx for x in ("Super Typhoon In-fa", "Satellite fix, ", "15.2 N, 158.4 E, from GK2A", "raw fix")],
+       got.get("fixIn")), ([True] * 4, True))
+check("a card row with an https address is a link to it, and one with any other is plain text",
+      got.get("links"), [["JTWC's picture", "https://www.metoc.navy.mil/jtwc/products/wp30262809.gif", "noopener"]])
 check("a forecast point's tip says what JTWC forecasts there", got.get("title"), "In 12 hours: 155 mph, super typhoon")
 pop = got.get("popup") or ""
 check("touched, it gives its hours, its wind and name, and its winds' reach",

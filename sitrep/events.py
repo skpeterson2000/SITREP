@@ -104,7 +104,8 @@ class Event:
     # been, the oldest first},
     # or None. One of JTWC's (sources/jtwc.py) has the points, each with
     # its "letter" and "says", the wind, and "swath": its danger swath's
-    # rings, in the cone's place, and its "past" the same.
+    # rings, in the cone's place, its "past" the same, and "fix":
+    # {"lat", "lon", "t", "by"}, its newest satellite fix.
     track: dict | None = None
     country: str = ""       # a world weather warning's country (sources/wmo.py): placed there, not by distance
     # The particulars for the detail card, by the kind of event: rows of
