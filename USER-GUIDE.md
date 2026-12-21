@@ -653,7 +653,7 @@ enter them, add its address to `[incidents] allow_from` in sitrep.toml.
 
 ### The Mixer: how loud each sound is
 
-![The Mixer dropped down from the top bar: sliders for all sound, alerts, the scanner and the station](docs/guide/mixer.png)
+![The Mixer dropped down from the top bar: sliders for all sound, alerts, the scanner and the receiver](docs/guide/mixer.png)
 
 **Mixer** in the top bar drops down a slider for each kind of sound this
 display makes. Press it again, or anywhere else, to put it away.
@@ -664,9 +664,9 @@ display makes. Press it again, or anywhere else, to put it away.
   reads it.
 - **Scanner** is the P25 calls and the spoken names that open them. It
   is there on a unit that plays them.
-- **Station** is the station played through RAVEN, on a unit that has
-  one. It is the same level as the volume slider in the RAVEN window:
-  move either and the other follows.
+- **Receiver** is whatever the Receiver is tuned to, played through
+  RAVEN, on a unit that has one. It is the same level as the volume
+  slider in the Receiver window: move either and the other follows.
 
 The levels are this display's own, and each display keeps its own: the
 kiosk in the truck can be loud and the laptop on the desk quiet. They
@@ -769,18 +769,21 @@ Touch a call to hear it next.
 Only that page is served there. Nothing else of SITREP can be reached
 from it: not the map, not Settings, not your station.
 
-### A station to listen to
+### The Receiver: a station to listen to
 
-With a RAVEN of its own, the unit can play a broadcast station, a weather
-channel or a repeater on every display. Its row in the map panel is named
+With a RAVEN of its own, the unit has a **Receiver**: a radio it can
+tune and play on every display. It is not only for broadcast. It tunes
+whatever the connected device can receive, from 0.5 to 6,000 MHz in any
+of RAVEN's modes: a broadcast station, a weather channel, a repeater,
+the air band, shortwave. Its row in the map panel is named
 by its frequency. Each display turns it down under the P25 calls and the
 monitor's alerts, and brings it back after.
 
-The **RAVEN window** above the meters names the station (by its RDS name
+The **Receiver window** above the meters names the station it is tuned to (by its RDS name
 when it sends one), its frequency and mode, and a lamp: green playing,
 amber turned down for a call, red not playing, with the reason. Its
 switch says what a press does: a green **ON** while the station is off,
-a red **OFF** while it plays. Its volume is this display's own, and is the Mixer's Station. Tuning changes the station for every
+a red **OFF** while it plays. Its volume is this display's own, and is the Mixer's Receiver. Tuning changes the station for every
 display, so it is for the unit's own screen.
 
 On that screen, the stations you saved in RAVEN have a button each, up
@@ -1186,7 +1189,7 @@ RAVEN on this machine, choose **This unit's own RAVEN**. Tick the meter too, to 
 how well it hears. Warnings for your counties now arrive even when the
 internet is down.
 
-### A station to listen to
+### The Receiver: a station to listen to
 
 A second dongle and a second RAVEN, then `[listen]` in sitrep.toml: the
 frequency, the mode (`wfm` for broadcast FM, `nfm` for a repeater or a

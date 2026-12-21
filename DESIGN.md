@@ -3682,7 +3682,7 @@ preferences across the board".
 
 - **One button on the bar**, "Mixer", which drops down a slider for
   each kind of sound: All sound, Alerts (the tone and the voice),
-  Scanner (the P25 calls and the names that open them), Station. A row
+  Scanner (the P25 calls and the names that open them), Receiver. A row
   is there only for what the unit has; a unit with neither P25 audio
   nor a station has two. It is on the bar and not in the RAVEN window,
   because that window is only on a unit with a station, and the alerts'
@@ -3702,8 +3702,17 @@ preferences across the board".
   it in their own volume. p25.js holds the levels because scanner.html
   shares it: with no Mixer there they are all 1, and that page's own
   slider works as it did.
-- **The station's row is the RAVEN window's slider**: one level, under
+- **The Receiver's row is its window's slider**: one level, under
   the key it always had, either moving the other.
+- **"Receiver"** is the name Scott chose that day for what the page
+  had called the station and its RAVEN window: "Maybe 'Receiver' is
+  the best option, and we can preserve the ability to span the
+  spectrum of a connected device". It is not only a broadcast radio:
+  it tunes 0.5 to 6,000 MHz in RAVEN's modes, and nothing of that
+  changed. The page's labels, its messages ("Receiver: ..."), the
+  "Receiver audio" meter and the guide say Receiver; what it is tuned
+  to is still a station, and the code, `[listen]` and this notebook's
+  older passages still say station and RAVEN window.
 - **Zero is allowed, and said.** A display can be silenced; the row
   reads "off" and the button reads "Mixer: alerts off" or "Mixer: all
   sound off" in amber while it is, so a display that will not sound an

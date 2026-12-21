@@ -8,15 +8,15 @@ suit one's preferences across the board".
 Proves, in a real browser on the demo:
 
 - The top bar has a Mixer button, and a press drops down a slider for
-  all sound and one for the alerts; a unit with P25 audio and a station
-  has those two as well. Another press, or Escape, shuts it.
+  all sound and one for the alerts; a unit with P25 audio and a
+  receiver has those two as well. Another press, or Escape, shuts it.
 - All sound scales everything: the gain every Web Audio sound leaves
   through, the P25 audio's element and the station's.
 - Alerts scales the alerts' level on top of the unit's [voice]
   alert_level, and nothing else; Scanner the P25 audio only, with its
-  turn-down under an alert still applied; Station the station only, and
-  is the same level as the slider in the RAVEN window, either moving
-  the other.
+  turn-down under an alert still applied; Receiver the receiver only,
+  and is the same level as the slider in the Receiver window, either
+  moving the other.
 - Each level is kept by the display and read back when the page opens.
 - At zero a row says "off", and the button says so when all sound or
   the alerts cannot be heard on this display.
@@ -142,7 +142,7 @@ check("a unit with no P25 audio and no station has two rows", got.get("plain"), 
 check("a press drops it down under the button, and says whose the levels are",
       got.get("open"), [False, "true", "This display only. Each display keeps its own.", True])
 check("Escape shuts it, and so does a second press", (got.get("escaped"), got.get("pressed")), (True, True))
-check("a unit with P25 audio and a station has theirs too", got.get("full"), ["All sound", "Alerts", "Scanner", "Station"])
+check("a unit with P25 audio and a receiver has theirs too", got.get("full"), ["All sound", "Alerts", "Scanner", "Receiver"])
 check("every level is full until a display moves one", got.get("start"), [1, 1, 1, 1])
 check("every sound of one audio context leaves through the one gain", got.get("one"), True)
 check("All sound at 50%: that gain, the P25 audio and the station at half, the alerts' own level untouched, and kept",
@@ -152,10 +152,10 @@ check("  on top of the unit's own alert level, 150% here", got.get("unit"), 0.6)
 check("Scanner at 60%: the P25 audio at 60% of all sound's half, the station as it was, and kept",
       got.get("p25"), [0.3, 0.5, "0.6"])
 check("  its turn-down under an alert still applies", got.get("under"), 0.15)
-check("Station at 80%: the station only, the RAVEN window's slider with it, kept under the key it always had",
+check("Receiver at 80%: the receiver only, its window's slider with it, kept under the key it always had",
       got.get("station"), [0.4, 0.3, "80", "80%", "0.8"])
 check("  its turn-down under a call still applies", got.get("ducked"), 0.1)
-check("the RAVEN window's slider moves the Mixer's Station: one level", got.get("window"), [0.15, "30%", "0.3"])
+check("the Receiver window's slider moves the Mixer's Receiver: one level", got.get("window"), [0.15, "30%", "0.3"])
 check("the levels are read back from what the display kept", (got.get("kept"), got.get("keptGain")), ([0.5, 0.4, 0.6, 0.3], 0.5))
 check("Alerts at zero says off, and the button says the alerts cannot be heard here",
       got.get("noAlerts"), ["off", "Mixer: alerts off", True, 0])

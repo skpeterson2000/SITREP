@@ -464,7 +464,7 @@ if _browser.available():
     meters = got.get("meters") or [None, None, [None, ""]]
     check("under the controls: the station's S/N needle, moved from the meters, beside its VU needle",
           [meters[0], meters[1], meters[2][0], bool(re.fullmatch(r"[+\u2212]?\d+", meters[2][1] or ""))],
-          [False, ["102.700 MHz WFM", "Station audio"], "S/N", True])
+          [False, ["102.700 MHz WFM", "Receiver audio"], "S/N", True])
     check("  with the station's needle gone, no empty meter box is left beside the map", got.get("rail"), [True, 0])
     check("its needles at the bar's brightnesses (Scott, 2026-12-12): off, standby",
           got.get("lv_off"), [["standby", 0.58], ["standby", 0.58]])

@@ -791,7 +791,7 @@ function stationDraw() {
   ravenDraw();
   if (!station.on) return;
   const st = station.status;
-  if (st && !st.ok) stationSay("Station: " + st.reason);
+  if (st && !st.ok) stationSay("Receiver: " + st.reason);
   else stationSay(stationName() + (station.level < 0.99 ? ", turned down for P25" : ", turned down under P25 calls"));
 }
 
@@ -851,8 +851,8 @@ function vuDraw() {
       : (r > 0 ? "+" : r < 0 ? "\u2212" : "") + Math.abs(r) + " VU";
   }
   VU.at = now;
-  const el = rxShow("vu", SPEC_VU, v, "Station audio", text,
-                    "The level of the station's audio as it reaches this display, before this display's " +
+  const el = rxShow("vu", SPEC_VU, v, "Receiver audio", text,
+                    "The level of the receiver's audio as it reaches this display, before this display's " +
                     "volume and its turn-down under P25. 0 VU is " + VU_REF_DBFS + " dBFS. Beside it, the " +
                     "S/N needle is the signal RAVEN makes it from.");
   el.classList.add("vu");
@@ -1065,18 +1065,22 @@ function stationVolume() {
 // sound this display makes (Scott, 2026-12-20: "a Mixer dropdown, that
 // way we can adjust the warning, scanner (OP25), and other components to
 // suit one's preferences across the board"): all sound, the alerts' tone
-// and voice, the P25 calls, the station. A row is there only for what
+// and voice, the P25 calls, the Receiver. A row is there only for what
 // this unit has. The levels are this display's own, kept by it, and go
 // on top of the unit's: [voice] alert_level still sets how loud an alert
-// is against the rest, for every display. The station's row and the
-// slider in the RAVEN window are one level. The button says so while
+// is against the rest, for every display. The Receiver's row and the
+// slider in its window are one level. "Receiver" is Scott's name
+// (2026-12-20) for what the page had called the station: the radio
+// RAVEN plays, which is not only for broadcast stations but tunes
+// whatever the connected device can, 0.5 to 6,000 MHz in RAVEN's modes.
+// In the code it is still `station`. The button says so while
 // the alerts cannot be heard here.
 const MIX = [
   { key: "all", label: "All sound", says: "Everything this display plays", store: "sitrep-mix-all" },
   { key: "alerts", label: "Alerts", says: "The alerts' tones and the voice that reads them", store: "sitrep-mix-alerts" },
   { key: "p25", label: "Scanner", says: "The P25 calls, and the names that open them", store: "sitrep-mix-p25",
     has: () => !!(settings.op25_stream || settings.p25_feed) },
-  { key: "station", label: "Station", says: "The station played through RAVEN", store: "sitrep-station-volume",
+  { key: "station", label: "Receiver", says: "Whatever the receiver is tuned to, through RAVEN", store: "sitrep-station-volume",
     has: () => !!settings.listen },
 ];
 
@@ -1308,7 +1312,7 @@ function stationStart() {
       // Off, so pressing On is that press.
       stationSet(false);
       for (const r of document.querySelectorAll('input[name="mapctl-station"]')) r.checked = r.value === "off";
-      stationSay("Station: this browser plays only after a press; press On");
+      stationSay("Receiver: this browser plays only after a press; press On");
       ravenSay("This browser plays only after a press; press On", true);
     });
 }
