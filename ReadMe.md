@@ -61,6 +61,9 @@ distance is worked out on the unit, and your position is never sent anywhere.
   alert is shown with its maps in turn: radar, clouds, wind or
   temperature, as its kind calls for. Ignore and Monitor off are on the
   map while it shows, and a storm's later alerts can be ignored.
+- **A Mixer** on the bar: how loud this display plays the alerts, the
+  P25 calls and the station, and all of them together. Each display
+  keeps its own.
 - **Each source's health** on the bar: live, stale or down. A source that
   fails keeps its last picture, marked stale.
 - **The radio**, when you have it: GhostNet messages, NOAA Weather Radio

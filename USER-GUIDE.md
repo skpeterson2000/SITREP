@@ -651,6 +651,35 @@ open or closed, with each change to it. Saving sends nothing anywhere.
 Entering incidents is for the unit's own screen. To let another display
 enter them, add its address to `[incidents] allow_from` in sitrep.toml.
 
+### The Mixer: how loud each sound is
+
+![The Mixer dropped down from the top bar: sliders for all sound, alerts, the scanner and the station](docs/guide/mixer.png)
+
+**Mixer** in the top bar drops down a slider for each kind of sound this
+display makes. Press it again, or anywhere else, to put it away.
+
+- **All sound** is everything this display plays, turned up or down
+  together.
+- **Alerts** is the tone that announces an alert and the voice that
+  reads it.
+- **Scanner** is the P25 calls and the spoken names that open them. It
+  is there on a unit that plays them.
+- **Station** is the station played through RAVEN, on a unit that has
+  one. It is the same level as the volume slider in the RAVEN window:
+  move either and the other follows.
+
+The levels are this display's own, and each display keeps its own: the
+kiosk in the truck can be loud and the laptop on the desk quiet. They
+go on top of what the unit sets for everybody, so a unit whose alerts
+are set louder than the rest (`alert_level`, under
+[A voice for the monitor](#a-voice-for-the-monitor)) stays that way at
+any setting here.
+
+A slider all the way down reads **off**. With All sound or Alerts off,
+this display will not sound an alert, and the button says so in amber,
+"Mixer: alerts off", for as long as it is so. The alert is still on the
+map and in the list.
+
 ### Passing it on: reporting on GhostNet
 
 ![The Report on GhostNet dialog](docs/guide/report-dialog.png)
@@ -751,7 +780,7 @@ The **RAVEN window** above the meters names the station (by its RDS name
 when it sends one), its frequency and mode, and a lamp: green playing,
 amber turned down for a call, red not playing, with the reason. Its
 switch says what a press does: a green **ON** while the station is off,
-a red **OFF** while it plays. Its volume is this display's own. Tuning changes the station for every
+a red **OFF** while it plays. Its volume is this display's own, and is the Mixer's Station. Tuning changes the station for every
 display, so it is for the unit's own screen.
 
 On that screen, the stations you saved in RAVEN have a button each, up

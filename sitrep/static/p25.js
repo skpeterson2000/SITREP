@@ -101,9 +101,42 @@ function feedMode() {
   return !(settings.op25_stream && new URLSearchParams(location.search).get("p25") === "stream");
 }
 
+// --- this display's mixer ---
+// How loud this display plays each kind of sound, as the Mixer in the
+// top bar sets them (app.js setupMixer): `all` over everything, and one
+// each for the alerts' tones and voice, the P25 calls and the station.
+// Each is 0 to 1 and all are 1 until a display moves one, so a page
+// without a Mixer (scanner.html) plays as it always did. Everything
+// made with Web Audio leaves through mixOut(ctx), a gain at `all`; an
+// audio element has `all` in its own volume.
+const mix = { all: 1, alerts: 1, p25: 1, station: 1, level: 1, outs: new Map() };
+
+function mixOut(ctx) {
+  let g = mix.outs.get(ctx);
+  if (!g) {
+    g = ctx.createGain();
+    g.gain.value = mix.all;
+    g.connect(ctx.destination);
+    mix.outs.set(ctx, g);
+  }
+  return g;
+}
+
+// A new level for `all`, on every context that is still open.
+function mixAll(v) {
+  mix.all = v;
+  for (const [ctx, g] of mix.outs) {
+    if (ctx.state === "closed") mix.outs.delete(ctx);
+    else g.gain.value = v;
+  }
+}
+
+// The P25 audio at v of its own level: what turns it down under an
+// alert, or scanner.html's slider. The mixer's levels go on top.
 function p25Volume(v) {
-  audio.el.volume = v;
-  if (feed.gain) feed.gain.gain.value = v;
+  mix.level = v;
+  audio.el.volume = Math.min(1, Math.max(0, v * mix.p25 * mix.all));
+  if (feed.gain) feed.gain.gain.value = v * mix.p25;
 }
 
 async function feedStart() {
@@ -122,7 +155,8 @@ async function feedStart() {
   feed.gen += 1;
   feed.after = null;
   feed.gain = ctx.createGain();
-  feed.gain.connect(ctx.destination);
+  feed.gain.gain.value = mix.level * mix.p25;
+  feed.gain.connect(mixOut(ctx));
   feed.wake = feedWake(ctx);
   audioSay("Audio: P25, each call as it ends");
   feedLoop(feed.gen);

@@ -270,6 +270,15 @@ FIGURES = {
         const ev = picture.events.find((e) => e.source === "ghost");
         await openReport(ev); await nap(800);
         return box([$("#report")]);""", "@rect", 6),
+    # The Mixer dropped down, as a unit with P25 audio and a station has
+    # it (the demo has neither, so the two rows are switched on here).
+    "mixer": ("demo", LAPTOP, "/", """
+        await ready(); await until(() => !$("#open-mixer").hidden);
+        settings.p25_feed = true; settings.listen = { freq_mhz: 162.55, mode: "nfm" };
+        mixerRows();
+        mixSet("all", 0.8, true); mixSet("alerts", 1, true); mixSet("p25", 0.6, true); mixSet("station", 0.35, true);
+        $("#open-mixer").click(); await nap(600);
+        return box([$("#open-mixer"), $("#mixer")]);""", "@rect", 14),
     "meters": ("demo", WIDE, "/", """
         await ready(); await until(() => !$("#rxmeter").hidden); await nap(1500);""", "#rxmeter", 0),
     "map-panel": ("demo", LAPTOP, "/", """

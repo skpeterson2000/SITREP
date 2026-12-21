@@ -616,7 +616,7 @@ function openThenStart() {
       if (over || gen !== OPENER.gen || !audio.on) return;
       if (ctx.state !== "running") throw new Error("this browser plays only after a press");
       clearTimeout(stop);
-      OPENER.src = voiceOut(ctx, buf, ctx.currentTime + 0.05);
+      OPENER.src = voiceOut(ctx, buf, ctx.currentTime + 0.05, mix.p25);
       OPENER.until = Date.now() + (buf.duration + 0.05) * 1000;
       OPENER.src.onended = done;
       setTimeout(done, (buf.duration + 2) * 1000);
@@ -716,7 +716,7 @@ function audioStart() {
 // lead costs nothing (2026-12-09). Off until pressed; ?station=on|off.
 //
 // The RAVEN window above the meters (2026-12-10) plays it or not, sets its
-// volume on this display (vol, kept by each display: the ducking works on
+// volume on this display (vol, the Mixer's Station too, kept by each display: the ducking works on
 // top of it, so the P25 audio, the tone and the voice keep their levels),
 // and, on a display that may change settings, tunes it: a frequency and a
 // mode, a step either way, or one of RAVEN's memory channels. A tune is
@@ -772,7 +772,7 @@ function stationTick() {
   const target = now < station.hold ? DUCK : 1;
   if (station.level > target) station.level = Math.max(target, station.level * Math.pow(DUCK, 0.1 / DUCK_DOWN_S));
   else if (station.level < target) station.level = Math.min(target, station.level / Math.pow(DUCK, 0.1 / DUCK_UP_S));
-  station.el.volume = station.level * station.vol;
+  stationVolume();
   station.ticks = (station.ticks || 0) + 1;
   if (station.ticks % 2 === 0) stationDraw();
 }
@@ -1054,20 +1054,123 @@ function ravenWanted() {
   return { freq: f, mode: ravenEl("rw-mode").value || stationTuned().mode };
 }
 
+// The station as loud as this display has it: its turn-down under a
+// call, its own level and the Mixer's level for all sound.
+function stationVolume() {
+  station.el.volume = Math.min(1, Math.max(0, station.level * station.vol * mix.all));
+}
+
+// --- the Mixer ---
+// One button in the top bar that drops down a slider for each kind of
+// sound this display makes (Scott, 2026-12-20: "a Mixer dropdown, that
+// way we can adjust the warning, scanner (OP25), and other components to
+// suit one's preferences across the board"): all sound, the alerts' tone
+// and voice, the P25 calls, the station. A row is there only for what
+// this unit has. The levels are this display's own, kept by it, and go
+// on top of the unit's: [voice] alert_level still sets how loud an alert
+// is against the rest, for every display. The station's row and the
+// slider in the RAVEN window are one level. The button says so while
+// the alerts cannot be heard here.
+const MIX = [
+  { key: "all", label: "All sound", says: "Everything this display plays", store: "sitrep-mix-all" },
+  { key: "alerts", label: "Alerts", says: "The alerts' tones and the voice that reads them", store: "sitrep-mix-alerts" },
+  { key: "p25", label: "Scanner", says: "The P25 calls, and the names that open them", store: "sitrep-mix-p25",
+    has: () => !!(settings.op25_stream || settings.p25_feed) },
+  { key: "station", label: "Station", says: "The station played through RAVEN", store: "sitrep-station-volume",
+    has: () => !!settings.listen },
+];
+
+function mixGet(key) { return key === "station" ? station.vol : mix[key]; }
+
+function mixSet(key, v, quiet) {
+  v = Math.min(1, Math.max(0, Number.isFinite(v) ? v : 1));
+  if (key === "station") station.vol = v;
+  else if (key === "all") mixAll(v);
+  else mix[key] = v;
+  const m = MIX.find((x) => x.key === key);
+  if (!quiet) { try { localStorage.setItem(m.store, String(v)); } catch (e) { /* not kept */ } }
+  p25Volume(mix.level);
+  stationVolume();
+  mixDraw();
+}
+
+function mixDraw() {
+  for (const m of MIX) {
+    const row = document.querySelector('#mixer .mx-row[data-mix="' + m.key + '"]');
+    if (!row) continue;
+    const pct = Math.round(mixGet(m.key) * 100);
+    row.querySelector("input").value = pct;
+    row.querySelector("output").textContent = pct ? pct + "%" : "off";
+    row.classList.toggle("off", !pct);
+  }
+  const rw = document.querySelector("#ravenwin .rw-vol input");
+  if (rw) {
+    rw.value = Math.round(station.vol * 100);
+    ravenEl("rw-pct").textContent = rw.value + "%";
+  }
+  const b = document.getElementById("open-mixer");
+  const mute = !mix.all ? "all sound off" : !mix.alerts ? "alerts off" : "";
+  b.textContent = mute ? "Mixer: " + mute : "Mixer";
+  b.classList.toggle("muted", !!mute);
+}
+
+function mixerShut() {
+  document.getElementById("mixer").hidden = true;
+  document.getElementById("open-mixer").setAttribute("aria-expanded", "false");
+}
+
+// The rows: what each display kept, then a slider for each kind of
+// sound this unit has.
+function mixerRows() {
+  const box = document.getElementById("mixer");
+  box.replaceChildren();
+  for (const m of MIX) {
+    let v = NaN;
+    try { v = parseFloat(localStorage.getItem(m.store)); } catch (e) { /* none kept */ }
+    if (Number.isFinite(v)) mixSet(m.key, v, true);
+    if (m.has && !m.has()) continue;
+    const row = el("label", "mx-row");
+    row.dataset.mix = m.key;
+    row.title = m.says + ", on this display";
+    const range = document.createElement("input");
+    range.type = "range"; range.min = "0"; range.max = "100"; range.step = "5";
+    range.addEventListener("input", () => mixSet(m.key, range.value / 100));
+    row.append(el("span", "mx-name", m.label), range, document.createElement("output"));
+    box.append(row);
+  }
+  box.append(el("p", "mx-say", "This display only. Each display keeps its own."));
+  mixDraw();
+}
+
+function setupMixer() {
+  const box = document.getElementById("mixer"), b = document.getElementById("open-mixer");
+  mixerRows();
+  b.hidden = false;
+  b.addEventListener("click", () => {
+    if (!box.hidden) { mixerShut(); return; }
+    const r = b.getBoundingClientRect();
+    box.style.top = Math.round(r.bottom + 4) + "px";
+    box.style.left = Math.round(Math.max(8, Math.min(r.left, innerWidth - 300))) + "px";
+    box.hidden = false;
+    b.setAttribute("aria-expanded", "true");
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (!box.hidden && !box.contains(e.target) && e.target !== b) mixerShut();
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") mixerShut(); });
+  mixDraw();
+}
+
 function setupRaven() {
   document.getElementById("ravenwin").hidden = false;
   ravenModes(null);
-  const saved = parseFloat(localStorage.getItem("sitrep-station-volume"));
-  station.vol = Number.isFinite(saved) ? Math.min(1, Math.max(0, saved)) : 1;
+  // Its level is the Mixer's Station (setupMixer read it): one level, two sliders.
   const vol = document.querySelector("#ravenwin .rw-vol input");
   const pct = ravenEl("rw-pct");
   vol.value = Math.round(station.vol * 100);
   pct.textContent = vol.value + "%";
   vol.addEventListener("input", () => {
-    station.vol = vol.value / 100;
-    pct.textContent = vol.value + "%";
-    localStorage.setItem("sitrep-station-volume", String(station.vol));
-    station.el.volume = station.level * station.vol;
+    mixSet("station", vol.value / 100);
   });
   ravenEl("rw-power").addEventListener("click", () => {
     const on = !station.on;
@@ -1186,7 +1289,7 @@ async function stationPoll() {
 
 function stationStart() {
   station.el.src = "api/listen.wav?t=" + Date.now();
-  station.el.volume = station.level * station.vol;
+  stationVolume();
   station.el.play()
     .then(() => { vuTap(); stationDraw(); })
     .catch((e) => {
@@ -3646,14 +3749,14 @@ function leadS(key) {
 }
 
 function alertLevel() {
-  return settings && Number.isFinite(settings.alert_level) ? settings.alert_level : 1;
+  return (settings && Number.isFinite(settings.alert_level) ? settings.alert_level : 1) * mix.alerts;
 }
 
 // One of SOUNDS from t0 on the context's clock, through a gain of its own
 // so the visit's end can stop it (soundStop).
 function soundPlay(kind, ctx, t0) {
   const dest = ctx.createGain();
-  dest.connect(ctx.destination);
+  dest.connect(mixOut(ctx));
   monitor.sounds.push(dest);
   SOUNDS[kind](ctx, t0, dest);
 }
@@ -3686,7 +3789,7 @@ function sirenTry(kind) {
   const ctx = monitorCtx();
   if (!ctx) return;
   const out = ctx.createGain();
-  out.connect(ctx.destination);
+  out.connect(mixOut(ctx));
   SOUNDS[kind](ctx, ctx.currentTime + 0.05, out);
   SIREN_TRY.kind = kind;
   SIREN_TRY.out = out;
@@ -3815,9 +3918,9 @@ function chime(key) {
       o.frequency.value = hz;
       const at = t0 + i * 0.28;
       g.gain.setValueAtTime(0, at);
-      g.gain.linearRampToValueAtTime(0.22, at + 0.02);
+      g.gain.linearRampToValueAtTime(Math.max(0.0011, 0.22 * mix.alerts), at + 0.02);
       g.gain.exponentialRampToValueAtTime(0.001, at + 0.6);
-      o.connect(g).connect(ctx.destination);
+      o.connect(g).connect(mixOut(ctx));
       o.start(at);
       o.stop(at + 0.65);
     }
@@ -3870,7 +3973,7 @@ function voicePlay(v) {
   const ctx = monitorCtx();
   if (!ctx) return;
   const at = Math.max(ctx.currentTime + 0.05, v.after);
-  v.src = voiceOut(ctx, v.buf, at, settings.alert_level);
+  v.src = voiceOut(ctx, v.buf, at, alertLevel());
   v.startsIn = at - ctx.currentTime;
   monitor.spoken += 1;
   let ends = v.startsIn + v.buf.duration + VOICE.roomS;
@@ -3893,8 +3996,8 @@ function voiceOut(ctx, buf, at, level) {
   dry.gain.value = gain;
   wet.gain.value = gain * VOICE.wet;
   room.buffer = voiceRoom(ctx);
-  src.connect(dry).connect(ctx.destination);
-  src.connect(room).connect(wet).connect(ctx.destination);
+  src.connect(dry).connect(mixOut(ctx));
+  src.connect(room).connect(wet).connect(mixOut(ctx));
   src.start(at);
   return src;
 }
@@ -5128,7 +5231,7 @@ async function calSay() {
     const r = await fetch("api/say?what=calibrate", { cache: "no-store" });
     if (!r.ok) return;
     const buf = await ctx.decodeAudioData(await r.arrayBuffer());
-    voiceOut(ctx, buf, ctx.currentTime + VOICE.afterTone, settings.alert_level);
+    voiceOut(ctx, buf, ctx.currentTime + VOICE.afterTone, alertLevel());
   } catch (e) { /* the card is lit either way */ }
 }
 
@@ -5325,6 +5428,7 @@ async function start() {
   document.getElementById("station").textContent = settings.station_name;
   document.getElementById("rxonly").hidden = !settings.receive_only;
   rxSet(!!(settings.receiver_meter || settings.op25_meter));
+  setupMixer();
   const params = new URLSearchParams(location.search);
   const saved = loadView();
   if (TIERS.includes(params.get("tier"))) {

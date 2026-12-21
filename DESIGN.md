@@ -3670,6 +3670,49 @@ RAVEN with the 'Off' button."
   answering" for a RAVEN that does not answer; the whole reason is in its
   tooltip.
 
+### The Mixer
+
+Scott, 2026-12-20, first: "this would benefit from a system volume to
+allow users to adjust the volume to suit their preference and
+situation, and it should be separate from the RAVEN radio... a similar
+slider, right below or above the existing one". And before it was
+built: "maybe we should change it to a Mixer dropdown? That way we can
+adjust the warning, scanner (OP25), and other components to suit one's
+preferences across the board".
+
+- **One button on the bar**, "Mixer", which drops down a slider for
+  each kind of sound: All sound, Alerts (the tone and the voice),
+  Scanner (the P25 calls and the names that open them), Station. A row
+  is there only for what the unit has; a unit with neither P25 audio
+  nor a station has two. It is on the bar and not in the RAVEN window,
+  because that window is only on a unit with a station, and the alerts'
+  level is wanted on every unit.
+- **This display's own.** The levels are kept by each display
+  (localStorage), as the station's volume always was, and are not
+  settings of the unit: the kiosk in a truck and a laptop at a desk
+  want different ones. Nothing is asked of the server. It is not the
+  computer's own volume either, which SITREP does not touch.
+- **On top of the unit's.** `[voice] alert_level` still says how loud
+  an alert is against the rest, for every display; the Mixer's Alerts
+  multiplies it. The P25 audio's turn-down under an alert and the
+  station's under a call are applied as before, under the Mixer's
+  levels.
+- **How.** Every Web Audio sound leaves through one gain a context
+  (`mixOut` in p25.js), set to All sound; the two audio elements carry
+  it in their own volume. p25.js holds the levels because scanner.html
+  shares it: with no Mixer there they are all 1, and that page's own
+  slider works as it did.
+- **The station's row is the RAVEN window's slider**: one level, under
+  the key it always had, either moving the other.
+- **Zero is allowed, and said.** A display can be silenced; the row
+  reads "off" and the button reads "Mixer: alerts off" or "Mixer: all
+  sound off" in amber while it is, so a display that will not sound an
+  alert says so on its face.
+- A level moved while a tone is sounding changes All sound at once and
+  the alert's own level from the next alert.
+
+Not done: a level for each kind of alert; the computer's own volume.
+
 ### The RAVEN window
 
 2026-12-10. Scott: "add a RAVEN window that allows the user to change

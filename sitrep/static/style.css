@@ -118,11 +118,23 @@ body {
 #s-feed-list li.gone .what, #s-place-list li.gone .what { text-decoration: line-through; opacity: 0.6; }
 #s-feed-list li.added .what::after, #s-place-list li.added .what::after { content: " (new)"; color: var(--muted); font-size: 13px; }
 #s-feed-list li label { margin: 0; }
-#open-setup, #open-playlog {
+#open-setup, #open-playlog, #open-mixer {
   font: inherit; padding: 2px 10px; border-radius: 4px; cursor: pointer;
   background: none; color: var(--bar-fg); border: 1px solid #475569;
 }
 #open-playlog { text-decoration: none; }
+#open-mixer[hidden], #mixer[hidden] { display: none; }
+#open-mixer::after { content: " \25be"; color: var(--muted); }
+#open-mixer.muted { border-color: var(--warn); color: var(--warn); }
+/* The Mixer: this display's level for each kind of sound, under its button. */
+#mixer { position: fixed; z-index: 1200; width: 284px; padding: 8px 12px 6px; background: var(--panel); color: var(--fg);
+  border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); font-size: 14px; }
+#mixer .mx-row { display: flex; align-items: center; gap: 8px; min-height: 34px; }
+#mixer .mx-name { width: 5.2em; color: var(--muted); }
+#mixer .mx-row input { flex: 1; min-width: 0; accent-color: var(--sev1); }
+#mixer .mx-row output { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
+#mixer .mx-row.off output { color: var(--warn); }
+#mixer .mx-say { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
 #open-playlog[hidden] { display: none; }
 .picking #map { cursor: crosshair; }
 #kp { padding: 1px 8px; border-radius: 4px; font-weight: 600; background: #1f2937; }

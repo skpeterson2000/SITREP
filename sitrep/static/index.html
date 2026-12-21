@@ -27,6 +27,8 @@
   <span id="rxonly" hidden title="This unit never transmits">RX ONLY</span>
   <span id="webonly" hidden title="No radio source is working: public web feeds only">WEB ONLY</span>
   <button type="button" id="add-incident" hidden>+ Incident</button>
+  <button type="button" id="open-mixer" hidden aria-haspopup="true" aria-expanded="false" aria-controls="mixer"
+    title="How loud this display plays each kind of sound">Mixer</button>
   <button type="button" id="open-setup" hidden>Settings</button>
   <button type="button" id="open-update" hidden title="main has a newer SITREP than this unit runs"></button>
   <a id="open-playlog" href="playlog.html" target="_blank" rel="noopener" hidden
@@ -34,6 +36,7 @@
   <button type="button" id="exit" hidden title="Shut SITREP down, at the unit's own screen; on another, close this window">Exit</button>
   <span id="sources"></span>
 </header>
+<div id="mixer" hidden role="group" aria-label="This display's sound levels"></div>
 <div id="tip" hidden></div>
 <div id="stale" hidden></div>
 <div id="emergency" hidden>EMERGENCY OPERATION: SITREP's reporting limits are lifted. Every report is still sent by hand.</div>
@@ -60,7 +63,7 @@
       <p class="rw-rt" hidden></p>
       <div class="rw-row">
         <button type="button" class="rw-power" title="Play the station on this display">On</button>
-        <label class="rw-vol" title="The station's volume on this display, beside the P25 audio, the tone and the voice">Volume
+        <label class="rw-vol" title="The station's volume on this display, beside the P25 audio, the tone and the voice: the Mixer's Station">Volume
           <input type="range" min="0" max="100" step="5"></label>
         <output class="rw-pct"></output>
       </div>
