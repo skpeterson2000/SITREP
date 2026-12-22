@@ -968,7 +968,7 @@ function ravenDraw() {
     down ? "Down for P25" : "Playing");
   const t = stationTuned();
   const rds = station.about && station.about.rds;
-  setText(ravenEl("rw-name"), (rds && (rds.ps || rds.call)) || "RAVEN");
+  setText(ravenEl("rw-name"), (rds && (rds.ps || rds.call)) || "Receiver");
   setText(ravenEl("rw-freq"), stationName());
   const rt = ravenEl("rw-rt");
   const rtext = rds && rds.rt ? rds.rt : "";
@@ -5398,7 +5398,7 @@ function rxDraw(r) {
       const resting = into === mine && station.status && station.status.resting;
       const why = resting ? "off" : /^cannot reach|refused|timed out/i.test(x.reason || "") ?
         "RAVEN not answering" : (x.reason || "no reading");
-      into.push(rxShow(key, SPEC_SNR, null, "RAVEN", why, x.reason || ""));
+      into.push(rxShow(key, SPEC_SNR, null, into === mine ? "Receiver" : "RAVEN", why, x.reason || ""));
       return;
     }
     const mhz = x.freq_mhz.toFixed(3) + " MHz";

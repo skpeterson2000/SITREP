@@ -339,6 +339,9 @@ new Promise(async resolve => {
   ravenDraw();
   out.off = [w.hidden, q("rw-state").textContent, q("rw-name").textContent, q("rw-rt").textContent,
              q("rw-freq").textContent, q("rw-power").textContent, q("rw-tune").hidden];
+  // A station with no RDS name is headed "Receiver" (Scott, 2026-12-21).
+  { const rds = station.about.rds; station.about.rds = null; ravenDraw();
+    out.plain = q("rw-name").textContent; station.about.rds = rds; ravenDraw(); }
   // Each needle's state and brightness (its --lvl; the opacity fades to it).
   const lv = () => [...q("rw-meters").querySelectorAll(".meter")].map(m =>
     [m.dataset.state, Number(getComputedStyle(m).getPropertyValue("--lvl"))]);
@@ -458,6 +461,7 @@ if _browser.available():
           (len(order) == 4 and all(i >= 0 for i in order) and order == sorted(order)), True)
     check("  named by its RDS name, with the RadioText and the frequency; off; tunable here",
           got.get("off"), [False, "Off", "The Word", "O Holy Night", "102.7 MHz WFM", "On", False])
+    check("  with no RDS name, the heading is Receiver", got.get("plain"), "Receiver")
     check("On plays it, and the map panel's switch follows", got.get("on"), [True, "Playing", "Off", True])
     # The VU's value is read again here, 2 s after vu_on, from a live level:
     # it is checked for being a reading, not for matching the first to the dB.
