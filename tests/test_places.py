@@ -70,6 +70,27 @@ check("where a place is: latitude and longitude, a grid square, a US county with
       [places.position("45.76, 4.84"), places.position("EN34"), places.position("Cass County, MN"),
        places.position("cass, mn")],
       [(45.76, 4.84), (44.5, -93.0), (46.9517, -94.3337), (46.9517, -94.3337)])
+# Scott, 2026-12-21: "A town or city name would be commonly used by
+# humans. Perhaps, a city and State, a zip code, or a park name."
+check("  a town and its state, by letters or by name, in any case; Saint is St.",
+      [places.position("Austin, MN"), places.position("austin, minnesota"), places.position("Saint Cloud, MN")],
+      [(43.6721, -92.9779), (43.6721, -92.9779), (45.5267, -94.171)])
+check("  a ZIP code, its +4 ignored", [places.position("56472"), places.position("56472-1234")],
+      [(46.5823, -94.3408)] * 2)
+check("  a park, alone when the country has one of it, by the start of its name, or with its state",
+      [places.position("Itasca State Park"), places.position("Voyageurs"),
+       places.position("Yellowstone National Park"), places.position("Chippewa National Forest, MN")],
+      [(47.1867, -95.2208), (48.4836, -92.8382), (44.5965, -110.5471), (47.4247, -94.1101)])
+check("  a town with a county's name is the town; with the word, the county",
+      [places.position("Houston, MN"), places.position("Houston County, MN")],
+      [(43.7566, -91.5727), (43.667, -91.5016)])
+check("  a town the name only begins", places.position("Nashville, TN"), (36.1718, -86.785))
+check("  a town without its state is refused, and the refusal names the state to add",
+      [why(places.position, t) for t in ("Pequot Lakes", "Lyon")],
+      ['a town needs its state: "Pequot Lakes, MN"', 'a town needs its state: "Lyon, MS"'])
+check("  one in many states lists them", "there is one in AR, CO, FL" in (why(places.position, "Springfield") or ""), True)
+check("  a ZIP code with no area, a town its state has none of",
+      [why(places.position, t) is not None for t in ("00000", "Zzyzx, CA")], [True, True])
 check("  and what is none of those says so",
       [why(places.position, t) is not None for t in ("Lyon", "Nowhere County, MN", "", "95, 200")], [True] * 4)
 check("a country: its letters, its name, the start of its name when that is one country; not two, not none",
@@ -226,6 +247,24 @@ new Promise(async resolve => {
     check("the Monitor visits a world warning only when extreme or at a followed place (not the two hundred severe "
           "of any hour); a followed place's moderate alert as the region's own; the rest as before",
           seen, [False, True, True, False, True, False, True])
+    # A place given no name is called what was typed for where it is.
+    ADD = """
+new Promise(async resolve => {
+  for (let i = 0; i < 60 && !(typeof picture !== "undefined" && picture); i++) await new Promise(r => setTimeout(r, 150));
+  const set = (id, v) => { document.getElementById(id).value = v; };
+  settings.units = "mi"; setupPlaces.length = 0;
+  set("s-place-reach", "50");
+  set("s-place-name", ""); set("s-place-where", "Walker, MN"); addSetupPlace();
+  set("s-place-name", "Mom"); set("s-place-where", "56484"); addSetupPlace();
+  set("s-place-name", ""); set("s-place-where", ""); addSetupPlace();
+  resolve(JSON.stringify([setupPlaces.map(p => [p.name, p.where]), document.getElementById("s-error").textContent,
+                          document.getElementById("s-place-list").textContent.includes("Walker, MN")]));
+})
+"""
+    got = json.loads(_browser.evaluate("http://127.0.0.1:%d/" % port, ADD, 1000, 700) or "[]")
+    check("in Settings a place with no name is called what was typed; one with nowhere is refused, saying the ways",
+          got, [[["Walker, MN", "Walker, MN"], ["Mom", "56484"]],
+                "A place needs where it is: a town and state, a ZIP code, a park, or its position.", True])
     httpd.shutdown()
 
 finish()

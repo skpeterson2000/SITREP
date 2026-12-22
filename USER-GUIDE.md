@@ -1270,10 +1270,27 @@ SITREP sorts everything by how far it is from your unit. You can give it
 other places to watch as well: a lake home, a winter retreat, a parent's
 town, a student abroad. Up to twelve.
 
-In Settings, under **Places you follow**, give a place a name, where it
-is, and how far round it to watch (50 miles unless you say otherwise).
-Where it is can be latitude and longitude, a grid square, or a US county
-such as "Cass County, MN". Press **Add place**, then **Save**.
+In Settings, under **Places you follow**, say where the place is and how
+far round it to watch (50 miles unless you say otherwise). Where it is
+can be typed any of these ways:
+
+- a town and its state: "Walker, MN" or "Walker, Minnesota";
+- a ZIP code: "56484";
+- a park: "Itasca State Park", "Chippewa National Forest", "Voyageurs".
+  The national parks, forests and wildlife refuges and the state parks
+  are known; city and county parks are not, so give the town instead;
+- a US county: "Cass County, MN";
+- a grid square, or latitude and longitude, which is also how a place
+  outside the United States is given.
+
+A name is optional: "Lake cabin", "Mom". Without one the place is called
+what you typed. Press **Add place**, then **Save**. If SITREP cannot tell
+which place you mean it says so when you save, and what to add: a town
+always needs its state, since there is a Springfield in twenty-two of
+them.
+
+The towns, ZIP codes and parks are looked up in lists that came with
+SITREP. What you type is not sent anywhere.
 
 From then on, anything SITREP hears of within that distance of the place
 wears the place's name as a tag, in the list and on the map. A severe

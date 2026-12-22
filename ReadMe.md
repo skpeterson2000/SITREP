@@ -189,7 +189,9 @@ changed on the unit: it says why and what to run instead. `[updates]` in
 Besides its own position a unit can follow up to twelve places: a lake
 home, family far off, a student abroad. What happens near one is shown
 under its name, pinned and read aloud as the unit's own area is. Add them
-in Settings or as `[[places]]`. A place never leaves the unit.
+in Settings, by a town and state, a ZIP code, a park's name, a county or
+a position, or as `[[places]]`. A place never leaves the unit: the towns,
+ZIP codes and parks are looked up in lists that ship with SITREP.
 
 `[sources.landslides]`, off until switched on, adds the world's deadly
 landslides from the last three days' headlines (a Google News search):

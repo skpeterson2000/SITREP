@@ -78,26 +78,87 @@ def country(text):
                   % (text, "more than one country" if hits else "not a country SITREP has warnings for"))
 
 
+COUNTY_WORD = r"\s+(county|parish|borough|census area|municipality|municipio)$"
+
+
+def _county(name, st):
+    want = re.sub(COUNTY_WORD, "", name, flags=re.I).lower()
+    for lat, lon, cname, state in geo.counties().values():
+        if state == st and re.sub(COUNTY_WORD, "", cname, flags=re.I).lower() == want:
+            return (lat, lon)
+    return None
+
+
+def _one(hits, typed):
+    """The one place a name found, or Invalid naming the choices. A park
+    listed under each state it lies in, at one point, is one place."""
+    if len({(h[0], h[1]) for h in hits}) == 1 or len({(h[1], h[2], h[3]) for h in hits}) == 1:
+        return hits[0][2], hits[0][3]
+    states = sorted({h[0] for h in hits})
+    if len(states) > 1:
+        shown = ", ".join(states[:12]) + (" and %d more" % (len(states) - 12) if len(states) > 12 else "")
+        raise Invalid("there is more than one %r, in %s; add the state, as in \"%s, %s\""
+                      % (typed, shown, typed, states[0]))
+    names = sorted({h[1] for h in hits})
+    raise Invalid("%r could be %s; give the whole name" % (typed, "; ".join(names[:8]) + ("; ..." if len(names) > 8 else "")))
+
+
 def position(text):
-    """Where a place is, typed as the station's is, a grid square or
-    'lat, lon', or as a US county, "Cass County, MN". Raises Invalid."""
+    """Where a place is, as somebody would say it (Scott, 2026-12-21: "a
+    town or city name would be commonly used by humans"): a town and its
+    state, "Austin, MN" or "Austin, Minnesota"; a ZIP code; a park,
+    "Itasca State Park"; a US county, "Cass County, MN"; or typed as the
+    station's is, a grid square or 'lat, lon'. Looked up in the lists
+    SITREP ships (gazetteer.py), never on the network. Raises Invalid.
+
+    With a state, in this order: the county when the word is there, a
+    town of that name, a park of that name, the county without the word
+    ("Cass, MN", as before the lists), then a town or park the name only
+    begins ("Nashville, TN" is Nashville-Davidson). Without a state only
+    a park is taken, and only when the country has one of that name."""
+    from . import gazetteer, incidents     # here, not above: incidents reads events, which reads this
     text = " ".join(str(text or "").split())
-    m = re.match(r"^(.+?),\s*([A-Za-z]{2})$", text)
-    if m and not re.match(r"^[-+\d. ]+$", m.group(1)):
-        want, st = re.sub(r"\s+county$", "", m.group(1), flags=re.I).lower(), m.group(2).upper()
-        for lat, lon, name, state in geo.counties().values():
-            if state == st and re.sub(r"\s+(county|parish|borough|census area|municipality|municipio)$", "",
-                                      name, flags=re.I).lower() == want:
-                return (round(lat, 4), round(lon, 4))
-        raise Invalid("no county %r in %s; give latitude, longitude" % (m.group(1), st))
-    from . import incidents     # here, not above: incidents reads events, which reads this
+    hit = gazetteer.zip_code(text)
+    if hit:
+        return (round(hit[0], 4), round(hit[1], 4))
+    if re.match(r"^\d{5}(-\d{4})?$", text):
+        raise Invalid("no ZIP code %s in the Census Bureau's list (a post office box ZIP code has no area); "
+                      "give a town and state" % text[:5])
+    m = re.match(r"^(.+?),\s*([A-Za-z][A-Za-z. ]+)$", text)
+    st = gazetteer.state(m.group(2)) if m else None
+    if st and not re.match(r"^[-+\d. ]+$", m.group(1)):
+        name = m.group(1).strip()
+        hit = _county(name, st) if re.search(COUNTY_WORD, name, flags=re.I) else None
+        if hit is None:
+            hits = gazetteer.find("towns", name, st) or gazetteer.find("parks", name, st)
+            hit = _one(hits, name) if hits else _county(name, st)
+        if hit is None:
+            hits = gazetteer.find("towns", name, st, begins=True) + gazetteer.find("parks", name, st, begins=True)
+            hit = _one(hits, name) if hits else None
+        if hit is None:
+            raise Invalid("no town, park or county %r in %s; give latitude, longitude" % (name, st))
+        return (round(hit[0], 4), round(hit[1], 4))
     try:
-        pos = incidents.where(text)
+        pos, why = incidents.where(text), ""
     except incidents.Invalid as e:
-        raise Invalid(str(e)) from None
-    if pos is None:
-        raise Invalid("give a grid square, latitude, longitude, or a county and state")
-    return (round(pos[0], 4), round(pos[1], 4))
+        pos, why = None, str(e)
+    if pos is not None:
+        return (round(pos[0], 4), round(pos[1], 4))
+    if re.search(r"[A-Za-z]{3}", text) and not re.search(r"\d", text):
+        # A park's name is its own. A town's is not: Lyon is in France
+        # and in Mississippi, so a town is taken only with its state.
+        towns = gazetteer.find("towns", text)
+        hits = gazetteer.find("parks", text) or ([] if towns else gazetteer.find("parks", text, begins=True))
+        if hits:
+            hit = _one(hits, text)
+            return (round(hit[0], 4), round(hit[1], 4))
+        if towns:
+            states = sorted({h[0] for h in towns})
+            raise Invalid("a town needs its state: \"%s, %s\"%s" % (
+                text, states[0], "" if len(states) == 1 else " (there is one in %s)" % ", ".join(
+                    states[:12] + (["and %d more" % (len(states) - 12)] if len(states) > 12 else []))))
+        raise Invalid("no park %r in SITREP's lists; give a town and state, a ZIP code, or latitude, longitude" % text)
+    raise Invalid(why or "give a town and state, a ZIP code, a park, a county and state, a grid square, or latitude, longitude")
 
 
 def parse(rows):

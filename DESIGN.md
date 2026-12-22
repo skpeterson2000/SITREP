@@ -2795,9 +2795,35 @@ fetched for it, and like the station's position it never leaves the unit.
   tier and distance from the station, and wears the place's name as a
   tag, so it is never taken for the station's own.
 - A place is marked on the map in its own color with its reach drawn.
-- Where it is, is typed as the station's is, or as a US county, found in
-  the county table. There is no table of towns here and no outside
-  service is asked to find one: that would send the place out.
+- Where it is, is typed as somebody would say it. Scott, 2026-12-21: "we
+  should add more ways to identify a place of interest. A town or city
+  name would be commonly used by humans. Perhaps, a city and State, a zip
+  code, or a park name would be useful additions?" So: a town and its
+  state ("Walker, MN", "Walker, Minnesota"), a ZIP code, a park ("Itasca
+  State Park"), a US county, or as the station's is, a grid square or
+  latitude and longitude (`places.position`).
+- No outside service is asked where a place is: that would send the
+  place out. The lists ship with SITREP instead (`sitrep/gazetteer.py`,
+  800 KB in `sitrep/data/`): the Census Bureau's 32,000 places and
+  33,800 ZIP code areas, and 6,600 parks, the Park Service's units, the
+  national forests, grasslands and wildlife refuges, and the state parks
+  and recreation areas from the Geological Survey's protected areas
+  database. `tools/gazetteer.py` makes them, at a desk, and says where
+  each file is from. A list is read the first time a place is looked up
+  in it, so a unit that adds no place never reads one.
+- A town needs its state. Lyon is in France and in Mississippi, and
+  "Lyon" alone would put a student's city in the wrong hemisphere without
+  a word; the refusal names the state to add. A park's name is its own
+  and is taken alone when the country has one of it. With a state the
+  order is: the county when the word is there, a town, a park, the county
+  without the word, then a town or park the name only begins
+  ("Nashville, TN" is Nashville-Davidson). "Saint" and "St.", "Mount"
+  and "Mt." are the same.
+- Left out: city and county parks (a hundred thousand, and the town's
+  name finds the same ground), townships, and post office box ZIP codes,
+  which have no area. Towns abroad are not in the lists; a place abroad
+  is still typed as latitude and longitude.
+- A place given no name is called what was typed for where it is.
 
 **The world's warnings** are one source, `sources/wmo.py`: the World
 Meteorological Organization's Severe Weather Information Centre lists the

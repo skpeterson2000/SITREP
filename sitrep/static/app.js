@@ -4677,9 +4677,11 @@ function drawSetupPlaces() {
 
 function addSetupPlace() {
   const val = (id) => document.getElementById(id).value.trim();
-  const name = val("s-place-name"), where = val("s-place-where");
-  if (!name || !where) {
-    setupMessage("s-error", "A place needs a name and where it is.");
+  // With no name given it is called what was typed for where it is:
+  // "Walker, MN" is name enough (2026-12-21).
+  const where = val("s-place-where"), name = val("s-place-name") || where.slice(0, 40);
+  if (!where) {
+    setupMessage("s-error", "A place needs where it is: a town and state, a ZIP code, a park, or its position.");
     return;
   }
   const reach = Number(val("s-place-reach") || 50);
