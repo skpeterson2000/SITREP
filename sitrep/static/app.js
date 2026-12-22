@@ -83,11 +83,57 @@ function within(ev, t) {
   return RINGS.indexOf(ev.tier) <= RINGS.indexOf(t);
 }
 
+// --- a watch or warning near the station takes the distant ones' place ---
+// Scott, 2026-12-21, his own area under a winter storm watch and the
+// list on the All tab nothing but warnings a thousand miles off: "when
+// the regional area or local area are under a watch or warning, that
+// should supplant any distant watches or warnings included in the
+// program". While the Local or Regional ring holds a weather watch or
+// warning, the weather alerts beyond the Regional ring (the Weather
+// Service's and the world's) are set aside: off the map, out of the list
+// and the tabs' counts, and not announced by the monitor. A line over
+// the list says how many and why, with a button to show them, so
+// nothing is hidden without saying. What is set aside is weather alerts
+// only: a far earthquake, a tsunami bulletin, a hurricane or typhoon
+// with its track, an event followed by hand, and anything near a place
+// the unit follows, stay. They come back by themselves when the area is
+// clear.
+const FAR_WX = ["nws", "wmo"];
+// A display opened with ?far=on sets nothing aside: one kept for watching
+// the whole country.
+const aside = { of: null, under: [], n: 0, show: false,
+                never: new URLSearchParams(location.search).get("far") === "on" };
+
+function watchOrWarning(ev) {
+  return (ev.kind === "weather" || ev.kind === "alert") && (ev.severity >= 3 || /\b(watch|warning)\b/i.test(ev.title || ""));
+}
+
+function farWeather(ev) {
+  return FAR_WX.includes(ev.source) && !within(ev, "regional") && !(ev.near && ev.near.length) && !ev.followed;
+}
+
+// What the area is under, and how many are set aside for it: worked out
+// once for each picture.
+function areaUnder() {
+  if (aside.of !== picture) {
+    aside.of = picture;
+    aside.under = picture && !aside.never ? picture.events.filter((e) => within(e, "regional") && watchOrWarning(e)) : [];
+    aside.n = aside.under.length && picture ? picture.events.filter(farWeather).length : 0;
+    if (!aside.under.length) aside.show = false;      // the area is clear: next time they are set aside afresh
+  }
+  return aside.under;
+}
+
+function setAside(ev) {
+  return areaUnder().length > 0 && !aside.show && farWeather(ev);
+}
+
 // On the map and in the list, by the tab chosen. The Radio tab is the
 // radio and the warnings that are immediately pertinent: those pinned
 // (Scott, 2026-12-08).
 function shown(ev) {
   if (ev.key === monitor.visiting) return true;     // the monitor's visit, whatever the tab
+  if (setAside(ev)) return false;                   // far weather, while the area is under a watch or warning
   if (rot.away) return worldCounts(ev);             // the rotation's world map: only what it is up for
   if (tier === "radio") return isRadio(ev) || ev.pinned;
   if (ev.near && ev.near.length) return true;       // near a place the unit follows, whatever the tab
@@ -2651,6 +2697,7 @@ function drawTracks() {
 function drawList() {
   const counts = { all: 0, local: 0, regional: 0, national: 0, global: 0, radio: 0 };
   for (const ev of picture.events) {
+    if (setAside(ev)) continue;
     counts.all += 1;
     for (const t of RINGS) if (within(ev, t)) counts[t] += 1;     // what each ring's tab shows
     if (isRadio(ev) || ev.pinned) counts.radio += 1;     // what the Radio tab shows
@@ -2699,8 +2746,39 @@ function drawList() {
     items.push(li);
   }
   list.replaceChildren(...items);
-  document.getElementById("empty").hidden = items.length > 0;
+  // On a wide screen a ring's warnings are on the bar and not in the
+  // list: an empty list says so, and does not say there is nothing.
+  const onBar = RAIL.matches ? picture.events.filter((e) => e.pinned && listed(e)).length : 0;
+  const empty = document.getElementById("empty");
+  empty.textContent = onBar ? (onBar === 1 ? "The one alert here is" : "The " + onBar + " alerts here are") +
+    " on the bar under the map." : "Nothing in this tier right now.";
+  empty.hidden = items.length > 0;
+  asideDraw();
   drawPins();
+}
+
+// The line over the list while far weather is set aside, or shown again.
+function asideDraw() {
+  const box = document.getElementById("aside");
+  const under = areaUnder();
+  box.hidden = !under.length || !aside.n;
+  if (box.hidden) return;
+  // The one named: the worst, a warning before a watch, then the nearest.
+  const warn = (e) => (/\bwarning\b/i.test(e.title || "") ? 1 : 0);
+  const worst = under.slice().sort((a, b) => b.severity - a.severity || warn(b) - warn(a) ||
+    (a.distance_km || 0) - (b.distance_km || 0))[0];
+  const n = aside.n === 1 ? "1 weather alert" : aside.n + " weather alerts";
+  box.querySelector("span").textContent = "Your area is under a " + worst.title.split(",")[0] +
+    (under.length > 1 ? " and " + (under.length - 1) + " more" : "") + ". " +
+    (aside.show ? n + " farther off " + (aside.n === 1 ? "is" : "are") + " shown."
+      : n + " farther off " + (aside.n === 1 ? "is" : "are") + " set aside.");
+  box.querySelector("button").textContent = aside.show ? "Set aside" : "Show";
+}
+
+function asideToggle() {
+  aside.show = !aside.show;
+  drawMarkers();
+  drawList();
 }
 
 // --- the pinned warnings, in the bar under the map on a wide screen ---
@@ -3135,6 +3213,9 @@ function reachSay() {
 function monitorCounts(ev) {
   if (isRadio(ev) || ev.lat === null) return false;
   if (MONITOR_ALWAYS.includes(ev.source)) return true;
+  // Far weather waits while the area is under a watch or warning of its
+  // own, shown or not: the monitor is for what the map is not on.
+  if (areaUnder().length > 0 && farWeather(ev)) return false;
   if (!within(ev, monitor.reach || "global") && !(ev.near && ev.near.length)) return false;
   // The world's weather warnings (sources/wmo.py) are some two hundred
   // severe ones at any hour, each at the middle of its country: visiting
@@ -5433,6 +5514,7 @@ async function start() {
   document.getElementById("rxonly").hidden = !settings.receive_only;
   rxSet(!!(settings.receiver_meter || settings.op25_meter));
   setupMixer();
+  document.querySelector("#aside button").addEventListener("click", asideToggle);
   const params = new URLSearchParams(location.search);
   const saved = loadView();
   if (TIERS.includes(params.get("tier"))) {

@@ -153,6 +153,33 @@ or on the map, opens the same card.
 On a narrower screen they stay at the top of the list, newest first,
 marked PINNED.
 
+#### When your own area is under a watch or warning
+
+While a weather watch or warning is in effect anywhere inside your
+Local or Regional ring, it takes the place of the distant ones. The
+Weather Service's alerts beyond the Regional ring, and the world's
+weather warnings, are set aside: off the map, out of the list, and not
+counted on the tabs. The remote monitor does not interrupt for them
+either. What is left on the map is your own area's weather.
+
+A line at the top of the list says so, "Your area is under a Winter
+Storm Warning and 2 more. 854 weather alerts farther off are set
+aside.", with a **Show** button that brings them back and a **Set
+aside** to put them away again. They come back by themselves when your
+area is clear.
+
+A display opened with `?far=on` in its address never sets them aside
+(see [Setting a display from its address](#setting-a-display-from-its-address)).
+
+Only weather alerts are set aside. A distant earthquake, a tsunami
+bulletin, a hurricane or typhoon with its track, anything you follow and
+anything near a place you follow all stay. An advisory or a statement
+for your area is not a watch or a warning and sets nothing aside.
+
+On a wide screen, a tab whose alerts are all on the bar under the map
+says "The 3 alerts here are on the bar under the map." where the list
+would be empty.
+
 #### The world's worst, and following an event
 
 Two more things are kept in sight with them, wherever in the world they
@@ -1005,6 +1032,7 @@ wall screen or a bookmark:
 | `?clouds=on`, `?temps=on`, `?wind=on` | with the clouds, the temperature, or the wind |
 | `?rotate=on` | showing its maps in turn |
 | `?monitor=on` | with the remote monitor on |
+| `?far=on` | never setting distant weather alerts aside, for a display that watches the whole country |
 | `?reach=regional` | with the monitor reaching that far (`local`, `regional`, `national`, `global`) |
 | `?audio=on` | with the P25 audio on |
 | `?theme=light` | in the light theme, for a bright room |

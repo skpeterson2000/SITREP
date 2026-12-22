@@ -429,7 +429,7 @@ check("chromium is on this machine", bool(_browser.available()), True)
 if _browser.available():
     proc, base = start(cfg_file)
     try:
-        got = json.loads(_browser.evaluate(base + "?monitor=on", VISIT, gesture=True) or "{}")
+        got = json.loads(_browser.evaluate(base + "?far=on&monitor=on", VISIT, gesture=True) or "{}")
     finally:
         proc.terminate()
         proc.wait(timeout=10)

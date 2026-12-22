@@ -491,6 +491,11 @@ main { flex: 1; display: flex; min-height: 0; }
 }
 .new { background: var(--fg); color: var(--bg); }
 #empty { color: var(--muted); padding: 16px; }
+#aside { margin: 0; padding: 8px 12px; font-size: 13px; color: var(--fg); border-bottom: 1px solid var(--line);
+  border-left: 4px solid var(--sev3); background: rgba(255, 255, 255, 0.04); }
+#aside[hidden] { display: none; }
+#aside button { font: inherit; font-size: 13px; margin-left: 6px; padding: 1px 9px; border-radius: 4px; cursor: pointer;
+  background: none; color: var(--fg); border: 1px solid var(--line); }
 
 .sev0 { background: var(--sev0); } .sev1 { background: var(--sev1); }
 .sev2 { background: var(--sev2); } .sev3 { background: var(--sev3); }

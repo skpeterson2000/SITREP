@@ -424,10 +424,10 @@ new Promise(async resolve => {
 })
 """
 try:
-    got = json.loads(_browser.evaluate(base + "?monitor=on", SIREN.replace("__PART__", "plain"), gesture=True) or "{}")
+    got = json.loads(_browser.evaluate(base + "?far=on&monitor=on", SIREN.replace("__PART__", "plain"), gesture=True) or "{}")
     # A page of its own for the unit with a voice: the visits are long.
-    voiced = json.loads(_browser.evaluate(base + "?monitor=on", SIREN.replace("__PART__", "voice"), gesture=True) or "{}")
-    tried = json.loads(_browser.evaluate(base, SIREN.replace("__PART__", "try"), gesture=True) or "{}").get("tried") or {}
+    voiced = json.loads(_browser.evaluate(base + "?far=on&monitor=on", SIREN.replace("__PART__", "voice"), gesture=True) or "{}")
+    tried = json.loads(_browser.evaluate(base + "?far=on", SIREN.replace("__PART__", "try"), gesture=True) or "{}").get("tried") or {}
 finally:
     proc.terminate()
     proc.wait(timeout=10)

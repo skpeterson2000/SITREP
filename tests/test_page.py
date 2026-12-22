@@ -485,7 +485,7 @@ if _browser.available():
                 break
             except OSError:
                 time.sleep(0.2)
-        got = json.loads(_browser.evaluate(base, LOOK) or "{}")
+        got = json.loads(_browser.evaluate(base + "?far=on", LOOK) or "{}")
         tabs = got.get("tabs") or {}
         g, n, r, a = (tabs.get(t) or {} for t in ("global", "national", "radio", "all"))
         check("the demo has radio, and the Radio tab shows", (got.get("radio_total", 0) > 0, r.get("hidden")), (True, False))
@@ -594,7 +594,7 @@ if _browser.available():
         check("  switched off: all of it gone", got.get("snow_off_again"), [[0, 0], "", 0])
         check("nothing asked of anywhere but the unit, by the page", got.get("away"), [])
 
-        mon = json.loads(_browser.evaluate(base, MONITOR) or "{}")
+        mon = json.loads(_browser.evaluate(base + "?far=on", MONITOR) or "{}")
         check("the monitor: off at first, and a severe alert off the map is not visited",
               (mon.get("off"), mon.get("off_after")), ([True, 0, 0], [0, 0, None]))
         check("  switched on, and remembered", mon.get("on"), ["on", 0])
@@ -619,7 +619,7 @@ if _browser.available():
         check("  a visit ended while its sound waited makes none", mon.get("seq_gone"), ["t:seq2", None, 0])
         check("  no gap in SEQ.maxWaitMs: it sounds, the call turned down under it, then back up",
               mon.get("seq_forced"), [1, 0.3, 1])
-        opened = json.loads(_browser.evaluate(base + "?monitor=on", """
+        opened = json.loads(_browser.evaluate(base + "?far=on&monitor=on", """
 new Promise(async resolve => {
   const nap = ms => new Promise(r => setTimeout(r, ms || 250));
   for (let i = 0; i < 60 && !(picture && monitor.seen); i++) await nap();
@@ -627,7 +627,7 @@ new Promise(async resolve => {
   resolve(JSON.stringify([monitor.on, monitor.seen.size > 0, monitor.visits, monitor.chimes]));
 })""") or "[]")
         check("  opened with ?monitor=on: what was already there is not visited", opened, [True, True, 0, 0])
-        cat = json.loads(_browser.evaluate(base + "?monitor=on", CATALOG) or "{}")
+        cat = json.loads(_browser.evaluate(base + "?far=on&monitor=on", CATALOG) or "{}")
         check("SITREP just started, cataloging its sources: what comes in is not visited, and the line says why",
               cat.get("during"), [0, 0, "Monitor: SITREP is taking in what its sources hold after starting; "
                                      "new alerts are shown once it has"])
@@ -635,7 +635,7 @@ new Promise(async resolve => {
               cat.get("scanback"), [1, "c:since"])
         check("  and once it has cataloged them, a new one arriving is visited", cat.get("after"), [2, "c:new"])
 
-        kept = json.loads(_browser.evaluate(base, PERSIST) or "{}")
+        kept = json.loads(_browser.evaluate(base + "?far=on", PERSIST) or "{}")
         check("the view: a first visit opens on All, framed on the station, and saves that",
               kept.get("first"), ["all", 4, True])
         check("  a tab chosen and the map moved are saved as they happen",

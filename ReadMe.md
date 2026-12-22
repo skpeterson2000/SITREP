@@ -61,6 +61,10 @@ distance is worked out on the unit, and your position is never sent anywhere.
   alert is shown with its maps in turn: radar, clouds, wind or
   temperature, as its kind calls for. Ignore and Monitor off are on the
   map while it shows, and a storm's later alerts can be ignored.
+- **Your own weather first.** While a watch or warning is in effect
+  inside the Regional ring, the weather alerts farther off are set
+  aside, off the map and out of the list, until the area is clear or
+  you ask to see them.
 - **A Mixer** on the bar: how loud this display plays the alerts, the
   P25 calls and the Receiver (the radio tuned through RAVEN), and all
   of them together. Each display

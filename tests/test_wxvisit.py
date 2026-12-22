@@ -204,7 +204,7 @@ if _browser.available():
     empty.write_text("")
     proc, base = start(empty)
     try:
-        got = json.loads(_browser.evaluate(base + "?monitor=on&map=dark", VISITS, gesture=True) or "{}")
+        got = json.loads(_browser.evaluate(base + "?far=on&monitor=on&map=dark", VISITS, gesture=True) or "{}")
     finally:
         proc.terminate()
         proc.wait(timeout=10)

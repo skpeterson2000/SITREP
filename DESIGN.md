@@ -3670,6 +3670,51 @@ RAVEN with the 'Off' button."
   answering" for a RAVEN that does not answer; the whole reason is in its
   tooltip.
 
+### A watch or warning near the station takes the distant ones' place
+
+Scott, 2026-12-21: "when the regional area or local area are under a
+watch or warning, that should supplant any distant watches or warnings
+included in the program". Asked which part of the screen he meant, he
+answered that the intention may have been there "but not what my eyes
+have seen. Check the screen?" So the screen was looked at, a throwaway
+run at his station's position on that evening's live feeds: a Winter
+Storm Watch 41 miles off in the Local ring and a Warning in the
+Regional, both on the bar under the map, while the All tab's list was
+a Wind Advisory in Utah and Winter Storm Warnings in Oregon, newest
+first, the map 850 badges from Alaska to Florida, and the Regional tab
+read "3" over "Nothing in this tier right now".
+
+- **Set aside, in the page** (`setAside` in app.js). While the Local or
+  Regional ring holds a weather watch or warning (a weather alert that
+  is severe or extreme, or named Watch or Warning), the weather alerts
+  beyond the Regional ring, the Weather Service's and the world's, are
+  not shown: not on the map, not in the list, not in the tabs' counts.
+  That evening 854 of 913 events.
+- **Said, with a way back.** A line over the list says what the area is
+  under, a warning named before a watch, and how many are set aside,
+  with a button that shows them and sets them aside again. Each
+  display's own, and not kept: the next watch sets them aside afresh.
+  They come back by themselves when the ring is clear.
+- **A display may opt out**: `?far=on` in its address, for one kept to
+  watch the whole country. The older browser tests of the monitor, which
+  feed it far weather alerts on a demo whose own area is under a
+  warning, open that way.
+- **Weather alerts only.** A far earthquake, a tsunami bulletin, a
+  hurricane or typhoon (which is an event with a track, not an alert
+  for a county), an event followed by hand and anything near a place
+  the unit follows are left alone. An advisory or statement in the ring
+  sets nothing aside: he said a watch or warning.
+- **The monitor** does not visit a far weather alert while the ring has
+  its own, whether or not they are shown again.
+- **The empty list says where its alerts are.** On a wide screen the
+  pinned alerts are on the bar and not in the list (2026-12-12), so a
+  ring's tab could count three and list none. It now says "The 3 alerts
+  here are on the bar under the map."
+- The ring, not the station's own county: that evening the county
+  itself was under nothing, and the watch was the next county east.
+
+Not looked at on a unit with a radio: only the public feeds ran here.
+
 ### The Mixer
 
 Scott, 2026-12-20, first: "this would benefit from a system volume to
