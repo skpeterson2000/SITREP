@@ -1353,7 +1353,14 @@ one event a country:
   and the old headlines stay in the search. The card says "by the
   headlines", with how many headlines from how many outlets, because the
   figure is the press's and not an agency's.
-- One outlet alone makes an event only when its headline gives a figure.
+- One outlet alone makes an event only when its headline gives a figure,
+  and not when the figure is 100 or more, or when all it has is a "toll".
+  On 2026-12-19 the search gave a new date to "World: Devastating
+  Ethiopia landslide death toll up to 229" (NewVision.co.ug), which is
+  the Gofa landslides of July 2024, and it stood on the map as extreme.
+  Nothing in the headline says it is old, but a toll is a later report,
+  and a real one has other outlets with it. The cost: a real one that
+  great waits for its second outlet.
 - The event sits at the middle of its country and its detail card says
   so. A headline gives nothing better.
 - Severity by the deaths: 100 and up extreme, and so one of the world's
@@ -1368,7 +1375,8 @@ three empty answers are a failed fetch: the last good set stands and the
 chip says stale.
 
 What it misses: a slide in a country the headlines do not name ("Cebu
-City"), and anything the English-language press does not carry.
+City"), and anything the English-language press does not carry. What it
+still lets in: an old one that two outlets' headlines bring back at once.
 
 Off until switched on, in Settings or `[sources.landslides]`, as the
 WMO's warnings are and for the same reason: Google offers its news feeds

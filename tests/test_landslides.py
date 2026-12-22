@@ -8,7 +8,8 @@ hundred headlines for one event. What is proved here:
   headlines".
 - What is not an event: "a landslide victory", a slide with nobody hurt,
   one in a place whose country the headline leaves out, an old one in the
-  news again, and one outlet alone with no figure.
+  news again, one outlet alone with no figure, and one alone with a
+  great or a running toll (an old story that Google dates anew).
 - The severity follows the deaths, and 100 dead is one of the world's
   worst on the bar.
 - The source is off until switched on, shares the bar's chip with GDACS,
@@ -125,6 +126,26 @@ check("  though the country is read as the one after \"in\", not the president's
 check("a landslide victory, a veto, a bill killed in Georgia: none", [k for k in by if k.endswith(("GEO", "USA"))], [])
 check("an old one in the news again is none: Nepal's count for August, a guilty plea in New Zealand",
       [k for k in by if k.endswith(("NPL", "NZL"))], [])
+
+
+def found(*rows):
+    return [(e.title, e.severity) for e in landslides.parse(feed([(9, n, t, o) for n, (t, o) in enumerate(rows)]), now=T)]
+
+
+# Google's search gave this one, of July 2024, the date 2026-12-19.
+OLD_TOLL = ("World: Devastating Ethiopia landslide death toll up to 229", "NewVision.co.ug")
+check("an old toll that Google dates anew, from one outlet alone, is none: Ethiopia's 229 of July 2024",
+      found(OLD_TOLL), [])
+check("  nor when that outlet has it twice", found(OLD_TOLL, ("Ethiopia landslide death toll hits 229", OLD_TOLL[1])), [])
+check("  with a second outlet it is one", found(OLD_TOLL, ("Ethiopia landslide kills 229", "North Wire")),
+      [("Landslide in Ethiopia: 229 dead", 4)])
+check("one outlet alone: 99 killed is an event, 100 is not until another has it",
+      (found(("Landslide in Peru kills 99", "A")), found(("Landslide in Peru kills 100", "A"))),
+      ([("Landslide in Peru: 99 dead", 3)], []))
+check("  a small toll alone is none either, but its outlet's first report and then the toll is one",
+      (found(("Peru landslide death toll rises to 15", "A")),
+       found(("Landslide in Peru kills 13", "A"), ("Peru landslide death toll rises to 15", "A"))),
+      ([], [("Landslide in Peru: 15 dead", 3)]))
 check("nobody hurt is none: Colombia's closed highway", "landslide-COL" in by, False)
 check("New Mexico is not Mexico", (landslides.country("Landslide kills 3 in New Mexico canyon"), "landslide-MEX" in by),
       ("", False))

@@ -957,6 +957,9 @@ Keep in mind what it is:
 - The marker is at the middle of the country, not where the ground fell.
 - A landslide in a country the headlines do not name is missed.
 - One that killed 100 or more is kept on the bar with the world's worst.
+- One outlet alone is not believed when it says 100 or more dead, or gives
+  only a "death toll": that is most often an old story with a new date. It
+  is shown once a second outlet has it.
 
 Google offers its news feeds for personal, non-commercial use, which is
 why this one is off until you switch it on.
