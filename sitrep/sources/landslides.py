@@ -22,7 +22,11 @@ were the one in Peru. They are folded into one event a country:
 - Its deaths are the highest figure two headlines agree on, or the
   highest any gives when no two agree. They are the headlines' figure,
   and the event says that too.
-- One outlet alone makes an event only when its headline gives a figure.
+- One outlet alone makes an event only when its headline gives a figure,
+  and not when the figure is 100 or more, or when all it has is a "toll":
+  that is a later report, and a real one has company. Google gave a
+  Ugandan paper's "Ethiopia landslide death toll up to 229", of July 2024,
+  the date 2026-12-19, and nothing in the headline says it is old.
 
 Severity by the deaths: 100 and up extreme, 10 and up severe, any
 moderate, none given minor. A landslide in a country whose name the
@@ -54,6 +58,8 @@ OLD = re.compile(r"\b(?:january|february|march|april|june|july|august|september|
                  r"jan|feb|aug|sept?|oct|nov|dec|anniversary|last year|years? ago|years? on|months? (?:ago|on|after)|"
                  r"charges?|charged|guilty|court|trial|lawsuit|sued|inquest|inquiry|verdict|sentenced|memorial)\b\.?",
                  re.I)
+# A running count, so not the first report of one.
+RUNNING = re.compile(r"\btoll\b", re.I)
 WORDS = {w: n for n, w in enumerate(
     "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
     "seventeen eighteen nineteen twenty".split())}
@@ -88,6 +94,7 @@ ALSO = {
     "VEN": ["Venezuela", "Venezuelan"], "VNM": ["Vietnam", "Vietnamese"],
 }
 WINDOW_S = 3 * 86400.0     # the search's "when:3d"
+LONE_MAX = 100      # one outlet alone is not believed at this many dead or more
 HEADLINES = 5       # how many the detail card quotes
 _names = None
 
@@ -191,6 +198,8 @@ def parse(body, now=None):
         figures = Counter(r[4] for r in rows if r[4] is not None)
         if len(outlets) < 2 and not figures:
             continue                    # one outlet, and no figure: not enough to stand on
+        if len(outlets) < 2 and (max(figures) >= LONE_MAX or all(RUNNING.search(r[1]) for r in rows)):
+            continue                    # a great or a running toll nobody else has: an old story, dated anew
         agreed = [n for n, count in figures.items() if count >= 2]
         deaths = max(agreed) if agreed else max(figures) if figures else None
         name, lat, lon = table[code]
