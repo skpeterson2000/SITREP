@@ -683,6 +683,14 @@ before, with the station playing too.
 A person comes first. A touch, a scroll or a key holds the rotation for a
 minute, so what they were looking at stays; so do the monitor showing an
 alert, an event's popup open, and any dialog; Hold holds it until Go on.
+Scott, 2026-12-22: "if a user fails to reach the machine in time to hold a
+particular screen, how do they navigate back to it?" The caption has a
+button back and one on (‹ ›, either side of "2 of 4"), which show the map
+before or the next in the turn as it stands and hold it as Hold does,
+until Go on. Two buttons, not a name for each map: six names would wrap to
+a second row of fingertip-sized buttons across a 7-inch screen's map, and
+any map is at most three presses away. With one map in the turn there are
+none.
 A hidden page does not turn. On Street the rotation does not run, and
 says so: its maps are the Dark map's. The caption at the top of the map
 says which map, how old by SITREP's clock (the demo's runs on a saved

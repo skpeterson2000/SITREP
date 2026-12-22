@@ -30,6 +30,8 @@ and temperature are saved pictures of 2026-12-12):
   where it is in the turn.
 - A touch holds the rotation for a minute, and so do an alert being
   shown, a dialog open or an event's popup; Hold holds it until Go on.
+- A map gone by can be had again: the caption's button back shows the map
+  before, the one on the next, and either stays on it until Go on.
 - Off, the map is the panel's choices again. On Street it does not run,
   and the panel says why; with no maps chosen, it says that.
 - The roads map joins the turn, comes up next and stays twice as long,
@@ -236,6 +238,24 @@ ROTATE = """(async () => {""" + PRELUDE + """
   cap.querySelector(".rc-hold").click();
   rotStep();
   out.goOn = { moved: rot.i !== i, head: cap.querySelector(".rc-head").textContent };
+  // Past the map wanted: the button back shows it again and stays on it,
+  // and the one on wraps round the turn, until Go on.
+  const [prev, next] = [0, 1].map((k) => () => cap.querySelectorAll(".rc-turn")[k].click());
+  const here = () => ({ slide: rot.slides[rot.i], clouds: over.clouds.shown, radar: radar.shown,
+                        held: rot.held, head: cap.querySelector(".rc-head").textContent });
+  prev(); rotStep(); rotStep();
+  out.backTo = here();
+  next(); next(); next(); rotStep();
+  out.round = here();
+  prev();
+  cap.querySelector(".rc-hold").click();
+  rotStep();
+  out.onAgain = here();
+  // One map in the turn: nowhere to go, so no buttons.
+  const saved = rot.slides;
+  rot.slides = ["radar"]; rot.i = 0; captionDraw();
+  out.oneMap = cap.querySelectorAll(".rc-turn").length;
+  rot.slides = saved; rot.i = rot.slides.indexOf("clouds"); applyLayers(); captionDraw();
   // Back on the clouds: the same picture, not fetched and painted again
   // (unless five minutes made a new one). The demo has no radar to try.
   out.kept = over.clouds.layer === clouds.layer || over.clouds.key !== clouds.key;
@@ -405,15 +425,26 @@ if _browser.available():
                ("temperature", False, False, True), ("radar", True, False, False)])
         check("the first turn after its seconds", 4.5 <= r["firstTurnS"] <= 7, True)
         check("the map says which and where in the turn", [s["head"] for s in r["steps"]],
-              ["Radar1 of 3Hold", "Clouds2 of 3Hold", "Temperature3 of 3Hold", "Radar1 of 3Hold"])
+              ["Radar‹1 of 3›Hold", "Clouds‹2 of 3›Hold", "Temperature‹3 of 3›Hold", "Radar‹1 of 3›Hold"])
         check("  the temperature's key with it", r["tempKey"], True)
         t = r["touched"]
         check("a touch holds it, for a minute, and says so", (t["stayed"], t["held"], t["forS"], t["head"]),
-              (True, True, 60, "Radar1 of 3HoldingHold"))
+              (True, True, 60, "Radar‹1 of 3›HoldingHold"))
         check("an alert being shown holds it", r["alertHolds"], True)
         check("a dialog open holds it", r["dialogHolds"], True)
-        check("Hold holds it until Go on", (r["hold"]["stayed"], r["hold"]["head"]), (True, "Radar1 of 3HeldGo on"))
-        check("Go on goes on", (r["goOn"]["moved"], r["goOn"]["head"]), (True, "Clouds2 of 3Hold"))
+        check("Hold holds it until Go on", (r["hold"]["stayed"], r["hold"]["head"]), (True, "Radar‹1 of 3›HeldGo on"))
+        check("Go on goes on", (r["goOn"]["moved"], r["goOn"]["head"]), (True, "Clouds‹2 of 3›Hold"))
+        b = r["backTo"]
+        check("gone past the radar: the button back shows it again, and it stays until Go on",
+              (b["slide"], b["radar"], b["clouds"], b["held"], b["head"]),
+              ("radar", True, False, True, "Radar‹1 of 3›HeldGo on"))
+        b = r["round"]
+        check("  the button on, three times: round the turn to the radar, still held",
+              (b["slide"], b["held"], b["head"]), ("radar", True, "Radar‹1 of 3›HeldGo on"))
+        b = r["onAgain"]
+        check("  back once more, then Go on: the turn goes on from the map chosen",
+              (b["slide"], b["held"], b["head"]), ("radar", False, "Radar‹1 of 3›Hold"))
+        check("  one map in the turn: no buttons back or on", r["oneMap"], 0)
         check("back on the clouds, the same picture: not fetched and painted again", r["kept"], True)
         check("off: the panel's choices again, no place in the turn", r["off"],
               {"radar": False, "clouds": True, "temps": False, "head": "", "timer": False})
@@ -438,7 +469,7 @@ if _browser.available():
         check("  alone, on the Dark map, the roads drawn", (j["radar"], j["clouds"], j["temps"], j["shown"], r["drawn"]),
               (False, False, False, True, True))
         check("  for twice the seconds", j["ms"], 10000)
-        check("  the map says which and where", j["head"], "Roads1 of 4Hold")
+        check("  the map says which and where", j["head"], "Roads‹1 of 4›Hold")
         check("  and why, nearest first", (r["why"] or "").startswith("In the turn for: Winter Storm Warning, "), True)
         check("  with the road key", r["key"], ["Normal", "Partly", "Covered", "Not advised", "Impassable"])
         check("then the standard maps, the roads taken off the map",

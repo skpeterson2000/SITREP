@@ -939,6 +939,21 @@ function rotStep() {
   rot.timer = setTimeout(rotStep, rotRunning() ? rotMs() : 15000);
 }
 
+// A map chosen by hand, one back or one on in the turn as it stands: it
+// stays until Go on, as with Hold. Scott, 2026-12-22: "if a user fails to
+// reach the machine in time to hold a particular screen, how do they
+// navigate back to it?"
+function rotGo(d) {
+  if (!rotRunning()) return;
+  const n = rot.slides.length;
+  rot.i = (rot.i + d + n) % n;
+  rot.held = true;
+  rotSay();
+  applyLayers();
+  worldApply();
+  captionDraw();
+}
+
 function rotTouched(e) {
   if (!rotRunning()) return;
   if (e && e.target && e.target.closest && e.target.closest("#rot-cap")) return;
@@ -959,7 +974,7 @@ function rotSay() {
 }
 
 // The caption on the map: which map this is, how old, and its key; while
-// rotating, where it is in the turn and a Hold button.
+// rotating, where it is in the turn, a button back and one on, and Hold.
 function captionDraw() {
   const cap = document.getElementById("rot-cap");
   if (!cap) return;
@@ -988,7 +1003,19 @@ function captionDraw() {
   if (running) {
     const slide = rot.slides[rot.i];
     head.append(el("b", null, ROT_NAMES[slide]));
+    // Back and on through the turn by hand; the map chosen stays until Go on.
+    const turn = (label, title, d) => {
+      const t = el("button", "rc-turn", label);
+      t.type = "button";
+      t.title = title;
+      t.setAttribute("aria-label", title);
+      t.addEventListener("click", () => rotGo(d));
+      return t;
+    };
+    const many = rot.slides.length > 1;
+    if (many) head.append(turn("\u2039", "The map before this one, and stay on it", -1));
     head.append(el("span", "rc-n", (rot.i + 1) + " of " + rot.slides.length));
+    if (many) head.append(turn("\u203a", "The next map, and stay on it", 1));
     const held = rotHeld();
     const why = rot.held ? "Held" : held ? "Holding" : "";
     if (why) head.append(el("span", "rc-held", why));

@@ -524,7 +524,9 @@ and gives the key.
 A touch, a scroll or a key holds the rotation for a minute, so whatever
 you were looking at stays put. So does an alert the monitor is showing,
 an event's popup, or a dialog. **Hold** keeps the map where it is until
-you press **Go on**. With Rotate off, the map shows the panel's switches
+you press **Go on**. If the map you wanted has gone by, the **‹** beside
+its place in the turn brings back the one before, and **›** shows the
+next; the map you stop on stays until **Go on**. With Rotate off, the map shows the panel's switches
 again, as you left them.
 
 ![The roads map in the turn, for a made-up winter storm warning](docs/guide/roads-turn.png)

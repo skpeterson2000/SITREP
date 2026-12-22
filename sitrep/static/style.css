@@ -728,6 +728,8 @@ path.pulse.hi { stroke-width: 9; stroke-opacity: 0.35; }
 .rot-cap .rc-head b { font-size: 15px; }
 .rot-cap .rc-n, .rot-cap .rc-held { color: var(--muted); }
 .rot-cap .rc-hold { margin-left: auto; font: inherit; padding: 2px 10px; cursor: pointer; }
+.rot-cap .rc-turn { font: inherit; font-size: 16px; line-height: 1; padding: 2px 9px; cursor: pointer; }
+.rot-cap .rc-turn + .rc-n, .rot-cap .rc-n + .rc-turn { margin-left: -4px; }
 .rot-cap .rc-say { color: var(--muted); font-size: 12px; margin-top: 2px; }
 .rot-cap .rc-say:empty { display: none; }
 .rot-cap .rc-key { display: flex; flex-wrap: wrap; gap: 3px 12px; align-items: center; font-size: 11px; color: var(--muted); margin-top: 3px; }
@@ -776,6 +778,7 @@ path.pulse.hi { stroke-width: 9; stroke-opacity: 0.35; }
   .mapctl input { width: 20px; height: 20px; margin-right: 6px; }
   .mapctl.folded .mc-fold { min-height: 44px; }
   .rot-cap .rc-hold { min-height: 40px; padding: 4px 16px; }
+  .rot-cap .rc-turn { min-width: 40px; min-height: 40px; font-size: 22px; }
   .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; font-size: 24px; }
   .leaflet-container a.leaflet-popup-close-button { width: 36px; height: 36px; font: 28px/36px Tahoma, Verdana, sans-serif; }
   #bar button { min-height: 40px; padding-left: 14px; padding-right: 14px; }
