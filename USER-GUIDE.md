@@ -38,7 +38,8 @@ at random each time, and the bar says which.
    Hurricane Center and the Joint Typhoon Warning Center, and it names
    each of them. A radio chip opens
    the Radio tab.
-2. **The clocks.** UTC and your local time, and the planetary K index
+2. **The clocks.** UTC beside SITREP's name, then your station's name
+   with its local time, and the planetary K index
    (Kp) from NOAA's Space Weather Prediction Center. Kp 5 and above is a
    geomagnetic storm: HF gets worse and aurora reaches farther south.
 3. **+ Incident.** Something you saw, or were told by phone or at the

@@ -39,10 +39,15 @@ body {
   background: var(--bar); color: var(--bar-fg);
 }
 #brand { font-weight: 800; letter-spacing: 0.12em; }
-#station { color: #cbd5e1; }
-#clocks { display: flex; gap: 12px; font-variant-numeric: tabular-nums; }
-#utc { font-weight: 600; }
-#localtime { color: #cbd5e1; }
+/* The name and Zulu time together, bold; then the station's name with its
+   own local time: "SITREP 01:05Z : Pequot Lakes, 19:05 local" (Scott,
+   2026-12-21). Each pair stays on one line when the bar wraps. */
+#clocks { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+#zulu, #here { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+#utc { font-weight: 800; }
+#clocks-sep { color: #cbd5e1; }
+#station, #localtime { color: #cbd5e1; }
+#station:not(:empty)::after { content: ","; }
 #rxonly {
   padding: 1px 8px; border-radius: 4px; font-weight: 700; letter-spacing: 0.05em;
   border: 1px solid #3fb950; color: #3fb950;

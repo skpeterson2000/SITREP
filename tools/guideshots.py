@@ -96,7 +96,7 @@ FIGURES = {
     "screen-wide": ("demo", WIDE, "/", """
         await ready();
         const w = (sel) => $(sel).getBoundingClientRect().width;
-        callouts([["#sources", 1, -34, 6], ["#clocks", 2, 70, 30], ["#add-incident", 3, w("#add-incident") / 2 - 12, 28],
+        callouts([["#sources", 1, -34, 6], ["#utc", 2, w("#utc") / 2 - 12, 28], ["#add-incident", 3, w("#add-incident") / 2 - 12, 28],
                   ["#newscol", 4, 330, 8], [".mapctl", 5, -40, 0], ["#tiers", 6, 46, 10],
                   ["#list li", 7, w("#list li") - 50, 44], ["#pins-l", 8, 2, -8], ["#rxmeter", 9, 2, -4]]);
         await nap(300);""", None, 0),
