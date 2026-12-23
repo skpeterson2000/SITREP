@@ -131,10 +131,42 @@ new Promise(async resolve => {
   out.areas_sources = [...new Set([...areas.keys()].map(k => ev(k).source + ":" + ev(k).tier))].sort();
   out.area_holds_dot = [...areas.entries()].filter(([k, p]) => ev(k).lat !== null)
     .map(([k, p]) => p.getBounds().contains(ev(k).mark || [ev(k).lat, ev(k).lon]));
-  // A shaded alert has no dot over it; given a figure, a badge with it, in the display's units.
-  out.shaded_dots = [...areas.keys()].filter(k => !ev(k).figure && !ev(k).icon).map(k => markers.has(k));
+  // A shaded alert has no dot over it: the symbol of its kind of weather on a
+  // badge; given a figure, the figure after it, in the display's units.
+  out.shaded_dots = [...areas.keys()].filter(k => !ev(k).figure && !ev(k).icon)
+    .map(k => [markers.has(k) && markers.get(k).sitrepKind, !!markers.get(k).getElement().querySelector("svg.hazicon")]);
+  // The kinds of weather, by an alert's name.
+  out.kinds = ["Tornado Warning", "Severe Thunderstorm Watch", "Winter Storm Warning", "Lake Effect Snow Warning",
+               "Freezing Rain Advisory", "Flash Flood Warning", "Coastal Flood Advisory", "High Wind Warning",
+               "Wind Chill Warning", "Lake Wind Advisory", "Frost Advisory", "Excessive Heat Warning",
+               "Red Flag Warning", "Freezing Fog Advisory", "Air Quality Alert", "Small Craft Advisory",
+               "Special Marine Warning", "Hurricane Force Wind Warning", "Special Weather Statement"]
+    .map(title => hazard({kind: "weather", source: "nws", title}));
+  out.kinds_not = [hazard({kind: "weather", source: "wmo", title: "Wind Warning"}),
+                   hazard({kind: "news", source: "rss", title: "Flood closes the bridge"})];
+  out.levels = ["Tornado Warning", "Flash Flood Emergency", "Flood Watch", "Wind Advisory", "Rip Current Statement"]
+    .map(title => hazardLevel({title}));
+  const paint = (e) => { const o = areas.get(e.key).options;
+    return [o.fillColor === hazardColor(hazard(e)), o.color === sevColor(e.severity), o.weight, o.dashArray || null]; };
   const frost = picture.events.find(e => e.title === "Frost Advisory" && areas.has(e.key));
-  if (frost) {
+  const flood = picture.events.find(e => e.title === "Flood Warning" && areas.has(e.key));
+  if (frost && flood) {
+    out.paint = [paint(frost), paint(flood)];
+    const key = () => { const k = document.getElementById("hazkey");
+      return k && !k.hidden ? [...k.querySelectorAll(".sk")].map(r => r.textContent) : null; };
+    out.key = key();
+    out.key_lines = [...document.querySelectorAll("#hazkey .hk-line")].map(r => r.textContent);
+    out.key_swatch = document.querySelector("#hazkey .sk i").style.background !== "" &&
+                     !!document.querySelector("#hazkey .sk svg.hazicon");
+    const li = [...document.querySelectorAll("#list li")].find(l => (ev(l.dataset.key) || {}).title === "Flood Warning");
+    out.list_badge = !!li && !!li.querySelector(".badge svg.hazicon");
+    // A watch: dashed. An alert of no kind: its severity's color through, and no badge.
+    const was = [flood.title, frost.title];
+    flood.title = "Flood Watch"; frost.title = "Special Weather Statement"; drawMarkers();
+    const o = areas.get(frost.key).options;
+    out.watch = paint(flood);
+    out.no_kind = [o.fillColor === sevColor(frost.severity), o.weight, markers.has(frost.key)];
+    [flood.title, frost.title] = was; drawMarkers();
     frost.figure = {what: "low", value: 33, low: null};
     drawMarkers();
     const b = markers.get(frost.key);
@@ -143,10 +175,11 @@ new Promise(async resolve => {
     settings.units = "km"; drawMarkers();
     out.badge_km = (markers.get(frost.key).getElement().querySelector("span") || {}).textContent;
     settings.units = "mi"; frost.figure = null; drawMarkers();
-    out.badge_gone = markers.has(frost.key);
+    out.badge_gone = (markers.get(frost.key).getElement().querySelector("span") || {}).textContent;
     // Two badges in one place: one keeps its figure, the other is tucked under it.
     const dots = picture.events.filter(e => e.lat !== null && shown(e) && !e.icon);
-    const pair = dots.filter(e => e.severity === dots[0].severity).slice(0, 2);     // equals: the figure decides
+    const worst = Math.max(...dots.map(e => e.severity));       // so nothing else's badge outranks them
+    const pair = dots.filter(e => e.severity === worst).slice(0, 2);     // equals: the figure decides
     pair[0].figure = {what: "gust", value: 60, low: null}; pair[1].figure = {what: "gust", value: 45, low: null};
     drawMarkers();
     markers.get(pair[1].key).setLatLng(markers.get(pair[0].key).getLatLng()); declutter();
@@ -155,7 +188,7 @@ new Promise(async resolve => {
                    markers.get(pair[1].key).options.zIndexOffset < markers.get(pair[0].key).options.zIndexOffset];
     pair[0].figure = pair[1].figure = null; drawMarkers();
     select(frost.key, true);
-    out.area_popup = areas.get(frost.key).isPopupOpen();
+    out.area_popup = markers.get(frost.key).isPopupOpen();
     out.area_popup_text = (document.querySelector(".leaflet-popup-content") || {}).innerText || "";
     select(null, false); map.closePopup();
   }
@@ -535,15 +568,30 @@ if _browser.available():
         check("  under the markers, in their own pane", got.get("areas_pane"), True)
         check("  each covers the place its marker is, the middle of its counties",
               bool(got.get("area_holds_dot")) and all(got.get("area_holds_dot")), True)
-        check("  and has no dot over it: its shading is its marker",
-              (bool(got.get("shaded_dots")), any(got.get("shaded_dots") or [True])), (True, False))
+        check("  and has no dot over it: a badge with the symbol of its kind of weather",
+              (bool(got.get("shaded_dots")), [d for d in got.get("shaded_dots") or [] if d != ["figure", True]]), (True, []))
+        check("the kind of weather, by an alert's name: the first kind with a word in it",
+              got.get("kinds"),
+              ["storm", "storm", "winter", "winter", "winter", "flood", "marine", "wind", "temp", "wind", "temp", "temp",
+               "fire", "fog", "fog", "marine", "marine", "marine", ""])
+        check("  only the NWS's alerts, its own or heard by RAVEN", got.get("kinds_not"), ["", ""])
+        check("  warning, watch or advisory, by its last word", got.get("levels"),
+              ["warning", "warning", "watch", "advisory", "advisory"])
+        check("  filled in its kind's color, outlined in its severity's: thin for an advisory, heavy for a warning",
+              got.get("paint"), [[True, True, 1, None], [True, True, 2.5, None]])
+        check("  dashed for a watch", got.get("watch"), [True, True, 2, "7 5"])
+        check("  an alert of no kind: its severity's color through, and no badge", got.get("no_kind"), [True, 1, False])
+        check("  the key on the map: the kinds shaded now and no others", got.get("key"), ["Flood", "Heat and cold"])
+        check("    each with its color and symbol, and how an outline is read",
+              (got.get("key_swatch"), got.get("key_lines")), (True, ["Warning", "Watch", "Advisory"]))
+        check("  the symbol on the list's badge too", got.get("list_badge"), True)
         check("  an alert's figure on a badge of its severity's color, inside its counties",
               got.get("badge"), ["33\u00b0F", "sev1", True])
         check("  in the display's units", got.get("badge_km"), "1\u00b0C")
-        check("  and gone with the figure", got.get("badge_gone"), False)
+        check("  the figure gone, the symbol stays", got.get("badge_gone"), "")
         check("  two in one place: the larger keeps its figure, the other is tucked to a dot under it",
               got.get("overlap"), [False, True, True])
-        check("  chosen in the list, a dotless alert's popup opens on its shading",
+        check("  chosen in the list, a shaded alert's popup opens on its badge",
               (got.get("area_popup"), "Frost Advisory" in (got.get("area_popup_text") or "")), (True, True))
         check("  a county's outline for each county named",
               all(names == rings for names, rings in got.get("area_rings") or [[1, 0]]), True)

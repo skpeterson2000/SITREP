@@ -250,6 +250,30 @@ FIGURES = {
         rot.watch.bad = info.segments.filter((s) => s.c >= 3);
         roadsDraw(info); captionDraw(); await nap(2000);
         return box([$("#map")]);""", "@rect", 0),
+    # The kinds of weather alert, each its own color, and the key. The
+    # demo's day had only frost and flooding near Des Moines, so the figure
+    # makes up a winter day's worth over the counties round it.
+    "alert-kinds": ("demo", LAPTOP, "/", """
+        await ready(); tab("regional"); await nap(1500);
+        const like = picture.events.find((e) => e.source === "nws" && e.counties.length);
+        const made = [
+          ["Winter Storm Warning", 3, ["19015", "19169", "19127", "19079", "19083", "19187"], 42.3, -93.5,
+           { what: "snow", value: 8, low: 5 }],
+          ["Winter Weather Advisory", 2, ["19073", "19027", "19025", "19077", "19009"], 42.0, -94.6, null],
+          ["High Wind Warning", 3, ["19171", "19075", "19157", "19099"], 41.95, -92.75, { what: "gust", value: 60, low: null }],
+          ["Extreme Cold Warning", 3, ["19153", "19049"], 41.68, -93.8, { what: "chill", value: -35, low: null }],
+          ["Flood Watch", 2, ["19125", "19123", "19117", "19181"], 41.25, -93.1, null],
+          ["Dense Fog Advisory", 1, ["19121", "19001", "19175", "19039"], 41.2, -94.2, null],
+        ].map(([title, severity, counties, lat, lon, figure], i) => Object.assign({}, like, {
+          key: "nws:figure-" + i, id: "figure-" + i, title, severity, counties, lat, lon, mark: null, figure,
+          tier: "regional", shape: [], new: false }));
+        picture.events = picture.events.filter((e) => !(e.source === "nws" && (e.tier === "local" || e.tier === "regional")))
+          .concat(made);
+        map.setView([41.75, -93.7], 8, { animate: false });
+        drawMarkers();
+        await until(() => areas.size >= made.length && !$("#hazkey").hidden);
+        await nap(1500);
+        return box([$("#map")]);""", "@rect", 0),
     "street-roads": ("demo", LAPTOP, "/", """
         await ready(); control("map", "street");
         map.setView([41.62, -93.6], 10, { animate: false });

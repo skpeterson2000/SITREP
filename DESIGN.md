@@ -755,7 +755,9 @@ extreme. Each source's own scale maps onto it:
 | S2 incidents | moderate; severe when the marker counts anyone killed |
 | RSS | the feed's configured severity, info by default |
 
-Color is never alone: every badge says the word too.
+Color is never alone: every badge says the word too. A weather alert's
+area has a second color, its kind of weather, with a symbol beside it
+for the same reason (NWS placement, below).
 
 ## NWS placement
 
@@ -781,6 +783,46 @@ selected: on a given evening the NWS has several hundred out across the
 country, and shading every county under all of them would bury the map
 and load a Pi. Zones are not counties - the NWS splits Polk County, MN,
 into West and East Polk - so a split county is shaded whole.
+
+The kind of weather. Scott, 2026-12-22: "advisory types should be
+distinguished by color and strength", and of the color: "so the map has
+the tell at a glance from across the room", with "a small key on the map
+indicating the color's significance". Until then an alert's area was its
+severity's color and nothing more, so a Winter Storm Warning, a Flood
+Warning and a High Wind Warning in the ring were the same orange, told
+apart only by opening them. Now:
+
+- The fill is the kind, one of eight (`HAZARDS` in `app.js`, the colors
+  `--haz-*` in `style.css`): thunderstorm and tornado, snow and ice,
+  flood, wind, heat and cold, fire weather, fog smoke and dust, coast and
+  water. Eight, not the NWS's own hazard colors: it has over a hundred,
+  which nobody knows at a glance.
+- The kind is by the words of the alert's name, the first kind in the
+  table with a word in it. The order is what makes a Wind Chill Warning
+  heat and cold and not wind, a Coastal Flood Advisory the coast's and a
+  Freezing Fog Advisory fog. It is worked out on the page, from the
+  title, so NOAA Weather Radio's alerts heard by RAVEN, which carry the
+  same names, get it too, and nothing in the snapshot changed. Only the
+  NWS's alerts: a world weather warning or a headline with "flood" in it
+  has none.
+- Strength keeps the severity's color, which is the one color scale every
+  source shares: on the outline, and on the badge. Warning, watch or
+  advisory, the last word of the name, is how the outline is drawn: 2.5
+  px, 2 px dashed, 1 px, and the fill 0.42, 0.3 and 0.22 opaque. The
+  NWS's severity field blurs the three (a watch and a warning can carry the same
+  severity), and the line does not.
+- A symbol for each kind, drawn here (16 by 16, no font to be missing on
+  a Pi), on a badge of the severity's color in the middle of the area,
+  before the figure where there is one, and on the list's and popup's
+  badge. This takes back part of 2026-12-09's "no dot over a shaded
+  alert": the badge is how the kind is read without color.
+- The key (`hazardKey`), at the foot of the map on the left, lists the
+  kinds shaded now and no others, and is hidden with none: eight rows
+  every day would be a legend nobody reads, and two rows on a day with
+  two kinds is the whole lesson. It stands above the storm surge key
+  when both are up.
+- An alert of no kind (a Special Weather Statement, a Hazardous Weather
+  Outlook) is as all were before: its severity's color, faint, no badge.
 
 A storm-based warning (tornado, severe thunderstorm, flash flood, a
 river's flood warning) comes with its own polygon, and that is drawn

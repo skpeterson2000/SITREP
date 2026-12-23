@@ -58,7 +58,129 @@ function sevColor(n) {
 }
 
 function badge(ev) {
-  return el("span", "badge sev" + ev.severity, SEV[ev.severity]);
+  const b = el("span", "badge sev" + ev.severity, SEV[ev.severity]);
+  const kind = hazard(ev);          // a weather alert's kind: its symbol, as on the map
+  if (kind) { b.prepend(hazardIcon(kind)); b.title = HAZARDS[kind][0]; }
+  return b;
+}
+
+// --- what kind of weather an alert is ---
+
+// Scott, 2026-12-22: "advisory types should be distinguished by color and
+// strength", told "from across the room", with "a small key on the map".
+// A weather alert of the NWS's (its own, or NOAA Weather Radio's heard by
+// RAVEN) is one of eight kinds, by the words of its name, the first kind
+// below with a word in it: so a Wind Chill Warning is heat and cold, not
+// wind, a Coastal Flood Advisory the coast's, a Freezing Fog Advisory fog.
+// The kind is the color its counties are filled with and the symbol on
+// its badge; how strong it is stays the severity's color, on the outline
+// and the badge, as for everything else on the map. Each: its name in the
+// key, its words, its symbol (16 by 16, filled, or drawn when "line").
+const HAZARDS = {
+  marine: ["Coast and water", ["marine", "small craft", "gale", "surf", "rip current", "coastal", "lakeshore",
+    "beach", "storm surge", "hurricane", "tropical", "typhoon", "tsunami", "seas", "freezing spray", "low water",
+    "seiche"], "line", "M1 6q1.75-2.5 3.5 0t3.5 0 3.5 0 3.5 0M1 11q1.75-2.5 3.5 0t3.5 0 3.5 0 3.5 0"],
+  storm: ["Thunderstorm, tornado", ["tornado", "thunderstorm", "severe weather"], "", "M9.5 1 3.5 9h4l-1 6 6-8.5h-4z"],
+  flood: ["Flood", ["flood", "hydrologic"], "",
+    "M8 1.5C5 6 3.5 8.2 3.5 10.5a4.5 4.5 0 0 0 9 0C12.5 8.2 11 6 8 1.5z"],
+  fire: ["Fire weather", ["fire", "red flag"], "",
+    "M8 1c1 3 4 4.5 4 8.5a4 4 0 0 1-8 0c0-1.8.8-2.8 1.6-3.6.2 1.2.9 1.8 1.4 1.8C7.6 6 6.8 3.5 8 1z"],
+  fog: ["Fog, smoke, dust", ["fog", "smoke", "air quality", "air stagnation", "dust", "ashfall"], "line",
+    "M2 4.5h12M1 8h10M4 11.5h11"],
+  winter: ["Snow and ice", ["winter", "blizzard", "snow", "ice storm", "freezing rain", "freezing drizzle", "sleet",
+    "lake effect", "avalanche"], "line", "M8 1v14M2 4.5l12 7M2 11.5l12-7"],
+  temp: ["Heat and cold", ["heat", "cold", "wind chill", "freeze", "frost"], "",
+    "M8 1.5a1.7 1.7 0 0 0-1.7 1.7v5.9a3.2 3.2 0 1 0 3.4 0V3.2A1.7 1.7 0 0 0 8 1.5z"],
+  wind: ["Wind", ["wind"], "line", "M1 5h8a2 2 0 1 0-2-2M1 8h12a2 2 0 1 1-2 2M1 11h6a2 2 0 1 1-2 2"],
+};
+// The key's order: as a person thinks of them, not as the words are tried.
+const HAZARD_ORDER = ["storm", "winter", "flood", "wind", "temp", "fire", "fog", "marine"];
+// Warning, watch or advisory, by the last word of the name: how its
+// outline is drawn, [weight, dashes, how deep the fill].
+const HAZARD_LEVELS = {
+  warning: ["Warning", 2.5, null, 0.42],
+  watch: ["Watch", 2, "7 5", 0.3],
+  advisory: ["Advisory", 1, null, 0.22],
+};
+
+function hazard(ev) {
+  if (!ev || ev.kind !== "weather" || (ev.source !== "nws" && ev.source !== "raven")) return "";
+  const name = (ev.title || "").toLowerCase();
+  for (const [kind, h] of Object.entries(HAZARDS)) {
+    if (h[1].some((w) => name.includes(w))) return kind;
+  }
+  return "";
+}
+
+function hazardLevel(ev) {
+  const name = (ev.title || "").toLowerCase();
+  return /\b(warning|emergency)$/.test(name) ? "warning" : /\bwatch$/.test(name) ? "watch" : "advisory";
+}
+
+function hazardColor(kind) {
+  return getComputedStyle(document.documentElement).getPropertyValue("--haz-" + kind).trim();
+}
+
+// A kind's symbol, in the color of the words it sits among.
+function hazardIcon(kind) {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("class", "hazicon");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(NS, "path");
+  path.setAttribute("d", HAZARDS[kind][3]);
+  if (HAZARDS[kind][2] === "line") {
+    path.setAttribute("fill", "none");
+    path.setAttribute("stroke", "currentColor");
+    path.setAttribute("stroke-width", "1.8");
+    path.setAttribute("stroke-linecap", "round");
+  } else {
+    path.setAttribute("fill", "currentColor");
+  }
+  svg.append(path);
+  return svg;
+}
+
+// The key, at the foot of the map: the kinds shaded on it now and no
+// others, so it is as short as the day, and gone on a quiet one; and how
+// an outline says warning, watch or advisory.
+function hazardKey() {
+  const kinds = new Set();
+  for (const p of areas.values()) if (p.sitrepHazard && map.hasLayer(p)) kinds.add(p.sitrepHazard);
+  let box = document.getElementById("hazkey");
+  if (!kinds.size) { if (box) box.hidden = true; return; }
+  if (!box) {
+    box = L.DomUtil.create("div", "surgekey hazkey", map.getContainer());
+    box.id = "hazkey";
+  }
+  const sig = HAZARD_ORDER.filter((k) => kinds.has(k)).join(",");
+  if (box.dataset.sig !== sig) {
+    box.dataset.sig = sig;
+    box.replaceChildren(el("b", "", "Weather alerts"));
+    for (const kind of sig.split(",")) {
+      const row = el("div", "sk");
+      const sw = el("i");
+      sw.style.background = hazardColor(kind);
+      row.append(sw, hazardIcon(kind), HAZARDS[kind][0]);
+      box.append(row);
+    }
+    const lines = el("div", "hk-lines");
+    for (const [level, [name]] of Object.entries(HAZARD_LEVELS)) {
+      const one = el("span", "hk-line");
+      one.append(el("i", "hk-" + level), name);
+      lines.append(one);
+    }
+    box.append(lines, el("div", "sk-say", "Outline and badge: how severe"));
+  }
+  box.hidden = false;
+  hazardKeyPlace();
+}
+
+// Above the storm surge key, when both are up.
+function hazardKeyPlace() {
+  const box = document.getElementById("hazkey"), under = document.getElementById("surgekey");
+  if (box) box.style.bottom = (under && !under.hidden ? under.offsetHeight + 34 : 26) + "px";
 }
 
 function isRadio(ev) {
@@ -1979,18 +2101,23 @@ function drawMarkers() {
     const at = ev.mark || [ev.lat, ev.lon];
     const icon = /^\/api\/icons\/[0-9a-f]{16}\.png$/.test(ev.icon || "") ? ev.icon : "";
     const fig = icon ? "" : figureText(ev);
-    if (!icon && !fig && areas.has(ev.key)) continue;     // its shading is its marker
+    // A weather alert's kind: its symbol on the badge, alone where the
+    // alert is shaded and has no figure. One neither shaded nor given a
+    // figure stays a dot.
+    const haz = icon || !(fig || areas.has(ev.key)) ? "" : hazard(ev);
+    if (!icon && !fig && !haz && areas.has(ev.key)) continue;     // its shading is its marker
     keep.add(ev.key);
-    const kind = icon ? "icon:" + icon : fig ? "figure" : "dot";
+    const kind = icon ? "icon:" + icon : fig || haz ? "figure" : "dot";
     let m = markers.get(ev.key);
     if (m && m.sitrepKind !== kind) {     // a dot became a symbol or a badge, or the other way
       m.remove();
       markers.delete(ev.key);
       m = null;
     }
-    if (icon || fig) {
+    if (icon || fig || haz) {
       // The source's own symbol (S2's ArcGIS icons), haloed in the severity's
-      // color; or the alert's figure on a badge of that color.
+      // color; or the alert's figure on a badge of that color, after the
+      // symbol of its kind of weather.
       const look = () => {
         if (icon) {
           return L.icon({
@@ -1999,10 +2126,11 @@ function drawMarkers() {
           });
         }
         const b = el("span", "sev" + ev.severity, fig);
-        b.title = ev.title + ": " + FIGURE_SAYS[ev.figure.what] + " " + fig;
+        if (haz) b.prepend(hazardIcon(haz));
+        b.title = fig ? ev.title + ": " + FIGURE_SAYS[ev.figure.what] + " " + fig : ev.title;
         return L.divIcon({ html: b, className: "evfig" + (ev.new ? " pulse" : ""), iconSize: null, popupAnchor: [0, -10] });
       };
-      const lookKey = ev.severity + ":" + ev.new + ":" + fig + ":" + ev.title;
+      const lookKey = ev.severity + ":" + ev.new + ":" + fig + ":" + haz + ":" + ev.title;
       if (!m) {
         m = L.marker(at, { icon: look(), title: icon ? ev.title : "", keyboard: false }).addTo(map);
         m.sitrepKind = kind;
@@ -2068,7 +2196,7 @@ function declutter() {
   const figs = [...markers.entries()].filter(([, m]) => m.sitrepKind === "figure" && m.getElement())
     .map(([key, m]) => ({ key, m, ev: picture.events.find((e) => e.key === key) }))
     .filter((f) => f.ev)
-    .sort((a, b) => b.ev.severity - a.ev.severity || Math.abs(b.ev.figure.value) - Math.abs(a.ev.figure.value) ||
+    .sort((a, b) => b.ev.severity - a.ev.severity || figureSize(b.ev) - figureSize(a.ev) ||
       (a.key < b.key ? -1 : 1));
   const placed = [];
   for (const f of figs) {
@@ -2083,6 +2211,10 @@ function declutter() {
     f.m.setZIndexOffset(f.ev.severity * 100 - (tuck ? 1000 : 0));     // under the badge it gave way to
     if (!tuck) placed.push(box);
   }
+}
+// A badge with only its symbol gives way to one with a figure.
+function figureSize(ev) {
+  return ev.figure && typeof ev.figure.value === "number" ? Math.abs(ev.figure.value) : -1;
 }
 map.on("zoomend", () => { if (picture) declutter(); });
 
@@ -2145,19 +2277,29 @@ function drawAreas() {
   for (const ev of want) {
     const byCounty = ev.counties && ev.counties.length > 0;
     if (byCounty && !countyShapes) continue;      // drawn when the outlines arrive
-    const look = ev.severity + ":" + (byCounty ? ev.counties.join(",") : JSON.stringify(ev.shape));
+    const haz = hazard(ev), level = HAZARD_LEVELS[hazardLevel(ev)];
+    const look = ev.severity + ":" + haz + ":" + level[0] + ":" +
+                 (byCounty ? ev.counties.join(",") : JSON.stringify(ev.shape));
     let p = areas.get(ev.key);
     if (!p || p.sitrepLook !== look) {
       if (p) p.remove();
       // A county alert: each county's rings. A storm-based warning: its own.
       const shapes = byCounty ? ev.counties.map((f) => countyShapes.get(f)).filter(Boolean) : [ev.shape];
       if (!shapes.length) continue;
+      // Filled in the color of its kind of weather, outlined in its
+      // severity's: heavy for a warning, dashed for a watch, thin for an
+      // advisory. An alert of no kind (a Special Weather Statement) is
+      // its severity's color through, faint, as all were.
       const color = sevColor(ev.severity);
-      p = L.polygon(shapes, {
+      p = L.polygon(shapes, haz ? {
+        pane: "areas", color: color, weight: level[1], dashArray: level[2], opacity: 0.9,
+        fillColor: hazardColor(haz), fillOpacity: level[3],
+      } : {
         pane: "areas", color: color, weight: 1, opacity: 0.75,
         fillColor: color, fillOpacity: 0.14,
       }).addTo(map);
       p.sitrepLook = look;
+      p.sitrepHazard = haz;
       p.on("click", () => select(ev.key, false, true));
       areas.set(ev.key, p);
     }
@@ -2172,6 +2314,7 @@ function drawAreas() {
       areas.delete(key);
     }
   }
+  hazardKey();
 }
 
 // --- a storm's forecast track and cone ---
@@ -2505,6 +2648,7 @@ function floodKey() {
     box.append(el("div", "sk-say", surgeInfo.says));
   }
   if (box) box.hidden = !seen;
+  hazardKeyPlace();
   // The far-off stand-ins give way to the map itself.
   for (const g of tracks.values()) {
     g.eachLayer((l) => {

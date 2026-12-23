@@ -236,6 +236,46 @@ gives the whole of what the source said, where, when, and a link to the
 source's own page. On a unit set up to send reports, it also has
 **Report on GhostNet**; see [Passing it on](#passing-it-on-reporting-on-ghostnet).
 
+### Weather alerts on the map
+
+![Six made-up alerts round Des Moines: snow and ice, wind, cold, flood and fog, each its own color, with the key at the foot of the map](docs/guide/alert-kinds.png)
+
+A National Weather Service alert inside your Regional ring is drawn over
+the counties it covers, or over its own outline when it has one (a
+tornado, severe thunderstorm or flash flood warning). The alerts NOAA
+Weather Radio sends, heard by the Receiver, are drawn the same way. Two
+things can be told from across the room:
+
+- **What kind of weather** is the color the area is filled with, one of
+  eight:
+
+  | Color | Kind | Alerts such as |
+  |---|---|---|
+  | Yellow | Thunderstorm, tornado | Tornado Warning, Severe Thunderstorm Watch |
+  | Ice blue | Snow and ice | Winter Storm Warning, Blizzard Warning, Freezing Rain Advisory |
+  | Green | Flood | Flood Warning, Flash Flood Warning, Flood Watch |
+  | Sand | Wind | High Wind Warning, Wind Advisory |
+  | Violet | Heat and cold | Extreme Cold Warning, Heat Advisory, Freeze Warning, Frost Advisory |
+  | Pink | Fire weather | Red Flag Warning, Fire Weather Watch |
+  | Pale grey | Fog, smoke, dust | Dense Fog Advisory, Air Quality Alert |
+  | Teal | Coast and water | Small Craft Advisory, Coastal Flood Advisory, Hurricane Warning |
+
+- **How strong** is the outline. Its color is the alert's severity, the
+  same colors as every badge on the screen. A **warning** has a heavy
+  line and the deepest fill, a **watch** a dashed line, an **advisory** or
+  a statement a thin line and the lightest fill.
+
+Each kind also has a symbol, on a badge in the middle of the alert's
+area and beside the severity in the list, so the kind never rests on
+color alone. Where the Weather Service gave a figure (snow, a gust, a
+wind chill), the badge carries it after the symbol.
+
+The **key** at the foot of the map lists only the kinds drawn on it at
+the moment, and goes away when there are none. An alert that fits none of
+the eight, such as a Special Weather Statement, is drawn faintly in its
+severity's color, with no badge. Alerts outside the Regional ring stay
+dots in their severity's color until you choose one.
+
 ### A storm's track, cone, wind field, warnings, surge and flooding map
 
 ![Hurricane Milton off Yucatan, its wind field round it, the dots of where it has been behind it, its forecast track and cone across Florida, and the popup of the point four days ahead](docs/guide/storm-track.png)

@@ -18,6 +18,9 @@
   --sev2: #e3b341;   /* moderate */
   --sev3: #f0883e;   /* severe */
   --sev4: #ff4d4f;   /* extreme */
+  /* A weather alert's kind (app.js HAZARDS): what its counties are filled with. */
+  --haz-storm: #ffe14d; --haz-winter: #8fd6ff; --haz-flood: #2fbf71; --haz-wind: #dba24e;
+  --haz-temp: #b085ff; --haz-fire: #ff5fa2; --haz-fog: #e9edf3; --haz-marine: #19c4b4;
 }
 :root[data-theme="light"] {
   --bg: #f6f8fa; --panel: #ffffff; --fg: #0d1117; --muted: #57606a;
@@ -609,6 +612,7 @@ path.pulse.hi { stroke-width: 9; stroke-opacity: 0.35; }
 .evfig.pulse.hi { opacity: 0.45; }
 /* One that would cover a worse one, tucked to a dot (app.js declutter). */
 .evfig.tucked span { font-size: 0; padding: 0; width: 10px; height: 10px; border-radius: 50%; }
+.evfig.tucked .hazicon { display: none; }
 /* A storm's forecast points (app.js drawTracks): a letter on a disc of
    its strength's color; hollow when the storm is post-tropical there. */
 .trkpt { width: 0; height: 0; }
@@ -691,6 +695,17 @@ path.pulse.hi { stroke-width: 9; stroke-opacity: 0.35; }
   background: var(--panel); color: var(--fg); border-radius: 6px; padding: 8px 12px;
   font-size: 12px; box-shadow: 0 1px 6px rgba(0,0,0,.4); }
 .surgekey[hidden] { display: none; }
+/* The key of the weather alerts shaded on the map (app.js, hazardKey). */
+.hazkey .sk i { opacity: .75; }
+.hazkey .hk-lines { display: flex; gap: 10px; margin-top: 5px; font-size: 11px; color: var(--muted); }
+.hazkey .hk-line { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.hazkey .hk-line i { display: inline-block; width: 18px; height: 0; border-top: 3px solid var(--fg); }
+.hazkey .hk-line i.hk-watch { border-top: 2px dashed var(--fg); }
+.hazkey .hk-line i.hk-advisory { border-top: 1px solid var(--fg); }
+.hazicon { width: 14px; height: 14px; flex: none; vertical-align: -2px; }
+.badge .hazicon { width: 12px; height: 12px; margin-right: 3px; }
+.evfig span .hazicon { margin-right: 3px; }
+.evfig span .hazicon:last-child { margin-right: 0; vertical-align: -2.5px; }
 .surgekey b { display: block; font-size: 13px; margin-bottom: 3px; }
 .surgekey .sk { display: flex; align-items: center; gap: 6px; }
 .surgekey .sk i { display: inline-block; flex: none; width: 14px; height: 11px; border: 1px solid rgba(255,255,255,.25); }

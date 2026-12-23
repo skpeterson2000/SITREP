@@ -61,6 +61,12 @@ distance is worked out on the unit, and your position is never sent anywhere.
   alert is shown with its maps in turn: radar, clouds, wind or
   temperature, as its kind calls for. Ignore and Monitor off are on the
   map while it shows, and a storm's later alerts can be ignored.
+- **Weather alerts told apart on the map.** Each alert in the Regional
+  ring is filled in the color of its kind of weather (snow and ice,
+  flood, wind, thunderstorm and the rest, eight in all), outlined in its
+  severity's color, with a heavy line for a warning, a dashed one for a
+  watch and a thin one for an advisory. A symbol marks the kind too, and
+  a key on the map names the colors in use.
 - **Your own weather first.** While a watch or warning is in effect
   inside the Regional ring, the weather alerts farther off are set
   aside, off the map and out of the list, until the area is clear or
