@@ -1,20 +1,20 @@
 """sitrep.py --install: SITREP as a service of this user, started at login or boot.
 
-Found on SaintPaul, 2026-12-12: after a reboot RAVEN came back by itself
-(raven.py --install) but SITREP did not; it had been started by hand. A
+Found on SaintPaul, 2026-12-12: after a reboot SongBird came back by itself
+(songbird.py --install) but SITREP did not; it had been started by hand. A
 unit that boots to its screen needs SITREP running before the screen
 opens, with nobody there to start it.
 
 The unit is a systemd user unit, ~/.config/systemd/user/sitrep.service,
-the same kind as RAVEN's: no root, and SITREP's [listen] service already
-starts and stops RAVEN's unit with systemctl --user. (The OP25 Pi runs
+the same kind as SongBird's: no root, and SITREP's [listen] service already
+starts and stops SongBird's unit with systemctl --user. (The OP25 Pi runs
 SITREP from a system unit typed by hand; that is left as it is.)
 
 What it writes is the unit someone would have typed by hand: the Python
 that ran --install (the apt one on a Pi, a virtual environment's
 elsewhere), sitrep.py from where it is, and the --config and --port given
 with --install, so the service runs as that command line would. It names
-no dependency on RAVEN's unit: SITREP already copes with a RAVEN that is
+no dependency on SongBird's unit: SITREP already copes with a SongBird that is
 not up yet, and a SITREP with no radio must start all the same.
 
 A unit already there that says something else is kept beside it as
@@ -27,7 +27,7 @@ the desktop logs that user in by itself (lightdm's autologin, as on a Pi
 that boots to its screen) or when systemd keeps the user's services
 running without a login (linger). --install says which is true here, and
 prints the one root command that adds linger when neither is; it never
-runs sudo itself. RAVEN's --install says the same sentence the same way.
+runs sudo itself. SongBird's --install says the same sentence the same way.
 
 On Windows there is no systemd: --install says to put SITREP's shortcut
 in the Startup folder.

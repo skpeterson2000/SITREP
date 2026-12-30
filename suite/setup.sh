@@ -3,13 +3,13 @@
 # rest. The same suite/ folder ships with SITREP and with DarkStar.
 #
 #   suite/setup.sh                       says what is here, asks what to add
-#   suite/setup.sh --raven               RAVEN, without asking which
+#   suite/setup.sh --songbird               SongBird, without asking which
 #   suite/setup.sh --op25 boatbod|kc9sp  OP25 from that source
 #   suite/setup.sh --dump1090 --dump978  the ADS-B decoders DarkStar reads
 #   suite/setup.sh --yes                 answers yes to every question
 #   suite/setup.sh --dry-run             says every step, runs none
 #
-# RAVEN is the receiver: a station, NOAA Weather Radio, GhostNet's
+# SongBird is the receiver: a station, NOAA Weather Radio, GhostNet's
 # frequencies, on a HackRF or an RTL-SDR dongle. OP25 is the P25 trunking
 # receiver. dump1090 and dump978 decode the aircraft on 1090 and 978 MHz
 # for DarkStar, each on a dongle of its own. Each has its own script
@@ -20,7 +20,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib.sh
 . "$HERE/lib.sh"
 
-RAVEN=0
+SONGBIRD=0
 OP25=""
 D1090=0
 D978=0
@@ -29,7 +29,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --yes|-y) YES=1; PASS+=("$1") ;;
         --dry-run) DRY=1; PASS+=("$1") ;;
-        --raven) RAVEN=1 ;;
+        --songbird) SONGBIRD=1 ;;
         --dump1090) D1090=1 ;;
         --dump978) D978=1 ;;
         --op25)
@@ -44,12 +44,15 @@ done
 echo ""
 echo "  The suite's companions on this unit"
 echo ""
-if [ -f "$HOME/RAVEN/raven.py" ]; then
-    ok "RAVEN is at ~/RAVEN"
-    have_raven=1
+if [ -f "$HOME/SongBird/songbird.py" ]; then
+    ok "SongBird is at ~/SongBird"
+    have_songbird=1
+elif [ -f "$HOME/RAVEN/raven.py" ] || [ -f "$HOME/RAVEN/songbird.py" ]; then
+    ok "SongBird is at ~/RAVEN, under the name it had until 2026-12-30"
+    have_songbird=1
 else
-    miss "RAVEN is not here"
-    have_raven=0
+    miss "SongBird is not here"
+    have_songbird=0
 fi
 if [ -d "$HOME/op25/.git" ]; then
     what="boatbod's"
@@ -84,18 +87,18 @@ n="$(dongles | grep -c .)"
 echo ""
 
 chosen=0
-if [ "$RAVEN" -eq 1 ] || [ -n "$OP25" ] || [ "$D1090" -eq 1 ] || [ "$D978" -eq 1 ]; then
+if [ "$SONGBIRD" -eq 1 ] || [ -n "$OP25" ] || [ "$D1090" -eq 1 ] || [ "$D978" -eq 1 ]; then
     chosen=1
 elif [ "$YES" -eq 1 ] || [ "$DRY" -eq 1 ] || [ ! -t 0 ]; then
-    say "Nothing chosen. Say which:  suite/setup.sh --raven   suite/setup.sh --op25 boatbod|kc9sp"
+    say "Nothing chosen. Say which:  suite/setup.sh --songbird   suite/setup.sh --op25 boatbod|kc9sp"
     say "                             suite/setup.sh --dump1090 --dump978"
     exit 0
 fi
 
 if [ "$chosen" -eq 0 ]; then
-    if [ "$have_raven" -eq 1 ]; then q="Bring RAVEN up to date?"; else q="Add RAVEN, the receiver?"; fi
+    if [ "$have_songbird" -eq 1 ]; then q="Bring SongBird up to date?"; else q="Add SongBird, the receiver?"; fi
     read -r -p "  ?  $q [y/N] " a
-    case "$a" in [yY]*) RAVEN=1 ;; esac
+    case "$a" in [yY]*) SONGBIRD=1 ;; esac
     if [ "$have_op25" -eq 1 ]; then q="Bring OP25 up to date?"; else q="Add OP25, the P25 receiver?"; fi
     read -r -p "  ?  $q [y/N] " a
     case "$a" in
@@ -116,8 +119,8 @@ if [ "$chosen" -eq 0 ]; then
 fi
 
 status=0
-if [ "$RAVEN" -eq 1 ]; then
-    "$HERE/install-raven.sh" ${PASS[@]+"${PASS[@]}"} || status=1
+if [ "$SONGBIRD" -eq 1 ]; then
+    "$HERE/install-songbird.sh" ${PASS[@]+"${PASS[@]}"} || status=1
 fi
 if [ -n "$OP25" ]; then
     "$HERE/install-op25.sh" --source "$OP25" ${PASS[@]+"${PASS[@]}"} || status=1
@@ -128,7 +131,7 @@ fi
 if [ "$D978" -eq 1 ]; then
     "$HERE/install-dump978.sh" ${PASS[@]+"${PASS[@]}"} || status=1
 fi
-if [ "$RAVEN" -eq 0 ] && [ -z "$OP25" ] && [ "$D1090" -eq 0 ] && [ "$D978" -eq 0 ]; then
+if [ "$SONGBIRD" -eq 0 ] && [ -z "$OP25" ] && [ "$D1090" -eq 0 ] && [ "$D978" -eq 0 ]; then
     say "Nothing added. Run suite/setup.sh again any time."
 fi
 exit $status

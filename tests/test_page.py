@@ -32,7 +32,7 @@ Proves, by clicking each tab as a person would (Scott, 2026-12-08):
   a figure shows it on a badge, "33°F", in the display's units, and one
   that would cover another's gives way to a dot beneath it. The demo's
   alerts are trimmed of their words, so the test gives a frost advisory
-  its figure on the page. An info alert is not shaded: the demo's RAVEN hears
+  its figure on the page. An info alert is not shaded: the demo's SongBird hears
   only its weekly test in the first minutes, and Polk County stays clear.
 - Snow and ice (Scott, 2026-12-09) are off until the display turns them
   on, and nothing is asked for them until then. Switched on, the map has
@@ -89,7 +89,7 @@ from _check import check, finish
 import _browser
 
 ROOT = Path(__file__).resolve().parent.parent
-RADIO = ("op25", "ghost", "raven")
+RADIO = ("op25", "ghost", "songbird")
 
 LOOK = """
 new Promise(async resolve => {
@@ -574,7 +574,7 @@ if _browser.available():
               got.get("kinds"),
               ["storm", "storm", "winter", "winter", "winter", "flood", "marine", "wind", "temp", "wind", "temp", "temp",
                "fire", "fog", "fog", "marine", "marine", "marine", ""])
-        check("  only the NWS's alerts, its own or heard by RAVEN", got.get("kinds_not"), ["", ""])
+        check("  only the NWS's alerts, its own or heard by SongBird", got.get("kinds_not"), ["", ""])
         check("  warning, watch or advisory, by its last word", got.get("levels"),
               ["warning", "warning", "watch", "advisory", "advisory"])
         check("  filled in its kind's color, outlined in its severity's: thin for an advisory, heavy for a warning",

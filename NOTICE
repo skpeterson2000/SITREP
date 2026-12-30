@@ -33,7 +33,7 @@ Under the GNU General Public License, version 3 or later (see LICENSE)
     (sitrep/sources/nws.py). As they are in SITREP, their author licenses
     them under the GPL with the rest; ELMER's own copies keep ELMER's terms.
 
-    SITREP talks to OP25, RAVEN, GhostNet, Switchboard and the other
+    SITREP talks to OP25, SongBird, GhostNet, Switchboard and the other
     programs it shows over the network. It contains none of their code,
     and none of them is covered by this notice.
 

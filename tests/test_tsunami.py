@@ -292,7 +292,7 @@ new Promise(async resolve => {
               t({ severity: 2, title: "Tsunami Watch" }),
               t({ source: "nws", kind: "weather", title: "Tsunami Warning" }),
               t({ source: "nws", kind: "weather", severity: 2, title: "Tsunami Advisory" }),
-              t({ source: "raven", kind: "alert", title: "Tsunami Watch" })];
+              t({ source: "songbird", kind: "alert", title: "Tsunami Watch" })];
   out.not = [t({ severity: 0, title: "Tsunami Information Statement" }), t({ severity: 0, title: "Tsunami bulletin canceled" }),
              t({ source: "usgs", kind: "quake", title: "M 8.1 - 75 km S of Chignik, Alaska" }),
              t({ source: "nws", kind: "weather", title: "Flood Warning" }),
@@ -305,7 +305,7 @@ new Promise(async resolve => {
                                                title: "Tornado Warning" }, o));
   const here = [{ place: "Lake cabin", distance_km: 30, compass: "N" }];
   out.tornado = [snd({}), snd({ tier: "regional" }), snd({ tier: "national" }), snd({ tier: "global" }),
-                 snd({ tier: "global", near: here }), snd({ source: "raven", kind: "alert" }),
+                 snd({ tier: "global", near: here }), snd({ source: "songbird", kind: "alert" }),
                  snd({ title: "Tornado Emergency" }), snd({ title: "Tornado Watch" }),
                  snd({ title: "Severe Thunderstorm Warning" }),
                  snd({ source: "kx7", kind: "news", title: "Tornado warning issued for the county" })];
@@ -318,7 +318,7 @@ new Promise(async resolve => {
   out.civil = ["Evacuation Immediate", "Shelter In Place Warning", "Civil Danger Warning", "Civil Emergency Message",
                "Law Enforcement Warning", "Hazardous Materials Warning", "Nuclear Power Plant Warning",
                "Radiological Hazard Warning", "Fire Warning", "Emergency Action Notification"].map((t) => cv(t));
-  out.civilWhere = [cv("Evacuation Immediate", { tier: "regional" }), cv("Evacuation Immediate", { source: "raven", kind: "alert" }),
+  out.civilWhere = [cv("Evacuation Immediate", { tier: "regional" }), cv("Evacuation Immediate", { source: "songbird", kind: "alert" }),
                     cv("Evacuation Immediate", { tier: "global", near: here }),
                     cv("Evacuation Immediate", { tier: "national" }), cv("Evacuation Immediate", { tier: "global" }),
                     cv("Evacuation ordered as fire warning issued", { source: "kx7", kind: "news" })];

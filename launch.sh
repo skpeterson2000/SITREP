@@ -28,7 +28,7 @@
 # keyboard for the Settings dialog. The page is opened with kiosk=1, which
 # gives it an Exit button and leaves out links that would open a window
 # nobody could close. Exit on the unit's own screen shuts SITREP down
-# (and RAVEN's unit, when SITREP runs it), service or not; on a screen
+# (and SongBird's unit, when SITREP runs it), service or not; on a screen
 # showing another unit's SITREP it closes the window only.
 #
 # When it started SITREP itself, it stops it again when the browser closes;
@@ -138,11 +138,11 @@ EOF
     command -v update-desktop-database >/dev/null && update-desktop-database "$SHARE/applications" >/dev/null 2>&1
     command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -f -t "$SHARE/icons/hicolor" >/dev/null 2>&1
     say "SITREP is in the menu${args:+ (with$args)}$([ -d "$desktop_dir" ] && echo ", and on the desktop")."
-    # The rest of the suite, offered: RAVEN and OP25 (suite/setup.sh).
+    # The rest of the suite, offered: SongBird and OP25 (suite/setup.sh).
     if [ -x "$HERE/suite/setup.sh" ] && [ -t 0 ] && [ -t 1 ]; then
         "$HERE/suite/setup.sh" || true
     else
-        say "RAVEN and OP25, the receivers SITREP listens to, are added with suite/setup.sh."
+        say "SongBird and OP25, the receivers SITREP listens to, are added with suite/setup.sh."
     fi
     exit 0
 fi

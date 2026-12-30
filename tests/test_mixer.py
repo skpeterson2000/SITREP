@@ -78,7 +78,7 @@ new Promise(async resolve => {
   // A unit with P25 audio and a station has their rows too.
   settings.p25_feed = true; settings.listen = { freq_mhz: 162.55, mode: "nfm" };
   mixerRows();
-  setupRaven();             // the RAVEN window, as a unit with a station has it
+  setupSongBird();             // the SongBird window, as a unit with a station has it
   out.full = rows();
   out.start = MIX.map(m => mixGet(m.key));
 
@@ -102,8 +102,8 @@ new Promise(async resolve => {
   out.under = r2(audio.el.volume);
   p25Volume(1);
   slide("station", 80);
-  const rw = document.querySelector("#ravenwin .rw-vol input");
-  out.station = [r2(station.el.volume), r2(audio.el.volume), rw.value, document.querySelector("#ravenwin .rw-pct").textContent,
+  const rw = document.querySelector("#songbirdwin .rw-vol input");
+  out.station = [r2(station.el.volume), r2(audio.el.volume), rw.value, document.querySelector("#songbirdwin .rw-pct").textContent,
                  localStorage.getItem("sitrep-station-volume")];
   station.level = 0.25; stationVolume();
   out.ducked = r2(station.el.volume);

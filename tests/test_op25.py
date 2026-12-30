@@ -200,7 +200,7 @@ check("the count stuck past %d s while OP25 answers: no control channel" % op25.
 check("and the note says what to check", ("drifted off frequency" in st["note"], "858.2625" in st["note"],
                                            "-1.8 kHz" in st["note"]), (True, True, True))
 a = awareness.picture({"feeds": [{"name": "x"}], "display": {"hints": True},
-                       "sources": {"ghost": {"enabled": True}, "raven": {"enabled": True},
+                       "sources": {"ghost": {"enabled": True}, "songbird": {"enabled": True},
                                    "op25": {"enabled": True}}},
                       [st], (46.6, -94.3))
 check("a deaf receiver is not a working radio, and is named",
@@ -227,7 +227,7 @@ web = [status("usgs", "live"), status("nws", "live")]
 a = awareness.picture(cfg, web, None)
 check("no radio source: web-only", (a["mode"], a["radio"]), ("web-only", []))
 check("suggestions from what is missing",
-      [h["id"] for h in a["hints"]], ["station", "feeds", "ghost", "raven", "op25"])
+      [h["id"] for h in a["hints"]], ["station", "feeds", "ghost", "songbird", "op25"])
 check("each says why", all(h["why"] for h in a["hints"]), True)
 a = awareness.picture(cfg, web + [status("ghost", "down", error="JS8Call is not running")], (41.6, -93.6))
 check("GhostNet configured but down: still web-only, Radio tab offered",
@@ -241,16 +241,16 @@ check("a working radio source: not web-only", (a["mode"], a["radio_working"]), (
 check("all-encrypted P25 is named", [h["id"] for h in a["hints"] if h["id"].startswith("op25")],
       ["op25-encrypted"])
 check("  but no radio source to add is offered to a unit already hearing one",
-      [h["id"] for h in a["hints"] if h["id"] in ("ghost", "raven", "op25")], [])
+      [h["id"] for h in a["hints"] if h["id"] in ("ghost", "songbird", "op25")], [])
 a = awareness.picture(dict(cfg, feeds=[{"name": "local"}]), web + [status("op25", "live")], (46.6, -94.3))
-check("the P25 kiosk, RAVEN switched off and no GhostNet: no suggestions to add either", a["hints"], [])
-a = awareness.picture(cfg, web + [status("op25", "live"), status("raven", "down", error="no answer"),
+check("the P25 kiosk, SongBird switched off and no GhostNet: no suggestions to add either", a["hints"], [])
+a = awareness.picture(cfg, web + [status("op25", "live"), status("songbird", "down", error="no answer"),
                                   status("usgs", "down", label="Quakes")], (46.6, -94.3))
 check("  what is wrong is still said: a source down, the internet unreachable",
-      [h["id"] for h in a["hints"]], ["feeds", "raven-down", "web-down"])
+      [h["id"] for h in a["hints"]], ["feeds", "songbird-down", "web-down"])
 cfg["feeds"] = [{"name": "local"}]
 check("a unit with everything set up shows no suggestions",
-      awareness.picture(cfg, web + [status("ghost", "live"), status("raven", "live"),
+      awareness.picture(cfg, web + [status("ghost", "live"), status("songbird", "live"),
                               status("op25", "live")], (41.6, -93.6))["hints"], [])
 cfg["display"]["hints"] = False
 check("and display.hints = false turns them off",

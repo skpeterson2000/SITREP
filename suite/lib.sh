@@ -1,4 +1,4 @@
-# The suite's installers share these: setup.sh, install-raven.sh and
+# The suite's installers share these: setup.sh, install-songbird.sh and
 # install-op25.sh. The suite/ folder is kept the same in SITREP and
 # DarkStar, so a unit setting up either is offered the same companions
 # (Scott, 2026-12-12: "all the dependencies (RAVEN, OP25, etc) are offered
@@ -140,7 +140,7 @@ common_option() {
 
 # The RTL-SDR dongles plugged in, a serial number to a line, read from
 # what the kernel says of them: no dongle is opened, so one in use by OP25
-# or RAVEN is not disturbed.
+# or SongBird is not disturbed.
 dongles() {
     local d
     for d in "$SYSFS"/*; do
@@ -151,13 +151,16 @@ dongles() {
     done
 }
 
-# What on this unit is set to use a dongle: RAVEN's service, OP25's
+# What on this unit is set to use a dongle: SongBird's service, OP25's
 # dongles, the two ADS-B decoders. Read from their settings, never asked
 # of the dongle.
 dongle_user() {
     local s="$1" but="${2:-}" users="" u out=""
     [ -n "$s" ] || return 0
-    grep -qs "rtl:$s" "$HOME/.config/systemd/user/raven.service" && users="$users, RAVEN"
+    # raven.service: SongBird's unit under the name it had until 2026-12-30.
+    if grep -qs "rtl:$s" "$HOME/.config/systemd/user/songbird.service" "$HOME/.config/systemd/user/raven.service"; then
+        users="$users, SongBird"
+    fi
     grep -qs "\"$s\"" "$HOME/op25/op25/gr-op25_repeater/apps/dongles.json" && users="$users, OP25's dongles.json"
     grep -qs "^DEVICE=\"\{0,1\}$s\"\{0,1\}\$" "$ETC/default/dump1090-mutability" && users="$users, dump1090"
     grep -qs "serial=$s[ \",]" "$ETC/default/dump978-fa" && users="$users, dump978"
@@ -171,7 +174,7 @@ dongle_user() {
 }
 
 # The dongles plugged in, on one line, each with what is set to use it:
-# "73795933 (RAVEN), 56308745". The second argument is left out as a user.
+# "73795933 (SongBird), 56308745". The second argument is left out as a user.
 dongles_said() {
     local s u out=""
     while read -r s; do

@@ -193,7 +193,7 @@ if ($want) {
 # ------------------------------------------------- what is not here, said
 Write-Host ""
 Miss "the full-screen kiosk (launch.sh) is for a Linux unit; here SITREP opens in the browser"
-Write-Host "          OP25, RAVEN and GhostNet run on their own Pis; Settings points SITREP at"
+Write-Host "          OP25, SongBird and GhostNet run on their own Pis; Settings points SITREP at"
 Write-Host "          them over the network. The first start may ask Windows Firewall to let"
 Write-Host "          SITREP answer other machines: allow it for private networks only."
 Write-Host ""

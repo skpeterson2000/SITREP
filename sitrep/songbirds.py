@@ -1,35 +1,35 @@
-"""Which RAVEN SITREP uses: one already running on the network, or this unit's own.
+"""Which SongBird SITREP uses: one already running on the network, or this unit's own.
 
 SITREP serves information more than it creates it (Scott, 2026-12-13):
 "when a remote unit on the network is using RAVEN, that should be the
 RAVEN feed employed by SITREP by default. There can be a switch for local
 raven ... That's the system design and splitting up the heat-generators
-and power consumers across multiple cores and systems." A RAVEN streaming
+and power consumers across multiple cores and systems." A SongBird streaming
 holds a dongle and about half a Pi 5 core, so the one doing the receiving
 can be on another machine, and the display only shows what it hears.
 
-The switch is never hidden. A remote RAVEN may be busy with signal
+The switch is never hidden. A remote SongBird may be busy with signal
 sampling and other work of its own, and that is when the station is
-wanted from this unit's own RAVEN. Whether a dongle here is free is the
+wanted from this unit's own SongBird. Whether a dongle here is free is the
 operator's knowledge, not something SITREP guesses at.
 
-How a RAVEN is found: every RAVEN with a radio greets the suite's room
+How a SongBird is found: every SongBird with a radio greets the suite's room
 (HallPass) on udp/12348 every 5 s, by broadcast on each network it is on,
-saying its address and machine name (RAVEN's raven/suite.py). A RAVEN with
-no radio says nothing, so a greeting means a RAVEN that can hear. SITREP
+saying its address and machine name (SongBird's songbird/suite.py). A SongBird with
+no radio says nothing, so a greeting means a SongBird that can hear. SITREP
 listens for those greetings and sends nothing; it binds the port shared,
 so HallPass on the same machine still hears them.
 
-[raven] from = "network" (the default) uses a RAVEN heard greeting: the
-one on [raven] machine when that is named, otherwise the one in use for as
+[songbird] from = "network" (the default) uses a SongBird heard greeting: the
+one on [songbird] machine when that is named, otherwise the one in use for as
 long as it is still heard, otherwise the first heard. When it goes quiet
-the sources say so, and SITREP moves to another heard RAVEN; it never
-starts this unit's own in its place. from = "unit" uses RAVEN on this
+the sources say so, and SITREP moves to another heard SongBird; it never
+starts this unit's own in its place. from = "unit" uses SongBird on this
 machine, http://127.0.0.1:7283, which SITREP may start and stop on demand
 ([listen] service).
 
-An address written in [sources.raven] url or [listen] url, rather than
-"auto", is used as it is, whatever [raven] says.
+An address written in [sources.songbird] url or [listen] url, rather than
+"auto", is used as it is, whatever [songbird] says.
 """
 
 import json
@@ -38,29 +38,30 @@ import socket
 import threading
 import time
 
-log = logging.getLogger("sitrep.ravens")
+log = logging.getLogger("sitrep.songbirds")
 
-PORT = 12348            # HallPass's room, RAVEN's raven/suite.py HELLO_PORT
+PORT = 12348            # HallPass's room, SongBird's songbird/suite.py HELLO_PORT
 LOCAL_URL = "http://127.0.0.1:7283"
 AUTO = "auto"
 FROM = ("network", "unit")
 STALE_S = 20.0          # four greetings missed
+MEMBERS = ("songbird", "raven")    # "raven" from a unit not yet updated: its name until 2026-12-30
 MAX_HEARD = 32          # a room is a handful of machines; more is noise
 
 
 class NotHeard(Exception):
-    """No RAVEN to use now; the message says why."""
+    """No SongBird to use now; the message says why."""
 
 
 def greeting(data, sender=None):
-    """A RAVEN's greeting as {url, machine, state, holding}, or None for
-    anything else heard on the port: another member, junk, a RAVEN with no
+    """A SongBird's greeting as {url, machine, state, holding}, or None for
+    anything else heard on the port: another member, junk, a SongBird with no
     address."""
     try:
         body = json.loads(data.decode("utf-8"))
     except (UnicodeDecodeError, ValueError):
         return None
-    if not isinstance(body, dict) or body.get("hallpass") != 1 or body.get("member") != "raven":
+    if not isinstance(body, dict) or body.get("hallpass") != 1 or body.get("member") not in MEMBERS:
         return None
     url = body.get("url")
     if not isinstance(url, str) or not url.startswith(("http://", "https://")) or len(url) > 200:
@@ -73,7 +74,7 @@ def greeting(data, sender=None):
 
 
 class Finder:
-    """The RAVENs heard greeting on the network, and which one is in use."""
+    """The SongBirds heard greeting on the network, and which one is in use."""
 
     def __init__(self, machine="", port=PORT, clock=None):
         self.machine = str(machine or "").strip()
@@ -103,7 +104,7 @@ class Finder:
             g["last"] = now
             self.heard[g["url"]] = g
         if had is None:
-            log.info("RAVEN heard on %s at %s", g["machine"], g["url"])
+            log.info("SongBird heard on %s at %s", g["machine"], g["url"])
         return True
 
     def _forget(self, now):
@@ -111,7 +112,7 @@ class Finder:
             del self.heard[url]
 
     def current(self, now=None):
-        """The RAVENs heard lately, first heard first."""
+        """The SongBirds heard lately, first heard first."""
         now = self.clock() if now is None else now
         with self.lock:
             live = [dict(g) for g in self.heard.values() if now - g["last"] <= STALE_S]
@@ -120,18 +121,18 @@ class Finder:
     # --- choosing ---
 
     def base(self, now=None):
-        """The address of the RAVEN to use now. Raises NotHeard."""
+        """The address of the SongBird to use now. Raises NotHeard."""
         live = self.current(now)
         if self.machine:
             pick = [g for g in live if g["machine"].lower() == self.machine.lower()]
             if not pick:
                 self._use(None)
-                raise NotHeard("RAVEN on %s is not heard on the network" % self.machine)
+                raise NotHeard("SongBird on %s is not heard on the network" % self.machine)
         else:
             pick = [g for g in live if g["url"] == self.using] or live
             if not pick:
                 self._use(None)
-                raise NotHeard("no RAVEN heard on the network"
+                raise NotHeard("no SongBird heard on the network"
                                + (" (%s)" % self.error if self.error else ""))
         return self._use(pick[0])
 
@@ -141,9 +142,9 @@ class Finder:
             was, self.using = self.using, url
         if url != was:
             if url:
-                log.info("using RAVEN on %s at %s", g["machine"], url)
+                log.info("using SongBird on %s at %s", g["machine"], url)
             elif was:
-                log.warning("RAVEN at %s is no longer heard on the network", was)
+                log.warning("SongBird at %s is no longer heard on the network", was)
         return url
 
     def status(self, now=None):
@@ -167,11 +168,11 @@ class Finder:
             s.settimeout(1.0)
         except OSError as e:
             self.error = "cannot listen on udp/%d: %s" % (self.port, e)
-            log.warning("RAVEN finder: %s; no network RAVEN can be found", self.error)
+            log.warning("SongBird finder: %s; no network SongBird can be found", self.error)
             return self
         self.sock = s
-        threading.Thread(target=self._run, name="ravens", daemon=True).start()
-        log.info("listening on udp/%d for RAVENs on the network", self.port)
+        threading.Thread(target=self._run, name="songbirds", daemon=True).start()
+        log.info("listening on udp/%d for SongBirds on the network", self.port)
         return self
 
     def _run(self):
@@ -182,7 +183,7 @@ class Finder:
                 continue
             except OSError as e:
                 self.error = str(e)
-                log.warning("RAVEN finder stopped: %s", e)
+                log.warning("SongBird finder stopped: %s", e)
                 return
             self.hear(data, addr[0])
 
@@ -193,9 +194,9 @@ class Finder:
 
 
 def address(spec, use, finder):
-    """What a consumer is given for [sources.raven] url or [listen] url:
+    """What a consumer is given for [sources.songbird] url or [listen] url:
     the address itself when one is written, else a function that answers
-    the RAVEN to use now (raising NotHeard)."""
+    the SongBird to use now (raising NotHeard)."""
     spec = str(spec or AUTO).strip()
     if spec != AUTO:
         return spec

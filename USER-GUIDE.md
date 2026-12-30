@@ -144,7 +144,7 @@ or on the map, opens the same card.
   left, the next at the top right, then the two under them. The bar is
   no taller than the meters make it.
 - **Above the meters**, when the meters leave too little room either
-  side (a RAVEN needle and a calibration card beside the P25 meters, as
+  side (a SongBird needle and a calibration card beside the P25 meters, as
   in the demo's first picture): the warnings stand in a row over them,
   read left to right.
 - When there are more than fit, the last card says "+3 more": touch it to
@@ -735,7 +735,7 @@ display makes. Press it again, or anywhere else, to put it away.
 - **Scanner** is the P25 calls and the spoken names that open them. It
   is there on a unit that plays them.
 - **Receiver** is whatever the Receiver is tuned to, played through
-  RAVEN, on a unit that has one. It is the same level as the volume
+  SongBird, on a unit that has one. It is the same level as the volume
   slider in the Receiver window: move either and the other follows.
 
 The levels are this display's own, and each display keeps its own: the
@@ -787,7 +787,7 @@ says what each takes.
 
 ### NOAA Weather Radio
 
-With RAVEN keeping a watch on your NOAA Weather Radio station, each
+With SongBird keeping a watch on your NOAA Weather Radio station, each
 alert's SAME header (the burst of data before the spoken warning) becomes
 an event, placed by county, with no internet at all. The same warning
 often arrives from the internet too, as an NWS alert: both are shown, so
@@ -841,10 +841,10 @@ from it: not the map, not Settings, not your station.
 
 ### The Receiver: a station to listen to
 
-With a RAVEN of its own, the unit has a **Receiver**: a radio it can
+With a SongBird of its own, the unit has a **Receiver**: a radio it can
 tune and play on every display. It is not only for broadcast. It tunes
 whatever the connected device can receive, from 0.5 to 6,000 MHz in any
-of RAVEN's modes: a broadcast station, a weather channel, a repeater,
+of SongBird's modes: a broadcast station, a weather channel, a repeater,
 the air band, shortwave. Its row in the map panel is named
 by its frequency. Each display turns it down under the P25 calls and the
 monitor's alerts, and brings it back after.
@@ -856,14 +856,14 @@ switch says what a press does: a green **ON** while the station is off,
 a red **OFF** while it plays. Its volume is this display's own, and is the Mixer's Receiver. Tuning changes the station for every
 display, so it is for the unit's own screen.
 
-On that screen, the stations you saved in RAVEN have a button each, up
+On that screen, the stations you saved in SongBird have a button each, up
 to six, under the tuning controls: one tap tunes to it, and the button
 of the station playing is outlined in green. They also come first in the
-Memories list, above the channels RAVEN starts with.
+Memories list, above the channels SongBird starts with.
 
 ### The meters
 
-![The receiver meters: P25 channels in the middle, RAVEN's at the right](docs/guide/meters.png)
+![The receiver meters: P25 channels in the middle, SongBird's at the right](docs/guide/meters.png)
 
 A needle for each receiver, how well it is hearing:
 
@@ -874,7 +874,7 @@ A needle for each receiver, how well it is hearing:
   The control channel is marked CC. A voice channel waiting for a call
   says monitoring, and a frequency none of OP25's channels is on is
   dimmed and says off.
-- **RAVEN**: how far the signal stands above the noise (S/N, dB), with
+- **SongBird**: how far the signal stands above the noise (S/N, dB), with
   the frequency and mode. Above 10 dB, in the green, is easy copy on
   SSB. With GhostNet on, what JS8Call has decoded
   lately is under it.
@@ -1016,18 +1016,18 @@ in your copy. Each one opens in ATAK or Google Earth.
 
 #### Your radio sources
 
-![GhostNet, RAVEN and P25 in Settings](docs/guide/settings-radio.png)
+![GhostNet, SongBird and P25 in Settings](docs/guide/settings-radio.png)
 
 Switch on each receiver your unit has, and give its address. The address
 is where the program answers on your network: 127.0.0.1 is this machine.
 
-RAVEN needs no address. Under **Which RAVEN**, the choice is **One
-already running on the network** or **This unit's own RAVEN**. On the
-network is the default: SITREP finds every RAVEN that has a radio, lists
+SongBird needs no address. Under **Which SongBird**, the choice is **One
+already running on the network** or **This unit's own SongBird**. On the
+network is the default: SITREP finds every SongBird that has a radio, lists
 them by machine name with what each is doing, and uses the one you pick,
 or whichever it hears first. This keeps the dongle and the work on the
 machine doing the receiving. Choose this unit's own when the network's
-RAVEN is busy with other work, or when there is none. A fixed address,
+SongBird is busy with other work, or when there is none. A fixed address,
 if you give one, is used instead of either.
 The meters are a box each. The parts of P25 that need more than an
 address (the order the calls play in, busy days) are in sitrep.toml.
@@ -1108,9 +1108,9 @@ under the mouse or your finger.
 
 **EXIT** shuts SITREP down, not only its window. On the unit's own
 screen it asks first, then stops the program and everything it was
-watching, and this unit's RAVEN with it when SITREP uses it, so the
+watching, and this unit's SongBird with it when SITREP uses it, so the
 radio and its NOAA watch stop too. Nothing is left running behind
-a dark screen. Opening SITREP again starts it all, RAVEN included. On a
+a dark screen. Opening SITREP again starts it all, SongBird included. On a
 screen showing another unit's SITREP (`--url`), EXIT closes that window
 only: the other unit carries on, and nobody on the network can switch
 its monitoring off.
@@ -1141,7 +1141,7 @@ undo them.
 ### On a Windows computer
 
 SITREP runs on a Windows laptop or desktop as well, in the browser. The
-radio parts (OP25, RAVEN, GhostNet) stay on their Pis, and Settings points
+radio parts (OP25, SongBird, GhostNet) stay on their Pis, and Settings points
 SITREP at them over the network.
 
 From the portable zip, unzip it anywhere and double-click `sitrep.cmd`.
@@ -1196,8 +1196,8 @@ each row below it is a program, and most need a receiver.
 | With | Your unit adds | Works with no internet |
 | --- | --- | --- |
 | SITREP alone | the public feeds, the radar, snow and ice, road conditions, news, incidents | the Dark map, incidents |
-| RAVEN and an SDR dongle | NOAA Weather Radio alerts over the air, and a meter | yes |
-| A second RAVEN and dongle | a station to listen to, turned down under the calls | yes |
+| SongBird and an SDR dongle | NOAA Weather Radio alerts over the air, and a meter | yes |
+| A second SongBird and dongle | a station to listen to, turned down under the calls | yes |
 | GHOST, JS8Call and an HF radio | GhostNet messages, placed by grid; with a transmitter and a license, reports | yes |
 | OP25 and two or more dongles | P25 talk groups, emergency presses, encryption, and a meter per frequency | yes |
 | Switchboard, beside OP25 | each call's audio in order, busy days, the scanner page | yes, on your network |
@@ -1216,7 +1216,7 @@ what it serves: switch it on in Settings, or in sitrep.toml, with its
 address. Running it on the same machine as SITREP is simplest; any
 machine on your network will do.
 
-### RAVEN and OP25, from SITREP's folder
+### SongBird and OP25, from SITREP's folder
 
 On a Pi, or any Debian or Ubuntu machine, SITREP brings installers for
 the two receivers it listens to. In a terminal, in SITREP's folder:
@@ -1235,8 +1235,15 @@ The suite's OP25 does not start until you have put the Icecast source
 password (from `/etc/icecast2/icecast.xml`) in armer.json and op25.liq,
 and set armer.json's talk groups, channels and dongles for your system;
 the installer says where. Run it again afterward and it starts OP25.
-RAVEN and Switchboard come from private repositories, so the unit must
+SongBird and Switchboard come from private repositories, so the unit must
 be signed in to a GitHub account that can read them.
+
+SongBird was called RAVEN until 2026-12-30. A unit set up before then has
+it in a folder named RAVEN, and its sitrep.toml names RAVEN too. Nothing
+needs editing: SITREP reads that file as it is and renames the two
+headings in it, keeping a copy of the file as it was, and
+`suite/install-songbird.sh` offers to move the folder and its service to
+the new name, with the same radio as before.
 
 It offers dump1090 and dump978 too, the aircraft decoders DarkStar
 shows; SITREP does not use them.
@@ -1252,24 +1259,24 @@ roads and towns you care about.
 ### NOAA Weather Radio, with no internet
 
 You need an SDR dongle (an RTL-SDR, about $30) and an antenna for 162 MHz,
-which can be a quarter-wave wire about 18 inches long. Run RAVEN keeping
+which can be a quarter-wave wire about 18 inches long. Run SongBird keeping
 the watch:
 
-    raven.py --serve --watch noaa
+    songbird.py --serve --watch noaa
 
 and in Settings, switch on **Hear NOAA Weather Radio's alerts over the
-air through RAVEN**. SITREP finds a RAVEN on the network by itself; with
-RAVEN on this machine, choose **This unit's own RAVEN**. Tick the meter too, to see
+air through SongBird**. SITREP finds a SongBird on the network by itself; with
+SongBird on this machine, choose **This unit's own SongBird**. Tick the meter too, to see
 how well it hears. Warnings for your counties now arrive even when the
 internet is down.
 
 ### The Receiver: a station to listen to
 
-A second dongle and a second RAVEN, then `[listen]` in sitrep.toml: the
+A second dongle and a second SongBird, then `[listen]` in sitrep.toml: the
 frequency, the mode (`wfm` for broadcast FM, `nfm` for a repeater or a
-weather channel), and, for this unit's own RAVEN, `service` to run it
+weather channel), and, for this unit's own SongBird, `service` to run it
 only while a display plays it, so its dongle rests. SITREP starts no
-RAVEN on another machine. Do not use the RAVEN keeping the NOAA
+SongBird on another machine. Do not use the SongBird keeping the NOAA
 watch: while it plays the station, it is not watching.
 
 ### GhostNet
@@ -1484,6 +1491,6 @@ was written by hand.
 - **Dongle**: a USB software-defined radio receiver (SDR).
 - **ppm**: parts per million, a dongle's frequency error, corrected by
   calibration.
-- **RAVEN, GHOST, OP25, Switchboard, TowerWitch, Piper**: the programs a
+- **SongBird, GHOST, OP25, Switchboard, TowerWitch, Piper**: the programs a
   unit reads from. Each runs on its own and serves what it hears; SITREP
-  shows it.
+  shows it. SongBird was called RAVEN until 2026-12-30.

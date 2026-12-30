@@ -7,10 +7,10 @@ import functools
 import re
 import time
 
-from . import ravens
+from . import songbirds
 from .fetch import FetchError
 from .fetch import get as fetch_get
-from .sources import Source, eonet, ghost, jtwc, landslides, nhc, nws, raven, rss, s2, swpc, tsunami, usgs, volcano, wmo
+from .sources import Source, eonet, ghost, jtwc, landslides, nhc, nws, songbird, rss, s2, swpc, tsunami, usgs, volcano, wmo
 
 NWS_LEVEL = {"unknown": 0, "minor": 1, "moderate": 2, "severe": 3, "extreme": 4}
 GDACS_LEVEL = {"green": 1, "orange": 3, "red": 4}
@@ -19,20 +19,20 @@ GDACS_LEVEL = {"green": 1, "orange": 3, "red": 4}
 # the largest download (S2's feed) reset more often than not.
 STAGGER_S = 2.0
 NAME = re.compile(r"^[a-z0-9_-]{1,32}$")
-BUILTIN = {"usgs", "nws", "swpc", "swpc_kp", "eonet", "gdacs", "ghost", "raven", "usgs_volcano", "gvp",
+BUILTIN = {"usgs", "nws", "swpc", "swpc_kp", "eonet", "gdacs", "ghost", "songbird", "usgs_volcano", "gvp",
            "s2_wire", "s2_cip", "wmo", "ntwc", "ptwc", "landslides", "nhc", "jtwc"}
 
 
-def raven_url(where):
-    """RAVEN's alerts address, or a function that answers it at each fetch
-    when the RAVEN is the one heard on the network (sitrep/ravens.py)."""
+def songbird_url(where):
+    """SongBird's alerts address, or a function that answers it at each fetch
+    when the SongBird is the one heard on the network (sitrep/songbirds.py)."""
     if not callable(where):
-        return raven.url(where)
+        return songbird.url(where)
 
     def now():
         try:
-            return raven.url(ravens.resolve(where))
-        except ravens.NotHeard as e:
+            return songbird.url(songbirds.resolve(where))
+        except songbirds.NotHeard as e:
             raise FetchError(str(e))
     return now
 
@@ -134,12 +134,12 @@ def build(cfg, store, getter=None, clock=None, watchers=None, finder=None):
         if not base.startswith(("http://", "https://")):
             raise ValueError("sources.ghost.url must start with http:// or https://")
         add("ghost", "GhostNet", ghost.url(base), ghost.parse, s["ghost"]["interval"])
-    if s["raven"]["enabled"]:
-        base = str(s["raven"]["url"])
-        if base.strip() != ravens.AUTO and not base.startswith(("http://", "https://")):
-            raise ValueError("sources.raven.url must be \"auto\" or start with http:// or https://")
-        add("raven", "NOAA radio", raven_url(ravens.address(base, cfg["raven"]["from"], finder)),
-            raven.parse, s["raven"]["interval"])
+    if s["songbird"]["enabled"]:
+        base = str(s["songbird"]["url"])
+        if base.strip() != songbirds.AUTO and not base.startswith(("http://", "https://")):
+            raise ValueError("sources.songbird.url must be \"auto\" or start with http:// or https://")
+        add("songbird", "NOAA radio", songbird_url(songbirds.address(base, cfg["songbird"]["from"], finder)),
+            songbird.parse, s["songbird"]["interval"])
     for f in cfg["feeds"]:
         if not f["enabled"]:
             continue

@@ -1,8 +1,8 @@
 """The settings the page may change, and saving them to sitrep.toml.
 
 The Settings dialog changes the station, the display, which public feeds
-are on, the GhostNet, P25 and RAVEN links, and the operator's own
-[[feeds]]; the RAVEN window's Tune writes the [listen] station's
+are on, the GhostNet, P25 and SongBird links, and the operator's own
+[[feeds]]; the SongBird window's Tune writes the [listen] station's
 frequency, mode and squelch. The dialog never reaches
 station.receive_only, [report], any allow_from or [server]: a page that
 could switch on transmitting, or widen who may change things, would undo
@@ -131,7 +131,7 @@ def _url_or_empty(v, field):
 
 
 def _auto_or_url(v, field):
-    """ "auto", or empty, is the RAVEN [raven] chooses; else an address."""
+    """ "auto", or empty, is the SongBird [songbird] chooses; else an address."""
     if isinstance(v, str) and v.strip() in ("", "auto"):
         return "auto"
     return _url(v, field)
@@ -158,13 +158,13 @@ FIELDS = {
     "sources.op25.stream_url": _url_or_empty,
     "sources.op25.switchboard": _url_or_empty,
     "sources.op25.meter": _boolean,
-    "sources.raven.enabled": _boolean,
-    "sources.raven.url": _auto_or_url,
-    # Which RAVEN "auto" means (sitrep/ravens.py): one on the network, or this unit's.
-    "raven.from": _choice("network", "unit"),
-    "raven.machine": _text(64),
-    "sources.raven.meter": _boolean,
-    # Written by the RAVEN window's Tune, which retunes the station live.
+    "sources.songbird.enabled": _boolean,
+    "sources.songbird.url": _auto_or_url,
+    # Which SongBird "auto" means (sitrep/songbirds.py): one on the network, or this unit's.
+    "songbird.from": _choice("network", "unit"),
+    "songbird.machine": _text(64),
+    "sources.songbird.meter": _boolean,
+    # Written by the SongBird window's Tune, which retunes the station live.
     "listen.freq_mhz": _mhz,
     "listen.mode": _choice(*listen.MODES),
     "listen.squelch": _squelch,

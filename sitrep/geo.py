@@ -1,5 +1,5 @@
 """Distance and bearing on the earth, Maidenhead grid squares, and the
-county table that places alerts by their SAME codes (NWS, RAVEN) and
+county table that places alerts by their SAME codes (NWS, SongBird) and
 talkgroups by county."""
 
 import csv

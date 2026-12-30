@@ -56,7 +56,7 @@
       <button type="button" data-tier="radio" hidden>Radio <b></b></button>
     </nav>
     <p id="radio-note" hidden></p>
-    <section id="ravenwin" hidden aria-label="The Receiver: a radio tuned through RAVEN">
+    <section id="songbirdwin" hidden aria-label="The Receiver: a radio tuned through SongBird">
       <div class="rw-top"><span class="rw-lamp"></span><span class="rw-state"></span>
         <span class="rw-name"></span><span class="rw-freq"></span></div>
       <p class="rw-rt" hidden></p>
@@ -82,9 +82,9 @@
             <option value="10">10 dB S/N</option><option value="15">15 dB S/N</option>
             <option value="20">20 dB S/N</option>
           </select></label>
-        <select class="rw-preset" aria-label="RAVEN's memory channels"><option value="">Memories</option></select>
+        <select class="rw-preset" aria-label="SongBird's memory channels"><option value="">Memories</option></select>
       </div>
-      <div class="rw-row rw-quick" hidden aria-label="The stations saved in RAVEN"></div>
+      <div class="rw-row rw-quick" hidden aria-label="The stations saved in SongBird"></div>
       <div class="rw-meters" hidden></div>
       <p class="rw-say"></p>
     </section>
@@ -234,16 +234,16 @@
       <label class="check"><input type="checkbox" id="s-ghost-on"> Hear GhostNet through GHOST and JS8Call</label>
       <label>GHOST's address <input id="s-ghost-url" placeholder="http://127.0.0.1:5200"></label>
     </fieldset>
-    <fieldset id="s-raven"><legend>RAVEN</legend>
-      <label class="check"><input type="checkbox" id="s-raven-on"> Hear NOAA Weather Radio's alerts over the air through RAVEN</label>
-      <label class="check"><input type="checkbox" id="s-raven-meter"> Show the receiver meter: how far what RAVEN is listening to stands above the noise</label>
-      <label>Which RAVEN <select id="s-raven-from">
+    <fieldset id="s-songbird"><legend>SongBird</legend>
+      <label class="check"><input type="checkbox" id="s-songbird-on"> Hear NOAA Weather Radio's alerts over the air through SongBird</label>
+      <label class="check"><input type="checkbox" id="s-songbird-meter"> Show the receiver meter: how far what SongBird is listening to stands above the noise</label>
+      <label>Which SongBird <select id="s-songbird-from">
         <option value="network">One already running on the network</option>
-        <option value="unit">This unit's own RAVEN</option>
+        <option value="unit">This unit's own SongBird</option>
       </select></label>
-      <label id="s-raven-machine-row">On the network <select id="s-raven-machine"></select></label>
-      <p class="hint" id="s-raven-heard"></p>
-      <label>Or a fixed address <input id="s-raven-url" placeholder="empty: the RAVEN chosen above"></label>
+      <label id="s-songbird-machine-row">On the network <select id="s-songbird-machine"></select></label>
+      <p class="hint" id="s-songbird-heard"></p>
+      <label>Or a fixed address <input id="s-songbird-url" placeholder="empty: the SongBird chosen above"></label>
     </fieldset>
     <fieldset id="s-op25"><legend>P25</legend>
       <label class="check"><input type="checkbox" id="s-op25-on"> Show P25 activity from OP25</label>

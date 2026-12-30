@@ -4,15 +4,15 @@ and the Settings dialog locked to the part a suggestion opened it for.
 Scott, 2026-12-09, with 102.7 FM playing over the P25 calls: "record to a
 file that we can discard the excess at a buffer, and then we can control
 it locally." And, after a stray tap on the map moved the station 400 km
-while he set up RAVEN from a suggestion: "Perhaps we should lock the other
+while he set up SongBird from a suggestion: "Perhaps we should lock the other
 fields when accessing through a prompted button?"
 
 Proves:
 
-- The recorder writes RAVEN's audio into SEGMENT_S segment files and
+- The recorder writes SongBird's audio into SEGMENT_S segment files and
   deletes those past the buffer: the excess is discarded, and what is
-  kept is the last buffer_s, byte for byte as RAVEN sent it.
-- RAVEN refusing (its JSON reason), RAVEN unreachable and a stream that
+  kept is the last buffer_s, byte for byte as SongBird sent it.
+- SongBird refusing (its JSON reason), SongBird unreachable and a stream that
   ends each give the reason, never a raise, and the log one line per
   reason, not one per try.
 - A listener is played from the segment being written, follows it as it
@@ -22,12 +22,12 @@ Proves:
   /api/listen and the sound at /api/listen.wav, a WAV stream; without a
   station none of these; and closing the server does not wait on a
   display still listening.
-- On demand ([listen] service, 2026-12-11): nobody playing it, RAVEN is
-  neither started nor asked; the first display to play it starts RAVEN's
+- On demand ([listen] service, 2026-12-11): nobody playing it, SongBird is
+  neither started nor asked; the first display to play it starts SongBird's
   unit once and hears the station; when the last goes, recording stops
   after IDLE_GRACE_S and the unit is stopped after REST_AFTER_S, once. A
   service that is not a unit name is refused.
-- sitrep.py refuses a [listen] with no frequency or a mode RAVEN does not
+- sitrep.py refuses a [listen] with no frequency or a mode SongBird does not
   have, before any feed is fetched.
 - In a real browser: the station's row in the map panel, named by its
   frequency; switched on, it plays; while a P25 call plays it is turned
@@ -91,7 +91,7 @@ def sound(seconds, start=0):
 
 
 class Stream(io.BytesIO):
-    """RAVEN's /api/audio as the recorder reads it; pace slows each read."""
+    """SongBird's /api/audio as the recorder reads it; pace slows each read."""
 
     def __init__(self, data, pace=0.0):
         super().__init__(data)
@@ -116,24 +116,24 @@ check("the buffer goes in RAM where there is one, or where it is told",
 # -- recording, and discarding the excess --
 data = sound(32)
 asked = []
-st = listen.Station("http://raven.test:7283/", 102.7, "wfm", volume=0.5, buffer_s=10, folder=TMP / "a",
+st = listen.Station("http://songbird.test:7283/", 102.7, "wfm", volume=0.5, buffer_s=10, folder=TMP / "a",
                     opener=lambda url: (asked.append(url), Stream(data))[1])
 st.folder.mkdir(parents=True)
 why = st.record_once()
-check("asked RAVEN for the station: the frequency, the mode, its AGC and the volume",
-      asked, ["http://raven.test:7283/api/audio?freq=102.7&mode=wfm&agc=1&volume=0.5"])
-check("  recorded until RAVEN ended the stream, and said so", why, "RAVEN ended the stream")
+check("asked SongBird for the station: the frequency, the mode, its AGC and the volume",
+      asked, ["http://songbird.test:7283/api/audio?freq=102.7&mode=wfm&agc=1&volume=0.5"])
+check("  recorded until SongBird ended the stream, and said so", why, "SongBird ended the stream")
 files = sorted(p.name for p in st.folder.iterdir())
 check("32 s in 5 s segments, a 10 s buffer: the excess deleted, two whole segments and the one being written kept",
       (st.seq, st.first, files), (7, 5, ["seg-000005.pcm", "seg-000006.pcm", "seg-000007.pcm"]))
 kept = b"".join((st.folder / f).read_bytes() for f in files)
-check("  what is kept is RAVEN's last 12 s, byte for byte", kept, data[4 * listen.SEGMENT_BYTES:])
+check("  what is kept is SongBird's last 12 s, byte for byte", kept, data[4 * listen.SEGMENT_BYTES:])
 check("  10 s buffered, the whole segments", st.status()["buffered_s"], 10)
 
 
 class Refused(urllib.error.HTTPError):
     def __init__(self, reason):
-        super().__init__("http://raven.test", 409, "busy", {}, io.BytesIO(json.dumps({"reason": reason}).encode()))
+        super().__init__("http://songbird.test", 409, "busy", {}, io.BytesIO(json.dumps({"reason": reason}).encode()))
 
 
 def opener(err):
@@ -144,20 +144,20 @@ def opener(err):
 
 lines.lines.clear()
 st.opener = opener(Refused("radio is busy with another request"))
-check("RAVEN refusing: its own reason", st.record_once(), "RAVEN would not play: radio is busy with another request")
+check("SongBird refusing: its own reason", st.record_once(), "SongBird would not play: radio is busy with another request")
 st.opener = opener(urllib.error.URLError(ConnectionRefusedError(111, "Connection refused")))
-check("RAVEN unreachable: the reason", st.record_once().startswith("cannot reach RAVEN at http://raven.test:7283"), True)
-for why in ["RAVEN would not play: radio is busy", "RAVEN would not play: radio is busy", "cannot reach RAVEN"]:
+check("SongBird unreachable: the reason", st.record_once().startswith("cannot reach SongBird at http://songbird.test:7283"), True)
+for why in ["SongBird would not play: radio is busy", "SongBird would not play: radio is busy", "cannot reach SongBird"]:
     st._failed(why)
 st._fine()
-check("the log: one line a reason, not one a try, and one when RAVEN plays again",
+check("the log: one line a reason, not one a try, and one when SongBird plays again",
       [lvl for lvl, _ in lines.lines], ["WARNING", "WARNING", "INFO"])
-st._failed("cannot reach RAVEN")
+st._failed("cannot reach SongBird")
 check("  the status says why while it cannot play", (st.status()["ok"], st.status()["reason"]),
-      (False, "cannot reach RAVEN"))
+      (False, "cannot reach SongBird"))
 
 
-# RAVEN restarted mid-stream: the chunked body ends short, and http.client
+# SongBird restarted mid-stream: the chunked body ends short, and http.client
 # says so with IncompleteRead, which is neither an OSError nor a ValueError.
 # It killed the recorder's thread on the Pi, leaving the station silent and
 # its status saying "ok" until SITREP restarted (2026-12-10).
@@ -167,7 +167,7 @@ class Broken(io.BytesIO):
 
 
 st.opener = lambda url: Broken()
-check("RAVEN restarted mid-stream: the reason, not a raise", st.record_once(), "RAVEN's stream broke: IncompleteRead(0 bytes read)")
+check("SongBird restarted mid-stream: the reason, not a raise", st.record_once(), "SongBird's stream broke: IncompleteRead(0 bytes read)")
 
 
 class Flaky:
@@ -184,7 +184,7 @@ class Flaky:
 
 
 logging.getLogger("sitrep.listen").setLevel(logging.CRITICAL)     # the traceback is expected
-flaky = listen.Station("http://raven.test", 102.7, "wfm", folder=TMP / "flaky", buffer_s=30, opener=Flaky())
+flaky = listen.Station("http://songbird.test", 102.7, "wfm", folder=TMP / "flaky", buffer_s=30, opener=Flaky())
 listen.RETRY_S, saved_retry = (0.2,), listen.RETRY_S
 flaky.start()
 end = time.time() + 5
@@ -198,7 +198,7 @@ listen.RETRY_S = saved_retry
 logging.getLogger("sitrep.listen").setLevel(logging.INFO)
 
 # -- playing to a listener --
-st = listen.Station("http://raven.test", 102.7, folder=TMP / "b", buffer_s=60)
+st = listen.Station("http://songbird.test", 102.7, folder=TMP / "b", buffer_s=60)
 st.folder.mkdir(parents=True)
 seg = listen.SEGMENT_BYTES
 st.seq, st.first = 5, 4
@@ -254,7 +254,7 @@ def refused_value(fn):
 
 # -- the server --
 class Slow:
-    """RAVEN, playing as fast as real time would, until told to stop."""
+    """SongBird, playing as fast as real time would, until told to stop."""
 
     def __init__(self):
         self.i = 0
@@ -271,7 +271,7 @@ def serve(station, editor=None):
     return httpd, "http://127.0.0.1:%d/" % port
 
 
-live = listen.Station("http://raven.test", 102.7, "wfm", folder=TMP / "c", buffer_s=30, opener=Slow())
+live = listen.Station("http://songbird.test", 102.7, "wfm", folder=TMP / "c", buffer_s=30, opener=Slow())
 live.start()
 httpd, base = serve(live)
 get = lambda p: json.loads(urllib.request.urlopen(base + p, timeout=5).read())  # noqa: E731
@@ -346,9 +346,9 @@ new Promise(async resolve => {
   chime(); await nap(500);
   out.chime = Math.round(station.el.volume * 100) / 100;
 
-  // Settings, opened from a suggestion for RAVEN.
+  // Settings, opened from a suggestion for SongBird.
   const where = () => document.getElementById("s-where").value;
-  await openSetup("raven");
+  await openSetup("songbird");
   const was = where();
   const fs = [...document.querySelectorAll("#setup-form fieldset")];
   out.locked = fs.filter(f => f.disabled).map(f => f.id).sort();
@@ -376,7 +376,7 @@ check("chromium is on this machine", bool(_browser.available()), True)
 if _browser.available():
     toml = TMP / "sitrep.toml"
     shutil.copy(ROOT / "sitrep.example.toml", toml)
-    live = listen.Station("http://raven.test", 102.7, "wfm", folder=TMP / "d", buffer_s=30, opener=Slow(),
+    live = listen.Station("http://songbird.test", 102.7, "wfm", folder=TMP / "d", buffer_s=30, opener=Slow(),
                           asker=lambda url: {})
     live.start()
     httpd, base = serve(live, editor=settings.Editor(toml, ROOT / "sitrep.example.toml"))
@@ -387,7 +387,7 @@ if _browser.available():
         httpd.server_close()
         live.stop()
     check("the station's row in the map panel, named by its frequency",
-          got.get("row"), ["102.7", "102.7 MHz WFM through RAVEN, turned down under P25 calls"])
+          got.get("row"), ["102.7", "102.7 MHz WFM through SongBird, turned down under P25 calls"])
     check("  switched on, it plays, at full volume", got.get("playing"), [True, True, 1])
     check("  and says what it is", got.get("say"), "102.7 MHz WFM, turned down under P25 calls")
     check("a P25 call playing turns it down to DUCK within half a second",
@@ -399,10 +399,10 @@ if _browser.available():
     check("  turned down 1.5 s ahead, for the spoken name, before the title shows",
           got.get("lead"), [0.12, None])
     check("the monitor's tone turns it down too", (got.get("chime") or 1) < 0.5, True)
-    check("Settings from a suggestion for RAVEN: everything but RAVEN locked",
-          (got.get("open"), len(got.get("locked") or [])), (["s-raven"], 9))      # nine since Sirens, 2026-12-18
+    check("Settings from a suggestion for SongBird: everything but SongBird locked",
+          (got.get("open"), len(got.get("locked") or [])), (["s-songbird"], 9))      # nine since Sirens, 2026-12-18
     check("  and it says so", got.get("note"),
-          [True, "Opened for RAVEN: the other settings are locked, and a click on the map moves nothing."])
+          [True, "Opened for SongBird: the other settings are locked, and a click on the map moves nothing."])
     check("  a click on the map moves nothing", got.get("tap_ignored"), True)
     check("  Show all settings unlocks them", got.get("unlocked"), [0, True])
     check("  after which the map sets the position as before", got.get("tap_after_unlock"), "47.28498, -99.79980")
@@ -410,7 +410,7 @@ if _browser.available():
           got.get("station_field"), ["46.50000, -94.10000", 9])
     check("opened from the bar, nothing is locked", got.get("from_bar"), [0, True])
 
-# -- on demand: RAVEN started by the first display to play, rested after the last --
+# -- on demand: SongBird started by the first display to play, rested after the last --
 listen.IDLE_GRACE_S, listen.REST_AFTER_S = 0.4, 0.6
 ran, dialed = [], []
 
@@ -426,26 +426,26 @@ def dial(url):
 
 
 check("a service that is not a unit name is refused",
-      refused_value(lambda: listen.Station("http://raven.test", 102.7, folder=TMP / "x", service="raven; reboot")),
+      refused_value(lambda: listen.Station("http://songbird.test", 102.7, folder=TMP / "x", service="songbird; reboot")),
       True)
-od = listen.Station("http://raven.test", 102.7, "wfm", folder=TMP / "od", buffer_s=30, opener=dial,
-                    service="raven.service", runner=runner)
+od = listen.Station("http://songbird.test", 102.7, "wfm", folder=TMP / "od", buffer_s=30, opener=dial,
+                    service="songbird.service", runner=runner)
 od.start()
 time.sleep(0.8)
-check("on demand, nobody playing: RAVEN neither started nor asked, and the status says why",
+check("on demand, nobody playing: SongBird neither started nor asked, and the status says why",
       (ran, dialed, od.status()["reason"], od.status()["resting"]), ([], [], "off: nobody is playing it", True))
 httpd, base = serve(od)
 r = urllib.request.urlopen(base + "api/listen.wav", timeout=10)
 r.read(44)
 got = r.read(listen.BYTES_PER_S // 5)
-check("a display plays it: RAVEN's unit started once, and the station recorded and played",
-      (ran, len(dialed), len(got), od.listeners), ([("start", "raven.service")], 1, listen.BYTES_PER_S // 5, 1))
+check("a display plays it: SongBird's unit started once, and the station recorded and played",
+      (ran, len(dialed), len(got), od.listeners), ([("start", "songbird.service")], 1, listen.BYTES_PER_S // 5, 1))
 r.close()
 check("  the display goes: recording stops after the grace",
       wait_for(lambda: od.listeners == 0 and od.status()["resting"], 5), True)
-check("  and RAVEN's unit is stopped after its rest", wait_for(lambda: ("stop", "raven.service") in ran, 5), True)
+check("  and SongBird's unit is stopped after its rest", wait_for(lambda: ("stop", "songbird.service") in ran, 5), True)
 check("  stopped once, not again while nobody plays it",
-      (time.sleep(1.0), ran.count(("stop", "raven.service")))[1], 1)
+      (time.sleep(1.0), ran.count(("stop", "songbird.service")))[1], 1)
 httpd.shutdown()
 httpd.server_close()
 od.stop()
@@ -454,8 +454,8 @@ listen.IDLE_GRACE_S, listen.REST_AFTER_S = 15.0, 60.0
 # The log says how long nobody has played it from the last display's stop,
 # the grace included (it once counted from the recording's stop, 15 s short).
 fake = {"t": 1000.0}
-quiet = listen.Station("http://raven.test", 102.7, "wfm", folder=TMP / "quiet", clock=lambda: fake["t"],
-                       service="raven.service", runner=runner)
+quiet = listen.Station("http://songbird.test", 102.7, "wfm", folder=TMP / "quiet", clock=lambda: fake["t"],
+                       service="songbird.service", runner=runner)
 quiet.started_unit = True
 quiet.listening(+1)
 quiet.listening(-1)                     # the last display stops at 1000
@@ -465,8 +465,8 @@ fake["t"] += listen.REST_AFTER_S
 lines.lines.clear()
 quiet._rest()                           # and the rest is over: the unit stops
 check("the log counts from the last display's stop, the grace included",
-      [m for _, m in lines.lines if "stopped raven.service" in m],
-      ["listen: stopped raven.service, nobody has played the station for %d s"
+      [m for _, m in lines.lines if "stopped songbird.service" in m],
+      ["listen: stopped songbird.service, nobody has played the station for %d s"
        % (listen.IDLE_GRACE_S + listen.REST_AFTER_S)])
 
 shutil.rmtree(TMP, ignore_errors=True)

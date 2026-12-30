@@ -1,9 +1,9 @@
-"""NOAA Weather Radio alerts heard by this station's own radio, through RAVEN.
+"""NOAA Weather Radio alerts heard by this station's own radio, through SongBird.
 
-RAVEN (KC9SP's radio program) keeps a standing watch on NOAA Weather Radio
+SongBird (KC9SP's radio program) keeps a standing watch on NOAA Weather Radio
 with an SDR and reads the SAME header that goes out before every warning:
 the event, the counties by FIPS code, and how long it is valid. It serves
-what it has heard at /api/alerts. RAVEN is a neighbor on this network, and
+what it has heard at /api/alerts. SongBird is a neighbor on this network, and
 the alerts came over the air: nothing here goes to the internet, and a
 warning still arrives when the internet is down.
 
@@ -61,9 +61,9 @@ def parse(body, now=None):
     data = json.loads(body)
     watch = data.get("watch") or {}
     if not watch.get("on"):
-        raise FetchError("RAVEN is not keeping a NOAA watch (start it with --watch noaa)")
+        raise FetchError("SongBird is not keeping a NOAA watch (start it with --watch noaa)")
     if watch.get("state") == "no radio":
-        raise FetchError("RAVEN's NOAA watch has no radio: %s" % (watch.get("reason") or "no reason given"))
+        raise FetchError("SongBird's NOAA watch has no radio: %s" % (watch.get("reason") or "no reason given"))
     out = []
     for a in data.get("alerts") or []:
         try:
@@ -77,7 +77,7 @@ def parse(body, now=None):
                 bits.append("from " + a["station"])
             if int(a.get("times_heard") or 1) > 1:
                 bits.append("heard %d times" % int(a["times_heard"]))
-            det = [{"label": "Heard", "text": "on NOAA Weather Radio by RAVEN, as the alert's own data burst"},
+            det = [{"label": "Heard", "text": "on NOAA Weather Radio by SongBird, as the alert's own data burst"},
                    {"label": "Issued", "time": float(a["issued"])}, {"label": "Ends", "time": float(a["expires"])}]
             if a.get("freq_hz"):
                 det.append({"label": "Frequency", "text": "%.3f MHz" % (a["freq_hz"] / 1e6)})
@@ -88,7 +88,7 @@ def parse(body, now=None):
             out.append(Event(
                 details=det,
                 id=hashlib.sha1(str(a["raw"]).encode("utf-8")).hexdigest()[:16],
-                source="raven",
+                source="songbird",
                 kind="weather" if a.get("originator") == "WXR" else "alert",
                 title=str(a.get("event_name") or a.get("event")),
                 time=float(a["issued"]),

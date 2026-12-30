@@ -9,7 +9,7 @@ in the center one and the standing alerts flanking it on both sides."
 Proves, in a real browser on the demo:
 
 - At 1920 by 1080 (a kiosk), with the meters of a unit like the OP25 Pi's
-  (the site's P25 frequencies alone; the test takes away the demo's RAVEN
+  (the site's P25 frequencies alone; the test takes away the demo's SongBird
   needles and its calibration card): the meters in the middle of the
   bar, the warnings either side of them, worst first, the worst two at
   the top of either side, two a side; and the bar no taller than the
@@ -25,7 +25,7 @@ Proves, in a real browser on the demo:
 - More than the two sides hold: the last is "+N more", and touched, the
   bar grows to show them all, until "Fewer". (Made-up pinned events are
   slipped into the page's picture.)
-- With the demo's own meters, the RAVEN needles and a calibration card
+- With the demo's own meters, the SongBird needles and a calibration card
   beside the site's, too little is left either side: the warnings stand
   above the meters, in two halves of a row, read left to right.
 - The map ends where the bar begins.

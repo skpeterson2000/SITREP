@@ -1,10 +1,10 @@
 """sitrep.py --install writes the user unit a person would have typed, and says when it starts.
 
-Found on SaintPaul, 2026-12-12: after a reboot RAVEN came back by itself
-(raven.py --install) but SITREP did not, having been started by hand, so
+Found on SaintPaul, 2026-12-12: after a reboot SongBird came back by itself
+(songbird.py --install) but SITREP did not, having been started by hand, so
 the screen had nothing to show. --install writes a systemd user unit with
 the Python that ran it and the --config and --port given, enables and
-starts it, and says whether it will start at boot, the same way RAVEN's
+starts it, and says whether it will start at boot, the same way SongBird's
 does. These run in a temporary home with a pretend systemctl: nothing
 here touches a real service.
 """
@@ -58,7 +58,7 @@ check("runs the Python that installed it, on sitrep.py where it is",
 check("from SITREP's folder", "WorkingDirectory=/home/pt8/SITREP\n" in text, True)
 check("starts with the user's services, and again after a failure",
       ("WantedBy=default.target" in text, "Restart=on-failure" in text), (True, True))
-check("waits on no RAVEN: a unit with no radio must start all the same", "raven" in text.lower(), False)
+check("waits on no SongBird: a unit with no radio must start all the same", "songbird" in text.lower(), False)
 check("the default settings file and port are left out", ("--config" in text, "--port" in text), (False, False))
 check("so is the settings file beside sitrep.py, named outright",
       "--config" in install.unit_text("/home/pt8/SITREP", "/p", Path("/home/pt8/SITREP/sitrep.toml")), False)

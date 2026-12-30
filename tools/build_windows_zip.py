@@ -48,7 +48,7 @@ PYTHON = "3.12.10"          # the last 3.12 python.org built for Windows; SITREP
 EMBED_URL = "https://www.python.org/ftp/python/{v}/python-{v}-embed-amd64.zip"
 CACHE = Path.home() / ".cache" / "sitrep-build"
 # The tests and the tooling are not the program; the launcher's source is,
-# since install.ps1 builds SITREP.exe from it. suite/ installs RAVEN and
+# since install.ps1 builds SITREP.exe from it. suite/ installs SongBird and
 # OP25 on Debian and Raspberry Pi OS, and does nothing on Windows.
 DROP = ("tests", ".github", "suite")
 KEEP_TOOLS = ("tools/launcher",)

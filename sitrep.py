@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """SITREP: a rolling map and list of what is happening, Local, Regional,
 National and Global, with the unit's radio beside it (GhostNet, NOAA
-Weather Radio and a station through RAVEN, P25 through OP25).
+Weather Radio and a station through SongBird, P25 through OP25).
 
     ./sitrep.py                 fetch the live feeds and serve the display
     ./sitrep.py --demo          saved feeds and a made-up radio, no network
@@ -33,7 +33,7 @@ import sys
 from pathlib import Path
 
 from sitrep import (busy, catalog, config, demo, desktop, dongles, follow, ghostmaps, incidents, listen, names, op25, overlays, playlog, quakes, radar,
-                    ravens, receiver, relay, report, roads, server, settings, sites, snowice, surgemap, talkgroups, update, voice)
+                    songbirds, receiver, relay, report, roads, server, settings, sites, snowice, surgemap, talkgroups, update, voice)
 from sitrep.events import Store
 
 HERE = Path(__file__).resolve().parent
@@ -104,7 +104,7 @@ def main(argv=None):
         getter = demo.make_getter(clock)
         if args.demo == "radio":
             cfg["sources"]["ghost"].update(enabled=True, url=demo.GHOST_URL, interval=60)
-            cfg["sources"]["raven"].update(enabled=True, url=demo.RAVEN_URL, interval=60, meter=True)
+            cfg["sources"]["songbird"].update(enabled=True, url=demo.SONGBIRD_URL, interval=60, meter=True)
         log.info("demo: saved feeds from 2026-11-08, no network, standing at %s", where)
     if station is None:
         log.warning("no station position in %s: everything shows as Global", args.config)
@@ -150,7 +150,7 @@ def main(argv=None):
     if ls.get("enabled") and not args.demo and (
             not isinstance(ls.get("freq_mhz"), (int, float)) or not ls["freq_mhz"] > 0
             or ls.get("mode") not in receiver.WIDTH_HZ):
-        log.error("cannot use %s: [listen] needs freq_mhz and a mode RAVEN has (%s)",
+        log.error("cannot use %s: [listen] needs freq_mhz and a mode SongBird has (%s)",
                   args.config, ", ".join(sorted(receiver.WIDTH_HZ)))
         return 2
     if ls.get("enabled") and not args.demo:
@@ -159,12 +159,12 @@ def main(argv=None):
         except listen.Invalid as e:
             log.error("cannot use %s: [listen] squelch: %s", args.config, e)
             return 2
-    # Which RAVEN "auto" means (sitrep/ravens.py): by default one already
+    # Which SongBird "auto" means (sitrep/songbirds.py): by default one already
     # running on this network, heard greeting on udp/12348, so the dongle
     # and the work are on the machine that receives and this one serves.
-    # It listens whichever is chosen, so Settings can name the RAVENs heard.
-    rn, rv = cfg["raven"], cfg["sources"]["raven"]
-    finder = None if args.demo else ravens.Finder(rn["machine"], clock=clock).start()
+    # It listens whichever is chosen, so Settings can name the SongBirds heard.
+    rn, rv = cfg["songbird"], cfg["sources"]["songbird"]
+    finder = None if args.demo else songbirds.Finder(rn["machine"], clock=clock).start()
     use = finder if rn["from"] == "network" else None
     try:
         sources = catalog.build(cfg, store, getter=getter, clock=clock, watchers=watchers, finder=use)
@@ -208,7 +208,7 @@ def main(argv=None):
     for s in sources:
         s.start()
         log.info("%s every %ds: %s", s.name, s.interval,
-                 "the RAVEN heard on the network" if callable(s.url) else s.url)
+                 "the SongBird heard on the network" if callable(s.url) else s.url)
     if watch is not None:
         watch.start()
     # A copy of every map in S2's GhostMaps (sitrep/ghostmaps.py), kept on
@@ -227,14 +227,14 @@ def main(argv=None):
     # The Settings dialog writes sitrep.toml (or --config), and SITREP then
     # starts again to take it up. The demo writes nothing.
     editor = None if args.demo else settings.Editor(args.config, HERE / "sitrep.example.toml")
-    # A station to listen to, recorded from RAVEN into a rolling buffer on
+    # A station to listen to, recorded from SongBird into a rolling buffer on
     # this unit (sitrep/listen.py). Never in the demo, which fetches nothing.
     # (Not `station`, which is the unit's position, given to the Store and
     # the talk group directory above.)
     listening = None
-    # Last stopped by the kiosk's Exit, which stopped RAVEN's unit with it:
+    # Last stopped by the kiosk's Exit, which stopped SongBird's unit with it:
     # that unit is started again, so opening SITREP brings back what Exit
-    # switched off (the NOAA watch, which RAVEN keeps with no display).
+    # switched off (the NOAA watch, which SongBird keeps with no display).
     exit_note = state / "stopped-at-exit.json"
     if not args.demo:
         for unit, ok, said in listen.start_after_exit(exit_note):
@@ -243,35 +243,35 @@ def main(argv=None):
             else:
                 log.warning("exit: could not start %s again: %s", unit, said)
     if ls.get("enabled") and not args.demo:
-        # SITREP starts a RAVEN only on this unit: [listen] service is
+        # SITREP starts a SongBird only on this unit: [listen] service is
         # used with from = "unit", or an address written out, never for
         # one found on the network.
-        own = rn["from"] == "unit" or str(ls["url"]).strip() != ravens.AUTO
-        listening = listen.Station(ravens.address(ls["url"], rn["from"], use), ls["freq_mhz"], ls["mode"],
+        own = rn["from"] == "unit" or str(ls["url"]).strip() != songbirds.AUTO
+        listening = listen.Station(songbirds.address(ls["url"], rn["from"], use), ls["freq_mhz"], ls["mode"],
                                  volume=ls["volume"], buffer_s=ls["buffer_s"],
                                  folder=listen.buffer_dir(ls.get("folder"), port),
                                  squelch=ls.get("squelch"), service=ls.get("service") if own else "",
                                  on_demand=not own or None)
         listening.start()
-    # The RAVEN meters: the RAVEN playing the station when there is one, and
-    # [sources.raven]'s when it is another (the NOAA watch on a dongle of
+    # The SongBird meters: the SongBird playing the station when there is one, and
+    # [sources.songbird]'s when it is another (the NOAA watch on a dongle of
     # its own), a needle each; with what JS8Call has decoded, when GHOST is
-    # on, beside [sources.raven]'s. Asked only while a page shows them.
+    # on, beside [sources.songbird]'s. Asked only while a page shows them.
     gh = cfg["sources"]["ghost"]
     meters = []
     if rv.get("meter"):
-        # As written: two "auto"s are the one RAVEN [raven] chooses.
+        # As written: two "auto"s are the one SongBird [songbird] chooses.
         urls = [str(ls["url"]).strip()] if listening is not None else []
         if str(rv["url"]).strip().rstrip("/") not in [u.rstrip("/") for u in urls]:
             urls.append(str(rv["url"]).strip())
         if args.demo == "radio":
-            urls.append(demo.WATCH_URL)     # the made-up NOAA watch, a second RAVEN
+            urls.append(demo.WATCH_URL)     # the made-up NOAA watch, a second SongBird
         for url in urls:
             ghost = gh["url"] if gh["enabled"] and url == str(rv["url"]).strip() else None
-            meters.append(receiver.Receiver(ravens.address(url, rn["from"], use), ghost,
+            meters.append(receiver.Receiver(songbirds.address(url, rn["from"], use), ghost,
                                             getter=getter, clock=clock))
-            log.info("receiver meter: RAVEN %s%s",
-                     "heard on the network" if url == ravens.AUTO and use else "at " + ravens.address(url, rn["from"], None),
+            log.info("receiver meter: SongBird %s%s",
+                     "heard on the network" if url == songbirds.AUTO and use else "at " + songbirds.address(url, rn["from"], None),
                      ", JS8Call's decodes through GHOST" if ghost else "")
     # The monitor's voice: Piper on this unit, when [voice] names it and a model.
     vc, speaker = cfg["voice"], None
@@ -324,7 +324,7 @@ def main(argv=None):
                                 roads=(roads.Roads(getter=getter if args.demo else None, clock=clock,
                                                    keep=None if args.demo else state / "roads")
                                        if cfg["map"]["roads"] else None),
-                                receiver=meters, ravens=finder, station=listening, voice=speaker, dongles=calibrate,
+                                receiver=meters, songbirds=finder, station=listening, voice=speaker, dongles=calibrate,
                                 p25busy=watch, updater=updater,
                                 names=names.Names(None if args.demo else state),
                                 shaking=None if args.demo else quakes.Shaking(),
@@ -368,7 +368,7 @@ def main(argv=None):
             listening.stop()
     if httpd.exit_requested:
         # The kiosk's Exit, pressed at the unit: the program and what it
-        # runs here are shut down, not only its window. This unit's RAVEN,
+        # runs here are shut down, not only its window. This unit's SongBird,
         # when SITREP uses it, is stopped whoever started it, and noted,
         # so the next start brings it back. Ending with 0 leaves SITREP's own service stopped
         # (Restart=on-failure) until it is opened again or the unit boots.

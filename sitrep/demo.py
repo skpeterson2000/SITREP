@@ -6,7 +6,7 @@ The payloads under data/demo/ are trimmed copies of what each service
 sent; the tests read the same files.
 
 Beside them, made-up traffic that no public feed has: GhostNet, NOAA
-Weather Radio heard by RAVEN, P25 with its site and dongles, two
+Weather Radio heard by SongBird, P25 with its site and dongles, two
 stations' news, and an incident, all with invented callsigns and numbers.
 
 The road conditions are the state DOTs' real reports of 2026-12-11 round
@@ -151,7 +151,7 @@ def ghost_heard(now, started=SAVED_AT):
     return json.dumps({"calls": calls, "band": band, "ghostnet": rows}).encode()
 
 
-# Made-up NOAA Weather Radio alerts, as RAVEN's /api/alerts would show
+# Made-up NOAA Weather Radio alerts, as SongBird's /api/alerts would show
 # them: the weekly test from before the demo starts, and a severe
 # thunderstorm warning for Polk and Dallas counties three minutes in. Both
 # invented; the counties are real so they land beside the station.
@@ -159,12 +159,12 @@ NOAA = [
     (-5, "RWT", "Required Weekly Test", "test", ["019153"], 30),
     (3, "SVR", "Severe Thunderstorm Warning", "warning", ["019153", "019049"], 45),
 ]
-RAVEN_URL = "http://demo-raven"
-WATCH_URL = "http://demo-raven-watch"   # a second RAVEN, keeping the NOAA watch
+SONGBIRD_URL = "http://demo-songbird"
+WATCH_URL = "http://demo-songbird-watch"   # a second SongBird, keeping the NOAA watch
 
 
-def raven_alerts(now, started=SAVED_AT):
-    """What the demo's RAVEN has heard by now: RAVEN's own reply shape."""
+def songbird_alerts(now, started=SAVED_AT):
+    """What the demo's SongBird has heard by now: SongBird's own reply shape."""
     alerts = []
     for minutes, event, name, category, codes, valid in NOAA:
         t = started + minutes * 60
@@ -181,9 +181,9 @@ def raven_alerts(now, started=SAVED_AT):
                        "watch": {"on": True, "state": "listening", "freq_mhz": 162.55}}).encode()
 
 
-def raven_scope(now):
-    """The demo's RAVEN listening to 7.107 MHz upper sideband, the demo's
-    GhostNet frequency: RAVEN's /api/scope, made up. The channel fades
+def songbird_scope(now):
+    """The demo's SongBird listening to 7.107 MHz upper sideband, the demo's
+    GhostNet frequency: SongBird's /api/scope, made up. The channel fades
     slowly between about 0 and 16 dB above the noise, as a path does."""
     snr = 8 + 5 * math.sin(now / 47.0) + 3 * math.sin(now / 7.3)
     floor = -60.0
@@ -195,8 +195,8 @@ def raven_scope(now):
 
 
 def watch_scope(now):
-    """The demo's second RAVEN on its standing NOAA watch, 162.475 MHz NFM,
-    a steady local transmitter some 13 dB over the noise: RAVEN's
+    """The demo's second SongBird on its standing NOAA watch, 162.475 MHz NFM,
+    a steady local transmitter some 13 dB over the noise: SongBird's
     /api/scope for the watch, made up."""
     snr = 13 + 0.8 * math.sin(now / 13.0)
     floor = -72.0
@@ -477,10 +477,10 @@ def make_getter(clock):
             return ghost_heard(clock())
         if url.startswith(WATCH_URL + "/api/scope"):
             return watch_scope(clock())
-        if url.startswith(RAVEN_URL + "/api/scope"):
-            return raven_scope(clock())
-        if url.startswith(RAVEN_URL):
-            return raven_alerts(clock())
+        if url.startswith(SONGBIRD_URL + "/api/scope"):
+            return songbird_scope(clock())
+        if url.startswith(SONGBIRD_URL):
+            return songbird_alerts(clock())
         if url.startswith(NEWS_URL):
             return news_feed(url[len(NEWS_URL):].split(".")[0], clock())
         if any(needle in url for needle, _ in ROADS):

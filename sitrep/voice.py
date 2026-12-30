@@ -326,7 +326,7 @@ def spoken(ev, trial=None):
     # Named in what is said, not in what was written: the area that names
     # the state may be among the "more areas" nobody hears.
     missing = [c for c in codes if not _named(place + " " + title, c)]
-    if codes or ev.get("source") in ("nws", "raven"):
+    if codes or ev.get("source") in ("nws", "songbird"):
         place = _spell_states(place)        # a marine zone has no county codes, and "Pt. Arena CA"
     where = _in_states(missing) if missing else ""
     if nation:

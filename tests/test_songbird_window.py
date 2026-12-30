@@ -1,4 +1,4 @@
-"""The RAVEN window: the station's volume on each display, and tuning it.
+"""The SongBird window: the station's volume on each display, and tuning it.
 
 Scott, 2026-12-10: "add a RAVEN window that allows the user to change
 broadcast radio's volume relative to the rest of the system, and change
@@ -7,19 +7,19 @@ beside the P25 entries it is about.
 
 Proves:
 
-- listen.tuning() takes a frequency in MHz and one of RAVEN's modes, and
+- listen.tuning() takes a frequency in MHz and one of SongBird's modes, and
   refuses anything else with a sentence.
 - The squelch (Scott, 2026-12-10, on the air band guard channel: "much
-  noise and no signals") is off, auto, or dB over the noise, which RAVEN
+  noise and no signals") is off, auto, or dB over the noise, which SongBird
   is asked for as its S/N squelch, snr:N; anything else is refused.
-- Station.tune() ends the connection open now and the next asks RAVEN for
-  the new frequency and mode; RAVEN still holding the radio for a moment
+- Station.tune() ends the connection open now and the next asks SongBird for
+  the new frequency and mode; SongBird still holding the radio for a moment
   after is asked again soon, without a line in the log; until it plays,
   the status says it is tuning.
-- Station.about() gives the RDS name and RadioText only when RAVEN is
-  playing this station's frequency and mode, RAVEN's memory channels in
-  the modes SITREP knows, asks RAVEN no more than its freshness allows,
-  and a RAVEN that does not answer is one log line, not one per ask.
+- Station.about() gives the RDS name and RadioText only when SongBird is
+  playing this station's frequency and mode, SongBird's memory channels in
+  the modes SITREP knows, asks SongBird no more than its freshness allows,
+  and a SongBird that does not answer is one log line, not one per ask.
 - The server: /api/listen says whether this display may tune; POST
   /api/listen tunes and writes [listen] to sitrep.toml, refused (403) for
   a display settings.allow_from does not name or a request from another
@@ -31,7 +31,7 @@ Proves:
   the volume slider sets this display's level and the ducking works on top
   of it; the level is remembered; a step up tunes the unit once the taps
   stop, and the map panel's row follows; a memory channel tunes to it;
-  the squelch asks RAVEN for it at once, and is kept.
+  the squelch asks SongBird for it at once, and is kept.
 - Under the controls (Scott, 2026-12-10: "so one can see the signal and
   the product"): the station's S/N needle, moved there from the meters,
   beside a VU needle on the audio the page plays. A tone at -18 dBFS
@@ -46,9 +46,9 @@ Proves:
   progress through the levels of brightness while the radio starts"):
   off, standby; starting, monitoring; playing, active; turned down for
   P25, monitoring; not playing, off.
-- A play that fails because RAVEN is not there keeps the station on and
+- A play that fails because SongBird is not there keeps the station on and
   says nothing about a press; only a browser that blocks sound asks for
-  one (it said "press On" for a stopped RAVEN, 2026-12-11).
+  one (it said "press On" for a stopped SongBird, 2026-12-11).
 
 It fails, rather than skips, when no Chromium or Chrome is on the machine.
 """
@@ -94,7 +94,7 @@ log.propagate = False
 
 
 class Stream(io.BytesIO):
-    """RAVEN's /api/audio, a tenth of a second a read, for as long as asked."""
+    """SongBird's /api/audio, a tenth of a second a read, for as long as asked."""
 
     def read(self, n=-1):
         time.sleep(0.05)
@@ -109,7 +109,7 @@ TONE = b"".join(struct.pack("<h", round(10 ** (-18 / 20) * math.sqrt(2) * 32767 
 
 
 class Tone(io.BytesIO):
-    """RAVEN playing a steady tone at 0 VU."""
+    """SongBird playing a steady tone at 0 VU."""
     def read(self, n=-1):
         time.sleep(0.05)
         return TONE
@@ -117,12 +117,12 @@ class Tone(io.BytesIO):
 
 class Busy(urllib.error.HTTPError):
     def __init__(self):
-        super().__init__("http://raven.test", 409, "busy", {},
+        super().__init__("http://songbird.test", 409, "busy", {},
                          io.BytesIO(json.dumps({"reason": "radio is busy with another request"}).encode()))
 
 
-class Raven:
-    """RAVEN's /api/audio, refusing the first `busy` connections after each tune."""
+class SongBird:
+    """SongBird's /api/audio, refusing the first `busy` connections after each tune."""
 
     def __init__(self, stream=None):
         self.asked = []
@@ -153,7 +153,7 @@ def refused(fn):
 
 
 # -- what a tune may be --
-check("a frequency in MHz and a mode RAVEN has",
+check("a frequency in MHz and a mode SongBird has",
       (listen.tuning(102.7, "wfm"), listen.tuning(162.55, "nfm"), listen.tuning(7, "usb")),
       ((102.7, "wfm"), (162.55, "nfm"), (7.0, "usb")))
 check("  refused with a sentence: no number, a bool, out of range, an unknown mode",
@@ -171,40 +171,40 @@ check("  refused with a sentence",
        refused(lambda: listen.squelch_value(True)), refused(lambda: listen.squelch_value(99))],
       ["the squelch is off, auto, or dB over the noise", "the squelch is 0 to 60 dB over the noise",
        "the squelch is off, auto, or dB over the noise", "the squelch is 0 to 60 dB over the noise"])
-check("  RAVEN is asked for none, auto, or its S/N squelch",
+check("  SongBird is asked for none, auto, or its S/N squelch",
       [listen.audio_url("http://r", 121.5, "am", 0.5, v).split("volume=0.5")[1] for v in ("off", "auto", 6, 7.5)],
       ["", "&squelch=auto", "&squelch=snr:6", "&squelch=snr:7.5"])
 
 # -- tuning while it plays --
-raven = Raven()
-st = listen.Station("http://raven.test", 102.7, "wfm", volume=0.5, buffer_s=30, folder=TMP / "a",
-                    opener=raven, asker=lambda url: {})
+songbird = SongBird()
+st = listen.Station("http://songbird.test", 102.7, "wfm", volume=0.5, buffer_s=30, folder=TMP / "a",
+                    opener=songbird, asker=lambda url: {})
 st.start()
 check("playing 102.7", wait_for(lambda: st.status()["ok"]), True)
 lines.lines.clear()
-raven.busy = 2          # RAVEN has not yet noticed the old connection go
+songbird.busy = 2          # SongBird has not yet noticed the old connection go
 st.tune(162.55, "nfm")
-check("  tuned: the status says so until RAVEN plays it",
+check("  tuned: the status says so until SongBird plays it",
       (st.status()["ok"], st.status()["reason"], st.status()["freq_mhz"], st.status()["mode"]),
       (False, "tuning to 162.55 MHz NFM", 162.55, "nfm"))
 check("  the connection open ends and the next asks for the new frequency and mode",
-      (wait_for(lambda: st.status()["ok"]), raven.asked[-1]),
-      (True, "http://raven.test/api/audio?freq=162.55&mode=nfm&agc=1&volume=0.5"))
-check("  RAVEN still busy for a moment was asked again soon, three asks in all",
-      raven.asked[-3:], ["http://raven.test/api/audio?freq=162.55&mode=nfm&agc=1&volume=0.5"] * 3)
+      (wait_for(lambda: st.status()["ok"]), songbird.asked[-1]),
+      (True, "http://songbird.test/api/audio?freq=162.55&mode=nfm&agc=1&volume=0.5"))
+check("  SongBird still busy for a moment was asked again soon, three asks in all",
+      songbird.asked[-3:], ["http://songbird.test/api/audio?freq=162.55&mode=nfm&agc=1&volume=0.5"] * 3)
 check("  the log: the tune and the station playing again, no warning",
       [x for x in lines.lines if x[0] == "WARNING"], [])
 check("  the tune is logged", ("INFO", "listen: tuned to 162.55 MHz NFM, squelch off") in lines.lines, True)
 st.tune(121.5, "am", 6)
-check("  tuned with a squelch: RAVEN is asked for it, and the status says it",
-      (wait_for(lambda: raven.asked[-1].endswith("&squelch=snr:6") and st.status()["ok"]), st.status()["squelch"]),
+check("  tuned with a squelch: SongBird is asked for it, and the status says it",
+      (wait_for(lambda: songbird.asked[-1].endswith("&squelch=snr:6") and st.status()["ok"]), st.status()["squelch"]),
       (True, 6.0))
 st.tune(121.5, "am")
 check("  a tune that does not say keeps the squelch",
-      (wait_for(lambda: st.status()["ok"]), raven.asked[-1].endswith("&squelch=snr:6")), (True, True))
+      (wait_for(lambda: st.status()["ok"]), songbird.asked[-1].endswith("&squelch=snr:6")), (True, True))
 st.stop()
 
-# -- what RAVEN says about it --
+# -- what SongBird says about it --
 now = [1000.0]
 heard = {"listening": True, "freq_mhz": 102.7, "mode": "wfm",
          "rds": {"ps": "The Word", "rt": "O Holy Night", "call": "KTIG", "pty_name": "Religious Talk", "pi": "4302"}}
@@ -221,11 +221,11 @@ def asker(url):
     return heard if url.endswith("/api/listen") else mem
 
 
-st = listen.Station("http://raven.test", 102.7, "wfm", folder=TMP / "b", asker=asker, clock=lambda: now[0])
+st = listen.Station("http://songbird.test", 102.7, "wfm", folder=TMP / "b", asker=asker, clock=lambda: now[0])
 got = st.about()
-check("the RDS name and RadioText of the station RAVEN is playing",
+check("the RDS name and RadioText of the station SongBird is playing",
       got["rds"], {"ps": "The Word", "rt": "O Holy Night", "call": "KTIG", "pty_name": "Religious Talk"})
-check("  RAVEN's memory channels in the modes SITREP knows, the operator's saved one first", got["presets"],
+check("  SongBird's memory channels in the modes SITREP knows, the operator's saved one first", got["presets"],
       [{"name": "The Word", "mhz": 102.7, "mode": "wfm", "saved": True},
        {"name": "NOAA WX1", "mhz": 162.55, "mode": "nfm", "saved": False},
        {"name": "Air guard", "mhz": 121.5, "mode": "am", "saved": False}])
@@ -233,30 +233,30 @@ check("  and the modes to choose from", got["modes"], ["am", "disc", "lsb", "nfm
 st.about()
 now[0] += listen.RDS_FRESH_S + 0.1
 st.about()
-check("  RAVEN asked no more than its freshness allows: the RDS again after 5 s, the memories not",
-      asks, ["http://raven.test/api/listen", "http://raven.test/api/memories", "http://raven.test/api/listen"])
+check("  SongBird asked no more than its freshness allows: the RDS again after 5 s, the memories not",
+      asks, ["http://songbird.test/api/listen", "http://songbird.test/api/memories", "http://songbird.test/api/listen"])
 heard = dict(heard, freq_mhz=99.5)
 now[0] += listen.RDS_FRESH_S + 0.1
-check("  RAVEN playing another frequency: no RDS name", st.about()["rds"], None)
+check("  SongBird playing another frequency: no RDS name", st.about()["rds"], None)
 heard = dict(heard, freq_mhz=102.7, listening=False)
 now[0] += listen.RDS_FRESH_S + 0.1
-check("  RAVEN not playing: no RDS name", st.about()["rds"], None)
+check("  SongBird not playing: no RDS name", st.about()["rds"], None)
 
 lines.lines.clear()
 down = listen.Station("http://down.test", 102.7, "wfm", folder=TMP / "c", asker=asker, clock=lambda: now[0])
 for _ in range(3):
     got = down.about()
     now[0] += listen.PRESETS_FRESH_S + 1
-check("RAVEN not answering: no name, no memories", (got["rds"], got["presets"]), (None, []))
+check("SongBird not answering: no name, no memories", (got["rds"], got["presets"]), (None, []))
 check("  one log line for each thing asked, not one per ask",
       [m for lv, m in lines.lines if lv == "WARNING"],
-      ["listen: RAVEN's /api/listen did not answer: [Errno 111] Connection refused",
-       "listen: RAVEN's /api/memories did not answer: [Errno 111] Connection refused"])
+      ["listen: SongBird's /api/listen did not answer: [Errno 111] Connection refused",
+       "listen: SongBird's /api/memories did not answer: [Errno 111] Connection refused"])
 
 
 # -- the server --
 class Meter:
-    """The station's RAVEN meter (receiver.Receiver), its reading made up."""
+    """The station's SongBird meter (receiver.Receiver), its reading made up."""
     def reading(self):
         return {"ok": True, "freq_mhz": 102.7, "mode": "wfm", "snr_db": 31.5, "width_hz": 200000,
                 "floor_db": -98.0, "signal_db": -66.5, "lna_db": None, "vga_db": None, "peak": 0.2,
@@ -289,7 +289,7 @@ def get(base, path):
 
 toml = TMP / "sitrep.toml"
 shutil.copy(ROOT / "sitrep.example.toml", toml)
-st = listen.Station("http://raven.test", 102.7, "wfm", folder=TMP / "d", buffer_s=30, opener=Raven(),
+st = listen.Station("http://songbird.test", 102.7, "wfm", folder=TMP / "d", buffer_s=30, opener=SongBird(),
                     asker=lambda url: heard if url.endswith("/api/listen") else mem)
 st.start()
 httpd, base = serve(st)
@@ -302,7 +302,7 @@ httpd, base = serve(st, editor=settings.Editor(toml, ROOT / "sitrep.example.toml
 check("a display settings.allow_from names may tune", get(base, "api/listen")["can_tune"], True)
 before = toml.read_text()
 code, ans = post(base, "api/listen", {"freq_mhz": 162.55, "mode": "fm"})
-check("  a mode RAVEN does not have: 400, and nothing written",
+check("  a mode SongBird does not have: 400, and nothing written",
       (code, ans.get("error"), toml.read_text() == before),
       (400, "the mode must be one of am, disc, lsb, nfm, usb, wfm", True))
 check("  from another site: refused",
@@ -320,7 +320,7 @@ check("  a tune with a squelch: played, and written to [listen]",
       (code, ans["squelch"], st.squelch, config.load(toml)["listen"]["squelch"]), (200, 6.0, 6.0, 6.0))
 code, ans = post(base, "api/listen", {"freq_mhz": 121.6, "mode": "am"})
 check("  a tune that does not say keeps it", (ans["squelch"], config.load(toml)["listen"]["squelch"]), (6.0, 6.0))
-check("/api/listen/about passes on RAVEN's memory channels", len(get(base, "api/listen/about")["presets"]), 3)
+check("/api/listen/about passes on SongBird's memory channels", len(get(base, "api/listen/about")["presets"]), 3)
 httpd.shutdown()
 httpd.server_close()
 st.stop()
@@ -329,19 +329,19 @@ st.stop()
 PAGE = """
 new Promise(async resolve => {
   const nap = (ms = 100) => new Promise(r => setTimeout(r, ms));
-  for (let i = 0; i < 60 && !(settings && document.getElementById("ravenwin") && station.about); i++) await nap();
+  for (let i = 0; i < 60 && !(settings && document.getElementById("songbirdwin") && station.about); i++) await nap();
   const out = {};
   const panel = [...document.getElementById("panel").children].map(e => e.id).filter(Boolean);
-  out.order = ["ravenwin", "rxmeter", "nowplaying", "list"].map(id => panel.indexOf(id));
-  const w = document.getElementById("ravenwin");
+  out.order = ["songbirdwin", "rxmeter", "nowplaying", "list"].map(id => panel.indexOf(id));
+  const w = document.getElementById("songbirdwin");
   const q = (c) => w.querySelector("." + c);
   for (let i = 0; i < 30 && !station.status; i++) await nap();
-  ravenDraw();
+  songbirdDraw();
   out.off = [w.hidden, q("rw-state").textContent, q("rw-name").textContent, q("rw-rt").textContent,
              q("rw-freq").textContent, q("rw-power").textContent, q("rw-tune").hidden];
   // A station with no RDS name is headed "Receiver" (Scott, 2026-12-21).
-  { const rds = station.about.rds; station.about.rds = null; ravenDraw();
-    out.plain = q("rw-name").textContent; station.about.rds = rds; ravenDraw(); }
+  { const rds = station.about.rds; station.about.rds = null; songbirdDraw();
+    out.plain = q("rw-name").textContent; station.about.rds = rds; songbirdDraw(); }
   // Each needle's state and brightness (its --lvl; the opacity fades to it).
   const lv = () => [...q("rw-meters").querySelectorAll(".meter")].map(m =>
     [m.dataset.state, Number(getComputedStyle(m).getPropertyValue("--lvl"))]);
@@ -358,7 +358,7 @@ new Promise(async resolve => {
   // What a Pi pays for (2026-12-12): the VU needle steps, with no glide;
   // a meter shown again as it was writes nothing; the window is drawn
   // every other tick, five times a second.
-  const vuNeedle = document.querySelector("#ravenwin .meter.vu .rx-needle");
+  const vuNeedle = document.querySelector("#songbirdwin .meter.vu .rx-needle");
   out.vu_glide = getComputedStyle(vuNeedle).transitionDuration;
   const card = rxShow("t-steady", SPEC_VU, -6, "Steady", "-6 VU");
   const text = card.querySelector(".m-value").firstChild, look = card.querySelector(".rx-needle").style.transform;
@@ -375,14 +375,14 @@ new Promise(async resolve => {
                 [...q("rw-meters").children].map(m => m.querySelector(".m-value").textContent.split(" ")[0])];
   out.lv_on = lv();
   const real = station.status;
-  station.status = Object.assign({}, real, { ok: false, on_demand: true, reason: "starting RAVEN" });
-  ravenDraw();
+  station.status = Object.assign({}, real, { ok: false, on_demand: true, reason: "starting SongBird" });
+  songbirdDraw();
   out.lv_wake = lv();
-  station.status = Object.assign({}, real, { ok: false, on_demand: false, reason: "cannot reach RAVEN" });
-  ravenDraw();
+  station.status = Object.assign({}, real, { ok: false, on_demand: false, reason: "cannot reach SongBird" });
+  songbirdDraw();
   out.lv_bad = lv();
   station.status = real;
-  ravenDraw();
+  songbirdDraw();
   out.rail = [document.getElementById("rxmeter").classList.contains("empty"),
               document.querySelectorAll("#rxmeter .meter").length];
   const vol = q("rw-vol").querySelector("input");
@@ -410,10 +410,10 @@ new Promise(async resolve => {
   out.quick_tuned = [station.status.freq_mhz, station.status.mode, quick.children[0].classList.contains("on")];
   const tunable = station.status;
   station.status = Object.assign({}, tunable, { can_tune: false });
-  ravenDraw();
+  songbirdDraw();
   out.quick_other = quick.hidden;
   station.status = tunable;
-  ravenDraw();
+  songbirdDraw();
   const sel = q("rw-preset");
   out.presets = [...sel.options].map(o => o.textContent);
   sel.value = sel.options[2].value; sel.dispatchEvent(new Event("change"));
@@ -426,10 +426,10 @@ new Promise(async resolve => {
   for (let i = 0; i < 40 && !(station.status && station.status.squelch === 6); i++) await nap();
   await nap(300);
   out.sq_after = [station.status.squelch, station.status.freq_mhz, sq.value];
-  // A play that fails for want of RAVEN is not the browser asking for a press.
+  // A play that fails for want of SongBird is not the browser asking for a press.
   const realPlay = station.el.play.bind(station.el);
   station.el.play = () => Promise.reject(Object.assign(new Error("no source"), { name: "NotSupportedError" }));
-  ravenSay("");
+  songbirdSay("");
   stationStart(); await nap(300);
   out.failed = [station.on, q("rw-say").textContent.includes("press")];
   station.el.play = () => Promise.reject(Object.assign(new Error("blocked"), { name: "NotAllowedError" }));
@@ -445,8 +445,8 @@ if _browser.available():
     toml = TMP / "page.toml"
     shutil.copy(ROOT / "sitrep.example.toml", toml)
     heard = dict(heard, freq_mhz=102.7, listening=True)
-    raven = Raven(stream=Tone)
-    st = listen.Station("http://raven.test", 102.7, "wfm", folder=TMP / "e", buffer_s=30, opener=raven,
+    songbird = SongBird(stream=Tone)
+    st = listen.Station("http://songbird.test", 102.7, "wfm", folder=TMP / "e", buffer_s=30, opener=songbird,
                         asker=lambda url: heard if url.endswith("/api/listen") else mem)
     st.start()
     httpd, base = serve(st, editor=settings.Editor(toml, ROOT / "sitrep.example.toml"), receiver=Meter())
@@ -490,21 +490,21 @@ if _browser.available():
     check("two steps up show at once, and tune once", got.get("stepped"), "103.1")
     check("  the unit tunes, and the window and the map panel's row follow",
           got.get("tuned"), [103.1, "103.1 MHz WFM", "103.1"])
-    check("  RAVEN was asked for 102.7, 103.1 and 162.55: never 102.9, the step between",
-          sorted(set(u.split("freq=")[1].split("&")[0] for u in raven.asked)), ["102.7", "103.1", "162.55"])
-    check("the stations saved in RAVEN, a button each, on a display that may tune; not the one tuned",
+    check("  SongBird was asked for 102.7, 103.1 and 162.55: never 102.9, the step between",
+          sorted(set(u.split("freq=")[1].split("&")[0] for u in songbird.asked)), ["102.7", "103.1", "162.55"])
+    check("the stations saved in SongBird, a button each, on a display that may tune; not the one tuned",
           got.get("quick"), [False, [["The Word", False]]])
     check("  a tap tunes to it, and its button says so", got.get("quick_tuned"), [102.7, "wfm", True])
     check("  a display that may not tune has no buttons", got.get("quick_other"), True)
-    check("RAVEN's memory channels to choose from, the saved one first", got.get("presets"),
+    check("SongBird's memory channels to choose from, the saved one first", got.get("presets"),
           ["Memories", "The Word: 102.7 WFM", "NOAA WX1: 162.550 NFM", "Air guard: 121.500 AM"])
     check("  choosing one tunes to it", got.get("preset"), [162.55, "nfm", "162.550 MHz NFM", "nfm", "162.550"])
     check("the squelch, off, beside the memories, on a display that may tune",
           got.get("sq_before"), ["off", [False, False]])
     check("  set to 6 dB S/N: on what is tuned, at once", got.get("sq_after"), [6, 162.55, "6"])
-    check("  RAVEN asked for its S/N squelch",
-          raven.asked[-1].endswith("freq=162.55&mode=nfm&agc=1&volume=0.5&squelch=snr:6"), True)
-    check("a play that fails for want of RAVEN keeps the station on, and asks for no press",
+    check("  SongBird asked for its S/N squelch",
+          songbird.asked[-1].endswith("freq=162.55&mode=nfm&agc=1&volume=0.5&squelch=snr:6"), True)
+    check("a play that fails for want of SongBird keeps the station on, and asks for no press",
           got.get("failed"), [True, False])
     check("  only a browser that blocks sound asks for a press",
           got.get("blocked"), [False, "This browser plays only after a press; press On"])

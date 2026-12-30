@@ -1,4 +1,4 @@
-"""The receiver meters: each RAVEN's channel above the noise, and OP25's channels.
+"""The receiver meters: each SongBird's channel above the noise, and OP25's channels.
 
 Scott, 2026-12-09, setting the HackRF to hear GhostNet on 14.107 MHz:
 "Let's include a pseudo-analog SNR meter with it - I am nearly positive
@@ -11,19 +11,19 @@ meters with NOAA."
 
 Proves:
 
-- The SNR is RAVEN's channel power less its noise floor raised to the
+- The SNR is SongBird's channel power less its noise floor raised to the
   channel's width: the numbers read off the OP25 Pi's HackRF on an empty
   14.107 MHz come to about 0 dB, and a channel's width follows its mode.
-- RAVEN is asked at most once in RAVEN_FRESH_S however many displays ask,
+- SongBird is asked at most once in SONGBIRD_FRESH_S however many displays ask,
   and GHOST once a JS8 cycle; a neighbor's requests offer no gzip.
-- RAVEN up but listening to nothing (its 404), RAVEN unreachable, and
+- SongBird up but listening to nothing (its 404), SongBird unreachable, and
   GHOST with JS8Call down each give the reason, never a raise; the log
   gets one line when a neighbor stops answering, not one a poll, and one
   when it answers again.
 - What JS8Call has decoded lately: the signals from the last hour, the
   latest with its age and SNR, and the best; nothing decoded says so; and
   without GHOST there is no JS8Call line.
-- RAVEN on its NOAA watch: the reading says so, and the 404 while the
+- SongBird on its NOAA watch: the reading says so, and the 404 while the
   watch's reading starts says that, not "listening to nothing", and puts
   no line in the log.
 - OP25: KC9SP's multi_rx.py reports each channel's MER and its dongle;
@@ -31,12 +31,12 @@ Proves:
   channel, a dongle's side by side with its control channel first; one
   with no call is idle. An OP25 without MER, or not answering, gives its
   reason.
-- /api/receiver answers with each RAVEN's reading, in order, and OP25's
+- /api/receiver answers with each SongBird's reading, in order, and OP25's
   channels when each meter is on, and {"on": false} when neither is;
   /api/settings says which; both are off by default and the Settings
   dialog can switch them.
 - In a real browser on the radio demo: two rows of three small meters,
-  the HF RAVEN, the NOAA watch and sdr0's channel, then sdr1's control
+  the HF SongBird, the NOAA watch and sdr0's channel, then sdr1's control
   channel and two voice channels, each card at most 170 px wide; each
   needle stands at the angle for its reading on its own scale (S/N
   upright at 20 dB, MER upright at 22.5) and on its peg below the scale;
@@ -53,7 +53,7 @@ Proves:
   the middle of the bar, its other frequencies low on the left and high
   on the right, an empty slot keeping it centered when they do not split
   evenly; the site not at the bar's left (the now-playing line names
-  it); the RAVEN and NOAA needles at its right. Five states, five
+  it); the SongBird and NOAA needles at its right. Five states, five
   brightnesses, brightest first (Scott, 2026-12-12): active, a call on
   it, glowing; monitoring, a running dongle's window reaches it;
   standby, an alternate control channel a dongle reaches, the same face
@@ -102,7 +102,7 @@ from sitrep.fetch import FetchError
 ROOT = Path(__file__).resolve().parent.parent
 NOW = 1796872650.0
 
-# RAVEN's scope on the OP25 Pi, 2026-12-09, 14.107 MHz USB with nothing on it.
+# SongBird's scope on the OP25 Pi, 2026-12-09, 14.107 MHz USB with nothing on it.
 EMPTY = {"ok": True, "mode": "usb", "tuned_hz": 14107000, "bin_hz": 585.9375, "noise_floor_db": -57.4,
          "signal_db": -51.8, "peak": 0.492, "gains": {"lna_db": 24, "vga_db": 0}, "load": 0.125}
 
@@ -117,7 +117,7 @@ check("a scope with no reading in it is None, not a raise",
 
 
 class Net:
-    """RAVEN and GHOST as a getter: what each answers, and what was asked."""
+    """SongBird and GHOST as a getter: what each answers, and what was asked."""
 
     def __init__(self):
         self.scope = EMPTY
@@ -151,54 +151,54 @@ logging.getLogger("sitrep.receiver").addHandler(lines)
 logging.getLogger("sitrep.receiver").setLevel(logging.INFO)
 logging.getLogger("sitrep.receiver").propagate = False
 
-# -- asking RAVEN --
+# -- asking SongBird --
 net = Net()
-rx = receiver.Receiver("http://raven.test:7283/", getter=net, clock=lambda: NOW)
+rx = receiver.Receiver("http://songbird.test:7283/", getter=net, clock=lambda: NOW)
 first = rx.reading()
 check("the reading: the SNR, the frequency, the mode and its width",
       [first.get(k) for k in ("ok", "snr_db", "freq_mhz", "mode", "width_hz")],
       [True, -0.5, 14.107, "usb", 2400])
 check("  with the floor, the channel, the gains and the converter's peak, for the tooltip",
       [first.get(k) for k in ("floor_db", "signal_db", "lna_db", "vga_db", "peak")], [-57.4, -51.8, 24, 0, 0.492])
-check("  asked of RAVEN's /api/scope, with no gzip offered",
-      (net.asked, net.headers[0].get("Accept-Encoding")), (["http://raven.test:7283/api/scope"], "identity"))
+check("  asked of SongBird's /api/scope, with no gzip offered",
+      (net.asked, net.headers[0].get("Accept-Encoding")), (["http://songbird.test:7283/api/scope"], "identity"))
 check("  without GHOST there is no JS8Call line", "js8" in first, False)
 for _ in range(5):
     rx.reading()
-check("six displays asking at once are one question to RAVEN", len(net.asked), 1)
-saved = receiver.RAVEN_FRESH_S
-receiver.RAVEN_FRESH_S = 0
+check("six displays asking at once are one question to SongBird", len(net.asked), 1)
+saved = receiver.SONGBIRD_FRESH_S
+receiver.SONGBIRD_FRESH_S = 0
 net.scope = dict(EMPTY, signal_db=-39.8)
-check("  and once it is stale, RAVEN is asked again", (rx.reading()["snr_db"], len(net.asked)), (11.5, 2))
+check("  and once it is stale, SongBird is asked again", (rx.reading()["snr_db"], len(net.asked)), (11.5, 2))
 
-net.scope = FetchError("HTTP 404 from http://raven.test:7283/api/scope")
+net.scope = FetchError("HTTP 404 from http://songbird.test:7283/api/scope")
 lines.lines.clear()
 got = [rx.reading() for _ in range(3)][-1]
-check("RAVEN up and listening to nothing: its reason, not a raise",
-      (got["ok"], got["reason"]), (False, "RAVEN is not listening to anything"))
-net.scope = FetchError("cannot reach http://raven.test:7283/api/scope: [Errno 111] Connection refused")
+check("SongBird up and listening to nothing: its reason, not a raise",
+      (got["ok"], got["reason"]), (False, "SongBird is not listening to anything"))
+net.scope = FetchError("cannot reach http://songbird.test:7283/api/scope: [Errno 111] Connection refused")
 got = rx.reading()
-check("RAVEN unreachable: the fetch's own reason", got["reason"].endswith("Connection refused"), True)
+check("SongBird unreachable: the fetch's own reason", got["reason"].endswith("Connection refused"), True)
 net.scope = dict(EMPTY, ok=False, reason="nothing is being listened to")
-check("a scope that says it has no reading gives RAVEN's reason", rx.reading()["reason"], "nothing is being listened to")
+check("a scope that says it has no reading gives SongBird's reason", rx.reading()["reason"], "nothing is being listened to")
 net.scope = EMPTY
 rx.reading()
 rx.reading()
-check("the log: one line each time the reason changes, not one a poll, and one when RAVEN answers again",
+check("the log: one line each time the reason changes, not one a poll, and one when SongBird answers again",
       [lvl for lvl, _ in lines.lines], ["WARNING", "WARNING", "WARNING", "INFO"])
-check("  the last says RAVEN answers again", lines.lines[-1][1], "receiver meter: RAVEN answers again")
+check("  the last says SongBird answers again", lines.lines[-1][1], "receiver meter: SongBird answers again")
 
 net = Net()
 net.scope = dict(EMPTY, watch=True, mode="nfm", tuned_hz=162550000)
-rx = receiver.Receiver("http://raven.test:7284", getter=net, clock=lambda: NOW)
+rx = receiver.Receiver("http://songbird.test:7284", getter=net, clock=lambda: NOW)
 got = rx.reading()
-check("RAVEN on its NOAA watch: the reading says so", (got["ok"], got["watch"], got["mode"], got["freq_mhz"]),
+check("SongBird on its NOAA watch: the reading says so", (got["ok"], got["watch"], got["mode"], got["freq_mhz"]),
       (True, True, "nfm", 162.55))
-net.scope = FetchError("HTTP 404 from http://raven.test:7284/api/scope")
+net.scope = FetchError("HTTP 404 from http://songbird.test:7284/api/scope")
 lines.lines.clear()
 check("  its 404 while the watch's reading starts says that, and logs nothing",
       (rx.reading()["reason"], lines.lines), ("the NOAA watch's reading is starting", []))
-receiver.RAVEN_FRESH_S = saved
+receiver.SONGBIRD_FRESH_S = saved
 
 
 # -- what JS8Call has decoded, through GHOST --
@@ -210,7 +210,7 @@ def row(ago_s, snr, offset):
 net = Net()
 net.heard = {"band": {"1200": row(120, -12, 1200), "1650": row(600, -5, 1650), "800": row(7200, 3, 800),
                       "900": {"SNR": "?", "UTC": 0}}, "calls": {}, "ghostnet": []}
-rx = receiver.Receiver("http://raven.test:7283", "http://ghost.test:5200", getter=net, clock=lambda: NOW)
+rx = receiver.Receiver("http://songbird.test:7283", "http://ghost.test:5200", getter=net, clock=lambda: NOW)
 j = rx.reading()["js8"]
 check("JS8Call's decodes: the last hour's signals, the latest with its age and SNR, and the best",
       j, {"ok": True, "signals": 2, "latest_snr": -12, "latest_age_s": 120, "best_snr": -5})
@@ -227,14 +227,14 @@ check("GHOST up with JS8Call down: GHOST's reason", rx.reading()["js8"],
       {"ok": False, "reason": "JS8Call is not running (or its TCP API is off)"})
 net.heard = FetchError("cannot reach http://ghost.test:5200/api/js8/heard: refused")
 got = rx.reading()
-check("GHOST unreachable: the reason, and RAVEN's reading still there",
+check("GHOST unreachable: the reason, and SongBird's reading still there",
       (got["js8"]["ok"], got["js8"]["reason"].endswith("refused"), got["ok"], got["snr_db"]), (False, True, True, -0.5))
 receiver.GHOST_FRESH_S = saved
 
 # -- the demo's made-up receiver --
-scope = json.loads(demo.raven_scope(NOW))
-snrs = [receiver.snr_db(json.loads(demo.raven_scope(NOW + s))) for s in range(0, 600, 7)]
-check("the radio demo's RAVEN: 7.107 MHz USB, fading between about 0 and 16 dB",
+scope = json.loads(demo.songbird_scope(NOW))
+snrs = [receiver.snr_db(json.loads(demo.songbird_scope(NOW + s))) for s in range(0, 600, 7)]
+check("the radio demo's SongBird: 7.107 MHz USB, fading between about 0 and 16 dB",
       (scope["tuned_hz"], scope["mode"], min(snrs) >= -0.5, max(snrs) <= 16.5, max(snrs) - min(snrs) > 8),
       (7107000, "usb", True, True, True))
 
@@ -566,10 +566,10 @@ with tempfile.TemporaryDirectory() as d:
 
 # -- the settings, and the server --
 cfg = config.load(None)
-check("both meters are off by default", (cfg["sources"]["raven"]["meter"], cfg["sources"]["op25"]["meter"]),
+check("both meters are off by default", (cfg["sources"]["songbird"]["meter"], cfg["sources"]["op25"]["meter"]),
       (False, False))
 check("  and the Settings dialog may switch them",
-      ("sources.raven.meter" in settings.FIELDS, "sources.op25.meter" in settings.FIELDS), (True, True))
+      ("sources.songbird.meter" in settings.FIELDS, "sources.op25.meter" in settings.FIELDS), (True, True))
 
 
 def serve(rx, op25_on=False):
@@ -591,19 +591,19 @@ def serve(rx, op25_on=False):
     return out
 
 
-reading, said, said25 = serve(receiver.Receiver("http://raven.test", getter=Net(), clock=lambda: NOW))
-check("/api/receiver with RAVEN's meter on: its reading, and no OP25",
-      (reading["on"], [x["snr_db"] for x in reading["raven"]], "op25" in reading, said, said25),
+reading, said, said25 = serve(receiver.Receiver("http://songbird.test", getter=Net(), clock=lambda: NOW))
+check("/api/receiver with SongBird's meter on: its reading, and no OP25",
+      (reading["on"], [x["snr_db"] for x in reading["songbird"]], "op25" in reading, said, said25),
       (True, [-0.5], False, True, False))
 watching = Net()
 watching.scope = dict(EMPTY, watch=True, mode="nfm", tuned_hz=162550000)
-reading = serve([receiver.Receiver("http://raven.test", getter=Net(), clock=lambda: NOW),
-                 receiver.Receiver("http://raven.test:7284", getter=watching, clock=lambda: NOW)])[0]
-check("  two RAVENs, the station's and the NOAA watch's: a reading each, in that order",
-      [(x["freq_mhz"], x["watch"]) for x in reading["raven"]], [(14.107, False), (162.55, True)])
+reading = serve([receiver.Receiver("http://songbird.test", getter=Net(), clock=lambda: NOW),
+                 receiver.Receiver("http://songbird.test:7284", getter=watching, clock=lambda: NOW)])[0]
+check("  two SongBirds, the station's and the NOAA watch's: a reading each, in that order",
+      [(x["freq_mhz"], x["watch"]) for x in reading["songbird"]], [(14.107, False), (162.55, True)])
 reading, said, said25 = serve(None, op25_on=True)
-check("  with OP25's on: its frequencies, and no RAVEN",
-      (reading["on"], [c["mhz"] for c in reading["op25"]["frequencies"]], "raven" in reading, said, said25),
+check("  with OP25's on: its frequencies, and no SongBird",
+      (reading["on"], [c["mhz"] for c in reading["op25"]["frequencies"]], "songbird" in reading, said, said25),
       (True, [858.2625, 853.6875, 856.2625, 857.2625], False, False, True))
 check("  with neither: {on: false}, and the settings say so", serve(None)[0:3], ({"on": False}, False, False))
 
@@ -614,8 +614,8 @@ new Promise(async resolve => {
   const box = document.getElementById("rxmeter");
   const card = key => box.querySelector('.meter[data-key="' + key + '"]');
   const CC = "op25:851.0125";
-  for (let i = 0; i < 60 && !(settings && (box.hidden || (card("raven") && card("raven:1") && card(CC)))); i++) await nap();
-  const out = {shown: !box.hidden, settings: [!!document.getElementById("s-raven-meter"), !!document.getElementById("s-op25-meter")]};
+  for (let i = 0; i < 60 && !(settings && (box.hidden || (card("songbird") && card("songbird:1") && card(CC)))); i++) await nap();
+  const out = {shown: !box.hidden, settings: [!!document.getElementById("s-songbird-meter"), !!document.getElementById("s-op25-meter")]};
   if (box.hidden) { resolve(JSON.stringify(out)); return; }
   for (let i = 0; i < 40 && !box.querySelector(".rx-js8").textContent; i++) await nap();
   const text = (key, cls) => card(key).querySelector(cls).textContent;
@@ -624,8 +624,8 @@ new Promise(async resolve => {
   out.widths = cards.map(m => Math.round(m.getBoundingClientRect().width));
   const tops = [...new Set(cards.map(m => Math.round(m.getBoundingClientRect().top)))];
   out.rows = tops.map(t => cards.filter(m => Math.round(m.getBoundingClientRect().top) === t).length);
-  out.raven = [text("raven", ".m-name"), text("raven", ".m-value")];
-  out.noaa = [text("raven:1", ".m-name"), text("raven:1", ".m-value"), card("raven:1").title.startsWith("RAVEN's NOAA weather watch")];
+  out.songbird = [text("songbird", ".m-name"), text("songbird", ".m-value")];
+  out.noaa = [text("songbird:1", ".m-name"), text("songbird:1", ".m-value"), card("songbird:1").title.startsWith("SongBird's NOAA weather watch")];
   out.cc = [text(CC, ".m-name"), text(CC, ".m-value")];
   out.spare = [text("op25:852.2875", ".m-name"), text("op25:852.2875", ".m-value"),
                text("op25:852.5125", ".m-name"), text("op25:852.5125", ".m-value")];
@@ -634,33 +634,33 @@ new Promise(async resolve => {
   out.home = box.parentElement.id;
   out.railShown = !document.getElementById("rail").hidden;
   out.js8 = box.querySelector(".rx-js8").textContent;
-  out.numbers = [...card("raven").querySelectorAll(".rx-num")].map(t => t.textContent)
+  out.numbers = [...card("songbird").querySelectorAll(".rx-num")].map(t => t.textContent)
     .concat(["|"], [...card(CC).querySelectorAll(".rx-num")].map(t => t.textContent));
-  out.ticks = [card("raven").querySelectorAll(".rx-tick").length, card(CC).querySelectorAll(".rx-tick").length];
+  out.ticks = [card("songbird").querySelectorAll(".rx-tick").length, card(CC).querySelectorAll(".rx-tick").length];
   clearInterval(RX.timer);
   const angle = key => {
     const m = new DOMMatrix(getComputedStyle(card(key).querySelector(".rx-needle")).transform);
     return Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI * 10) / 10;
   };
-  const raven = {ok: true, snr_db: 20, mode: "usb", freq_mhz: 14.107, width_hz: 2400,
+  const songbird = {ok: true, snr_db: 20, mode: "usb", freq_mhz: 14.107, width_hz: 2400,
                  floor_db: -57.4, signal_db: -31.3, lna_db: 24, vga_db: 0, peak: 0.5};
   const freq = (mhz, mer, role) => ({mhz, role, mer_db: mer, channel: "A1", device: "sdr1"});
-  rxDraw({on: true, raven: [raven],
+  rxDraw({on: true, songbird: [songbird],
           op25: {ok: true, frequencies: [freq(853.6875, null, "voice"), freq(858.2625, 22.5, "control")]}});
   await nap(1400);
-  out.upright = [angle("raven"), angle("op25:858.2625"), text("raven", ".m-value"), text("op25:858.2625", ".m-name"),
+  out.upright = [angle("songbird"), angle("op25:858.2625"), text("songbird", ".m-value"), text("op25:858.2625", ".m-name"),
                  text("op25:858.2625", ".m-value")];
   out.idle = [card("op25:853.6875").classList.contains("off"), text("op25:853.6875", ".m-value"), angle("op25:853.6875") < -46];
-  rxDraw({on: true, raven: [Object.assign({}, raven, {snr_db: 10})],
+  rxDraw({on: true, songbird: [Object.assign({}, songbird, {snr_db: 10})],
           op25: {ok: true, frequencies: [freq(858.2625, 4.0, "control")]}});
   await nap(1400);
-  out.quarter = angle("raven");
+  out.quarter = angle("songbird");
   out.below = [angle("op25:858.2625"), text("op25:858.2625", ".m-value")];
-  out.gone = !card("op25:853.6875") && !card("raven:1");
-  rxDraw({on: true, raven: [{ok: false, reason: "RAVEN is not listening to anything"}],
+  out.gone = !card("op25:853.6875") && !card("songbird:1");
+  rxDraw({on: true, songbird: [{ok: false, reason: "SongBird is not listening to anything"}],
           op25: {ok: false, reason: "OP25 has not answered yet"}});
   await nap(1400);
-  out.down = [card("raven").classList.contains("off"), text("raven", ".m-value"), angle("raven") < -46,
+  out.down = [card("songbird").classList.contains("off"), text("songbird", ".m-value"), angle("songbird") < -46,
               text("op25", ".m-value"), [...box.querySelectorAll(".meter")].length];
   resolve(JSON.stringify(out));
 })
@@ -774,14 +774,14 @@ if _browser.available():
                   (got.get("shown"), got.get("settings")), (True, [True, True]))
             check("  at 1280 px wide, in the panel, and no column", (got.get("home"), got.get("railShown")),
                   ("panel", False))
-            check("  three to a row: the HF RAVEN, the NOAA watch, then each of the site's frequencies, "
+            check("  three to a row: the HF SongBird, the NOAA watch, then each of the site's frequencies, "
                   "the control channel first and the alternate last",
                   (got.get("row"), got.get("rows")),
-                  (["raven", "raven:1", "op25:851.0125", "op25:851.2625", "op25:851.5125", "op25:852.0375",
+                  (["songbird", "songbird:1", "op25:851.0125", "op25:851.2625", "op25:851.5125", "op25:852.0375",
                     "op25:852.2875", "op25:852.5125"], [3, 3, 2]))
             check("  each small: at most 170 px wide", all(0 < w <= 170 for w in got.get("widths") or [0]), True)
-            check("  RAVEN's: 7.107 MHz USB, and its S/N",
-                  ((got.get("raven") or ["", ""])[0], (got.get("raven") or ["", ""])[1].startswith("S/N ")),
+            check("  SongBird's: 7.107 MHz USB, and its S/N",
+                  ((got.get("songbird") or ["", ""])[0], (got.get("songbird") or ["", ""])[1].startswith("S/N ")),
                   ("7.107 MHz USB", True))
             check("  the NOAA watch's: named so, its S/N, and its tooltip says whose",
                   ((got.get("noaa") or ["", "", False])[0], (got.get("noaa") or ["", "", False])[1].startswith("S/N "),
@@ -803,9 +803,9 @@ if _browser.available():
             check("  S/N 10 dB is a quarter of the way over: 22.5 degrees left", got.get("quarter"), -22.5)
             check("  below its scale the needle rests on its peg, and the figure says how far below",
                   got.get("below"), [-48.6, "Quality 4.0 dB"])
-            check("  a frequency, or a RAVEN, no longer reported loses its meter", got.get("gone"), True)
+            check("  a frequency, or a SongBird, no longer reported loses its meter", got.get("gone"), True)
             check("a reason in place of each reading, the needles down",
-                  got.get("down"), [True, "RAVEN is not listening to anything", True, "OP25 has not answered yet", 2])
+                  got.get("down"), [True, "SongBird is not listening to anything", True, "OP25 has not answered yet", 2])
             check("at 1920 px wide the meters leave the panel for a bar under the map, the whole width",
                   (wide.get("error"), wide.get("home"), wide.get("railShown"), wide.get("inPanel"), (wide.get("bar") or [])[:4]),
                   (None, "rail", True, False, [0, 1920, True, 1080]))
@@ -835,7 +835,7 @@ if _browser.available():
                   wide.get("allOut"), [True, True])
             check("  the site not at the bar's left (the now-playing line names it), nor on each needle",
                   wide.get("site"), [False, "CC 851.0125"])
-            check("  the RAVEN and the NOAA watch at the bar's right", wide.get("extra"), ["raven", "raven:1"])
+            check("  the SongBird and the NOAA watch at the bar's right", wide.get("extra"), ["songbird", "songbird:1"])
             check("  the meters no taller than 130 px, the pinned row above them aside", 0 < ((wide.get("bar") or [0] * 5)[4]) <= 130, True)
             order = wide.get("order") or [0] * 6
             check("the news in a column at the map's left, the panel's width, and no news line",

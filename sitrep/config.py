@@ -4,11 +4,16 @@ none at all, gives a working display: every keyless public feed on, and
 the whole world as Global until a station position is set."""
 
 import copy
+import logging
+import os
 import re
+import shutil
 import tomllib
 from pathlib import Path
 
 from .sources import rss
+
+log = logging.getLogger("sitrep.config")
 
 DEFAULTS = {
     "station": {
@@ -119,20 +124,20 @@ DEFAULTS = {
         # GHOST, on this network, for GhostNet traffic heard over JS8Call.
         # Off until set: it needs GHOST and JS8Call running.
         "ghost": {"enabled": False, "url": "http://127.0.0.1:5200", "interval": 60},
-        # RAVEN, on this network, for NOAA Weather Radio alerts heard over the
-        # air. Off until set: it needs RAVEN running with --watch noaa.
-        # meter gives a needle for each RAVEN this unit uses: how far what it
+        # SongBird, on this network, for NOAA Weather Radio alerts heard over the
+        # air. Off until set: it needs SongBird running with --watch noaa.
+        # meter gives a needle for each SongBird this unit uses: how far what it
         # is listening to stands above the noise (sitrep/receiver.py), the
-        # [listen] station's RAVEN too when it is another. It reads RAVEN at
+        # [listen] station's SongBird too when it is another. It reads SongBird at
         # url whether or not the alerts are on.
-        # url "auto" is the RAVEN [raven] chooses (sitrep/ravens.py); an
+        # url "auto" is the SongBird [songbird] chooses (sitrep/songbirds.py); an
         # address is used as it is.
-        "raven": {"enabled": False, "url": "auto", "interval": 60, "meter": False},
+        "songbird": {"enabled": False, "url": "auto", "interval": 60, "meter": False},
     },
-    # Which RAVEN "auto" means (sitrep/ravens.py): from "network", one heard
+    # Which SongBird "auto" means (sitrep/songbirds.py): from "network", one heard
     # greeting on this network, the one on machine when that is named; from
-    # "unit", RAVEN on this machine, which [listen] service may start.
-    "raven": {"from": "network", "machine": ""},
+    # "unit", SongBird on this machine, which [listen] service may start.
+    "songbird": {"from": "network", "machine": ""},
     # The monitor's voice: each alert it shows, its type and place, read
     # aloud by Piper (a program on this unit) with a voice model; the page
     # adds a little reverb. Both paths empty is no voice. alert_model is
@@ -140,10 +145,10 @@ DEFAULTS = {
     # P25 announcement by ear; empty is one voice for both. alert_level is
     # how loud the alerts are read, a percent of the page's own level.
     "voice": {"piper": "", "model": "", "alert_model": "", "alert_level": 100},
-    # A station to listen to, through RAVEN: recorded into a rolling buffer
+    # A station to listen to, through SongBird: recorded into a rolling buffer
     # on the unit (sitrep/listen.py) and played by any display that switches
     # it on, turned down under the P25 audio. Off until set; freq_mhz 0 is
-    # none. It holds RAVEN's radio while it is on.
+    # none. It holds SongBird's radio while it is on.
     "listen": {"enabled": False, "url": "auto", "freq_mhz": 0.0, "mode": "wfm",
                "volume": 0.5, "buffer_s": 120, "folder": "", "squelch": "off", "service": ""},
     # Reporting an event on GhostNet through GHOST. Always a person pressing
@@ -238,20 +243,96 @@ def _merge(base, extra):
     return base
 
 
+# --- the receiver program's old name ---
+# SongBird was called RAVEN until 2026-12-30, and a sitrep.toml written
+# before then has [sources.raven], [raven] and, where SITREP starts the
+# receiver itself, [listen] service = "raven.service". Such a file must go
+# on working after the unit updates, with nobody editing it.
+OLD_TABLES = (("sources.raven", "sources.songbird"), ("raven", "songbird"))
+OLD_UNIT, NEW_UNIT = "raven.service", "songbird.service"
+RENAMED_BAK = ".bak-raven-names"
+
+
+def _header(name):
+    return re.compile(r"(?m)^([ \t]*)\[%s\]([ \t]*(?:#.*)?)$" % re.escape(name))
+
+
+def old_names(text):
+    """A settings file's text with the tables named for RAVEN under
+    SongBird's name: (text, how many headers changed). Only the header
+    lines change; every comment and value stays. A file that already has
+    the new table as well is left as it is, since two tables of one name
+    would not load."""
+    n = 0
+    for old, new in OLD_TABLES:
+        if _header(new).search(text):
+            continue
+        text, k = _header(old).subn(lambda m: "%s[%s]%s" % (m.group(1), new, m.group(2)), text)
+        n += k
+    return text, n
+
+
+def _old_keys(data):
+    """The same for settings already read: [raven] as [songbird], where
+    there is no [songbird]. For a file that could not be rewritten."""
+    data = dict(data)
+    if "raven" in data and "songbird" not in data:
+        data["songbird"] = data.pop("raven")
+    if isinstance(data.get("sources"), dict) and "raven" in data["sources"] and "songbird" not in data["sources"]:
+        data["sources"] = dict(data["sources"])
+        data["sources"]["songbird"] = data["sources"].pop("raven")
+    return data
+
+
+def unit_now(name, env=None):
+    """[listen] service as it is on this unit now. raven.service is the
+    receiver's unit until songbird.py --install takes over from it, which
+    removes that file and writes songbird.service; from then the old name
+    in sitrep.toml means the new unit."""
+    if name != OLD_UNIT:
+        return name
+    env = os.environ if env is None else env
+    base = env.get("XDG_CONFIG_HOME") or str(Path(env.get("HOME") or Path.home()) / ".config")
+    units = Path(base) / "systemd" / "user"
+    if not (units / OLD_UNIT).exists() and (units / NEW_UNIT).exists():
+        return NEW_UNIT
+    return name
+
+
 def load(path=None):
     data = {}
     if path is not None:
         path = Path(path)
         if path.exists():
-            with path.open("rb") as f:
-                data = tomllib.load(f)
+            text = path.read_text(encoding="utf-8")
+            renamed, n = old_names(text)
+            if n:
+                # Written back, so that Settings, which edits the file in
+                # place, finds the tables it looks for. The file as it was
+                # is kept beside it.
+                try:
+                    bak = path.with_name(path.name + RENAMED_BAK)
+                    # A copy, so it is as private as the file: both hold
+                    # the station's position.
+                    shutil.copy2(path, bak)
+                    path.write_text(renamed, encoding="utf-8")
+                    log.info("settings: %s named its receiver tables for RAVEN, SongBird's name until 2026-12-30; "
+                             "they are renamed, and the file as it was is kept as %s", path, bak.name)
+                except OSError as e:
+                    log.warning("settings: %s names its receiver tables for RAVEN and cannot be rewritten (%s); "
+                                "read as SongBird's, and Settings cannot save them until it can", path, e)
+            data = tomllib.loads(renamed)
     return parse(data, path)
 
 
 def parse(data, path=None):
     """The settings from what tomllib read, over the defaults; raises
     ValueError on a setting that cannot work. path is only for messages."""
-    cfg = _merge(copy.deepcopy(DEFAULTS), data)
+    cfg = _merge(copy.deepcopy(DEFAULTS), _old_keys(data))
+    was = cfg["listen"].get("service")
+    cfg["listen"]["service"] = unit_now(was)
+    if cfg["listen"]["service"] != was:
+        log.info("settings: [listen] service = \"%s\" is %s on this unit now", was, cfg["listen"]["service"])
     feeds = []
     for i, f in enumerate(cfg.get("feeds") or []):
         f = dict(FEED_DEFAULTS, **f)
@@ -298,12 +379,12 @@ def parse(data, path=None):
                          'e.g. "127.0.0.1:12000", or ""')
     if not isinstance(op.get("history"), str):
         raise ValueError('sources.op25.history must be an address, e.g. "http://127.0.0.1:8000/op25/rec", or ""')
-    rn = cfg["raven"]
+    rn = cfg["songbird"]
     if rn.get("from") not in ("network", "unit"):
-        raise ValueError('raven.from must be "network" or "unit"')
+        raise ValueError('songbird.from must be "network" or "unit"')
     if not isinstance(rn.get("machine"), str) or len(rn["machine"]) > 64:
-        raise ValueError('raven.machine must be a machine\'s name, e.g. "Duluth", or ""')
-    for where, u in (("sources.raven.url", cfg["sources"]["raven"].get("url")), ("listen.url", cfg["listen"].get("url"))):
+        raise ValueError('songbird.machine must be a machine\'s name, e.g. "Duluth", or ""')
+    for where, u in (("sources.songbird.url", cfg["sources"]["songbird"].get("url")), ("listen.url", cfg["listen"].get("url"))):
         if not (isinstance(u, str) and (u.strip() == "auto" or u.startswith(("http://", "https://")))):
             raise ValueError('%s must be "auto" or an http:// address' % where)
     if not isinstance(cfg["map"].get("roads"), bool):

@@ -2,7 +2,7 @@
 (sitrep/static/maps/county-areas.json, built by tools/build_county_areas.py
 from the Census's 2024 cartographic boundaries at 1:20m).
 
-Proves that every county the NWS and RAVEN sources can place an alert by
+Proves that every county the NWS and SongBird sources can place an alert by
 (sitrep/data/counties.csv, the 2024 Gazetteer) has an outline and none is
 extra, so no named county is left unshaded; that the outlines decode to
 where the counties are, each county's internal point inside its own

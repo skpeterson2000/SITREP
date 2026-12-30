@@ -1,8 +1,8 @@
-"""A radio station to listen to, through RAVEN, buffered on the unit.
+"""A radio station to listen to, through SongBird, buffered on the unit.
 
 Scott, 2026-12-09, with an FM station playing over the scanner: "record to
 a file that we can discard the excess at a buffer, and then we can control
-it locally." So SITREP holds one connection to RAVEN's /api/audio (RAVEN
+it locally." So SITREP holds one connection to SongBird's /api/audio (SongBird
 serves one listener at a time) and writes what comes into a rolling buffer
 of segment files, SEGMENT_S each, deleting those older than buffer_s. Any
 number of displays then play the buffer from /api/listen.wav, and each
@@ -12,17 +12,17 @@ P25 audio it is playing (app.js): the ducking is local to the display.
 The buffer is in RAM where there is one (/dev/shm): 48 kHz 16-bit mono is
 96 kB a second, about 8 GB a day, which an SD card should not be written.
 
-The RAVEN window in the panel (2026-12-10) can tune the station to another
+The SongBird window in the panel (2026-12-10) can tune the station to another
 frequency and mode while it plays: tune() changes what the next connection
-asks RAVEN for and ends the one open now. It shows the station's RDS name
-and RadioText and offers RAVEN's memory channels, asked of RAVEN only
+asks SongBird for and ends the one open now. It shows the station's RDS name
+and RadioText and offers SongBird's memory channels, asked of SongBird only
 while a display shows the window, and kept a while (about()).
 
-RAVEN is a neighbor on this network, asked for the one stream, its
+SongBird is a neighbor on this network, asked for the one stream, its
 /api/listen and its /api/memories; nothing here goes to the internet.
 
-On demand (2026-12-11), when [listen] service names RAVEN's systemd user
-unit: RAVEN reads its dongle only while something takes its audio, and
+On demand (2026-12-11), when [listen] service names SongBird's systemd user
+unit: SongBird reads its dongle only while something takes its audio, and
 SITREP's always-open connection had kept it streaming around the clock,
 about 56% of a Pi 5 core for a station nobody was playing. Scott: "We
 could fix the message by launching RAVEN with the 'On' button, and close
@@ -30,10 +30,10 @@ RAVEN with the 'Off' button." So the station records only while a display
 is playing it (and IDLE_GRACE_S after the last stops, so a page that
 reconnects does not lose it), starting the unit when the first display
 plays; REST_AFTER_S after the recording stops, SITREP stops the unit it
-started, and the dongle rests. A RAVEN somebody else started is left
+started, and the dongle rests. A SongBird somebody else started is left
 running. One display's Off does not take the station from another still
 playing it. Without a service named, it records all the time, as before,
-except from a RAVEN found on the network (2026-12-13), another machine's
+except from a SongBird found on the network (2026-12-13), another machine's
 radio: that one is borrowed only while a display plays the station, and
 never started or stopped from here.
 """
@@ -54,31 +54,31 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import ravens
+from . import songbirds
 from .fetch import USER_AGENT
 from .receiver import WIDTH_HZ
 
 log = logging.getLogger("sitrep.listen")
 
-RATE = 48000                    # RAVEN's audio: 48 kHz, 16-bit, mono
+RATE = 48000                    # SongBird's audio: 48 kHz, 16-bit, mono
 BYTES_PER_S = RATE * 2
 SEGMENT_S = 5
 SEGMENT_BYTES = SEGMENT_S * BYTES_PER_S
 CHUNK = BYTES_PER_S // 10       # read and write a tenth of a second at a time
-RETRY_S = (5, 10, 30, 60)       # waits between tries when RAVEN will not play
+RETRY_S = (5, 10, 30, 60)       # waits between tries when SongBird will not play
 TIMEOUT_S = 10.0
-RETUNE_S = 5.0                  # after a tune, RAVEN is asked every half second this long
-RDS_FRESH_S = 5.0               # RAVEN's /api/listen, for the RDS name and RadioText
-PRESETS_FRESH_S = 60.0          # RAVEN's memory channels
+RETUNE_S = 5.0                  # after a tune, SongBird is asked every half second this long
+RDS_FRESH_S = 5.0               # SongBird's /api/listen, for the RDS name and RadioText
+PRESETS_FRESH_S = 60.0          # SongBird's memory channels
 ASK_TIMEOUT_S = 3.0
-MODES = tuple(sorted(WIDTH_HZ))     # the demodulators RAVEN has that SITREP knows the width of
+MODES = tuple(sorted(WIDTH_HZ))     # the demodulators SongBird has that SITREP knows the width of
 LOWEST_MHZ, HIGHEST_MHZ = 0.5, 6000.0
 SQUELCH_MAX_DB = 60.0
 RETUNED = "retuned"
 IDLE = "nobody is playing it"
 IDLE_GRACE_S = 15.0             # on demand: recording stops this long after the last display stops
-REST_AFTER_S = 60.0             # and RAVEN's unit this long after that
-SERVICE_START_S = 20.0          # a RAVEN just started is waited for this long without a warning
+REST_AFTER_S = 60.0             # and SongBird's unit this long after that
+SERVICE_START_S = 20.0          # a SongBird just started is waited for this long without a warning
 SERVICE = re.compile(r"^[A-Za-z0-9@_.-]{1,64}\.service$")
 
 
@@ -95,35 +95,35 @@ def systemctl(action, unit):
     return r.returncode == 0, (r.stderr or r.stdout).strip()
 
 
-RAVEN_UNIT = "raven.service"    # what raven.py --install writes
+SONGBIRD_UNIT = "songbird.service"    # what songbird.py --install writes
 
 
 def exit_units(cfg):
-    """The systemd user units the kiosk's Exit stops with SITREP: RAVEN's,
-    when this SITREP uses the RAVEN on its own machine ([listen] or
-    [sources.raven] at a loopback address, or "auto" with [raven] from =
+    """The systemd user units the kiosk's Exit stops with SITREP: SongBird's,
+    when this SITREP uses the SongBird on its own machine ([listen] or
+    [sources.songbird] at a loopback address, or "auto" with [songbird] from =
     "unit"). Its name is [listen] service when that is set, else the one
-    raven.py --install writes. A RAVEN on another machine is that
+    songbird.py --install writes. A SongBird on another machine is that
     machine's, and is never stopped from here."""
-    ls, rv = cfg.get("listen") or {}, (cfg.get("sources") or {}).get("raven") or {}
-    use = (cfg.get("raven") or {}).get("from")
+    ls, rv = cfg.get("listen") or {}, (cfg.get("sources") or {}).get("songbird") or {}
+    use = (cfg.get("songbird") or {}).get("from")
 
     def here(spec):
-        spec = str(spec or ravens.AUTO).strip()
-        if spec == ravens.AUTO:
+        spec = str(spec or songbirds.AUTO).strip()
+        if spec == songbirds.AUTO:
             return use == "unit"
         return urlsplit(spec).hostname in ("127.0.0.1", "localhost", "::1")
     used = [s["url"] for s, on in ((ls, ls.get("enabled")), (rv, rv.get("enabled") or rv.get("meter"))) if on]
     if not any(here(u) for u in used):
         return []
-    return [str(ls.get("service") or "").strip() or RAVEN_UNIT]
+    return [str(ls.get("service") or "").strip() or SONGBIRD_UNIT]
 
 
 def stop_at_exit(units, marker, runner=None):
     """The kiosk's Exit: stop each of these systemd user units that is
-    running (RAVEN's, which keeps its NOAA watch whether a display plays
+    running (SongBird's, which keeps its NOAA watch whether a display plays
     it or not), and write down which stopped, so the next start can bring
-    them back. One that is not running (a RAVEN started by hand, or
+    them back. One that is not running (a SongBird started by hand, or
     resting) is passed over. Returns [(unit, ok, what systemctl said)]."""
     runner = runner or systemctl
     out, stopped = [], []
@@ -166,9 +166,9 @@ class Invalid(ValueError):
 
 
 def squelch_value(value):
-    """[listen] squelch, checked: "off", "auto" (RAVEN's FM squelch, which
+    """[listen] squelch, checked: "off", "auto" (SongBird's FM squelch, which
     opens when a carrier quiets the hiss), or a number of dB the channel
-    must stand above the noise floor (RAVEN's S/N squelch, for AM, the
+    must stand above the noise floor (SongBird's S/N squelch, for AM, the
     reading the station's meter shows). Raises Invalid."""
     if value is None or value is False:
         return "off"
@@ -189,8 +189,8 @@ def squelch_value(value):
     return float(value)
 
 
-def raven_squelch(value):
-    """The squelch as RAVEN's /api/audio spells it, or "" for none."""
+def songbird_squelch(value):
+    """The squelch as SongBird's /api/audio spells it, or "" for none."""
     v = squelch_value(value)
     return "" if v == "off" else v if v == "auto" else "snr:%g" % v
 
@@ -231,18 +231,18 @@ def wav_header():
 
 def audio_url(base, freq_mhz, mode, volume, squelch="off"):
     url = "%s/api/audio?freq=%s&mode=%s&agc=1&volume=%s" % (base.rstrip("/"), freq_mhz, mode, volume)
-    sq = raven_squelch(squelch)
+    sq = songbird_squelch(squelch)
     return url + ("&squelch=" + sq if sq else "")
 
 
 class Station:
-    """Records RAVEN's audio for one station into a rolling buffer of
+    """Records SongBird's audio for one station into a rolling buffer of
     segment files, and plays the buffer to whoever asks."""
 
     def __init__(self, url, freq_mhz, mode="wfm", volume=0.5, buffer_s=120, folder=None,
                  opener=None, clock=None, asker=None, squelch="off", service="", runner=None, on_demand=None):
-        # An address, or a function answering the RAVEN heard on the
-        # network now (sitrep/ravens.py), asked at each connection.
+        # An address, or a function answering the SongBird heard on the
+        # network now (sitrep/songbirds.py), asked at each connection.
         self.where = url if callable(url) else url.rstrip("/")
         self.freq_mhz = float(freq_mhz)
         self.mode = str(mode)
@@ -251,7 +251,7 @@ class Station:
         self.url = audio_url(self.base, self.freq_mhz, self.mode, volume, self.squelch)
         self.asker = asker or self._ask
         self._tuned = 0                 # counts tunes; a connection ends when it moves
-        self._asked = {}                # RAVEN's /api/listen and /api/memories: (at, answer)
+        self._asked = {}                # SongBird's /api/listen and /api/memories: (at, answer)
         self.keep = max(2, int(buffer_s) // SEGMENT_S)
         self.folder = Path(folder)
         self.opener = opener or self._open
@@ -260,20 +260,20 @@ class Station:
         self.first = 1                  # the oldest segment still kept
         self.ok = False
         self.reason = "starting"
-        self.since = None               # when RAVEN last began to play
+        self.since = None               # when SongBird last began to play
         self._said = None
         self._stop = threading.Event()
         self._cond = threading.Condition()
         self._thread = None
-        # On demand: RAVEN's systemd user unit, started and stopped here.
+        # On demand: SongBird's systemd user unit, started and stopped here.
         self.service = str(service or "")
         if self.service and not SERVICE.match(self.service):
             raise ValueError("[listen] service must be a systemd unit name ending .service, not %r"
                              % self.service)
         self.runner = runner or systemctl
         # Recorded only while a display plays it: with a service to start,
-        # and always for a RAVEN found on the network, which is another
-        # machine's radio, borrowed (sitrep/ravens.py).
+        # and always for a SongBird found on the network, which is another
+        # machine's radio, borrowed (sitrep/songbirds.py).
         self.on_demand = bool(self.service) if on_demand is None else bool(on_demand or self.service)
         self.listeners = 0              # displays playing it now
         self.last_listener = None       # when the last one came or went
@@ -282,10 +282,10 @@ class Station:
 
     @property
     def base(self):
-        """The RAVEN's address now; "" when none is heard."""
+        """The SongBird's address now; "" when none is heard."""
         try:
-            return ravens.resolve(self.where).rstrip("/")
-        except ravens.NotHeard:
+            return songbirds.resolve(self.where).rstrip("/")
+        except songbirds.NotHeard:
             return ""
 
     # --- recording ---
@@ -313,7 +313,7 @@ class Station:
 
     def tune(self, freq_mhz, mode, squelch=None):
         """Play another frequency, mode or squelch from now (squelch None
-        keeps it): the connection open now ends, and the next asks RAVEN
+        keeps it): the connection open now ends, and the next asks SongBird
         for this. Raises Invalid."""
         f, m = tuning(freq_mhz, mode)
         sq = self.squelch if squelch is None else squelch_value(squelch)
@@ -344,7 +344,7 @@ class Station:
                                           and self.clock() - self.last_listener < IDLE_GRACE_S)
 
     def _rest(self):
-        """Nobody is playing it: no connection to RAVEN, and in time its unit stopped."""
+        """Nobody is playing it: no connection to SongBird, and in time its unit stopped."""
         now = self.clock()
         if self.idle_since is None:
             self.idle_since = now
@@ -352,7 +352,7 @@ class Station:
                 self.ok = False
                 self.reason = "off: " + IDLE
             self._said = None
-            log.info("listen: nobody is playing the station; RAVEN rests")
+            log.info("listen: nobody is playing the station; SongBird rests")
         if self.started_unit and now - self.idle_since >= REST_AFTER_S:
             ok, said = self.runner("stop", self.service)
             self.started_unit = False
@@ -367,7 +367,7 @@ class Station:
                 log.warning("listen: could not stop %s: %s", self.service, said)
 
     def _wake(self):
-        """A display is playing it: RAVEN's unit started, if SITREP has not. True when started now."""
+        """A display is playing it: SongBird's unit started, if SITREP has not. True when started now."""
         self.idle_since = None
         if not self.service or self.started_unit:
             return False
@@ -375,7 +375,7 @@ class Station:
         self.started_unit = True
         with self._cond:
             self.ok = False
-            self.reason = "starting RAVEN"
+            self.reason = "starting SongBird"
         if ok:
             log.info("listen: started %s for a display playing the station", self.service)
         else:
@@ -397,7 +397,7 @@ class Station:
             began = self.clock()
             try:
                 why = self.record_once()
-            except Exception as e:      # noqa: BLE001 - the recorder must outlive anything RAVEN does
+            except Exception as e:      # noqa: BLE001 - the recorder must outlive anything SongBird does
                 # A thread that died here left the station silent, and its
                 # status saying "ok", until SITREP restarted (2026-12-10).
                 log.exception("listen: the recorder failed")
@@ -407,7 +407,7 @@ class Station:
             if why == IDLE:
                 continue
             if why == RETUNED:
-                # RAVEN holds the radio until it notices the old connection
+                # SongBird holds the radio until it notices the old connection
                 # has gone, so for a few seconds a refusal is asked again soon.
                 tries, quick_until = 0, self.clock() + RETUNE_S
                 continue
@@ -421,10 +421,10 @@ class Station:
             self._stop.wait(1 if tries == 0 else RETRY_S[min(tries - 1, len(RETRY_S) - 1)])
 
     def record_once(self):
-        """One connection to RAVEN, recorded until it ends; returns why it ended."""
+        """One connection to SongBird, recorded until it ends; returns why it ended."""
         try:
-            base = ravens.resolve(self.where).rstrip("/")
-        except ravens.NotHeard as e:
+            base = songbirds.resolve(self.where).rstrip("/")
+        except songbirds.NotHeard as e:
             return str(e)
         with self._cond:
             self.url = audio_url(base, self.freq_mhz, self.mode, self.volume, self.squelch)
@@ -432,13 +432,13 @@ class Station:
         try:
             resp = self.opener(url)
         except urllib.error.HTTPError as e:
-            # RAVEN says why in JSON: busy with another listener, no radio...
+            # SongBird says why in JSON: busy with another listener, no radio...
             try:
-                return "RAVEN would not play: %s" % json.loads(e.read().decode("utf-8", "replace")).get("reason")
+                return "SongBird would not play: %s" % json.loads(e.read().decode("utf-8", "replace")).get("reason")
             except (ValueError, OSError, AttributeError):
-                return "RAVEN would not play: HTTP %d" % e.code
+                return "SongBird would not play: HTTP %d" % e.code
         except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
-            return "cannot reach RAVEN at %s: %s" % (base, getattr(e, "reason", e))
+            return "cannot reach SongBird at %s: %s" % (base, getattr(e, "reason", e))
         self.since = self.clock()
         out = None
         try:
@@ -451,11 +451,11 @@ class Station:
                     try:
                         data = resp.read(CHUNK)
                     except (OSError, ValueError, http.client.HTTPException) as e:
-                        # A RAVEN restarted mid-stream ends the chunked body
+                        # A SongBird restarted mid-stream ends the chunked body
                         # short: http.client's IncompleteRead.
-                        return "RAVEN's stream broke: %s" % e
+                        return "SongBird's stream broke: %s" % e
                     if not data:
-                        return "RAVEN ended the stream"
+                        return "SongBird ended the stream"
                     if not self.ok:
                         self._fine(tuned)
                     out = self._write(out, data)
@@ -509,13 +509,13 @@ class Station:
             self.ok = True
             self.reason = ""
         if self._said is not None:
-            log.info("listen: RAVEN is playing %s MHz %s again", self.freq_mhz, self.mode.upper())
+            log.info("listen: SongBird is playing %s MHz %s again", self.freq_mhz, self.mode.upper())
         else:
-            log.info("listen: recording %s MHz %s from RAVEN into %s, %d s kept",
+            log.info("listen: recording %s MHz %s from SongBird into %s, %d s kept",
                      self.freq_mhz, self.mode.upper(), self.folder, self.keep * SEGMENT_S)
         self._said = None
 
-    # --- what RAVEN says about it ---
+    # --- what SongBird says about it ---
 
     def _ask(self, url):
         req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
@@ -523,7 +523,7 @@ class Station:
             return json.loads(resp.read().decode("utf-8", "replace"))
 
     def _asking(self, path, fresh_s):
-        """RAVEN's answer at path, asked at most once in fresh_s; None
+        """SongBird's answer at path, asked at most once in fresh_s; None
         when it does not answer, which is logged once."""
         now = self.clock()
         with self._cond:
@@ -531,24 +531,24 @@ class Station:
         if had is not None and now - had[0] < fresh_s:
             return had[1]
         try:
-            got = self.asker(ravens.resolve(self.where).rstrip("/") + path)
+            got = self.asker(songbirds.resolve(self.where).rstrip("/") + path)
             if not isinstance(got, dict):
                 raise ValueError("not a JSON object")
-        except ravens.NotHeard as e:
+        except songbirds.NotHeard as e:
             if had is None or had[1] is not None:
                 log.warning("listen: %s", e)
             got = None
         except (urllib.error.URLError, OSError, ValueError) as e:
             if had is None or had[1] is not None:
-                log.warning("listen: RAVEN's %s did not answer: %s", path, getattr(e, "reason", e))
+                log.warning("listen: SongBird's %s did not answer: %s", path, getattr(e, "reason", e))
             got = None
         with self._cond:
             self._asked[path] = (now, got)
         return got
 
     def about(self):
-        """For the RAVEN window: the station's RDS name and RadioText when
-        RAVEN is playing it on WFM, and RAVEN's memory channels to tune to."""
+        """For the SongBird window: the station's RDS name and RadioText when
+        SongBird is playing it on WFM, and SongBird's memory channels to tune to."""
         rds = None
         heard = self._asking("/api/listen", RDS_FRESH_S)
         if (heard and heard.get("listening") and heard.get("mode") == self.mode
@@ -557,8 +557,8 @@ class Station:
             if r.get("ps") or r.get("rt") or r.get("call"):
                 rds = {k: r.get(k) for k in ("ps", "rt", "call", "pty_name")}
         mem = self._asking("/api/memories", PRESETS_FRESH_S) or {}
-        # The operator's own memories first (RAVEN's "added" is the time one
-        # was saved, 0 for its seeded channels), whatever order RAVEN gives.
+        # The operator's own memories first (SongBird's "added" is the time one
+        # was saved, 0 for its seeded channels), whatever order SongBird gives.
         presets = [{"name": str(m.get("name") or ""), "mhz": float(m["mhz"]), "mode": m["mode"],
                     "saved": isinstance(m.get("added"), (int, float)) and m["added"] > 0}
                    for m in mem.get("memories") or []
@@ -604,7 +604,7 @@ class Station:
                 write(data)
                 pos += len(data)
             # A whole segment played, or one the writer has left (cut short
-            # when RAVEN's stream broke) played to its end: on to the next.
+            # when SongBird's stream broke) played to its end: on to the next.
             if pos >= SEGMENT_BYTES or (not data and writing > n):
                 n, pos = n + 1, 0
                 continue

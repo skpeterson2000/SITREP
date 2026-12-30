@@ -36,7 +36,7 @@ _running_lock = threading.Lock()
 
 def _far(url):
     """Whether url is out on the internet. A source on this unit or this
-    network (RAVEN, GhostNet) answering again says nothing about that."""
+    network (SongBird, GhostNet) answering again says nothing about that."""
     if callable(url):
         return False
     host = (urlsplit(str(url)).hostname or "").lower()
@@ -93,7 +93,7 @@ class Source:
         now = self.clock() if now is None else now
         self.last_try = now
         try:
-            # A function, for an address found as it runs (sitrep/ravens.py).
+            # A function, for an address found as it runs (sitrep/songbirds.py).
             url = self.url() if callable(self.url) else self.url
             if self.validators is None:
                 body = self.getter(url, headers=self.headers)

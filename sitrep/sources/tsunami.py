@@ -13,9 +13,9 @@ geo:long its epicenter, and its summary a few labelled lines (Category,
 Preliminary Magnitude, Note) with a link to the bulletin's text. So a
 bulletin is placed at its earthquake, not on the coasts it warns; the
 coasts of a US warning arrive placed from the Weather Service's alerts,
-and RAVEN hears them on NOAA Weather Radio.
+and SongBird hears them on NOAA Weather Radio.
 
-Severity is the bulletin's level: a Warning is extreme, as RAVEN's is; an
+Severity is the bulletin's level: a Warning is extreme, as SongBird's is; an
 Advisory and the Pacific center's Threat message are severe; a Watch is
 moderate; an Information Statement (most often "there is NO tsunami
 danger from this earthquake") and a cancellation are info. The level is

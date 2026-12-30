@@ -1,4 +1,4 @@
-"""The suite's installers: suite/setup.sh, install-raven.sh, install-op25.sh.
+"""The suite's installers: suite/setup.sh, install-songbird.sh, install-op25.sh.
 
 Scott, 2026-12-12: "embed additional installation scripts so that all the
 dependencies (RAVEN, OP25, etc) are offered on each unit setting up one of
@@ -6,12 +6,20 @@ the programs from the suite. The OP25 should give the option to use
 Boatbod's fork, or this one." Proves, with no network, no root and nothing
 of this machine's touched - a home folder of its own, stand-ins for apt,
 dpkg, sudo, systemctl and loginctl that only write down what they were
-asked, and local git repositories for RAVEN, Switchboard and boatbod's
+asked, and local git repositories for SongBird, Switchboard and boatbod's
 OP25:
 
-- RAVEN: the packages missing are installed, RAVEN is cloned, its doctor
+- SongBird: the packages missing are installed, SongBird is cloned, its doctor
   runs, and it is offered a boot service and a menu icon. Run again,
   nothing is installed twice and the checkout is brought up to date.
+- A unit that has it as RAVEN, its name until 2026-12-30 (~/RAVEN, run
+  by raven.service): on one yes the folder moves to ~/SongBird with what
+  it had saved, follows the repository's new name, is brought up to date,
+  and songbird.py --install takes over from raven.service. Updating
+  ~/RAVEN where it stood would take raven.py out from under its service.
+  The new version is fetched before anything moves, so with no network
+  the unit is left as it was; so is one whose ~/RAVEN has changes of its
+  own. A dry run says each of those steps and does none.
 - A private repository the unit cannot read says how to sign in, and
   stops; git never asks for a password.
 - With no keyboard and no --yes, nothing is installed. A dry run says
@@ -113,14 +121,14 @@ def repo(name, files):
     return work
 
 
-# RAVEN: its doctor and --install only write down that they ran.
-repo("RAVEN.git", {
-    "raven.py": ("import os, sys\nopen(%r, 'a').write('raven ' + ' '.join(sys.argv[1:]) + '\\n')\n"
+# SongBird: its doctor and --install only write down that they ran.
+repo("SongBird.git", {
+    "songbird.py": ("import os, sys\nopen(%r, 'a').write('songbird ' + ' '.join(sys.argv[1:]) + '\\n')\n"
                  "if '--install' in sys.argv:\n"
                  "    d = os.path.expanduser('~/.config/systemd/user'); os.makedirs(d, exist_ok=True)\n"
-                 "    open(os.path.join(d, 'raven.service'), 'w').write('[Service]\\n')\n") % str(LOG),
+                 "    open(os.path.join(d, 'songbird.service'), 'w').write('[Service]\\n')\n") % str(LOG),
     "launch.sh": ('#!/bin/bash\necho "launch.sh $*" >> "$STUB_LOG"\n'
-                  'mkdir -p ~/.local/share/applications && touch ~/.local/share/applications/raven.desktop\n'),
+                  'mkdir -p ~/.local/share/applications && touch ~/.local/share/applications/songbird.desktop\n'),
 })
 
 # boatbod's OP25: a first commit (Switchboard's base), then a later one.
@@ -184,48 +192,120 @@ def run(script, *args, home, base=None, stdin=subprocess.DEVNULL):
     return out.returncode, out.stdout + out.stderr, LOG.read_text().splitlines()
 
 
-# --- RAVEN ---
+# --- SongBird ---
 
-home = TMP / "home-raven"
+home = TMP / "home-songbird"
 home.mkdir()
-code, said, calls = run("install-raven.sh", "--yes", home=home)
-check("RAVEN: finishes", code, 0)
+code, said, calls = run("install-songbird.sh", "--yes", home=home)
+check("SongBird: finishes", code, 0)
 check("  installs the packages missing, through sudo and apt",
       [c for c in calls if c.startswith("apt-get")],
       ["apt-get install -y hackrf libhackrf0 python3-numpy python3-flask"])
-check("  clones RAVEN into ~/RAVEN", (home / "RAVEN" / "raven.py").exists(), True)
+check("  clones SongBird into ~/SongBird", (home / "SongBird" / "songbird.py").exists(), True)
 check("  runs its doctor, then its boot service and menu icon",
-      [c for c in calls if c.startswith(("raven", "launch.sh"))],
-      ["raven --doctor", "raven --install", "launch.sh --install"])
+      [c for c in calls if c.startswith(("songbird", "launch.sh"))],
+      ["songbird --doctor", "songbird --install", "launch.sh --install"])
 check("  says where it answers", "http://localhost:7283/" in said, True)
 
-code, said, calls = run("install-raven.sh", "--yes", "--rtl", home=home)
+code, said, calls = run("install-songbird.sh", "--yes", "--rtl", home=home)
 check("  run again: a boot service already there is kept, not written over",
-      [c for c in calls if c.startswith(("raven --install", "launch.sh"))], [])
+      [c for c in calls if c.startswith(("songbird --install", "launch.sh"))], [])
 check("  and says so", "already starts at boot" in said, True)
 check("run again with --rtl: only rtl-sdr is installed",
       [c for c in calls if c.startswith("apt-get")], ["apt-get install -y rtl-sdr"])
-check("  the checkout is brought up to date, not cloned again", "git -C %s pull --ff-only" % (home / "RAVEN") in said, True)
+check("  the checkout is brought up to date, not cloned again", "git -C %s pull --ff-only" % (home / "SongBird") in said, True)
+
+# --- a unit that has it as RAVEN, its name until 2026-12-30 ---
+# Its repository as it was, raven.py, and as it is now, songbird.py; the
+# unit's ~/RAVEN is a clone of the first, and raven.service runs it.
+REPOS_NOW = TMP / "repos-renamed"
+REPOS_NOW.mkdir()
+was = TMP / "work-raven"
+was.mkdir()
+(was / "raven.py").write_text("print('raven')\n")
+git(was, "init", "-q", "-b", "master")
+git(was, "add", "-A")
+git(was, "commit", "-q", "-m", "as RAVEN")
+git(TMP, "clone", "-q", "--bare", str(was), str(REPOS_NOW / "SongBird.git"))
+OLD_COMMIT = git(was, "rev-parse", "HEAD")
+git(was, "rm", "-q", "raven.py")
+src = REPOS / "SongBird.git"
+for name in ("songbird.py", "launch.sh"):
+    (was / name).write_text(git(TMP, "--git-dir", str(src), "show", "HEAD:" + name) + "\n")
+os.chmod(was / "launch.sh", 0o755)
+git(was, "add", "-A")
+git(was, "commit", "-q", "-m", "as SongBird")
+git(was, "push", "-q", str(REPOS_NOW / "SongBird.git"), "master")
+
+
+def old_unit_home(name, changed=False):
+    home = TMP / name
+    (home / ".config/systemd/user").mkdir(parents=True)
+    (home / ".config/systemd/user/raven.service").write_text("[Service]\nEnvironment=RAVEN_RADIO=rtl:00000110\n")
+    (home / ".local/share/applications").mkdir(parents=True)
+    (home / ".local/share/applications/raven.desktop").write_text("[Desktop Entry]\nName=RAVEN\n")
+    git(TMP, "clone", "-q", str(REPOS_NOW / "SongBird.git"), str(home / "RAVEN"))
+    git(home / "RAVEN", "reset", "-q", "--hard", OLD_COMMIT)
+    git(home / "RAVEN", "remote", "set-url", "origin", "https://example.invalid/RAVEN.git")
+    (home / "RAVEN" / "data").mkdir()
+    (home / "RAVEN" / "data" / "memories.json").write_text("[]")
+    if changed:
+        (home / "RAVEN" / "raven.py").write_text("print('mine')\n")
+    return home
+
+
+INSTALLED.write_text("git\nhackrf\nlibhackrf0\npython3-numpy\npython3-flask\n")
+home = old_unit_home("home-raven-dry")
+code, said, calls = run("install-songbird.sh", "--yes", "--dry-run", home=home, base=REPOS_NOW)
+check("a unit that has it as RAVEN, --dry-run: says it found it under the old name",
+      (code, "under the name it had until 2026-12-30, RAVEN" in said), (0, True))
+check("  says the move, the update and the service's takeover, and does none of them",
+      (all(s in said for s in ("+  mv %s %s" % (home / "RAVEN", home / "SongBird"), "merge --ff-only FETCH_HEAD",
+                               "songbird.py --install", "launch.sh --install")),
+       (home / "RAVEN" / "raven.py").exists(), (home / "SongBird").exists(), calls), (True, True, False, []))
+
+home = old_unit_home("home-raven")
+code, said, calls = run("install-songbird.sh", "--yes", home=home, base=REPOS_NOW)
+check("for real: the folder is ~/SongBird, up to date, and ~/RAVEN is gone",
+      (code, (home / "SongBird" / "songbird.py").exists(), (home / "SongBird" / "raven.py").exists(),
+       (home / "RAVEN").exists()), (0, True, False, False))
+check("  what the unit had saved came with it", (home / "SongBird" / "data" / "memories.json").read_text(), "[]")
+check("  it now follows the repository under its new name",
+      git(home / "SongBird", "remote", "get-url", "origin"), str(REPOS_NOW / "SongBird.git"))
+check("  the service is taken over once, with no radio typed again, and the menu entry made anew",
+      [c for c in calls if c.startswith(("songbird", "launch.sh"))],
+      ["songbird --install", "launch.sh --install", "songbird --doctor"])
+
+home = old_unit_home("home-raven-changed", changed=True)
+code, said, calls = run("install-songbird.sh", "--yes", home=home, base=REPOS_NOW)
+check("a ~/RAVEN with changes of its own: nothing on the unit is changed",
+      (code, "has changes of its own" in said, (home / "RAVEN" / "raven.py").read_text(), (home / "SongBird").exists(), calls),
+      (0, True, "print('mine')\n", False, []))
+
+home = old_unit_home("home-raven-offline")
+code, said, calls = run("install-songbird.sh", "--yes", home=home, base=TMP / "nowhere")
+check("the new version cannot be fetched: ~/RAVEN is where it was, raven.py still under its service",
+      (code, (home / "RAVEN" / "raven.py").exists(), (home / "SongBird").exists()), (1, True, False))
 
 INSTALLED.write_text("git\n")
 home = TMP / "home-private"
 home.mkdir()
-code, said, calls = run("install-raven.sh", "--yes", home=home, base=TMP / "nowhere")
+code, said, calls = run("install-songbird.sh", "--yes", home=home, base=TMP / "nowhere")
 check("a repository the unit cannot read: stops", code, 1)
 check("  says how to sign in", "gh auth login" in said and "gh auth setup-git" in said, True)
-check("  clones nothing", (home / "RAVEN").exists(), False)
+check("  clones nothing", (home / "SongBird").exists(), False)
 
-code, said, calls = run("install-raven.sh", home=home)
+code, said, calls = run("install-songbird.sh", home=home)
 check("no keyboard and no --yes: stops", code, 1)
 check("  installs nothing", calls, [])
 check("  says why", "no keyboard here" in said, True)
 
 INSTALLED.write_text("git\n")
-code, said, calls = run("install-raven.sh", "--dry-run", home=home)
+code, said, calls = run("install-songbird.sh", "--dry-run", home=home)
 check("a dry run: finishes", code, 0)
 check("  says each step", all(s in said for s in ("+  sudo apt-get install -y hackrf", "+  git clone",
                                                      "--doctor", "--install")), True)
-check("  does none of them", (calls, (home / "RAVEN").exists()), ([], False))
+check("  does none of them", (calls, (home / "SongBird").exists()), ([], False))
 
 # --- OP25 from boatbod ---
 
@@ -334,11 +414,11 @@ home = TMP / "home-setup"
 home.mkdir()
 code, said, calls = run("setup.sh", home=home)
 check("setup.sh with nothing chosen and no keyboard: says what is here, adds nothing",
-      (code, "RAVEN is not here" in said, "OP25 is not here" in said, calls), (0, True, True, []))
+      (code, "SongBird is not here" in said, "OP25 is not here" in said, calls), (0, True, True, []))
 check("  and how to choose", "--op25 boatbod|kc9sp" in said, True)
-code, said, calls = run("setup.sh", "--raven", "--op25", "kc9sp", "--dry-run", home=home)
-check("setup.sh --raven --op25 kc9sp --dry-run: both, steps only",
-      (code, "RAVEN - the suite's receiver" in said, "boatbod's with Switchboard" in said, calls,
+code, said, calls = run("setup.sh", "--songbird", "--op25", "kc9sp", "--dry-run", home=home)
+check("setup.sh --songbird --op25 kc9sp --dry-run: both, steps only",
+      (code, "SongBird - the suite's receiver" in said, "boatbod's with Switchboard" in said, calls,
        sorted(p.name for p in home.iterdir())), (0, True, True, [], []))
 code, said, calls = run("setup.sh", "--op25", "sideways", home=home)
 check("setup.sh: an unknown OP25 refused", code, 2)
@@ -380,9 +460,9 @@ check("--lan: open to the network, and restarted for it",
       ['sudo sed -i s|^NET_BIND_ADDRESS=.*|NET_BIND_ADDRESS=""| %s' % CONF1090,
        "sudo systemctl restart dump1090-mutability"])
 (home / ".config/systemd/user").mkdir(parents=True)
-(home / ".config/systemd/user/raven.service").write_text("ExecStart=raven.py --radio rtl:00001090\n")
+(home / ".config/systemd/user/songbird.service").write_text("ExecStart=songbird.py --radio rtl:00001090\n")
 code, said, calls = run("install-dump1090.sh", "--yes", home=home)
-check("a dongle RAVEN is set for too: said", "set for RAVEN too" in said, True)
+check("a dongle SongBird is set for too: said", "set for SongBird too" in said, True)
 code, said, calls = run("install-dump1090.sh", "--dry-run", "--serial", "00000978", home=home)
 check("a dry run: says the change, makes none",
       ("DEVICE=\"00000978\"" in said, [c for c in calls if c.startswith("sudo")]), (True, []))
@@ -438,13 +518,13 @@ code, said, calls = run("setup.sh", home=home)
 check("setup.sh names the dongles plugged in, and the decoders",
       ("dongles plugged in: 2: 00001090 (dump1090), 00000978" in said, "dump978 is installed" in said), (True, True))
 (home / ".config/systemd/user").mkdir(parents=True)
-(home / ".config/systemd/user/raven.service").write_text("ExecStart=raven.py --radio rtl:00000978\n")
+(home / ".config/systemd/user/songbird.service").write_text("ExecStart=songbird.py --radio rtl:00000978\n")
 code, said, calls = run("setup.sh", home=home)
-check("  with what each is set for (SaintPaul's RAVEN, 2026-12-13)",
-      "dongles plugged in: 2: 00001090 (dump1090), 00000978 (RAVEN)" in said, True)
+check("  with what each is set for (SaintPaul's SongBird, 2026-12-13)",
+      "dongles plugged in: 2: 00001090 (dump1090), 00000978 (SongBird)" in said, True)
 code, said, calls = run("install-dump978.sh", "--dry-run", home=home)
 check("  and a decoder given no dongle says so too",
-      "Plugged in now: 00001090 (dump1090), 00000978 (RAVEN)" in said, True)
+      "Plugged in now: 00001090 (dump1090), 00000978 (SongBird)" in said, True)
 code, said, calls = run("setup.sh", "--dump1090", "--dump978", "--dry-run", home=home)
 check("setup.sh --dump1090 --dump978 --dry-run: both, steps only",
       (code, "1090 MHz ADS-B, for DarkStar" in said, "978 MHz UAT, for DarkStar" in said,
@@ -452,7 +532,7 @@ check("setup.sh --dump1090 --dump978 --dry-run: both, steps only",
 
 # --- shipped the same in both programs ---
 
-SCRIPTS = ("setup.sh", "install-raven.sh", "install-op25.sh", "install-dump1090.sh", "install-dump978.sh")
+SCRIPTS = ("setup.sh", "install-songbird.sh", "install-op25.sh", "install-dump1090.sh", "install-dump978.sh")
 for f in ("lib.sh",) + SCRIPTS:
     check("suite/%s is there" % f, (SUITE / f).is_file(), True)
 for f in SCRIPTS:

@@ -6,6 +6,7 @@ state/
 # The Settings dialog's backup and its half-written file: both hold the
 # station position, like sitrep.toml.
 sitrep.toml.bak
+sitrep.toml.bak-raven-names
 sitrep.toml.*.new
 
 # The Windows build: the portable zip, and SITREP.exe, which install.ps1

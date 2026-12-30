@@ -3,7 +3,7 @@
 The page changes with the sources a unit has. A unit with no radio input
 working is "web-only": it shows the public feeds, says so on the bar, and
 now and then offers one suggestion for hearing more. A unit with GhostNet,
-P25 or NOAA Weather Radio through RAVEN gets a Radio tab, and says when a radio source is down or hears only
+P25 or NOAA Weather Radio through SongBird gets a Radio tab, and says when a radio source is down or hears only
 encrypted traffic.
 
 Suggestions are offered, never assigned: one at a time, each with the
@@ -21,7 +21,7 @@ dialog can act on names the part of it to open ("field"), so a display
 that may change settings offers to set it there.
 """
 
-RADIO = ("ghost", "op25", "raven")
+RADIO = ("ghost", "op25", "songbird")
 WORKING = ("live", "encrypted")
 
 
@@ -67,18 +67,18 @@ def hints(cfg, statuses, station):
         say("ghost-down", "GhostNet is not coming through: %s." % (g.get("error") or "no answer"),
             "Check that GHOST and JS8Call are running and that JS8Call's API is switched on.",
             "ghost")
-    r = by.get("raven")
+    r = by.get("songbird")
     if r is None:
         if not hearing:
-            say("raven", "An RTL-SDR dongle with RAVEN keeping a watch on NOAA Weather Radio lets this"
+            say("songbird", "An RTL-SDR dongle with SongBird keeping a watch on NOAA Weather Radio lets this"
                          " unit hear the National Weather Service's warnings over the air.",
                 "A warning reaches this unit when the internet is down, which is when it matters most.",
-                "raven")
+                "songbird")
     elif r["state"] in ("down", "stale"):
-        say("raven-down", "NOAA Weather Radio alerts are not coming through: %s."
+        say("songbird-down", "NOAA Weather Radio alerts are not coming through: %s."
             % (r.get("error") or "no answer"),
-            "Check that RAVEN is running with --watch noaa and that this unit can reach it.",
-            "raven")
+            "Check that SongBird is running with --watch noaa and that this unit can reach it.",
+            "songbird")
     p = by.get("op25")
     if p is None:
         if not hearing:

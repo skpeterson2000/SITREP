@@ -255,50 +255,50 @@ main { flex: 1; display: flex; min-height: 0; }
 #p25saved li button { padding: 5px 12px 5px 24px; font-variant-numeric: tabular-nums; }
 #p25saved li button:hover { background: var(--sel); }
 
-/* The RAVEN window: the station SITREP plays under the scanner, above the
+/* The SongBird window: the station SITREP plays under the scanner, above the
    meters. Its volume here is this display's; Tune is for the displays that
    may change settings. */
-#ravenwin { padding: 8px 12px 6px; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--muted); }
-#ravenwin[hidden] { display: none; }
-#ravenwin .rw-top { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 2px 8px; }
-#ravenwin .rw-lamp { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
-#ravenwin .rw-state { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
-#ravenwin .rw-name { color: var(--fg); font-weight: 700; font-size: 16px; overflow: hidden;
+#songbirdwin { padding: 8px 12px 6px; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+#songbirdwin[hidden] { display: none; }
+#songbirdwin .rw-top { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 2px 8px; }
+#songbirdwin .rw-lamp { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+#songbirdwin .rw-state { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+#songbirdwin .rw-name { color: var(--fg); font-weight: 700; font-size: 16px; overflow: hidden;
   text-overflow: ellipsis; white-space: nowrap; }
-#ravenwin .rw-freq { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-#ravenwin.on .rw-lamp { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
-#ravenwin.on.down .rw-lamp { background: var(--warn); box-shadow: 0 0 6px var(--warn); }
-#ravenwin.on.bad .rw-lamp { background: var(--bad); box-shadow: none; }
-#ravenwin .rw-rt { margin: 2px 0 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#ravenwin .rw-rt[hidden] { display: none; }
-#ravenwin .rw-row { display: flex; align-items: center; gap: 5px; margin-top: 6px; }
-#ravenwin .rw-row[hidden] { display: none; }
-#ravenwin button, #ravenwin select, #ravenwin input[type="number"] {
+#songbirdwin .rw-freq { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#songbirdwin.on .rw-lamp { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+#songbirdwin.on.down .rw-lamp { background: var(--warn); box-shadow: 0 0 6px var(--warn); }
+#songbirdwin.on.bad .rw-lamp { background: var(--bad); box-shadow: none; }
+#songbirdwin .rw-rt { margin: 2px 0 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#songbirdwin .rw-rt[hidden] { display: none; }
+#songbirdwin .rw-row { display: flex; align-items: center; gap: 5px; margin-top: 6px; }
+#songbirdwin .rw-row[hidden] { display: none; }
+#songbirdwin button, #songbirdwin select, #songbirdwin input[type="number"] {
   font: inherit; font-size: 14px; color: var(--fg); background: var(--bg);
   border: 1px solid var(--line); border-radius: 4px; padding: 3px 7px; }
-#ravenwin button { cursor: pointer; }
+#songbirdwin button { cursor: pointer; }
 /* The switch says what a press does, in the color of it (Scott,
    2026-12-18): green ON while the station is off, red OFF while it plays. */
-#ravenwin .rw-power { min-width: 46px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+#songbirdwin .rw-power { min-width: 46px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
   background: #15803d; border-color: #22c55e; color: #fff; }
-#ravenwin.on .rw-power { background: #b91c1c; border-color: #ef4444; color: #fff; }
-#ravenwin .rw-vol { flex: 1; display: flex; align-items: center; gap: 8px; }
-#ravenwin .rw-vol input { flex: 1; min-width: 0; accent-color: var(--sev1); }
-#ravenwin .rw-pct { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
-#ravenwin .rw-mhz { width: 5.4em; font-variant-numeric: tabular-nums; }
-#ravenwin .rw-preset { flex: 1; min-width: 0; }
-#ravenwin .rw-quick { flex-wrap: wrap; }
-#ravenwin .rw-quick button { flex: 0 1 auto; max-width: 11em; overflow: hidden; text-overflow: ellipsis;
+#songbirdwin.on .rw-power { background: #b91c1c; border-color: #ef4444; color: #fff; }
+#songbirdwin .rw-vol { flex: 1; display: flex; align-items: center; gap: 8px; }
+#songbirdwin .rw-vol input { flex: 1; min-width: 0; accent-color: var(--sev1); }
+#songbirdwin .rw-pct { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+#songbirdwin .rw-mhz { width: 5.4em; font-variant-numeric: tabular-nums; }
+#songbirdwin .rw-preset { flex: 1; min-width: 0; }
+#songbirdwin .rw-quick { flex-wrap: wrap; }
+#songbirdwin .rw-quick button { flex: 0 1 auto; max-width: 11em; overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; }
-#ravenwin .rw-quick button.on { border-color: var(--ok); color: var(--fg); }
-/* Under the controls: the signal RAVEN hears (its S/N needle, moved here
+#songbirdwin .rw-quick button.on { border-color: var(--ok); color: var(--fg); }
+/* Under the controls: the signal SongBird hears (its S/N needle, moved here
    from the meters) beside the audio it makes of it (the VU needle). */
-#ravenwin .rw-meters { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
-#ravenwin .rw-meters[hidden] { display: none; }
-#ravenwin .rw-meters .meter { flex: 0 1 50%; min-width: 0; max-width: 170px; }
-#ravenwin .rw-sq { display: flex; align-items: center; gap: 6px; }
-#ravenwin .rw-say { margin: 4px 0 0; font-size: 13px; min-height: 0; }
-#ravenwin .rw-say:empty { display: none; }
+#songbirdwin .rw-meters { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
+#songbirdwin .rw-meters[hidden] { display: none; }
+#songbirdwin .rw-meters .meter { flex: 0 1 50%; min-width: 0; max-width: 170px; }
+#songbirdwin .rw-sq { display: flex; align-items: center; gap: 6px; }
+#songbirdwin .rw-say { margin: 4px 0 0; font-size: 13px; min-height: 0; }
+#songbirdwin .rw-say:empty { display: none; }
 
 /* The receiver meters: a row of small needles on scales, above the list.
    A needle's swing overshoots a little and settles, as a moving-coil
@@ -308,7 +308,7 @@ main { flex: 1; display: flex; min-height: 0; }
    site's control channel in the middle and its other frequencies either
    side, low on the left and high on the right (rxPlace, rxDraw). A
    frequency with no call on it sits dimmed and comes up when one starts.
-   A RAVEN or NOAA needle stands at its right. The site's frequencies
+   A SongBird or NOAA needle stands at its right. The site's frequencies
    are drawn by state, brighter to dimmer (below). */
 #rail { flex: none; background: var(--panel); border-top: 1px solid var(--line);
   display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -400,58 +400,58 @@ main { flex: 1; display: flex; min-height: 0; }
 .rx-defs { position: absolute; width: 0; height: 0; }
 #rxmeter .meters { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; }
 #rxmeter .meter { flex: 0 1 calc((100% - 16px) / 3); min-width: 0; max-width: 170px; }
-:is(#rxmeter, #ravenwin) .meter svg { display: block; width: 100%; }
-:is(#rxmeter, #ravenwin) .m-name, :is(#rxmeter, #ravenwin) .m-value { margin: 2px 0 0; text-align: center; font-size: 12px; line-height: 1.25;
+:is(#rxmeter, #songbirdwin) .meter svg { display: block; width: 100%; }
+:is(#rxmeter, #songbirdwin) .m-name, :is(#rxmeter, #songbirdwin) .m-value { margin: 2px 0 0; text-align: center; font-size: 12px; line-height: 1.25;
   font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-:is(#rxmeter, #ravenwin) .m-name { color: var(--muted); }
-:is(#rxmeter, #ravenwin) .m-value { color: var(--fg); font-size: 13px; }
-:is(#rxmeter, #ravenwin) .meter.off .m-value { color: var(--muted); font-size: 12px; }
-:is(#rxmeter, #ravenwin) .rx-face { fill: url(#rx-face); stroke: #3a4a66; stroke-width: 1.5; }
-:is(#rxmeter, #ravenwin) .rx-bezel { fill: #0a101c; }
-:is(#rxmeter, #ravenwin) .rx-tick { stroke: #c9d3e3; stroke-width: 1.5; }
-:is(#rxmeter, #ravenwin) .rx-tick.major { stroke-width: 2.5; }
-:is(#rxmeter, #ravenwin) .rx-num { fill: #c9d3e3; font-size: 16px; text-anchor: middle; font-variant-numeric: tabular-nums; }
-:is(#rxmeter, #ravenwin) .rx-unit { fill: var(--muted); font-size: 12px; text-anchor: middle; letter-spacing: 0.06em; }
-:is(#rxmeter, #ravenwin) path { fill: none; stroke-width: 4; }
-:is(#rxmeter, #ravenwin) .rx-band-noise { stroke: #5b6474; }
-:is(#rxmeter, #ravenwin) .rx-band-fair { stroke: var(--warn); }
-:is(#rxmeter, #ravenwin) .rx-band-good { stroke: var(--ok); }
-:is(#rxmeter, #ravenwin) .rx-band-over { stroke: var(--bad); }
-:is(#rxmeter, #ravenwin) .rx-needle, :is(#rxmeter, #ravenwin) .rx-peak {
+:is(#rxmeter, #songbirdwin) .m-name { color: var(--muted); }
+:is(#rxmeter, #songbirdwin) .m-value { color: var(--fg); font-size: 13px; }
+:is(#rxmeter, #songbirdwin) .meter.off .m-value { color: var(--muted); font-size: 12px; }
+:is(#rxmeter, #songbirdwin) .rx-face { fill: url(#rx-face); stroke: #3a4a66; stroke-width: 1.5; }
+:is(#rxmeter, #songbirdwin) .rx-bezel { fill: #0a101c; }
+:is(#rxmeter, #songbirdwin) .rx-tick { stroke: #c9d3e3; stroke-width: 1.5; }
+:is(#rxmeter, #songbirdwin) .rx-tick.major { stroke-width: 2.5; }
+:is(#rxmeter, #songbirdwin) .rx-num { fill: #c9d3e3; font-size: 16px; text-anchor: middle; font-variant-numeric: tabular-nums; }
+:is(#rxmeter, #songbirdwin) .rx-unit { fill: var(--muted); font-size: 12px; text-anchor: middle; letter-spacing: 0.06em; }
+:is(#rxmeter, #songbirdwin) path { fill: none; stroke-width: 4; }
+:is(#rxmeter, #songbirdwin) .rx-band-noise { stroke: #5b6474; }
+:is(#rxmeter, #songbirdwin) .rx-band-fair { stroke: var(--warn); }
+:is(#rxmeter, #songbirdwin) .rx-band-good { stroke: var(--ok); }
+:is(#rxmeter, #songbirdwin) .rx-band-over { stroke: var(--bad); }
+:is(#rxmeter, #songbirdwin) .rx-needle, :is(#rxmeter, #songbirdwin) .rx-peak {
   transform-box: view-box; transform-origin: 100px 112px; transform: rotate(-47deg);
 }
-:is(#rxmeter, #ravenwin) .rx-needle { transition: transform 0.9s cubic-bezier(0.3, 1.45, 0.55, 1); }
-:is(#rxmeter, #ravenwin) .rx-needle line { stroke: #ff7a45; stroke-width: 2.5; stroke-linecap: round;
+:is(#rxmeter, #songbirdwin) .rx-needle { transition: transform 0.9s cubic-bezier(0.3, 1.45, 0.55, 1); }
+:is(#rxmeter, #songbirdwin) .rx-needle line { stroke: #ff7a45; stroke-width: 2.5; stroke-linecap: round;
   filter: drop-shadow(1px 1px 1px rgba(0, 0, 0, 0.6)); }
-:is(#rxmeter, #ravenwin) .rx-peak { stroke: #ff7a45; stroke-width: 1.5; opacity: 0.45; stroke-dasharray: 4 4;
+:is(#rxmeter, #songbirdwin) .rx-peak { stroke: #ff7a45; stroke-width: 1.5; opacity: 0.45; stroke-dasharray: 4 4;
   transition: transform 0.9s ease-out; }
 /* No glide: the level needle moves five times a second, by the station's
    own ballistics (vuDraw). A glide between readings kept the SVG
    repainting every frame, about 60 a second, on a Pi. */
-:is(#rxmeter, #ravenwin) .meter.vu .rx-needle { transition: none; }
-:is(#rxmeter, #ravenwin) .meter.off .rx-face { fill: #111827; }
-:is(#rxmeter, #ravenwin) .meter.off .rx-scale { opacity: 0.4; }
+:is(#rxmeter, #songbirdwin) .meter.vu .rx-needle { transition: none; }
+:is(#rxmeter, #songbirdwin) .meter.off .rx-face { fill: #111827; }
+:is(#rxmeter, #songbirdwin) .meter.off .rx-scale { opacity: 0.4; }
 /* The site's frequencies: five states, five brightnesses, no color of
    their own (Scott, 2026-12-12: "4 levels of brightness, all visible to
    users", and a fifth, INOP). Active: a call on it, lit, its edge brighter
-   and its glow a touch stronger than a RAVEN's. Monitoring: a running
+   and its glow a touch stronger than a SongBird's. Monitoring: a running
    dongle reaches it, unlit, a little under full. Standby: an alternate
    control channel, more subdued. Off: no dongle reaches it, dimmed. INOP:
    the dongle that should reach it is not running, a shade under off, with
    the flag at full strength. Its time unused is in the tooltip, not on
    the face. */
 #rxmeter .meter[data-state] { position: relative; }
-:is(#rxmeter, #ravenwin) .meter[data-state] :is(svg, .m-name, .m-value) { opacity: var(--lvl, 1); transition: opacity 0.6s; }
-:is(#rxmeter, #ravenwin) .meter[data-state="active"] { --lvl: 1; }
-:is(#rxmeter, #ravenwin) .meter[data-state="monitoring"] { --lvl: 0.8; }
-:is(#rxmeter, #ravenwin) .meter[data-state="standby"] { --lvl: 0.58; }
-:is(#rxmeter, #ravenwin) .meter:is([data-state="off"], [data-state="idle"]) { --lvl: 0.36; }
+:is(#rxmeter, #songbirdwin) .meter[data-state] :is(svg, .m-name, .m-value) { opacity: var(--lvl, 1); transition: opacity 0.6s; }
+:is(#rxmeter, #songbirdwin) .meter[data-state="active"] { --lvl: 1; }
+:is(#rxmeter, #songbirdwin) .meter[data-state="monitoring"] { --lvl: 0.8; }
+:is(#rxmeter, #songbirdwin) .meter[data-state="standby"] { --lvl: 0.58; }
+:is(#rxmeter, #songbirdwin) .meter:is([data-state="off"], [data-state="idle"]) { --lvl: 0.36; }
 #rxmeter .meter[data-state="inop"] { --lvl: 0.28; }
-:is(:is(#rail, #panel) #rxmeter, #ravenwin) .meter[data-state="active"] .rx-face { stroke: #b4cdf5; stroke-width: 2.5; }
-:is(:is(#rail, #panel) #rxmeter, #ravenwin) .meter[data-state="active"] svg { filter: drop-shadow(0 0 8px rgba(130, 170, 240, 0.75)); }
-:is(#rxmeter, #ravenwin) .meter:is([data-state="monitoring"], [data-state="standby"]) .rx-face { fill: url(#rx-face); }
-:is(#rxmeter, #ravenwin) .meter[data-state="monitoring"] .rx-scale { opacity: 0.85; }
-:is(#rxmeter, #ravenwin) .meter[data-state="standby"] .rx-scale { opacity: 0.7; }
+:is(:is(#rail, #panel) #rxmeter, #songbirdwin) .meter[data-state="active"] .rx-face { stroke: #b4cdf5; stroke-width: 2.5; }
+:is(:is(#rail, #panel) #rxmeter, #songbirdwin) .meter[data-state="active"] svg { filter: drop-shadow(0 0 8px rgba(130, 170, 240, 0.75)); }
+:is(#rxmeter, #songbirdwin) .meter:is([data-state="monitoring"], [data-state="standby"]) .rx-face { fill: url(#rx-face); }
+:is(#rxmeter, #songbirdwin) .meter[data-state="monitoring"] .rx-scale { opacity: 0.85; }
+:is(#rxmeter, #songbirdwin) .meter[data-state="standby"] .rx-scale { opacity: 0.7; }
 #rxmeter .m-flag { display: none; }
 #rxmeter .meter[data-state="inop"] .m-flag {
   display: block; position: absolute; left: 50%; top: 18%; transform: translateX(-50%) rotate(-6deg);

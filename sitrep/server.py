@@ -1,6 +1,6 @@
 """The web side: the page, its files, the picture as JSON, and what a
 display asks of the unit's neighbors and of NOAA through it (Switchboard's
-calls, RAVEN's station, the radar and snow pictures, the road
+calls, SongBird's station, the radar and snow pictures, the road
 conditions), so a page talks only to its own unit.
 
 Standard library only. The page polls /api/events every few seconds;
@@ -70,15 +70,15 @@ class SitrepServer(_Server):
     def __init__(self, address, store, sources, cfg, clock=None, demo=False, reporter=None,
                  relay=None, incidents=None, editor=None, restart=False, radar=None, snow=None,
                  receiver=None, station=None, voice=None, p25busy=None, playlog=None, roads=None,
-                 dongles=None, overlays=None, ravens=None, updater=None, names=None, shaking=None,
+                 dongles=None, overlays=None, songbirds=None, updater=None, names=None, shaking=None,
                  follows=None, surgemap=None):
         super().__init__(address, Handler)
         # The events followed by hand, a follow.Book; one that keeps
         # nothing when none is given (the demo, the tests).
         self.follows = follows or follow.Book(None, store)
-        # The RAVENs heard greeting on this network, a ravens.Finder, or
+        # The SongBirds heard greeting on this network, a songbirds.Finder, or
         # None (the demo). Settings lists them by machine name.
-        self.ravens = ravens
+        self.songbirds = songbirds
         # The dongle scheduler's calibration suggestions, a dongles.Dongles,
         # or None. Answered only from the unit's own screen (dongles.local).
         self.dongles = dongles
@@ -100,9 +100,9 @@ class SitrepServer(_Server):
         # None: its tiles are asked of NOAA only when a page zoomed in on a
         # coast whose storm has one asks for them.
         self.surgemap = surgemap
-        # The RAVEN meters: a receiver.Receiver, a list of them (the station's
-        # RAVEN and the NOAA watch's), or None when they are off. Each asks
-        # its RAVEN only when a page showing the meters asks it.
+        # The SongBird meters: a receiver.Receiver, a list of them (the station's
+        # SongBird and the NOAA watch's), or None when they are off. Each asks
+        # its SongBird only when a page showing the meters asks it.
         if receiver is None:
             receiver = []
         self.receivers = list(receiver) if isinstance(receiver, (list, tuple)) else [receiver]
@@ -242,7 +242,7 @@ class SitrepServer(_Server):
     def request_exit(self):
         """Stop serving, for good: the kiosk's Exit, pressed at the unit.
         Called on its own thread, a moment after the press was answered.
-        sitrep.py then stops RAVEN's unit too, if SITREP runs one."""
+        sitrep.py then stops SongBird's unit too, if SITREP runs one."""
         self.exit_requested = True
         self.shutdown()
 
@@ -311,13 +311,13 @@ class SitrepServer(_Server):
         return next((s for s in self.sources if getattr(s, "name", "") == "op25" and hasattr(s, "meter")), None)
 
     def meters(self):
-        """The receiver meters: each RAVEN's channel above the noise (asked
-        of RAVEN now, at most every 1.5 s), a list in the order given, and
+        """The receiver meters: each SongBird's channel above the noise (asked
+        of SongBird now, at most every 1.5 s), a list in the order given, and
         the P25 site's frequencies, a needle each with the MER of the OP25
         channel on it (op25.Monitor.meter)."""
         out = {"on": False}
         if self.receivers:
-            out["raven"] = [r.reading() for r in self.receivers]
+            out["songbird"] = [r.reading() for r in self.receivers]
             out["on"] = True
         mon = self._op25_meter()
         if mon is not None:
@@ -353,7 +353,7 @@ class SitrepServer(_Server):
             # The order a display plays waiting calls in: groups of words.
             "p25_tiers": [[w.strip().lower() for w in g] for g in self.cfg["sources"]["op25"].get("tiers") or []],
             # The receiver meters in the panel, at /api/receiver: each
-            # RAVEN's channel, and each of the P25 site's frequencies.
+            # SongBird's channel, and each of the P25 site's frequencies.
             "receiver_meter": bool(self.receivers),
             "op25_meter": self._op25_meter() is not None,
             # The monitor reads each alert it shows aloud (/api/say).
@@ -811,8 +811,8 @@ class Handler(BaseHTTPRequestHandler):
             view = self.server.editor.view()
         except (ValueError, OSError) as e:
             return self._json({"can_edit": False, "why": "cannot read the settings: %s" % e})
-        heard = self.server.ravens.status() if self.server.ravens is not None else {"heard": [], "error": None}
-        return self._json(dict(view, can_edit=True, restart=self.server.restart, ravens=heard))
+        heard = self.server.songbirds.status() if self.server.songbirds is not None else {"heard": [], "error": None}
+        return self._json(dict(view, can_edit=True, restart=self.server.restart, songbirds=heard))
 
     def _config_post(self):
         if not self._can_edit():
@@ -872,7 +872,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._json(dict(up.status(True), done=done, restarting=restarting))
 
     def _tune(self):
-        """The RAVEN window's Tune: the station to another frequency, mode
+        """The SongBird window's Tune: the station to another frequency, mode
         or squelch, at once, and written to [listen] so it stays after a restart.
         The displays that may change settings may tune it."""
         st = self.server.station
@@ -916,7 +916,7 @@ class Handler(BaseHTTPRequestHandler):
         def write(data):
             self.wfile.write(data)
             self.wfile.flush()
-        st.listening(+1)            # on demand, RAVEN plays while a display does
+        st.listening(+1)            # on demand, SongBird plays while a display does
         try:
             st.play(write, self.server.stopping)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):

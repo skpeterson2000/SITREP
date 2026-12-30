@@ -72,7 +72,7 @@ distance is worked out on the unit, and your position is never sent anywhere.
   aside, off the map and out of the list, until the area is clear or
   you ask to see them.
 - **A Mixer** on the bar: how loud this display plays the alerts, the
-  P25 calls and the Receiver (the radio tuned through RAVEN), and all
+  P25 calls and the Receiver (the radio tuned through SongBird), and all
   of them together. Each display
   keeps its own.
 - **Each source's health** on the bar: live, stale or down. A source that
@@ -112,7 +112,7 @@ Your own receivers, each off until you set it up:
 | Program | What it adds | Setting |
 | --- | --- | --- |
 | [GHOST](https://github.com/skpeterson2000/GHOST) with JS8Call | GhostNet traffic, placed by grid | `[sources.ghost]` |
-| RAVEN | NOAA Weather Radio alerts with no internet, a station to listen to, and its signal meter, from a RAVEN found on the network or this unit's own | `[sources.raven]`, `[listen]`, `[raven]` |
+| SongBird | NOAA Weather Radio alerts with no internet, a station to listen to, and its signal meter, from a SongBird found on the network or this unit's own | `[sources.songbird]`, `[listen]`, `[songbird]` |
 | OP25 (boatbod's, or KC9SP's fork) | P25 talk groups, emergency presses, encrypted calls, and a meter for each of the site's frequencies | `[sources.op25]` |
 | Switchboard, beside OP25 | each P25 call's audio, played a conversation at a time in order of importance, on the display and on the scanner page | `[sources.op25] switchboard` |
 | Switchboard's dongle scheduler, on the same Pi | its suggestions to calibrate a dongle, on the P25 meters: answered on the unit's own screen, and flagged to it from any other | `[sources.op25] dongles` |
@@ -176,7 +176,7 @@ by themselves after a power cut.
 
 `launch.sh` opens Chromium or Chrome with settings for a finger: no pinch
 zoom of the page, no swipe back, and an Exit button in place of links out. On the unit's own screen Exit
-shuts SITREP down, and the RAVEN it runs, until SITREP is opened again.
+shuts SITREP down, and the SongBird it runs, until SITREP is opened again.
 It keeps a browser profile of its own, and an update to the browser cannot
 put its welcome, sign-in or "what's new" pages in front of the display.
 
@@ -215,14 +215,14 @@ English says some names wrong, so SITREP keeps a table of names respelled
 for the voice alone, `sitrep/data/pronounce.csv`, and a unit adds its own
 by ear on the Names page, opened from Settings. See the guide.
 
-### Adding RAVEN and OP25
+### Adding SongBird and OP25
 
 The receivers SITREP listens to are programs of their own. On Debian,
 Ubuntu or Raspberry Pi OS, `suite/setup.sh` says which are on the unit
 and offers the rest; `launch.sh --install` offers it at the end.
 
     suite/setup.sh                        # what is here, and what to add
-    suite/install-raven.sh [--rtl]        # RAVEN: packages, ~/RAVEN, its doctor, boot service, menu icon
+    suite/install-songbird.sh [--rtl]        # SongBird: packages, ~/SongBird, its doctor, boot service, menu icon
     suite/install-op25.sh --source boatbod   # boatbod's OP25 as published, built with his install.sh
     suite/install-op25.sh --source kc9sp     # the suite's: boatbod's at Switchboard's commit, its patch and services
     suite/install-dump1090.sh / install-dump978.sh   # the aircraft decoders, for DarkStar
@@ -230,15 +230,18 @@ and offers the rest; `launch.sh --install` offers it at the end.
 Each asks before every step and says the command; `--dry-run` shows them
 all and runs none, and `--yes` answers yes. Run again, they bring what is
 there up to date and leave alone a checkout with changes of its own.
-RAVEN and Switchboard are private repositories: the unit needs a GitHub
+SongBird and Switchboard are private repositories: the unit needs a GitHub
 sign-in that may read them (`gh auth login`, then `gh auth setup-git`).
+SongBird was called RAVEN until 2026-12-30: on a unit that has `~/RAVEN`,
+`install-songbird.sh` moves the folder and its service to the new name on
+one answer, and SITREP reads a sitrep.toml that still says `[sources.raven]`.
 The Icecast password is never handled by the scripts: the suite's OP25
 waits to start until it is set in armer.json and op25.liq. The same
 `suite/` folder ships with DarkStar.
 
 ### On Windows
 
-SITREP runs on Windows too, as a server and a display. OP25, RAVEN and
+SITREP runs on Windows too, as a server and a display. OP25, SongBird and
 GhostNet stay on their own Pis, reached over the network.
 
 - **The portable zip**, made with `python3 tools/build_windows_zip.py`:

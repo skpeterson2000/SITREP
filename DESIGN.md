@@ -32,7 +32,7 @@ after a failure asks every other source still waiting out a failure to
 fetch now, a second apart. One that fails again goes back to its own,
 longer wait, and a source woken this way wakes nobody in turn, so a dead
 service is asked once more and not once per source. A source on this unit
-or this network (RAVEN, GhostNet) answering again says nothing about the
+or this network (SongBird, GhostNet) answering again says nothing about the
 internet and wakes nobody. At startup
 the sources begin two seconds apart rather than all in the same second,
 so twenty connections do not open at once over a Pi's wifi.
@@ -159,7 +159,7 @@ the control channel still the middle of the bar, and the warnings either
 side, two short cards stacked a side, two lines each, so the bar keeps
 the meters' height. The worst two head either side, left then right.
 On the OP25 Pi's kiosk the meters took 1,036 of its 1,920 px, leaving
-about 410 a side. Where they leave less than 260 a side (the RAVEN
+about 410 a side. Where they leave less than 260 a side (the SongBird
 needles and a calibration card beside the P25 meters, as in the radio
 demo, whose meters fill 1,920), the warnings stand above the meters
 instead, the row in two halves read left to right, and the meters under
@@ -771,7 +771,7 @@ placed; shipping the NWS marine-zone centroids is the next fix.
 An alert placed by county also carries the counties' FIPS codes
 (`counties` in the snapshot), and the page shades them, each county's
 outline in the alert's severity color, so a statement for thirty-five
-counties shows as the thirty-five and not one dot (Scott, 2026-12-08). RAVEN's alerts, placed by the same table, are shaded too.
+counties shows as the thirty-five and not one dot (Scott, 2026-12-08). SongBird's alerts, placed by the same table, are shaded too.
 The outlines are `static/maps/county-areas.json` (440 KB), built by
 `tools/build_county_areas.py` from the Census's 2024 cartographic
 boundaries at 1:20m, public domain and the same vintage as the
@@ -801,7 +801,7 @@ apart only by opening them. Now:
   table with a word in it. The order is what makes a Wind Chill Warning
   heat and cold and not wind, a Coastal Flood Advisory the coast's and a
   Freezing Fog Advisory fog. It is worked out on the page, from the
-  title, so NOAA Weather Radio's alerts heard by RAVEN, which carry the
+  title, so NOAA Weather Radio's alerts heard by SongBird, which carry the
   same names, get it too, and nothing in the snapshot changed. Only the
   NWS's alerts: a world weather warning or a headline with "flood" in it
   has none.
@@ -829,7 +829,7 @@ river's flood warning) comes with its own polygon, and that is drawn
 instead, by the same rule (Scott, 2026-12-09): `shape` in the snapshot,
 its rings as [lat, lon] to about 10 m (`geo.geometry_rings`). An info
 alert is neither shaded nor drawn: NOAA Weather Radio's weekly test, heard
-by RAVEN, would otherwise paint the station's own county every Wednesday.
+by SongBird, would otherwise paint the station's own county every Wednesday.
 
 A shaded alert has no dot (Scott, 2026-12-09): a dot over the shading
 said nothing the shading did not, and the shading is clicked for the
@@ -883,7 +883,7 @@ for tsunamis: "add a tsunami.gov source for the warning centers'
 bulletins | also add a tsunami siren as part of the alert." Until then a
 tsunami reached SITREP three ways, none of them the bulletin: the USGS's
 flag on an earthquake, which is not a warning; the Weather Service's
-alert for a US coast; and RAVEN, hearing one on NOAA Weather Radio. A
+alert for a US coast; and SongBird, hearing one on NOAA Weather Radio. A
 Pacific-wide threat to another nation's coast came by none of them.
 
 - **The source** (`sitrep/sources/tsunami.py`). The National Tsunami
@@ -1636,11 +1636,11 @@ neither, but what is said is the operator's call.
 ## What the display shows depends on what the unit hears
 
 `sitrep/awareness.py` reads the sources' states each poll. With no radio
-source working (GhostNet, P25, or NOAA Weather Radio through RAVEN), the
+source working (GhostNet, P25, or NOAA Weather Radio through SongBird), the
 unit is web-only: the bar says WEB ONLY. A Radio tab appears when a radio source is configured, with a line
 saying when one is down or hears only encrypted traffic.
 
-The radio's entries (GhostNet, P25, RAVEN) stay in the list whatever tab
+The radio's entries (GhostNet, P25, SongBird) stay in the list whatever tab
 is chosen, in their place by time (Scott, 2026-12-08): they are what is
 happening round the station now, and choosing Regional or National to
 look farther out took them away. The map still frames the tab's own ring,
@@ -1660,7 +1660,7 @@ feed, no GhostNet, no NOAA Weather Radio, no P25, a source down, P25 all encrypt
 with everything set up shows none. They are offers, not tasks. A radio
 source to add is offered only to a web-only unit: on 2026-12-11 the P25
 kiosk, with its NOAA watch switched off on purpose (the dongle went to
-OP25) and no GhostNet, put up "add RAVEN" or "add GHOST" for two minutes
+OP25) and no GhostNet, put up "add SongBird" or "add GHOST" for two minutes
 in every twenty, which nobody there could act on. Scott: "Useful
 suggestions are good, time wasters that fill the screen are a
 boondoggle." A unit already hearing a radio source has chosen what it
@@ -1715,7 +1715,7 @@ too. The demo writes nothing and shows no Settings button.
 
 ### Opened from a suggestion: locked to that part
 
-2026-12-09. Scott set RAVEN up from a suggestion's "Set it here", and two
+2026-12-09. Scott set SongBird up from a suggestion's "Set it here", and two
 stray taps on the map while the dialog was open moved the station's
 position 400 km into North Dakota and switched on a source he had not
 meant to: the dialog is not modal, so the map can set the position. "Perhaps
@@ -2546,18 +2546,18 @@ full-screen window with no Exit and no keyboard to leave by.
 Exit shuts the program down, not only its window (Scott, 2026-12-19:
 "the EXIT button should shut down the program and all background
 monitoring and services, not just close the webpage"). Until then a
-SITREP run as a service went on fetching behind a dark screen, and RAVEN
+SITREP run as a service went on fetching behind a dark screen, and SongBird
 with it. Now the page, told by `/api/settings` that it is the unit's own
 screen (`at_unit`, the same test a calibration is answered by), asks
 once and POSTs `/api/exit`. The server answers, stops serving, and
 `sitrep.py` ends as at any stop (requests finished, sources and the
 update check stopped, the station's buffer cleared), then stops this
-unit's RAVEN when SITREP uses it (`[listen]` or `[sources.raven]` at a
-loopback address, or "auto" with `[raven] from = "unit"`), whoever
-started it: the unit `[listen] service` names, else `raven.service`,
-which `raven.py --install` writes; one that is not running is passed
+unit's SongBird when SITREP uses it (`[listen]` or `[sources.songbird]` at a
+loopback address, or "auto" with `[songbird] from = "unit"`), whoever
+started it: the unit `[listen] service` names, else `songbird.service`,
+which `songbird.py --install` writes; one that is not running is passed
 over. It then returns 0. SaintPaul is why the name is not taken from
-`[listen] service` alone: its RAVEN is a service of its own, running
+`[listen] service` alone: its SongBird is a service of its own, running
 all the time for the NOAA watch, and SITREP there names no service. Its own
 unit says `Restart=on-failure`, so a clean end leaves it stopped until
 it is opened again or the unit boots; a unit typed by hand with
@@ -2566,7 +2566,7 @@ written to `state/stopped-at-exit.json`, and the next start reads that,
 starts those units again and removes it: Exit switches the unit's
 monitoring off, and opening SITREP switches it back on, the NOAA watch
 included. SITREP stops only
-what it runs on this unit. OP25, Switchboard and a RAVEN on another
+what it runs on this unit. OP25, Switchboard and a SongBird on another
 machine are other units' work, and are left alone.
 
 From any other screen `/api/exit` is refused (403) and Exit closes that
@@ -2618,7 +2618,7 @@ itself does not need.
 ### Back by itself after a reboot
 
 Found on SaintPaul, 2026-12-12, setting up a unit from nothing: after a
-reboot RAVEN came back by itself (`raven.py --install`), but SITREP had
+reboot SongBird came back by itself (`songbird.py --install`), but SITREP had
 been started by hand and the screen opened by hand, so the touch screen
 showed the desktop. The OP25 Pi comes back because someone typed a
 system unit and an autostart entry for it. Scott: SITREP full screen at
@@ -2627,13 +2627,13 @@ able to do this for an operator in two commands, with no file edited and
 no root.
 
 `sitrep.py --install` writes `~/.config/systemd/user/sitrep.service`, the
-same shape as RAVEN's: the Python that ran it, `sitrep.py` where it is,
+same shape as SongBird's: the Python that ran it, `sitrep.py` where it is,
 the `--config` and `--port` given, `Restart=on-failure`. A user unit, not
-a system one: no root, and `[listen] service` already drives RAVEN's
-unit with `systemctl --user`. It names no dependency on RAVEN, because
-SITREP copes with a RAVEN that is not up yet and a unit with no radio
+a system one: no root, and `[listen] service` already drives SongBird's
+unit with `systemctl --user`. It names no dependency on SongBird, because
+SITREP copes with a SongBird that is not up yet and a unit with no radio
 must start all the same. It enables and starts the unit, waits for
-`/api/settings` to answer, and ends with the sentence RAVEN's ends with:
+`/api/settings` to answer, and ends with the sentence SongBird's ends with:
 whether it starts at boot (lightdm's autologin user, or linger), and the
 one `loginctl enable-linger` command when it would only start at login.
 It never runs sudo. A unit already there that differs is kept as
@@ -2700,7 +2700,7 @@ Python 3.12: the demo served its page, its events and the clouds, and a real
 start saved a setting from `/api/config` and came back with it in 2 s, the
 first process still waiting. What Wine cannot show is the C# compiler, the
 shortcuts and the Firewall's question, which want a real Windows. The
-kiosk (`launch.sh`) stays Linux's; OP25, RAVEN and GhostNet stay on their
+kiosk (`launch.sh`) stays Linux's; OP25, SongBird and GhostNet stay on their
 Pis, reached over the network as from any unit.
 
 ## The suite's installers
@@ -2713,14 +2713,14 @@ SITREP and DarkStar, so a unit set up for either is offered the same
 companions. They are bash, for Debian, Ubuntu and Raspberry Pi OS, where
 the receivers run; the Windows zip leaves them out.
 
-- `setup.sh` says what is on the unit (~/RAVEN, ~/op25 and whether it is
-  Switchboard's and built) and asks what to add, or takes `--raven` and
+- `setup.sh` says what is on the unit (~/SongBird, ~/op25 and whether it is
+  Switchboard's and built) and asks what to add, or takes `--songbird` and
   `--op25 SOURCE`. `launch.sh --install` runs it at the end when there is
   a keyboard to answer, and names it when there is not.
-- `install-raven.sh` follows RAVEN's README: the four packages (rtl-sdr
+- `install-songbird.sh` follows SongBird's README: the four packages (rtl-sdr
   too with `--rtl`), the checkout, its doctor (reported, not fatal: a
-  radio not yet plugged in is normal), then `raven.py --install` and
-  `launch.sh --install`, each offered. A unit whose raven.service is
+  radio not yet plugged in is normal), then `songbird.py --install` and
+  `launch.sh --install`, each offered. A unit whose songbird.service is
   already there keeps it: `--install` with no options would write over
   the radio and the watch it was given (the dry run on SaintPaul,
   2026-12-12, showed it would have).
@@ -3044,20 +3044,20 @@ list must change in the same commit as it does.
   public, is all these say of it
 - GHOST's `/api/js8/heard`, when `sources.ghost` is on: a neighbor on this
   network (127.0.0.1 by default), never the internet
-- RAVEN's `/api/alerts`, when `sources.raven` is on: a neighbor on this
-  network, by default the RAVEN heard greeting on it (below), never the
+- SongBird's `/api/alerts`, when `sources.songbird` is on: a neighbor on this
+  network, by default the SongBird heard greeting on it (below), never the
   internet. The alerts in it came over the air from NOAA Weather Radio
-- RAVEN's `/api/audio`, one stream held open for as long as `[listen]` is
+- SongBird's `/api/audio`, one stream held open for as long as `[listen]` is
   on: the station, recorded into the buffer every display plays from. A
   neighbor on this network, never the internet
-- RAVEN's `/api/listen` at most every 5 s, for the station's RDS name and
-  RadioText, and its `/api/memories` at most once a minute, for the RAVEN
-  window, only while a display shows it, to the RAVEN `[listen]` names. A
+- SongBird's `/api/listen` at most every 5 s, for the station's RDS name and
+  RadioText, and its `/api/memories` at most once a minute, for the SongBird
+  window, only while a display shows it, to the SongBird `[listen]` names. A
   neighbor on this network, never the internet
-- RAVEN's `/api/scope`, and GHOST's `/api/js8/heard` when `sources.ghost`
+- SongBird's `/api/scope`, and GHOST's `/api/js8/heard` when `sources.ghost`
   is on too, for the receiver meter (`sitrep/receiver.py` builds these),
-  when `sources.raven.meter` is on and only while a display shows it:
-  RAVEN at most every 1.5 s and GHOST once a JS8 cycle, however many
+  when `sources.songbird.meter` is on and only while a display shows it:
+  SongBird at most every 1.5 s and GHOST once a JS8 cycle, however many
   displays ask. Neighbors on this network, never the internet
 - OP25's web terminal, when `sources.op25` is on: a POST of OP25's own
   `update` command every few seconds, to a neighbor on this network
@@ -3112,13 +3112,13 @@ list must change in the same commit as it does.
   every segment of each (where 1=1, in pages of 2,000), at most every 10
   minutes. The same request for everyone, and nothing about the station
 
-SITREP also listens on udp/12348 for the greetings RAVENs broadcast to
-the suite's room (`sitrep/ravens.py`), to find a RAVEN on this network.
+SITREP also listens on udp/12348 for the greetings SongBirds broadcast to
+the suite's room (`sitrep/songbirds.py`), to find a SongBird on this network.
 Listening sends nothing.
 
 The installers in `suite/` are not SITREP: they run only when the
 operator runs them, and fetch with git from `github.com` (boatbod's OP25,
-and RAVEN and Switchboard with the unit's own GitHub sign-in) and
+and SongBird and Switchboard with the unit's own GitHub sign-in) and
 packages through apt. Each says the command before it runs it.
 
 A fetch that fails ends in the last good picture, a "stale" or "down" chip
@@ -3279,14 +3279,56 @@ Questions to settle before it is built:
   already.
 - The relay's open questions above.
 
-## NOAA Weather Radio through RAVEN
+## The receiver program's name: RAVEN until 2026-12-30, SongBird since
+
+Scott, 2026-12-30: "Let's rename the RAVEN repo to 'SongBird', then we can
+keep continuity across all systems". The page had called the radio it
+plays "the Receiver" since 2026-12-20, while the program behind it was
+RAVEN in Settings, in sitrep.toml and in these notes. Now the program is
+SongBird everywhere: its repository, its folder, its service, and here
+the `[sources.songbird]` and `[songbird]` tables, the Settings group, the
+module `sitrep/songbirds.py`, and `suite/install-songbird.sh`. "The
+Receiver" is still what the page calls the radio; SongBird is the program
+that tunes it. These notes say SongBird throughout, in passages written
+before that day too, so that a name searched for is found; where they
+quote Scott, the words are his, RAVEN included. The port is still 7283.
+
+A unit set up before the rename must go on working after it updates, with
+nobody editing a file (`tests/test_oldname.py`):
+
+- **sitrep.toml.** At start, a file whose tables are `[sources.raven]` or
+  `[raven]` has those header lines renamed where it stands, and nothing
+  else: every value and every comment the operator wrote stays. The file
+  as it was is kept as `sitrep.toml.bak-raven-names`, a copy, so it is as
+  private as the file (both hold the station's position). It is written
+  back, not only read under the new names, because Settings edits the file
+  in place and looks for the tables by name. A file that cannot be written
+  is read as SongBird's all the same, and the log says so. One that has
+  both names keeps both, since two tables of one name would not load.
+- **`[listen] service = "raven.service"`.** Not rewritten: whether it is
+  still right depends on the unit, not the file. It is raven.service while
+  that unit file is there, and songbird.service once `songbird.py
+  --install` has taken over from it, and the log says which.
+- **The greeting.** A SongBird on another machine that has not updated
+  still greets HallPass's port as member "raven". Both are heard.
+- **The installer.** `suite/install-songbird.sh` on a unit with `~/RAVEN`
+  moves the folder to `~/SongBird` and has `songbird.py --install` take
+  over from raven.service, on one answer. Updating `~/RAVEN` where it
+  stood would take raven.py out from under its service. The new version
+  is fetched before anything moves, so a unit with no network at that
+  moment is left as it was.
+
+An alert heard on NOAA Weather Radio is now from source `songbird`, not
+`raven`, so one being read out as a unit updates may be read once more.
+
+## NOAA Weather Radio through SongBird
 
 2026-12-07. The NWS source needs the internet, and the internet is the
 first thing to go in the weather it warns about. NOAA Weather Radio does
 not: before every warning it sends a SAME header (47 CFR 11.31) with the
-event, the counties by FIPS code and how long it is valid. RAVEN, with an
+event, the counties by FIPS code and how long it is valid. SongBird, with an
 SDR dongle and `--watch noaa`, reads it and serves `/api/alerts`; SITREP's
-`raven` source asks for the active ones, the way the `ghost` source asks
+`songbird` source asks for the active ones, the way the `ghost` source asks
 GHOST, and never talks to the radio itself.
 
 - Placed by county, from the same Census table as the NWS source. A
@@ -3299,50 +3341,50 @@ GHOST, and never talks to the radio itself.
   tests info, so they are in the list and not on the ticker.
 - An alert expires at the header's own valid time. The end-of-message
   only ends the spoken part.
-- RAVEN with its watch off, or with no radio, is a source that is down,
-  with RAVEN's reason on the chip and a suggestion that names it. A watch
+- SongBird with its watch off, or with no radio, is a source that is down,
+  with SongBird's reason on the chip and a suggestion that names it. A watch
   that has stood aside for somebody using the radio is not down.
 - The same warning can arrive from both the NWS feed and the radio. They
   are left as two events, from two sources: which one arrived, and when,
   is the point of having both.
 
-### Which RAVEN: one on the network, or this unit's own
+### Which SongBird: one on the network, or this unit's own
 
 2026-12-13. Scott: "when a remote unit on the network is using RAVEN,
 that should be the RAVEN feed employed by SITREP by default. There can be
 a switch for local raven ... That's the system design and splitting up
 the heat-generators and power consumers across multiple cores and
 systems. SITREP should serve the information more than create it." A
-RAVEN streaming holds a dongle and about half a Pi 5 core. The machine
+SongBird streaming holds a dongle and about half a Pi 5 core. The machine
 with the dongle does the receiving, and SITREP shows what it hears.
 
-So `url` under `[sources.raven]` and under `[listen]` is `"auto"` by
-default, and `[raven] from` says what auto means:
+So `url` under `[sources.songbird]` and under `[listen]` is `"auto"` by
+default, and `[songbird] from` says what auto means:
 
-- `"network"`, the default: a RAVEN already running on this network.
-  Every RAVEN with a radio greets the suite's room (HallPass) on
+- `"network"`, the default: a SongBird already running on this network.
+  Every SongBird with a radio greets the suite's room (HallPass) on
   udp/12348 every 5 s, by broadcast, with its address and machine name; a
-  RAVEN with no radio says nothing. SITREP listens on that port, shared,
-  so HallPass on the same machine still hears it. It uses the RAVEN on
-  `[raven] machine` when that names one, otherwise the one it is using
+  SongBird with no radio says nothing. SITREP listens on that port, shared,
+  so HallPass on the same machine still hears it. It uses the SongBird on
+  `[songbird] machine` when that names one, otherwise the one it is using
   while that is still heard (20 s), otherwise the first heard. When the
   one in use goes quiet, the NOAA chip, the station and the meter say "no
-  RAVEN heard on the network" and SITREP moves to another heard RAVEN.
-  A RAVEN on SITREP's own machine counts too, if it is already running.
+  SongBird heard on the network" and SITREP moves to another heard SongBird.
+  A SongBird on SITREP's own machine counts too, if it is already running.
   SITREP never starts one in this mode: `[listen] service` is not used.
   The station is recorded from it only while a display plays it, with or
   without a service: it is another machine's radio, borrowed, and on
   SaintPaul the dongle that would play it keeps the NOAA watch.
-- `"unit"`: this machine's RAVEN, at 127.0.0.1:7283, which `[listen]
+- `"unit"`: this machine's SongBird, at 127.0.0.1:7283, which `[listen]
   service` may start when a display plays the station and stop after.
 
 The switch is always in Settings. I first had it offered only when
 SITREP thought a dongle here was free, and Scott: "you're busy telling me
 we have free dongles while we are yet to monitor everything I'm trying to
-put into the unit." A remote RAVEN may be busy with signal sampling and
+put into the unit." A remote SongBird may be busy with signal sampling and
 other work, and that is when the station is wanted from this unit's own.
 Which dongles are spare is the operator's plan, not something SITREP can
-see. Settings lists the RAVENs heard by machine name, with what each is
+see. Settings lists the SongBirds heard by machine name, with what each is
 doing, and a machine chosen before but not heard now stays in the list.
 
 An address written out in either `url` is used as it is, as before, and
@@ -3352,18 +3394,18 @@ An address written out in either `url` is used as it is, as before, and
 ## The receiver meters
 
 2026-12-09. The HackRF on the OP25 Pi went onto 14.107 MHz upper
-sideband for GhostNet's 20 m frequency, feeding JS8Call through RAVEN,
+sideband for GhostNet's 20 m frequency, feeding JS8Call through SongBird,
 on an antenna and in a place Scott expected to hear badly: "Let's include
-a pseudo-analog SNR meter with it." `sources.raven.meter` puts a needle on
+a pseudo-analog SNR meter with it." `sources.songbird.meter` puts a needle on
 a scale above the list, on every tab. The same evening: "I think we should
 meter the OP25 dongles, as well. The meter could possibly be a reduced
 size", so the meters became a row of small cards, at most 170 px wide,
-RAVEN's first and then one for each of OP25's dongles
+SongBird's first and then one for each of OP25's dongles
 (`sources.op25.meter`). The next evening, with the two virtual voice
 channels on one dongle and a fourth dongle on the NOAA watch: "If we
 added the two virtual channels and the 4th dongle, we would have 2 rows
 of the gauges", then "Build the two rows of meters with NOAA." So there
-is a needle for each RAVEN and each of OP25's channels, three to a row.
+is a needle for each SongBird and each of OP25's channels, three to a row.
 
 On a wide screen they have a place of their own, out of the panel, so
 the panel on the right keeps the tiers, the station, the now-playing line
@@ -3490,31 +3532,31 @@ use."
   asked for it "in or near the scanner window": at the far left of a
   1920 px bar it sat well away from both the dials and the calls.
   JS8Call's line stands at the bar's left.
-- Needles that are not the site's - a RAVEN's, the NOAA watch's, a
+- Needles that are not the site's - a SongBird's, the NOAA watch's, a
   reason in place of a reading - stand at the bar's right end, out of
   the site's row.
 - The bar is about 118 px high on the kiosk, against the news line's
   38 px it replaced at the bottom.
 
-- Each RAVEN gets a needle: the one playing the station (`[listen]`)
-  and `[sources.raven]`'s when that is another RAVEN, as it is on the
-  Pi, where the NOAA watch has a dongle of its own on port 7284. RAVEN
+- Each SongBird gets a needle: the one playing the station (`[listen]`)
+  and `[sources.songbird]`'s when that is another SongBird, as it is on the
+  Pi, where the NOAA watch has a dongle of its own on port 7284. SongBird
   keeping its watch, with nobody listening, answers `/api/scope` for the
   watch's channel with `"watch": true`, and SITREP names that needle
   NOAA. The watch keeps no spectrum of its own, so a Pi watching all day
-  spends nothing on one; RAVEN works one out once a second for ten
+  spends nothing on one; SongBird works one out once a second for ten
   seconds after each ask, and answers 404 for the first second after a
   quiet spell, which SITREP says is the watch's reading starting, not a
-  RAVEN listening to nothing, and does not log. JS8Call's line goes with
-  `[sources.raven]`'s RAVEN.
+  SongBird listening to nothing, and does not log. JS8Call's line goes with
+  `[sources.songbird]`'s SongBird.
 
-- The reading is RAVEN's: `/api/scope` gives the mean power in the
+- The reading is SongBird's: `/api/scope` gives the mean power in the
   channel being demodulated (`signal_db`) and the median power of one FFT
   bin across the 1.2 MHz around it (`noise_floor_db`). The median is the
   noise, since a few signals in the span do not move it. The floor is
   raised to the channel's width before the two are compared:
   SNR = signal - (floor + 10 log10(width / bin width)). The width follows
-  RAVEN's mode: 2.4 kHz for SSB, 10 for AM, 16 for NFM, 200 for WFM. On
+  SongBird's mode: 2.4 kHz for SSB, 10 for AM, 16 for NFM, 200 for WFM. On
   an empty 14.107 MHz it read -0.7 to +0.8 dB over 30 s, which is the
   check that the arithmetic is right: nothing there reads 0.
 - It is the channel's SNR over its whole width, the figure that matters
@@ -3532,15 +3574,15 @@ use."
   moving-coil meter does, and a faint mark holds the last minute's
   highest, so a fade is visible after it has passed.
 - The page asks SITREP every 2 s while it is shown and not while the
-  page is hidden. SITREP asks RAVEN at most every 1.5 s and GHOST once a
+  page is hidden. SITREP asks SongBird at most every 1.5 s and GHOST once a
   15 s JS8 cycle, however many displays ask, and offers them no gzip: a
-  neighbor's few kilobytes, and a timeout is not then tried twice. RAVEN
+  neighbor's few kilobytes, and a timeout is not then tried twice. SongBird
   is not asked at all while no display shows the meter.
-- RAVEN listening to nothing (its 404), RAVEN unreachable, and JS8Call
+- SongBird listening to nothing (its 404), SongBird unreachable, and JS8Call
   down each put the reason where the reading was, and the needle down.
   The log gets one line when a neighbor's reason changes and one when it
   answers again, never one a poll.
-- The tooltip on the reading has the floor, the channel's power, RAVEN's
+- The tooltip on the reading has the floor, the channel's power, SongBird's
   gains and the converter's peak, for whoever is setting the gains up.
 - The radio demo has a made-up receiver on 7.107 MHz USB, fading between
   about 0 and 16 dB, a second on a NOAA watch at 162.475 MHz, about 13 dB
@@ -3633,7 +3675,7 @@ lists tower locations with noun names".
   that above about 20 dB is clean.
 - In the bar on a wide screen the dials are 136 px wide, the control
   channel's 160, and Jenkins's seven fit across a 1920 px screen with
-  room for a RAVEN or two at the right.
+  room for a SongBird or two at the right.
 
 ### Calibration suggestions, answered at the unit
 
@@ -3680,12 +3722,12 @@ inattentive agent, however. Human or otherwise."
 
 ## A station to listen to, under the scanner
 
-2026-12-09. With 102.7 FM playing on the Pi's speakers straight from RAVEN,
+2026-12-09. With 102.7 FM playing on the Pi's speakers straight from SongBird,
 it talked over the P25 calls. Scott: "record to a file that we can discard
 the excess at a buffer, and then we can controll it locally."
 
-- `[listen]` names a station, RAVEN's address, its mode and a buffer
-  length. SITREP holds one connection to RAVEN's `/api/audio` (RAVEN
+- `[listen]` names a station, SongBird's address, its mode and a buffer
+  length. SITREP holds one connection to SongBird's `/api/audio` (SongBird
   serves one listener at a time) and writes what comes into 5 s segment
   files, deleting those past `buffer_s`: the excess is discarded as it
   goes. 48 kHz 16-bit mono is 96 kB a second, about 8 GB a day, so the
@@ -3716,42 +3758,42 @@ the excess at a buffer, and then we can controll it locally."
   silent between calls.
 - A row in the map panel, named by the frequency, off until pressed and
   remembered by each display, like the P25 audio. Its line says what it
-  is and when it is turned down, or why RAVEN is not playing.
-- The receiver meter reads the RAVEN playing the station when there is
-  one, since that one is listening; a RAVEN keeping the NOAA watch listens
+  is and when it is turned down, or why SongBird is not playing.
+- The receiver meter reads the SongBird playing the station when there is
+  one, since that one is listening; a SongBird keeping the NOAA watch listens
   through the watch, which its scope does not show.
-- On the OP25 Pi: RAVEN on the scouting dongle 00000110 plays the station
-  (127.0.0.1:7283), and a second RAVEN on 19481419 keeps the NOAA watch
-  (7284, its own `RAVEN_STATE`) for `[sources.raven]`.
+- On the OP25 Pi: SongBird on the scouting dongle 00000110 plays the station
+  (127.0.0.1:7283), and a second SongBird on 19481419 keeps the NOAA watch
+  (7284, its own `SONGBIRD_STATE`) for `[sources.songbird]`.
 
-### On demand: RAVEN runs while a display plays the station
+### On demand: SongBird runs while a display plays the station
 
-2026-12-11. RAVEN reads its dongle only while something takes its audio,
+2026-12-11. SongBird reads its dongle only while something takes its audio,
 and SITREP's recorder had kept a connection open around the clock: about
-56% of a Pi 5 core streaming a station nobody was playing. Once RAVEN was
+56% of a Pi 5 core streaming a station nobody was playing. Once SongBird was
 stopped to rest the dongle, the kiosk said "This browser plays only after
 a press; press On", the page's answer to any failure to play. Scott: "We
 could fix the message by launching RAVEN with the 'On' button, and close
 RAVEN with the 'Off' button."
 
-- `[listen] service` names RAVEN's systemd user unit (`raven.service` on
+- `[listen] service` names SongBird's systemd user unit (`songbird.service` on
   the OP25 Pi). With it, the station records only while a display is
   playing it, and IDLE_GRACE_S (15 s) after the last one stops, so a page
   that reconnects does not lose it.
 - The first display to play it starts the unit. SITREP runs as the same
-  user, with lingering on, so `systemctl --user` reaches it. While RAVEN
+  user, with lingering on, so `systemctl --user` reaches it. While SongBird
   starts, the window says Starting, not Not playing.
 - REST_AFTER_S (60 s) after the recording stops, SITREP stops the unit
-  it started, and the dongle rests. A RAVEN somebody else started is
+  it started, and the dongle rests. A SongBird somebody else started is
   left running.
 - One display's Off does not take the station from another still playing
-  it: Off stops this display, and RAVEN stops when nobody plays it.
+  it: Off stops this display, and SongBird stops when nobody plays it.
 - Without `service`, the station records all the time, as before.
 - The page asks for a press only when the browser says so
   (NotAllowedError). Any other failure keeps the station on, shows the
   server's reason, and tries again.
-- The station's S/N needle says "off" while RAVEN rests, and "RAVEN not
-  answering" for a RAVEN that does not answer; the whole reason is in its
+- The station's S/N needle says "off" while SongBird rests, and "SongBird not
+  answering" for a SongBird that does not answer; the whole reason is in its
   tooltip.
 
 ### A watch or warning near the station takes the distant ones' place
@@ -3813,7 +3855,7 @@ preferences across the board".
   each kind of sound: All sound, Alerts (the tone and the voice),
   Scanner (the P25 calls and the names that open them), Receiver. A row
   is there only for what the unit has; a unit with neither P25 audio
-  nor a station has two. It is on the bar and not in the RAVEN window,
+  nor a station has two. It is on the bar and not in the SongBird window,
   because that window is only on a unit with a station, and the alerts'
   level is wanted on every unit.
 - **This display's own.** The levels are kept by each display
@@ -3834,14 +3876,14 @@ preferences across the board".
 - **The Receiver's row is its window's slider**: one level, under
   the key it always had, either moving the other.
 - **"Receiver"** is the name Scott chose that day for what the page
-  had called the station and its RAVEN window: "Maybe 'Receiver' is
+  had called the station and its SongBird window: "Maybe 'Receiver' is
   the best option, and we can preserve the ability to span the
   spectrum of a connected device". It is not only a broadcast radio:
-  it tunes 0.5 to 6,000 MHz in RAVEN's modes, and nothing of that
+  it tunes 0.5 to 6,000 MHz in SongBird's modes, and nothing of that
   changed. The page's labels, its messages ("Receiver: ..."), the
   "Receiver audio" meter and the guide say Receiver; what it is tuned
   to is still a station, and the code, `[listen]` and this notebook's
-  older passages still say station and RAVEN window.
+  older passages still say station and SongBird window.
 - **Zero is allowed, and said.** A display can be silenced; the row
   reads "off" and the button reads "Mixer: alerts off" or "Mixer: all
   sound off" in amber while it is, so a display that will not sound an
@@ -3851,46 +3893,46 @@ preferences across the board".
 
 Not done: a level for each kind of alert; the computer's own volume.
 
-### The RAVEN window
+### The SongBird window
 
 2026-12-10. Scott: "add a RAVEN window that allows the user to change
 broadcast radio's volume relative to the rest of the system, and change
 frequencies", and with it: "move the 'active' OP25 window down near the
 feeds it refers to, and put the RAVEN window up there, above the meters."
 
-- The panel, from the top: the tabs, the RAVEN window, the meters, the
+- The panel, from the top: the tabs, the SongBird window, the meters, the
   P25 now-playing line, and the list, whose P25 entries the now-playing
   line is about.
-- The window names the station by its RDS name when RAVEN has one for
-  the frequency and mode it is playing (RAVEN's `/api/listen` while it
+- The window names the station by its RDS name when SongBird has one for
+  the frequency and mode it is playing (SongBird's `/api/listen` while it
   plays WFM), with the RadioText under it, and the frequency and mode
   beside. Its lamp is green while it plays, amber while it is turned down
-  for P25, red when RAVEN is not playing, with RAVEN's reason under it.
+  for P25, red when SongBird is not playing, with SongBird's reason under it.
 - On and Off play it on this display, the same switch as the map panel's
   row, which follows.
 - The volume is this display's, kept by each display like the switch.
   The ducking works on top of it, so the P25 audio, the monitor's tone and
   its voice keep their levels and only the station moves. It can only
-  turn the station down from `[listen] volume`, the level RAVEN plays it
+  turn the station down from `[listen] volume`, the level SongBird plays it
   at, since a browser plays nothing louder than its source.
-- Tuning is the unit's, not a display's: one RAVEN, one station, heard by
+- Tuning is the unit's, not a display's: one SongBird, one station, heard by
   every display. So it is for the displays `settings.allow_from` names,
   the same ones that may change the settings, and the other displays do
-  not see the row. A frequency in MHz and one of RAVEN's modes, the
+  not see the row. A frequency in MHz and one of SongBird's modes, the
   arrows a step either way (0.2 MHz on WFM, the FM broadcast channels;
   12.5 kHz on NFM; 10 kHz on AM; 1 kHz on the sidebands), or one of
-  RAVEN's memory channels. A run of taps on an arrow is one tune, once
+  SongBird's memory channels. A run of taps on an arrow is one tune, once
   they stop.
-- The stations the operator saved in RAVEN come first in the memories,
+- The stations the operator saved in SongBird come first in the memories,
   and the first six (QUICK_MAX) have a button each, one tap from playing
-  (Scott, 2026-12-13). RAVEN's `added` tells them apart: the time one was
+  (Scott, 2026-12-13). SongBird's `added` tells them apart: the time one was
   saved, 0 for the thirteen channels it seeds. SITREP puts them first
-  itself, so a RAVEN that does not yet order its list gets the same
+  itself, so a SongBird that does not yet order its list gets the same
   window. Six names of a station's length fit one row on a 7-inch screen
   (800 by 480) and two in the side panel at 1280 wide; the rest stay in
   the list.
-- A tune ends SITREP's connection to RAVEN and opens one for the new
-  frequency at once. RAVEN holds the radio until it notices the old
+- A tune ends SITREP's connection to SongBird and opens one for the new
+  frequency at once. SongBird holds the radio until it notices the old
   connection has gone, so for 5 s a refusal is asked again every half
   second, without a line in the log. A display playing it hears the rest
   of the segment it is in, at most 5 s of the old station, then the new.
@@ -3943,7 +3985,7 @@ feeds it refers to, and put the RAVEN window up there, above the meters."
     computer power, and it provides users visual feedback that things
     are proceeding as requested." The levels:
     - Off: standby (0.58).
-    - Starting (an on-demand RAVEN being woken), or a needle with
+    - Starting (an on-demand SongBird being woken), or a needle with
       nothing yet to show ("no level yet"): monitoring (0.8).
     - Playing, with a reading: active (1), with the bar's glow.
     - Turned down for P25: back to monitoring, so the P25 needle that
@@ -3959,23 +4001,23 @@ feeds it refers to, and put the RAVEN window up there, above the meters."
 121.5 MHz AM, and found "much noise and no signals (thankfully)": "We're
 going to need a squelch for AM monitoring."
 
-- RAVEN had two squelches, and neither works on AM. Auto opens when an FM
+- SongBird had two squelches, and neither works on AM. Auto opens when an FM
   carrier quiets the hiss above the voice band, and AM has no such hiss,
   so on AM it stays open. A threshold in dBFS of channel power moves with
-  the gains, and SITREP asks RAVEN for its AGC, which walks the noise up
+  the gains, and SITREP asks SongBird for its AGC, which walks the noise up
   through any fixed threshold.
-- So RAVEN has a third, `snr:N`: open when the channel stands N dB above
-  the noise floor around it, the median of the spectrum RAVEN works out
+- So SongBird has a third, `snr:N`: open when the channel stands N dB above
+  the noise floor around it, the median of the spectrum SongBird works out
   from the same samples. The gains move signal and floor together, so the
   AGC cannot open it. It is the reading the station's meter needle shows,
-  so the needle is how to choose N. In RAVEN's test, synthesized white
+  so the needle is how to choose N. In SongBird's test, synthesized white
   noise reads about 0 dB and a carrier put 20 dB over it reads 19. It has
   not yet been measured on the air.
 - It holds open 0.2 s after the channel drops. An AM transmitter's
   carrier stays up through the pauses between words, so the hang is only
   for a fading carrier, and each tail is that much noise at full level.
 - `[listen] squelch` is "off", "auto", or a number of dB over the noise.
-  The RAVEN window sets it on the displays that may tune, beside the
+  The SongBird window sets it on the displays that may tune, beside the
   memory channels: Off, Auto (FM), and 3, 6, 10, 15 and 20 dB S/N. It
   applies at once to what is tuned, a tune that does not say keeps it,
   and it is written to `[listen]` with the frequency.

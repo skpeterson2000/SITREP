@@ -108,7 +108,7 @@ FIGURES = {
         await ready();
         return box($$("#list li").slice(0, 4));""", "@rect", 4),
     # The bar of a unit whose meters are its P25 site's alone, as the OP25
-    # Pi's kiosk: the demo's RAVEN needles and calibration card taken away,
+    # Pi's kiosk: the demo's SongBird needles and calibration card taken away,
     # and the warnings flank the meters. With them, as in screen-wide, the
     # meters leave too little room and the warnings stand above.
     "pinned-row": ("demo", WIDE, "/", """
@@ -333,12 +333,12 @@ FIGURES = {
     "settings-radio": ("web", TALL, "/", """
         await ready(); await until(() => !$("#open-setup").hidden);
         $("#open-setup").click(); await until(() => $("#setup").open); await nap(800);
-        // Two RAVENs heard on the network, made up, whatever this one hears.
-        setup.ravens = {using: "http://192.0.2.31:7283", error: null, heard: [
+        // Two SongBirds heard on the network, made up, whatever this one hears.
+        setup.songbirds = {using: "http://192.0.2.31:7283", error: null, heard: [
           {machine: "Brainerd", url: "http://192.0.2.31:7283", state: "watching NOAA 162.550 MHz for alerts", busy: false},
           {machine: "Bemidji", url: "http://192.0.2.47:7283", state: "97.1000 MHz WFM · squelch open", busy: true}]};
-        drawRavenChoice(); ravenChoiceShown(); await nap(200);
-        return box([$("#s-ghost"), $("#s-raven"), $("#s-op25")]);""", "@rect", 6),
+        drawSongBirdChoice(); songbirdChoiceShown(); await nap(200);
+        return box([$("#s-ghost"), $("#s-songbird"), $("#s-op25")]);""", "@rect", 6),
     "settings-feeds": ("web", TALL, "/", """
         await ready(); await until(() => !$("#open-setup").hidden);
         $("#open-setup").click(); await until(() => $("#setup").open); await nap(800);

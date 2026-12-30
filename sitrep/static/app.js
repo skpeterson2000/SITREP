@@ -69,7 +69,7 @@ function badge(ev) {
 // Scott, 2026-12-22: "advisory types should be distinguished by color and
 // strength", told "from across the room", with "a small key on the map".
 // A weather alert of the NWS's (its own, or NOAA Weather Radio's heard by
-// RAVEN) is one of eight kinds, by the words of its name, the first kind
+// SongBird) is one of eight kinds, by the words of its name, the first kind
 // below with a word in it: so a Wind Chill Warning is heat and cold, not
 // wind, a Coastal Flood Advisory the coast's, a Freezing Fog Advisory fog.
 // The kind is the color its counties are filled with and the symbol on
@@ -104,7 +104,7 @@ const HAZARD_LEVELS = {
 };
 
 function hazard(ev) {
-  if (!ev || ev.kind !== "weather" || (ev.source !== "nws" && ev.source !== "raven")) return "";
+  if (!ev || ev.kind !== "weather" || (ev.source !== "nws" && ev.source !== "songbird")) return "";
   const name = (ev.title || "").toLowerCase();
   for (const [kind, h] of Object.entries(HAZARDS)) {
     if (h[1].some((w) => name.includes(w))) return kind;
@@ -624,7 +624,7 @@ function setupMap() {
             '<div id="audio-say"></div>'
           : "") +
         (settings.listen
-          ? '<div class="row" title="' + stationName() + ' through RAVEN, turned down under P25 calls">' +
+          ? '<div class="row" title="' + stationName() + ' through SongBird, turned down under P25 calls">' +
             '<span id="station-freq">' + fmtMhz(settings.listen.freq_mhz, settings.listen.mode) + '</span>' +
             '<label><input type="radio" name="mapctl-station" value="off"> Off</label>' +
             '<label><input type="radio" name="mapctl-station" value="on"> On</label></div>' +
@@ -868,7 +868,7 @@ function audioStart() {
 }
 
 // --- the station: a radio station to listen to, under the scanner ---
-// SITREP records RAVEN's audio for one station into a rolling buffer on
+// SITREP records SongBird's audio for one station into a rolling buffer on
 // the unit (sitrep/listen.py) and this display plays it from
 // api/listen.wav. It is turned down here, on this display, while the P25
 // audio is playing a call, its opening line, or the monitor's tone: down to
@@ -883,18 +883,18 @@ function audioStart() {
 // takes to answer. Each title comes some 16 s before it is heard, so the
 // lead costs nothing (2026-12-09). Off until pressed; ?station=on|off.
 //
-// The RAVEN window above the meters (2026-12-10) plays it or not, sets its
+// The SongBird window above the meters (2026-12-10) plays it or not, sets its
 // volume on this display (vol, the Mixer's Station too, kept by each display: the ducking works on
 // top of it, so the P25 audio, the tone and the voice keep their levels),
 // and, on a display that may change settings, tunes it: a frequency and a
-// mode, a step either way, or one of RAVEN's memory channels. A tune is
+// mode, a step either way, or one of SongBird's memory channels. A tune is
 // the unit's: every display hears it, and it is written to [listen].
 const station = { el: new Audio(), on: false, level: 1, hold: 0, tick: null, poll: null, retry: null,
                   lastPos: -1, stuckSince: 0, status: null, vol: 1, about: null, aboutAt: 0,
                   tuneTimer: null, editing: false };
 // A step of the window's arrows, in MHz: the FM broadcast channels, the
 // land-mobile and marine channels, the AM broadcast band and the sidebands.
-// The most saved stations given a button of their own in the RAVEN window.
+// The most saved stations given a button of their own in the SongBird window.
 const QUICK_MAX = 6;
 const STEP_MHZ = { wfm: 0.2, nfm: 0.0125, disc: 0.0125, am: 0.01, usb: 0.001, lsb: 0.001 };
 station.el.preload = "none";
@@ -956,7 +956,7 @@ function stationSay(text) {
 }
 
 function stationDraw() {
-  ravenDraw();
+  songbirdDraw();
   if (!station.on) return;
   const st = station.status;
   if (st && !st.ok) stationSay("Receiver: " + st.reason);
@@ -995,7 +995,7 @@ async function vuTap() {
 }
 
 function vuDraw() {
-  const box = ravenEl("rw-meters");
+  const box = songbirdEl("rw-meters");
   if (!box) return;
   let v = null, text;
   const now = Date.now();
@@ -1022,16 +1022,16 @@ function vuDraw() {
   const el = rxShow("vu", SPEC_VU, v, "Receiver audio", text,
                     "The level of the receiver's audio as it reaches this display, before this display's " +
                     "volume and its turn-down under P25. 0 VU is " + VU_REF_DBFS + " dBFS. Beside it, the " +
-                    "S/N needle is the signal RAVEN makes it from.");
+                    "S/N needle is the signal SongBird makes it from.");
   el.classList.add("vu");
   if (box.lastElementChild !== el) box.appendChild(el);
   if (box.hidden) box.hidden = false;
 }
 
-// --- the RAVEN window ---
+// --- the SongBird window ---
 
-function ravenEl(cls) {
-  return document.querySelector("#ravenwin ." + cls);
+function songbirdEl(cls) {
+  return document.querySelector("#songbirdwin ." + cls);
 }
 
 // Written only when it changes: the window is drawn ten times a second
@@ -1041,33 +1041,33 @@ function setText(el, text) {
 }
 
 // A sticky line stays until the next press: a refusal, or a tune not kept.
-function ravenSay(text, sticky) {
-  const say = ravenEl("rw-say");
+function songbirdSay(text, sticky) {
+  const say = songbirdEl("rw-say");
   say.dataset.sticky = sticky ? "1" : "";
   setText(say, text);
 }
 
-// The station's state: off, waking (on demand, RAVEN is started when a
+// The station's state: off, waking (on demand, SongBird is started when a
 // display plays the station: until it plays, that is starting, not a
 // fault), bad (not playing), down (turned down for P25), or playing.
-function ravenPhase() {
+function songbirdPhase() {
   const st = station.status;
   if (!station.on) return "off";
   if (st && !st.ok) return st.on_demand && /^(starting|off: )/.test(st.reason || "") ? "waking" : "bad";
   return station.level < 0.99 ? "down" : "playing";
 }
 
-// The RAVEN window's needles at the bar's brightnesses (style.css), by the
+// The SongBird window's needles at the bar's brightnesses (style.css), by the
 // station's state. Scott, 2026-12-12: off "should go down to the Standby
 // level of brightness. It can then progress through the levels of
 // brightness while the radio starts", so a listener sees it proceeding.
 // Off, standby; on and starting, or a needle with nothing yet to show,
 // monitoring; a needle with a reading, active, back to monitoring while
 // the station is turned down for P25; not playing, off.
-function ravenLevels() {
-  const box = ravenEl("rw-meters");
+function songbirdLevels() {
+  const box = songbirdEl("rw-meters");
   if (!box) return;
-  const phase = ravenPhase();
+  const phase = songbirdPhase();
   for (const m of box.querySelectorAll(".meter")) {
     const s = phase === "off" ? "standby" : phase === "bad" ? "off" :
       phase === "waking" || m.classList.contains("off") || phase === "down" ? "monitoring" : "active";
@@ -1075,33 +1075,33 @@ function ravenLevels() {
   }
 }
 
-function ravenDraw() {
-  const w = document.getElementById("ravenwin");
+function songbirdDraw() {
+  const w = document.getElementById("songbirdwin");
   if (!w || w.hidden) return;
   vuDraw();
   const st = station.status;
-  const phase = ravenPhase();
+  const phase = songbirdPhase();
   const waking = phase === "waking", bad = phase === "bad";
   const down = station.on && station.level < 0.99;
   w.classList.toggle("on", station.on);
   w.classList.toggle("bad", bad);
   w.classList.toggle("down", (down || waking) && !bad);
-  setText(ravenEl("rw-state"), !station.on ? "Off" : waking ? "Starting" : bad ? "Not playing" :
+  setText(songbirdEl("rw-state"), !station.on ? "Off" : waking ? "Starting" : bad ? "Not playing" :
     down ? "Down for P25" : "Playing");
   const t = stationTuned();
   const rds = station.about && station.about.rds;
-  setText(ravenEl("rw-name"), (rds && (rds.ps || rds.call)) || "Receiver");
-  setText(ravenEl("rw-freq"), stationName());
-  const rt = ravenEl("rw-rt");
+  setText(songbirdEl("rw-name"), (rds && (rds.ps || rds.call)) || "Receiver");
+  setText(songbirdEl("rw-freq"), stationName());
+  const rt = songbirdEl("rw-rt");
   const rtext = rds && rds.rt ? rds.rt : "";
   if (rt.hidden !== !rtext) rt.hidden = !rtext;
   setText(rt, rtext);
   if (rt.title !== rtext) rt.title = rtext;
-  const power = ravenEl("rw-power");
+  const power = songbirdEl("rw-power");
   setText(power, station.on ? "Off" : "On");
   const can = !!(st && st.can_tune);
-  for (const row of document.querySelectorAll("#ravenwin .rw-tune")) if (row.hidden === can) row.hidden = !can;
-  const quick = ravenEl("rw-quick");
+  for (const row of document.querySelectorAll("#songbirdwin .rw-tune")) if (row.hidden === can) row.hidden = !can;
+  const quick = songbirdEl("rw-quick");
   const showQuick = can && quick.children.length > 0;
   if (quick.hidden === showQuick) quick.hidden = !showQuick;
   for (const b of quick.children) {
@@ -1109,7 +1109,7 @@ function ravenDraw() {
     const on = m === t.mode && Math.abs(parseFloat(f) - t.freq_mhz) < 0.00005;
     if (b.classList.contains("on") !== on) b.classList.toggle("on", on);
   }
-  const sq = ravenSquelchSelect();
+  const sq = songbirdSquelchSelect();
   if (st && st.squelch !== undefined && document.activeElement !== sq) {
     const want = String(st.squelch);
     if (![...sq.options].some((o) => o.value === want)) {
@@ -1120,20 +1120,20 @@ function ravenDraw() {
     }
     if (sq.value !== want) sq.value = want;
   }
-  const mhz = ravenEl("rw-mhz");
+  const mhz = songbirdEl("rw-mhz");
   if (!station.editing && document.activeElement !== mhz) {
     const want = fmtMhz(t.freq_mhz, t.mode);
     if (mhz.value !== want) mhz.value = want;
-    if (ravenEl("rw-mode").value !== t.mode) ravenEl("rw-mode").value = t.mode;
+    if (songbirdEl("rw-mode").value !== t.mode) songbirdEl("rw-mode").value = t.mode;
   }
   const f = document.getElementById("station-freq");
   if (f) setText(f, fmtMhz(t.freq_mhz, t.mode));
-  if (bad) ravenSay(st.reason);
-  else if (ravenEl("rw-say").dataset.sticky !== "1") ravenSay("");
-  ravenLevels();
+  if (bad) songbirdSay(st.reason);
+  else if (songbirdEl("rw-say").dataset.sticky !== "1") songbirdSay("");
+  songbirdLevels();
 }
 
-async function ravenAbout() {
+async function songbirdAbout() {
   try {
     const r = await fetch("api/listen/about", { cache: "no-store" });
     if (!r.ok) return;
@@ -1142,7 +1142,7 @@ async function ravenAbout() {
   } catch (e) {
     return;
   }
-  const sel = ravenEl("rw-preset");
+  const sel = songbirdEl("rw-preset");
   const presets = station.about.presets || [];
   const want = presets.map((m) => m.name + "|" + m.mhz + "|" + m.mode + "|" + !!m.saved).join(";");
   if (sel.dataset.have !== want) {
@@ -1154,9 +1154,9 @@ async function ravenAbout() {
       o.textContent = (m.name ? m.name + ": " : "") + fmtMhz(m.mhz, m.mode) + " " + m.mode.toUpperCase();
       sel.append(o);
     }
-    // The stations saved in RAVEN, a button each, a tap from playing
+    // The stations saved in SongBird, a button each, a tap from playing
     // (Scott, 2026-12-13). The rest stay in the list.
-    const quick = ravenEl("rw-quick");
+    const quick = songbirdEl("rw-quick");
     quick.textContent = "";
     for (const m of presets.filter((p) => p.saved).slice(0, QUICK_MAX)) {
       const b = document.createElement("button");
@@ -1164,22 +1164,22 @@ async function ravenAbout() {
       b.dataset.tune = m.mhz + "|" + m.mode;
       b.textContent = m.name || fmtMhz(m.mhz, m.mode);
       b.title = "Tune to " + (m.name ? m.name + ", " : "") + fmtMhz(m.mhz, m.mode) + " MHz " + m.mode.toUpperCase();
-      b.addEventListener("click", () => ravenTune(m.mhz, m.mode));
+      b.addEventListener("click", () => songbirdTune(m.mhz, m.mode));
       quick.append(b);
     }
   }
-  ravenModes(station.about.modes);
-  ravenDraw();
+  songbirdModes(station.about.modes);
+  songbirdDraw();
 }
 
-function ravenSquelchSelect() {
-  return document.querySelector("#ravenwin .rw-sq select");
+function songbirdSquelchSelect() {
+  return document.querySelector("#songbirdwin .rw-sq select");
 }
 
-async function ravenTune(freq, mode, squelch) {
+async function songbirdTune(freq, mode, squelch) {
   clearTimeout(station.tuneTimer);
   station.editing = false;
-  ravenSay("Tuning to " + fmtMhz(freq, mode) + " MHz " + mode.toUpperCase() + "…");
+  songbirdSay("Tuning to " + fmtMhz(freq, mode) + " MHz " + mode.toUpperCase() + "…");
   let ans;
   try {
     const r = await fetch("api/listen", {
@@ -1190,21 +1190,21 @@ async function ravenTune(freq, mode, squelch) {
     ans = await r.json();
     if (!r.ok) throw new Error(ans.error || "HTTP " + r.status);
   } catch (e) {
-    ravenSay("Not tuned: " + e.message, true);
+    songbirdSay("Not tuned: " + e.message, true);
     return;
   }
   station.status = Object.assign({}, station.status, ans);
   station.about = station.about && Object.assign({}, station.about, { rds: null });
-  ravenSay(ans.saved ? "" : "Tuned, but not kept for a restart: " + ans.why, !ans.saved);
-  ravenDraw();
-  // RAVEN has the new station's name a few seconds after it starts.
-  setTimeout(ravenAbout, 4000);
-  setTimeout(ravenAbout, 12000);
+  songbirdSay(ans.saved ? "" : "Tuned, but not kept for a restart: " + ans.why, !ans.saved);
+  songbirdDraw();
+  // SongBird has the new station's name a few seconds after it starts.
+  setTimeout(songbirdAbout, 4000);
+  setTimeout(songbirdAbout, 12000);
 }
 
-// RAVEN's demodulators, as the server names them; the step table's until it answers.
-function ravenModes(list) {
-  const sel = ravenEl("rw-mode");
+// SongBird's demodulators, as the server names them; the step table's until it answers.
+function songbirdModes(list) {
+  const sel = songbirdEl("rw-mode");
   const want = (list && list.length ? list : Object.keys(STEP_MHZ).sort()).join(",");
   if (sel.dataset.have === want) return;
   sel.dataset.have = want;
@@ -1217,9 +1217,9 @@ function ravenModes(list) {
   }
 }
 
-function ravenWanted() {
-  const f = parseFloat(ravenEl("rw-mhz").value);
-  return { freq: f, mode: ravenEl("rw-mode").value || stationTuned().mode };
+function songbirdWanted() {
+  const f = parseFloat(songbirdEl("rw-mhz").value);
+  return { freq: f, mode: songbirdEl("rw-mode").value || stationTuned().mode };
 }
 
 // The station as loud as this display has it: its turn-down under a
@@ -1239,8 +1239,8 @@ function stationVolume() {
 // is against the rest, for every display. The Receiver's row and the
 // slider in its window are one level. "Receiver" is Scott's name
 // (2026-12-20) for what the page had called the station: the radio
-// RAVEN plays, which is not only for broadcast stations but tunes
-// whatever the connected device can, 0.5 to 6,000 MHz in RAVEN's modes.
+// SongBird plays, which is not only for broadcast stations but tunes
+// whatever the connected device can, 0.5 to 6,000 MHz in SongBird's modes.
 // In the code it is still `station`. The button says so while
 // the alerts cannot be heard here.
 const MIX = [
@@ -1248,7 +1248,7 @@ const MIX = [
   { key: "alerts", label: "Alerts", says: "The alerts' tones and the voice that reads them", store: "sitrep-mix-alerts" },
   { key: "p25", label: "Scanner", says: "The P25 calls, and the names that open them", store: "sitrep-mix-p25",
     has: () => !!(settings.op25_stream || settings.p25_feed) },
-  { key: "station", label: "Receiver", says: "Whatever the receiver is tuned to, through RAVEN", store: "sitrep-station-volume",
+  { key: "station", label: "Receiver", says: "Whatever the receiver is tuned to, through SongBird", store: "sitrep-station-volume",
     has: () => !!settings.listen },
 ];
 
@@ -1275,10 +1275,10 @@ function mixDraw() {
     row.querySelector("output").textContent = pct ? pct + "%" : "off";
     row.classList.toggle("off", !pct);
   }
-  const rw = document.querySelector("#ravenwin .rw-vol input");
+  const rw = document.querySelector("#songbirdwin .rw-vol input");
   if (rw) {
     rw.value = Math.round(station.vol * 100);
-    ravenEl("rw-pct").textContent = rw.value + "%";
+    songbirdEl("rw-pct").textContent = rw.value + "%";
   }
   const b = document.getElementById("open-mixer");
   const mute = !mix.all ? "all sound off" : !mix.alerts ? "alerts off" : "";
@@ -1333,63 +1333,63 @@ function setupMixer() {
   mixDraw();
 }
 
-function setupRaven() {
-  document.getElementById("ravenwin").hidden = false;
-  ravenModes(null);
+function setupSongBird() {
+  document.getElementById("songbirdwin").hidden = false;
+  songbirdModes(null);
   // Its level is the Mixer's Station (setupMixer read it): one level, two sliders.
-  const vol = document.querySelector("#ravenwin .rw-vol input");
-  const pct = ravenEl("rw-pct");
+  const vol = document.querySelector("#songbirdwin .rw-vol input");
+  const pct = songbirdEl("rw-pct");
   vol.value = Math.round(station.vol * 100);
   pct.textContent = vol.value + "%";
   vol.addEventListener("input", () => {
     mixSet("station", vol.value / 100);
   });
-  ravenEl("rw-power").addEventListener("click", () => {
+  songbirdEl("rw-power").addEventListener("click", () => {
     const on = !station.on;
-    ravenSay("");
+    songbirdSay("");
     localStorage.setItem("sitrep-station", on ? "on" : "off");
     for (const r of document.querySelectorAll('input[name="mapctl-station"]')) r.checked = (r.value === "on") === on;
     stationSet(on);
-    ravenDraw();
+    songbirdDraw();
   });
-  const mhz = ravenEl("rw-mhz");
+  const mhz = songbirdEl("rw-mhz");
   mhz.addEventListener("input", () => { station.editing = true; });
   mhz.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { e.preventDefault(); ravenEl("rw-go").click(); }
-    if (e.key === "Escape") { station.editing = false; mhz.blur(); ravenDraw(); }
+    if (e.key === "Enter") { e.preventDefault(); songbirdEl("rw-go").click(); }
+    if (e.key === "Escape") { station.editing = false; mhz.blur(); songbirdDraw(); }
   });
-  ravenEl("rw-mode").addEventListener("change", () => { station.editing = true; });
-  ravenEl("rw-go").addEventListener("click", () => {
-    const w = ravenWanted();
-    if (!Number.isFinite(w.freq)) { ravenSay("Give the frequency in MHz", true); return; }
-    ravenTune(w.freq, w.mode);
+  songbirdEl("rw-mode").addEventListener("change", () => { station.editing = true; });
+  songbirdEl("rw-go").addEventListener("click", () => {
+    const w = songbirdWanted();
+    if (!Number.isFinite(w.freq)) { songbirdSay("Give the frequency in MHz", true); return; }
+    songbirdTune(w.freq, w.mode);
   });
   // A step changes the frequency at once and tunes once the taps stop, so
   // five taps are one tune.
   const step = (dir) => {
-    const w = ravenWanted();
+    const w = songbirdWanted();
     const base = Number.isFinite(w.freq) ? w.freq : stationTuned().freq_mhz;
     const next = Math.round((base + dir * (STEP_MHZ[w.mode] || 0.005)) * 1e4) / 1e4;
     station.editing = true;
     mhz.value = fmtMhz(next, w.mode);
     clearTimeout(station.tuneTimer);
-    station.tuneTimer = setTimeout(() => ravenTune(next, w.mode), 900);
+    station.tuneTimer = setTimeout(() => songbirdTune(next, w.mode), 900);
   };
   // The squelch is the unit's too, and applies at once to what is tuned.
-  const sq = ravenSquelchSelect();
+  const sq = songbirdSquelchSelect();
   sq.addEventListener("change", () => {
     const t = stationTuned();
-    ravenTune(t.freq_mhz, t.mode, sq.value === "off" || sq.value === "auto" ? sq.value : Number(sq.value));
+    songbirdTune(t.freq_mhz, t.mode, sq.value === "off" || sq.value === "auto" ? sq.value : Number(sq.value));
     sq.blur();
   });
-  ravenEl("rw-down").addEventListener("click", () => step(-1));
-  ravenEl("rw-up").addEventListener("click", () => step(1));
-  const preset = ravenEl("rw-preset");
+  songbirdEl("rw-down").addEventListener("click", () => step(-1));
+  songbirdEl("rw-up").addEventListener("click", () => step(1));
+  const preset = songbirdEl("rw-preset");
   preset.addEventListener("change", () => {
     if (!preset.value) return;
     const [f, m] = preset.value.split("|");
     preset.value = "";
-    ravenTune(parseFloat(f), m);
+    songbirdTune(parseFloat(f), m);
   });
   // The window says what is tuned even while this display is not playing
   // it: another display may tune it. The RDS name is asked for while it plays.
@@ -1397,13 +1397,13 @@ function setupRaven() {
   setInterval(stationPoll, 5000);
   setInterval(() => {
     if (document.hidden) return;
-    if (Date.now() - station.aboutAt > (station.on ? 10000 : 60000)) ravenAbout();
+    if (Date.now() - station.aboutAt > (station.on ? 10000 : 60000)) songbirdAbout();
   }, 5000);
-  ravenAbout();
+  songbirdAbout();
 }
 
 function setupStation(on) {
-  setupRaven();
+  setupSongBird();
   for (const r of document.querySelectorAll('input[name="mapctl-station"]')) {
     r.checked = (r.value === "on") === on;
     r.addEventListener("change", () => {
@@ -1441,7 +1441,7 @@ function stationSet(on) {
     station.el.removeAttribute("src");
     station.el.load();
     stationSay("");
-    ravenDraw();
+    songbirdDraw();
     return;
   }
   station.level = stationBusy() ? DUCK : 1;
@@ -1466,9 +1466,9 @@ function stationStart() {
     .then(() => { vuTap(); stationDraw(); })
     .catch((e) => {
       // Only a browser that wants a press first says NotAllowedError. Any
-      // other failure (RAVEN not answering, still starting) is not the
+      // other failure (SongBird not answering, still starting) is not the
       // browser's: the station stays on, says why, and tries again. It said
-      // "press On" for a RAVEN that was not running (2026-12-11).
+      // "press On" for a SongBird that was not running (2026-12-11).
       if (!e || e.name !== "NotAllowedError") {
         if (!station.on) return;
         stationPoll();
@@ -1481,7 +1481,7 @@ function stationStart() {
       stationSet(false);
       for (const r of document.querySelectorAll('input[name="mapctl-station"]')) r.checked = r.value === "off";
       stationSay("Receiver: this browser plays only after a press; press On");
-      ravenSay("This browser plays only after a press; press On", true);
+      songbirdSay("This browser plays only after a press; press On", true);
     });
 }
 
@@ -2221,7 +2221,7 @@ map.on("zoomend", () => { if (picture) declutter(); });
 // --- the counties an alert covers ---
 
 // An alert placed by county (most NWS alerts, and NOAA Weather Radio's
-// heard by RAVEN) is shaded over every county it names, in its severity's
+// heard by SongBird) is shaded over every county it names, in its severity's
 // color, so a statement for twenty counties shows as the twenty counties
 // (Scott, 2026-12-08); a storm-based warning, which comes with its own
 // polygon, is drawn as that polygon. A shaded alert has no dot over it:
@@ -2941,7 +2941,7 @@ function asideToggle() {
 // each, so the bar keeps its height. The worst two are the top of either
 // side. On the OP25 Pi's kiosk the meters take 1,036 of its 1,920 px,
 // leaving about 410 a side. Where the meters leave less than PIN.side a
-// side (a calibration card beside them, the RAVEN needles too), the
+// side (a calibration card beside them, the SongBird needles too), the
 // warnings stand above the meters instead, in two halves of a row.
 //
 // A card touched is an entry touched. More than the fields hold: the last
@@ -3261,7 +3261,7 @@ function wireTouch() {
     const exit = document.getElementById("exit");
     exit.hidden = false;
     exit.addEventListener("click", async () => {
-      // At the unit's own screen Exit shuts SITREP down, and RAVEN with
+      // At the unit's own screen Exit shuts SITREP down, and SongBird with
       // it when SITREP runs it here (Scott, 2026-12-19). On any other
       // screen it closes this window and the unit carries on.
       if (settings && settings.at_unit) {
@@ -3942,7 +3942,7 @@ const CIVIL = new RegExp("\\b(evacuation immediate|shelter in place warning|civi
 function tsunamiAlert(ev) {
   if (!ev) return false;
   if (ev.kind === "tsunami") return ev.severity >= 2;
-  return (ev.source === "nws" || ev.source === "raven") &&
+  return (ev.source === "nws" || ev.source === "songbird") &&
     /\btsunami (warning|advisory|watch)\b/i.test(ev.title || "");
 }
 
@@ -3958,9 +3958,9 @@ function alertSoundOf(ev) {
   if (!ev) return null;
   if (tsunamiAlert(ev)) return "tsunami";
   const close = within(ev, "regional") || (ev.near && ev.near.length > 0);
-  if ((ev.source === "nws" || ev.source === "raven") && close &&
+  if ((ev.source === "nws" || ev.source === "songbird") && close &&
       /\btornado (warning|emergency)\b/i.test(ev.title || "")) return "tornado";
-  if ((ev.source === "nws" || ev.source === "raven") && close && CIVIL.test(ev.title || "")) return "civil";
+  if ((ev.source === "nws" || ev.source === "songbird") && close && CIVIL.test(ev.title || "")) return "civil";
   if (ev.source === "usgs" && ev.kind === "quake" &&
       (ev.severity >= 4 || (ev.severity >= 2 && close))) return "quake";
   return null;
@@ -4700,7 +4700,7 @@ let setupFeeds = [];
 let setupPlaces = [];
 // Opened from a suggestion's "Set it here", the dialog is for that one
 // part: the others are locked and a click on the map moves nothing, until
-// "Show all settings" (Scott, 2026-12-09, after setting up RAVEN this way
+// "Show all settings" (Scott, 2026-12-09, after setting up SongBird this way
 // moved the station 400 km with a stray tap). Opened from the bar, all of
 // it is open.
 let setupFocus = null;
@@ -4759,11 +4759,11 @@ const SETUP_INPUTS = {
   "sources.op25.stream_url": ["s-op25-stream", "text"],
   "sources.op25.switchboard": ["s-op25-switchboard", "text"],
   "sources.op25.meter": ["s-op25-meter", "bool"],
-  "sources.raven.enabled": ["s-raven-on", "bool"],
-  "sources.raven.url": ["s-raven-url", "auto"],
-  "raven.from": ["s-raven-from", "text"],
-  "raven.machine": ["s-raven-machine", "text"],
-  "sources.raven.meter": ["s-raven-meter", "bool"],
+  "sources.songbird.enabled": ["s-songbird-on", "bool"],
+  "sources.songbird.url": ["s-songbird-url", "auto"],
+  "songbird.from": ["s-songbird-from", "text"],
+  "songbird.machine": ["s-songbird-machine", "text"],
+  "sources.songbird.meter": ["s-songbird-meter", "bool"],
 };
 
 function setupInputs() {
@@ -4776,7 +4776,7 @@ function readInput(id, kind) {
   const e = document.getElementById(id);
   if (kind === "bool") return e.checked;
   if (kind === "int") return e.value === "" ? null : Number(e.value);
-  if (kind === "auto") return e.value.trim() || "auto";   // empty: the RAVEN [raven] chooses
+  if (kind === "auto") return e.value.trim() || "auto";   // empty: the SongBird [songbird] chooses
   return e.value.trim();
 }
 
@@ -4895,14 +4895,14 @@ function addSetupFeed() {
   drawSetupFeeds();
 }
 
-// The RAVEN choice: one already running on the network (the default), or
-// this unit's own. The RAVENs heard greeting are offered by machine name,
+// The SongBird choice: one already running on the network (the default), or
+// this unit's own. The SongBirds heard greeting are offered by machine name,
 // and a machine chosen before but not heard now stays in the list.
-function drawRavenChoice() {
-  const r = setup.ravens || { heard: [] };
-  const want = (setup.values || {})["raven.machine"] || "";
-  const sel = document.getElementById("s-raven-machine");
-  const opts = [["", "Whichever RAVEN is heard"]];
+function drawSongBirdChoice() {
+  const r = setup.songbirds || { heard: [] };
+  const want = (setup.values || {})["songbird.machine"] || "";
+  const sel = document.getElementById("s-songbird-machine");
+  const opts = [["", "Whichever SongBird is heard"]];
   for (const h of r.heard) {
     opts.push([h.machine, h.machine + (h.busy ? " (in use)" : "") + (h.url === r.using ? " · in use here" : "")]);
   }
@@ -4915,16 +4915,16 @@ function drawRavenChoice() {
     return o;
   }));
   const n = r.heard.length;
-  document.getElementById("s-raven-heard").textContent = r.error ? "Cannot listen for RAVENs: " + r.error
-    : n ? n + " RAVEN" + (n === 1 ? "" : "s") + " heard on the network: "
+  document.getElementById("s-songbird-heard").textContent = r.error ? "Cannot listen for SongBirds: " + r.error
+    : n ? n + " SongBird" + (n === 1 ? "" : "s") + " heard on the network: "
           + r.heard.map((h) => h.machine + (h.state ? " (" + h.state + ")" : "")).join("; ")
-    : "No RAVEN heard on the network right now.";
+    : "No SongBird heard on the network right now.";
 }
 
-function ravenChoiceShown() {
-  const net = document.getElementById("s-raven-from").value === "network";
-  document.getElementById("s-raven-machine-row").hidden = !net;
-  document.getElementById("s-raven-heard").hidden = !net;
+function songbirdChoiceShown() {
+  const net = document.getElementById("s-songbird-from").value === "network";
+  document.getElementById("s-songbird-machine-row").hidden = !net;
+  document.getElementById("s-songbird-heard").hidden = !net;
 }
 
 async function openSetup(field) {
@@ -4943,9 +4943,9 @@ async function openSetup(field) {
     l.append(c, " " + p.label);
     return l;
   }));
-  drawRavenChoice();
+  drawSongBirdChoice();
   for (const [f, [id, kind]] of Object.entries(setupInputs())) writeInput(id, kind, setup.values[f]);
-  ravenChoiceShown();
+  songbirdChoiceShown();
   reliefSay();
   setupFeeds = setup.feeds.map((f, i) => Object.assign({}, f, { index: i, was: f.enabled }));
   drawSetupFeeds();
@@ -5060,7 +5060,7 @@ function wireSetup() {
   document.getElementById("s-save").addEventListener("click", saveSetup);
   document.getElementById("s-feed-add").addEventListener("click", addSetupFeed);
   document.getElementById("s-place-add").addEventListener("click", addSetupPlace);
-  document.getElementById("s-raven-from").addEventListener("change", ravenChoiceShown);
+  document.getElementById("s-songbird-from").addEventListener("change", songbirdChoiceShown);
   document.getElementById("s-unlock").addEventListener("click", () => setupLock(null));
   for (const b of document.querySelectorAll(".siren-try")) b.addEventListener("click", () => sirenTry(b.dataset.kind));
   document.getElementById("s-update").addEventListener("click", openUpdate);
@@ -5226,7 +5226,7 @@ async function poll() {
 }
 
 // The receiver meters: small needles above the list, three to a row.
-// Each RAVEN's is how far the channel it is listening to stands above the
+// Each SongBird's is how far the channel it is listening to stands above the
 // noise (S/N, from sitrep/receiver.py): the station's, and the NOAA
 // watch's on a dongle of its own. OP25's, one a channel, the MER of the
 // symbols it decodes (from KC9SP's multi_rx.py, through sitrep/op25.py),
@@ -5249,7 +5249,7 @@ const SPEC_SNR = { min: 0, max: 40, minor: 5, label: 20, unit: "S/N dB",
 const SPEC_MER = { min: 10, max: 35, minor: 5, label: 10, unit: "QUALITY dB",
                    bands: [[10, 15, "rx-band-noise"], [15, 21, "rx-band-fair"], [21, 35, "rx-band-good"]] };
 // VU: the level of the station's audio, beside the S/N of the signal it is
-// made from, under the RAVEN window's controls (Scott, 2026-12-10: "so one
+// made from, under the SongBird window's controls (Scott, 2026-12-10: "so one
 // can see the signal and the product"). 0 VU is a sine at -18 dBFS RMS,
 // the usual broadcast reference; red above it.
 const SPEC_VU = { min: -20, max: 3, minor: 5, label: 10, unit: "VU",
@@ -5528,23 +5528,23 @@ function rxDraw(r) {
   const box = document.getElementById("rxmeter");
   const row = box.querySelector(".meters");
   const shown = [];
-  // The station's own S/N needle stands under the RAVEN window's controls,
+  // The station's own S/N needle stands under the SongBird window's controls,
   // beside its VU needle, when the window is there; the NOAA watch's stays
   // with the other meters.
-  const win = document.getElementById("ravenwin");
-  const here = win && !win.hidden ? ravenEl("rw-meters") : null;
+  const win = document.getElementById("songbirdwin");
+  const here = win && !win.hidden ? songbirdEl("rw-meters") : null;
   const mine = [];
   if (r.error) shown.push(rxShow("server", SPEC_SNR, null, "Meters", r.error));
-  const ravens = r.raven || [];
-  ravens.forEach((x, i) => {
-    const key = i ? "raven:" + i : "raven";
+  const songbirds = r.songbird || [];
+  songbirds.forEach((x, i) => {
+    const key = i ? "songbird:" + i : "songbird";
     const into = here && !x.watch ? mine : shown;
     if (!x.ok) {
       // Short under a card; the whole reason is in its tooltip.
       const resting = into === mine && station.status && station.status.resting;
       const why = resting ? "off" : /^cannot reach|refused|timed out/i.test(x.reason || "") ?
-        "RAVEN not answering" : (x.reason || "no reading");
-      into.push(rxShow(key, SPEC_SNR, null, into === mine ? "Receiver" : "RAVEN", why, x.reason || ""));
+        "SongBird not answering" : (x.reason || "no reading");
+      into.push(rxShow(key, SPEC_SNR, null, into === mine ? "Receiver" : "SongBird", why, x.reason || ""));
       return;
     }
     const mhz = x.freq_mhz.toFixed(3) + " MHz";
@@ -5552,7 +5552,7 @@ function rxDraw(r) {
     into.push(rxShow(key, SPEC_SNR, x.snr_db,
                       x.watch ? "NOAA " + mhz : mhz + " " + String(x.mode || "").toUpperCase(),
                       "S/N " + rxDb(x.snr_db, 1),
-                      (x.watch ? "RAVEN's NOAA weather watch" : "RAVEN") + ": S/N in " +
+                      (x.watch ? "SongBird's NOAA weather watch" : "SongBird") + ": S/N in " +
                       (x.width_hz / 1000).toFixed(1) + " kHz. Noise floor " + x.floor_db + " dBFS a bin, channel " +
                       x.signal_db + " dBFS" + gains + ", converter peak " + x.peak + " of full scale"));
   });
@@ -5605,7 +5605,7 @@ function rxDraw(r) {
   }
   // In the bar: the control channel in the middle, the site's other
   // frequencies either side, low on the left and high on the right, the odd
-  // one over on the right; anything else (a RAVEN, the NOAA watch, a reason)
+  // one over on the right; anything else (a SongBird, the NOAA watch, a reason)
   // at the bar's right end.
   const extra = box.querySelector(".meters-x");
   let inRow = shown, inExtra = [];
@@ -5622,9 +5622,9 @@ function rxDraw(r) {
   for (const el of inRow) row.appendChild(el);
   for (const el of inExtra) extra.appendChild(el);
   for (const el of mine.slice().reverse()) if (here.firstElementChild !== el) here.prepend(el);
-  if (here) ravenLevels();
+  if (here) songbirdLevels();
   const js8 = box.querySelector(".rx-js8");
-  const j = (ravens.find((x) => x.js8) || {}).js8;
+  const j = (songbirds.find((x) => x.js8) || {}).js8;
   js8.hidden = !j;
   if (j) {
     const db = (v) => (v >= 0 ? "+" : "−") + Math.abs(v) + " dB";
@@ -5635,7 +5635,7 @@ function rxDraw(r) {
       (j.signals > 1 ? ", best " + db(j.best_snr) : "");
   }
   calDraw(r.calibrate);
-  // Every needle moved into the RAVEN window: no empty column left beside the map.
+  // Every needle moved into the SongBird window: no empty column left beside the map.
   const empty = !row.children.length && !extra.children.length && js8.hidden &&
     box.querySelector(".rx-cal").hidden;
   if (box.classList.contains("empty") !== empty) {
