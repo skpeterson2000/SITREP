@@ -841,9 +841,9 @@ if _browser.available():
             check("the news in a column at the map's left, the panel's width, and no news line",
                   ((wide.get("news") or [None] * 4)[:3], order[0], order[1] == order[2], order[5]),
                   ([False, True, 4], 0, True, 400))
-            check("  newest first, the station's name hanging out beside the headline",
+            check("  the story two stations carry first, the station's name hanging out beside the headline, the other named under it",
                   ((wide.get("news") or [None] * 4)[3], wide.get("hang")),
-                  (["KX 7 News", "Hwy 65 closed at Mitchellville after a semi rollover"], True))
+                  (["Central Iowa Radio", "Missing Altoona teen found safealso KX 7 News"], True))
             check("  the map between the column and the panel", order[3] == order[4], True)
             check("  and the panel's list starts higher than under the meters", 0 < (wide.get("listTop") or 9999) < 200, True)
             lf = wide.get("leaflet") or [0, 1, 0, 1]

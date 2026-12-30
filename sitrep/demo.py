@@ -274,6 +274,9 @@ NEWS = {
         (50, "Crews restore power to most of Ankeny after an outage"),
         (130, "12 days of cookies: snickerdoodles"),
         (900, "Barn fire near Colfax, no one hurt"),
+        # The other station's story too, a few minutes after it: one
+        # headline on the display, naming both (sitrep/stories.py).
+        (9, "Missing Altoona teenager found safe"),
     ]),
     "wire": ("Central Iowa Radio", [
         (12, "Missing Altoona teen found safe"),

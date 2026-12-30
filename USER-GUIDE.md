@@ -36,8 +36,9 @@ at random each time, and the bar says which.
    on a touch screen, to read why and how many events it holds. Feeds
    of one kind share a chip, "Weather 3" for the Weather Service, the
    Hurricane Center and the Joint Typhoon Warning Center, and it names
-   each of them. A radio chip opens
-   the Radio tab.
+   each of them. A chip is also a button: press it and the panel at the
+   left of the map shows that feed ([The feed panel](#the-feed-panel)).
+   A radio chip opens the Radio tab as well.
 2. **The clocks.** UTC beside SITREP's name, then your station's name
    with its local time, and the planetary K index
    (Kp) from NOAA's Space Weather Prediction Center. Kp 5 and above is a
@@ -702,16 +703,52 @@ Touch the map, and the visit ends where it is. A reload, a restart of
 SITREP or a reboot sets off no round of visits: only alerts that arrive
 afterward are shown.
 
+### The feed panel
+
+The panel at the left of the map shows one feed at a time: the one whose
+chip you pressed on the bar. It shows the news until you choose another.
+
+- **Choosing a feed.** Press a chip: Quakes, Weather, a radio, News. The
+  panel lists what that feed holds, newest first, each with how far off
+  and how old it is. Press an entry and the map goes to it, as pressing
+  it in the list at the right does. The news is listed as below.
+- **Telling which feed it is.** The chip you chose is lit in a color for
+  its kind (weather blue, earthquakes, volcanoes and other disasters
+  orange, space weather violet, the radios teal, news white), the tag at
+  the panel's top names the feed in the same color, and the panel's top
+  edge carries it. The dot on a chip is still the feed's own health.
+- **All quiet.** A feed with nothing in it says so, and says if the feed
+  itself is stale or down.
+- **Staying or hiding.** The control at the panel's upper right reads
+  **Stays open**. Press it and it reads **Hides when quiet**: after ten
+  minutes with nothing new in the feed and no touch, the panel is put
+  away and the map takes its room. The chip stays lit, with a dashed
+  ring. Something new in the feed brings the panel back, and so does
+  pressing the chip.
+- **Putting it away by hand.** Press the lit chip while the panel is
+  open; press it again to bring it back.
+
+Each display keeps its own choice of feed and of staying or hiding. On a
+screen narrower than 1,400 pixels there is no room for the panel, and
+the line along the bottom follows the chosen feed instead, one entry at
+a time. A long feed shows its newest 40 here; the rest are in the list.
+
 ### The news
 
 ![Every headline held, opened from the news column](docs/guide/news-dialog.png)
 
 Headlines from the news feeds you choose are kept out of the list and
 the map, which are for the warnings, the incidents and the radio. They
-have a column of their own at the left of the map, newest first, each
-under the name of the station it came from. Touch a headline, or the
-column's head, to see every headline held, with its summary and a link
-to the story.
+have a column of their own at the left of the map, each under the name
+of the station it came from. Touch a headline, or the column's head, to
+see every headline held, with its summary and a link to the story.
+
+The same story from several stations is one headline, the first
+station's, with the others named under it: "also KARE 11". Those stories
+come first, newest at the top, since what two newsrooms report is more
+often something that happened. A story only one station carries follows,
+dimmed, and is not hidden: a crash near you may be one station's alone.
+With a single news feed nothing is dimmed.
 
 On a screen narrower than 1,400 pixels the column would leave the map too
 little room, so the news is a line along the bottom instead, one headline
@@ -955,7 +992,9 @@ the server's address. Those are hand edits in the file.
   square (EN31ap) or a latitude and longitude. This is what Local means.
 - **Name**: a callsign, or a place. It is shown on the bar.
 - **Distances in** miles or kilometers.
-- **Local, Regional and National within**: the rings, in kilometers. The
+- **Local, Regional and National within**: the rings, in the unit chosen
+  beside them: miles or kilometers, and the labels say which. Change the
+  unit and the numbers follow. The
   defaults suit the middle of the US. A station by the coast, or in a
   country larger or smaller than the lower 48, may want them otherwise.
 - **Now and then, one suggestion**: off, and there are no suggestions.
@@ -1104,6 +1143,8 @@ wall screen or a bookmark:
 | `?reach=regional` | with the monitor reaching that far (`local`, `regional`, `national`, `global`) |
 | `?audio=on` | with the P25 audio on |
 | `?theme=light` | in the light theme, for a bright room |
+| `?feed=quakes` | with that feed in the feed panel, by its chip's name (`news`, `weather`, `quakes`, `p25` and so on) |
+| `?feedhide=auto` | with the feed panel hiding when its feed is quiet (`stay` keeps it open) |
 
 Join them with `&`: `http://<the unit>:8095/?tier=radio&monitor=on`.
 Otherwise each display remembers how it was left.
@@ -1113,7 +1154,8 @@ Otherwise each display remembers how it was left.
 ![The demo on a 7-inch touch screen](docs/guide/screen-touch.png)
 
 On a touch screen the buttons and switches grow to fit a finger, and a
-tap on a source chip shows what a mouse would read in its tooltip. On a
+tap on a source chip puts its feed on the line along the bottom and
+shows what a mouse would read in its tooltip. On a
 screen this small the map's switches fold to the one button at the top
 right of the map, so they do not cover it.
 

@@ -40,9 +40,13 @@
 <div id="stale" hidden></div>
 <div id="emergency" hidden>EMERGENCY OPERATION: SITREP's reporting limits are lifted. Every report is still sent by hand.</div>
 <main>
-  <aside id="newscol" hidden aria-label="News from the stations' feeds">
-    <button type="button" class="nc-head" title="Every headline held, with its story"><span class="nl-tag">NEWS</span>
-      <span class="nc-n"></span></button>
+  <aside id="newscol" hidden aria-label="The feed chosen on the bar">
+    <div class="nc-top">
+      <button type="button" class="nc-head" title="Every headline held, with its story"><span class="nl-tag">NEWS</span>
+        <span class="nc-n"></span></button>
+      <button type="button" id="feed-auto" aria-pressed="false">Stays open</button>
+    </div>
+    <p id="feed-say" hidden></p>
     <ol id="news-col"></ol>
   </aside>
   <div id="map"></div>
@@ -189,9 +193,9 @@
         -->
       </div>
       <div class="row">
-        <label>Local within (km) <input id="s-local" type="number" min="1" max="20000"></label>
-        <label>Regional within (km) <input id="s-regional" type="number" min="1" max="20000"></label>
-        <label>National within (km) <input id="s-national" type="number" min="1" max="20000"></label>
+        <label>Local within (<span class="s-dist-unit">km</span>) <input id="s-local" type="number" min="1" max="20000"></label>
+        <label>Regional within (<span class="s-dist-unit">km</span>) <input id="s-regional" type="number" min="1" max="20000"></label>
+        <label>National within (<span class="s-dist-unit">km</span>) <input id="s-national" type="number" min="1" max="20000"></label>
       </div>
       <label class="check"><input type="checkbox" id="s-hints"> Now and then, one suggestion for hearing more</label>
       <label class="check"><input type="checkbox" id="s-updates"> Ask GitHub a few times a day whether there is a newer SITREP</label>

@@ -21,7 +21,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import __version__, awareness, follow, icons, incidents, listen, names, overlays, playlog, quakes, radar, report, settings, snowice, surgemap, update, voice
+from . import __version__, awareness, follow, icons, incidents, listen, names, overlays, playlog, quakes, radar, report, settings, snowice, stories, surgemap, update, voice
 from .events import crawl
 from . import dongles as dongles_mod
 
@@ -173,6 +173,11 @@ class SitrepServer(_Server):
         st = self.store.station
         statuses = [s.status(now) for s in self.sources]
         events = self.store.snapshot(now)
+        # The news, a row a story: the same story from several stations is
+        # one headline naming them, and those go first (sitrep/stories.py).
+        outlets = {s.name: s.label or s.name for s in self.sources if getattr(s, "group", "") == "news"}
+        if outlets:
+            events = [e for e in events if e["source"] not in outlets] + stories.rank(events, outlets)
         return {
             "time": now,
             "station": None if st is None else {"lat": st[0], "lon": st[1]},

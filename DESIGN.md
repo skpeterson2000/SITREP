@@ -1768,6 +1768,15 @@ which can change live. Every display notices that the server started
 again and reloads, so a wall display takes up new units and distances
 too. The demo writes nothing and shows no Settings button.
 
+The rings are kept in kilometers in sitrep.toml and shown in the dialog
+in the unit chosen beside them. Until 2026-12-30 they were kilometers
+whatever was chosen (Scott: "when the user selects miles, the program
+still only recognizes km inputs for zone settings"). The labels say the
+unit, and changing the choice turns the numbers at once. A ring nobody
+typed in is saved as the kilometers it was filled from, not turned back
+from the miles shown: 1,000 km is shown as 621 miles, and 621 miles is
+999 km, a change nobody made. Proved by `tests/test_settings_units.py`.
+
 ### Opened from a suggestion: locked to that part
 
 2026-12-09. Scott set SongBird up from a suggestion's "Set it here", and two
@@ -1826,6 +1835,110 @@ The Settings dialog adds a feed as breaking news with a box, which writes
 `breaking = true` and `max_age_hours = 12`. A shift is about how long a
 crash or a closed road stays news. The words are a hand edit in
 sitrep.toml.
+
+### One headline a story, and what several stations carry first
+
+2026-12-30. The breaking-news words still pass what is not happening
+here, and Scott remembered a rule against that: "a filter on the News
+feed to require multiple sources reporting the same incident to alleviate
+the false positive problem". It had been built for the watchman's report
+and stayed with that program when the two were split: headlines that say
+the same thing in other words are one story, the outlets that carry it
+are counted, and an alert there waits for enough of them. The display
+showed each station's headline by itself.
+
+The same rule, tried on what a unit held that morning (19 headlines from
+nine feeds, 17 stories): one story was carried by two stations. Hiding
+the rest would have left one headline on the screen. It would have taken
+the noise (a film's subject dying in Ireland, a dog scam in Georgia, New
+Year's Day errands) and with it a squad car's crash in Waite Park and a
+man missing from St. Cloud, each from one station. Two more stories were
+carried by two stations in words too different to join (a shooting in St.
+Paul; a fire in Madison). Scott: "rank, don't hide".
+
+So (`sitrep/stories.py`, applied to the picture in `server.picture`):
+
+- **One headline a story.** Two headlines are one story when half or
+  more of their words are the same (words of three letters or more, less
+  a few that say nothing; the watchman's figure, 0.5). The row is the
+  first report, and it names the other outlets: "also KARE 11" under the
+  headline in the column, "also reported by" in the dialog, "+1" by the
+  station's name on the line.
+- **What several outlets carry goes first**, newest first, then what one
+  does, newest first. Nothing is hidden.
+- **One station's alone is dimmed**, on a unit with more than one news
+  feed. With one feed every story is alone, and none is dimmed.
+- **An outlet is a feed's label**, so one newsroom's two feeds under one
+  label do not corroborate each other, and neither does a station
+  repeating itself.
+- **A story is NEW when any report of it is**, so a second station taking
+  up an old story brings it back to notice.
+
+Two newsrooms that word a story quite differently stay two headlines.
+That is a miss, never a wrong join, and with nothing hidden a miss costs
+a place in the order and no more. The figure is the watchman's and has
+not been tuned on the stations' headlines. Proved by
+`tests/test_stories.py`.
+
+### The feed panel: the chips are buttons
+
+2026-12-30. Scott: "I'd like to give the news bar more functions and
+features. First, I'd like it to dynamically display the selected field -
+as selected from the monitoring ellipses (they can become buttons), so if
+a user selects Quakes ... the feed would show the user an information
+panel pertaining specifically to those, and the feed would follow the
+selection. Users should be able to tell which feed they're following
+through multiple methods: 1.) the selected ellipse becomes highlighted in
+an active feed color, and it's permissible to assign a unique color to
+various feed types (weather, natural disaster, etc); and, 2.) the feed
+panel can carry a label informing readers at a glance which feed they're
+viewing. I'd like to add a control in the upper right corner of the feed
+panel to select between automatically collapsing (after a period of
+inactivity in the feed, denoting all's quiet) and remaining on the
+screen. The map would fill the space abandoned by the collapsing side
+panel."
+
+The news column is that panel (`drawNews`, `feedColumn` in app.js; all of
+it is the page's, and SITREP sends nothing new).
+
+- **A chip is a button.** Pressed, it is the feed the panel follows. A
+  chip that stands for several sources (Weather, News) lists them all. A
+  radio chip still opens the Radio tab too. News is followed until
+  another is chosen, so a display nobody has touched is as it was.
+- **Which feed, three ways.** The chip is lit in its kind's color; the
+  panel's tag names the feed in that color; the panel's top edge carries
+  it. The colors (`FEED_KINDS`): weather blue, earthquakes, tsunami,
+  volcanoes and other disasters orange, space weather violet, the radios
+  teal, S2 pink, news near white, anything else gray. None is the green,
+  amber or red of a chip's dot, which stays the feed's own health. The
+  lit chip is not set in bold: on a 1024-pixel screen that widened the
+  bar to a third row.
+- **What it lists.** The feed's events, newest first, with the distance
+  and bearing where the news has the station's name, the age under it,
+  the place under the title, a stripe in the severity's color, and NEW as
+  in the list. An entry pressed is `select()`, as its entry in the list
+  is. News is listed as its stories (above). Forty rows at most, with a
+  line saying how many more are in the list: a kiosk Pi pays for every
+  row. Rebuilt only when what it shows has changed.
+- **All quiet.** An empty feed says "All quiet: nothing from Quakes right
+  now", and that the feed is stale or down when it is.
+- **Stays open, or hides when quiet.** The control at the upper right.
+  Hiding: ten minutes (`FEED_QUIET_MS`) with nothing arrived in the feed
+  (by when SITREP first had it; what was there when SITREP started is not
+  an arrival) and no touch of the panel or its chip. The map takes the
+  room. The chip stays lit, ringed with dashes. An arrival or the chip
+  brings it back.
+- **By hand.** The lit chip of an open panel puts it away; again brings
+  it back. One put away by hand stays so until the chip is pressed, or,
+  when it hides by itself, until something arrives.
+- **Kept by the display** (`localStorage`, `sitrep-feedpanel`), and set
+  from the address with `?feed=` (the chip's name) and `?feedhide=auto`
+  or `stay`.
+- **Narrow screens** have no panel. The line along the bottom follows the
+  chosen feed, tagged with its name in its color.
+
+Staying open is the default: a panel that came and went on a display
+nobody had set would be a surprise. Proved by `tests/test_feedpanel.py`.
 
 ### The news line
 

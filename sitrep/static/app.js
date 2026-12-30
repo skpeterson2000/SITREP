@@ -350,18 +350,31 @@ function feedGroups(sources) {
   return out;
 }
 
+// A chip is a button: pressed, the feed panel shows its feed (drawNews).
+// The one the panel follows is lit in its kind's color.
+function feedButton(s, on) {
+  const chip = el("span", "src " + s.state + (on && on.name === s.name ? " on" : ""), s.label);
+  chip.dataset.feed = s.name;
+  chip.setAttribute("role", "button");
+  chip.tabIndex = 0;
+  chip.setAttribute("aria-pressed", on && on.name === s.name ? "true" : "false");
+  chip.style.setProperty("--feed", feedColor(s));
+  return chip;
+}
+
 function bar() {
   const box = document.getElementById("sources");
+  const on = feedChip();
   box.replaceChildren();
   for (const s of feedGroups(picture.sources)) {
     if (s.group_of) {
-      const chip = el("span", "src " + s.state, s.label);
+      const chip = feedButton(s, on);
       chip.title = s.group_of.map((x) => x.label + ": " + x.state + (x.error ? ": " + x.error : "") +
                                    " (" + x.events + " events)").join("\n");
       box.append(chip);
       continue;
     }
-    const chip = el("span", "src " + s.state, s.label);
+    const chip = feedButton(s, on);
     chip.title = s.state + (s.error ? ": " + s.error : "") + (s.note ? ". " + s.note : "") +
       " (" + s.events + " events)" + (s.receiver ? "\n" + receiverLine(s.receiver) : "");
     if (picture.awareness.radio.includes(s.name)) {
@@ -3309,7 +3322,8 @@ function wireTouch() {
     // Radio tab, where its receiver is shown.
     document.getElementById("sources").addEventListener("click", (e) => {
       const chip = e.target.closest(".src");
-      if (chip && !chip.classList.contains("radio") && chip.title) showTip(chip.textContent + ": " + chip.title);
+      // On a wide screen the feed panel the chip opens says it instead.
+      if (chip && !RAIL.matches && !chip.classList.contains("radio") && chip.title) showTip(chip.textContent + ": " + chip.title);
     });
   }
   document.getElementById("tip").addEventListener("click", () => { document.getElementById("tip").hidden = true; });
@@ -4310,9 +4324,17 @@ function drawCrawl() {
 const NEWS_STEP_MS = 9000;
 const news = { items: [], at: 0, key: "", timer: null };
 
+// SITREP sends one headline a story (sitrep/stories.py): ev.also names the
+// other stations that carry it, and a story two or more carry goes above
+// those only one does, newest first within each (Scott, 2026-12-30:
+// "rank, don't hide"). One station's alone is dimmed, on a unit with more
+// than one news feed; with one feed every story is alone and none is.
 function takeNews() {
   const feeds = new Set(picture.sources.filter((s) => s.group === "news").map((s) => s.name));
-  news.items = picture.events.filter((e) => feeds.has(e.source)).sort((a, b) => b.time - a.time);
+  const several = (e) => (e.also && e.also.length ? 1 : 0);
+  news.items = picture.events.filter((e) => feeds.has(e.source))
+    .sort((a, b) => several(b) - several(a) || b.time - a.time);
+  news.feeds = feeds.size;
   picture.events = picture.events.filter((e) => !feeds.has(e.source));
 }
 
@@ -4321,80 +4343,282 @@ function newsLabel(ev) {
   return s ? s.label : ev.source;
 }
 
+function newsAlso(ev) {
+  return ev.also && ev.also.length ? "also " + ev.also.join(", ") : "";
+}
+
+// One station's alone, where there are others it could have been in.
+function newsAlone(ev) {
+  return news.feeds > 1 && !(ev.also && ev.also.length);
+}
+
+// --- the feed panel ---
+
+// The column left of the map was the news' alone. It is the feed panel
+// now (Scott, 2026-12-30): each chip on the bar is a button, and the panel
+// shows the feed whose chip was pressed - the quakes, the weather, a
+// radio, the news - and follows it. Which feed it is can be read three
+// ways: the chip is lit in its kind's color, the panel's tag names it in
+// the same color, and the panel's top edge carries the color. News is
+// what it shows until another is chosen, so a display nobody has touched
+// is as it was.
+//
+// A control at the panel's upper right chooses between staying open and
+// hiding when the feed is quiet: FEED_QUIET_MS with nothing new in it and
+// no touch. Hidden, the map has the room; the chip stays lit, ringed, and
+// pressing it, or something new arriving in the feed, brings the panel
+// back. Pressing the lit chip of an open panel puts it away by hand.
+//
+// On a screen too narrow for the panel the line along the bottom follows
+// the chosen feed in its place, one entry at a time.
+const FEED_KEY = "sitrep-feedpanel";
+const FEED_QUIET_MS = 10 * 60 * 1000;
+const FEED_ROWS = 40;           // a kiosk Pi pays for every row
+// A color a kind of feed, none of them the green, amber and red a chip's
+// dot uses for the feed's own health.
+const FEED_KINDS = {
+  weather: ["#38bdf8", ["nws", "nhc", "jtwc", "wmo"]],
+  earth: ["#fb923c", ["usgs", "ntwc", "ptwc", "eonet", "gdacs", "landslides", "usgs_volcano", "gvp"]],
+  space: ["#c084fc", ["swpc", "swpc_kp"]],
+  radio: ["#2dd4bf", ["ghost", "songbird", "op25"]],
+  intel: ["#f472b6", ["s2_wire", "s2_cip", "s2_maps"]],
+  news: ["#e2e8f0", []],
+};
+const feedp = { sel: null, auto: false, shut: false, touched: Date.now(), seen: 0, sig: "", rows: [], chip: null };
+
+function feedLoad() {
+  try {
+    const v = JSON.parse(localStorage.getItem(FEED_KEY) || "null");
+    if (v && typeof v === "object") {
+      if (typeof v.sel === "string") feedp.sel = v.sel;
+      feedp.auto = v.auto === true;
+      feedp.shut = v.shut === true;
+    }
+  } catch (e) { /* a display with no storage starts as new */ }
+  // ?feed=quakes and ?feedhide=auto|stay set a display from its address.
+  const q = new URLSearchParams(location.search);
+  if (q.get("feed")) feedp.want = q.get("feed").toLowerCase();
+  if (["auto", "stay"].includes(q.get("feedhide"))) feedp.auto = q.get("feedhide") === "auto";
+}
+
+function feedSave() {
+  try {
+    localStorage.setItem(FEED_KEY, JSON.stringify({ sel: feedp.sel, auto: feedp.auto, shut: feedp.shut }));
+  } catch (e) { /* not kept, then */ }
+}
+
+// The sources a chip stands for, and the chip's short name.
+function feedSources(chip) {
+  return chip.group_of ? chip.group_of.map((x) => x.name) : [chip.name];
+}
+
+function feedName(chip) {
+  if (chip.group_of) return chip.name.slice(6).charAt(0).toUpperCase() + chip.name.slice(7);
+  return chip.label;
+}
+
+function feedIsNews(chip) {
+  return (chip.group_of ? chip.group_of[0].group : chip.group) === "news";
+}
+
+function feedColor(chip) {
+  if (feedIsNews(chip)) return FEED_KINDS.news[0];
+  const names = feedSources(chip);
+  for (const [color, members] of Object.values(FEED_KINDS)) if (names.some((n) => members.includes(n))) return color;
+  return "#94a3b8";
+}
+
+// The chip the panel follows: the one chosen, while the unit still has it;
+// else the news; else none, and no panel.
+function feedChip() {
+  const chips = feedGroups(picture.sources);
+  if (feedp.want) {
+    const w = chips.find((c) => feedName(c).toLowerCase() === feedp.want || c.name === feedp.want);
+    if (w) feedp.sel = w.name;
+    feedp.want = null;
+  }
+  return chips.find((c) => c.name === feedp.sel) || chips.find(feedIsNews) || null;
+}
+
+// What the panel lists for a chip, best first: the news as its stories,
+// any other feed's events newest first. arrived is when SITREP first had
+// it, for "quiet": null for what was there when SITREP started.
+function feedRows(chip) {
+  if (feedIsNews(chip)) {
+    return news.items.map((ev) => ({
+      key: ev.key, who: newsLabel(ev), age: ago(ev.time), title: ev.title, isNew: !!ev.new, under: newsAlso(ev),
+      dim: newsAlone(ev), more: ev.also && ev.also.length ? " +" + ev.also.length : "", arrived: ev.first_seen,
+      sev: 0, news: true,
+    }));
+  }
+  const names = new Set(feedSources(chip));
+  return picture.events.filter((e) => names.has(e.source)).sort((a, b) => b.time - a.time).map((ev) => ({
+    key: ev.key,
+    who: ev.distance_km !== null && ev.distance_km !== undefined ? distance(ev.distance_km) + " " + ev.compass : ev.tier,
+    age: ago(ev.time), title: ev.title, isNew: !!ev.new, under: ev.place && !ev.title.includes(ev.place) ? ev.place : "",
+    dim: false, more: "", arrived: ev.first_seen, sev: ev.severity, news: false,
+  }));
+}
+
+// Whether the panel is put away now: by hand, or by itself when the feed
+// has been quiet and untouched for FEED_QUIET_MS.
+function feedHidden(rows) {
+  const latest = rows.reduce((t, r) => Math.max(t, r.arrived || 0), 0);
+  if (latest > feedp.seen) {
+    // Something new in the feed: back in sight, if it hides by itself.
+    if (feedp.seen && feedp.auto && feedp.shut) { feedp.shut = false; feedSave(); }
+    feedp.seen = latest;
+  }
+  if (feedp.shut) return true;
+  if (!feedp.auto) return false;
+  const quiet = latest ? (picture.time - latest) * 1000 : Infinity;
+  return Math.min(quiet, Date.now() - feedp.touched) >= FEED_QUIET_MS;
+}
+
+function feedSelect(name) {
+  const chip = feedChip();
+  const open = chip && chip.name === name && !document.getElementById("newscol").hidden;
+  feedp.touched = Date.now();
+  if (open) feedp.shut = true;                  // the lit chip of an open panel: put away
+  else { feedp.sel = name; feedp.shut = false; }
+  feedp.key = "";
+  feedSave();
+  bar();
+  drawNews();
+}
+
+function feedAutoToggle() {
+  feedp.auto = !feedp.auto;
+  feedp.touched = Date.now();
+  feedSave();
+  drawNews();
+}
+
 function drawNews() {
   const line = document.getElementById("newsline");
   if (!line) return;
-  const was = news.items.length && news.key ? news.key : "";
-  // A wide screen gives the news its column left of the map instead.
   const col = document.getElementById("newscol");
-  const wide = RAIL.matches && !!news.items.length;
+  const chip = feedp.chip = picture ? feedChip() : null;
+  const rows = feedp.rows = chip ? feedRows(chip) : [];
+  const away = chip ? feedHidden(rows) : true;
+  feedp.away = away;
+  // A wide screen gives the feed its panel left of the map.
+  const wide = RAIL.matches && !!chip && !away;
   if (col.hidden === wide) {
     col.hidden = !wide;
     map.invalidateSize();       // the map's width changed under it
   }
-  if (wide) newsColumn();
-  else news.colSig = "";
-  line.hidden = !news.items.length || wide;
+  for (const c of document.querySelectorAll("#sources .src")) {
+    c.classList.toggle("quiet", !!chip && c.dataset.feed === chip.name && away && RAIL.matches);
+  }
+  if (wide) feedColumn(chip, rows);
+  else feedp.sig = "";
+  line.hidden = RAIL.matches || !chip || !rows.length || feedp.shut;
   if (line.hidden) {
     clearInterval(news.timer);
     news.timer = null;
     news.key = "";
     return;
   }
-  // Stay on the headline showing, if it is still held.
-  const i = news.items.findIndex((e) => e.key === was);
+  // Stay on the entry showing, if it is still held.
+  const i = rows.findIndex((r) => r.key === news.key);
   news.at = i >= 0 ? i : 0;
   showNews();
   if (!news.timer) news.timer = setInterval(stepNews, NEWS_STEP_MS);
 }
 
-// The column: rebuilt only when what it would show has changed (a headline
-// in or out, an age that reads differently), not on every poll.
-function newsColumn() {
-  const rows = news.items.map((ev) => [ev.key, newsLabel(ev), ago(ev.time), ev.title, !!ev.new]);
-  const sig = JSON.stringify(rows);
-  if (sig === news.colSig) return;
-  news.colSig = sig;
+// The panel: rebuilt only when what it would show has changed (an entry in
+// or out, an age that reads differently), not on every poll.
+function feedColumn(chip, rows) {
+  const isNews = feedIsNews(chip), name = feedName(chip), color = feedColor(chip);
+  const shown = rows.slice(0, FEED_ROWS);
+  const state = chip.state === "live" ? "" : " · " + chip.state;
+  const count = isNews ? rows.length + (rows.length === 1 ? " headline" : " headlines")
+    : rows.length + (rows.length === 1 ? " event" : " events");
+  const sig = JSON.stringify([chip.name, color, count, state, feedp.auto, shown.map((r) =>
+    [r.key, r.who, r.age, r.title, r.isNew, r.under, r.dim, r.sev])]);
+  if (sig === feedp.sig) return;
+  feedp.sig = sig;
   const col = document.getElementById("newscol");
-  col.querySelector(".nc-n").textContent = news.items.length + (news.items.length === 1 ? " headline" : " headlines");
-  document.getElementById("news-col").replaceChildren(...rows.map(([key, src, age, title, isNew]) => {
-    const li = el("li");
-    li.dataset.key = key;
-    const who = el("span", "nc-src", src);
-    who.append(el("span", "nc-age", age));
+  col.style.setProperty("--feed", color);
+  col.dataset.feed = chip.name;
+  col.querySelector(".nl-tag").textContent = name.toUpperCase();
+  col.querySelector(".nc-n").textContent = count + state;
+  col.querySelector(".nc-head").title = isNews ? "Every headline held, with its story"
+    : name + ": " + chip.state + (chip.error ? ": " + chip.error : "");
+  const auto = document.getElementById("feed-auto");
+  auto.textContent = feedp.auto ? "Hides when quiet" : "Stays open";
+  auto.setAttribute("aria-pressed", feedp.auto ? "true" : "false");
+  auto.title = feedp.auto
+    ? "This panel hides after " + Math.round(FEED_QUIET_MS / 60000) + " minutes with nothing new in the feed and no" +
+      " touch, and the map takes the room. Something new, or the feed's chip on the bar, brings it back. Press to keep it open."
+    : "This panel stays open. Press to have it hide when the feed has been quiet for " +
+      Math.round(FEED_QUIET_MS / 60000) + " minutes.";
+  const say = document.getElementById("feed-say");
+  say.hidden = rows.length > 0;
+  say.textContent = rows.length ? "" : "All quiet: nothing from " + name + " right now." +
+    (chip.state === "live" ? "" : " The feed is " + chip.state + (chip.error ? " (" + chip.error + ")" : "") + ".");
+  const items = shown.map((r) => {
+    const li = el("li", r.dim ? "alone" : "");
+    li.dataset.key = r.key;
+    if (r.sev > 0) li.style.boxShadow = "inset 3px 0 0 " + sevColor(r.sev);
+    const who = el("span", "nc-src", r.who);
+    who.append(el("span", "nc-age", r.age));
     const what = el("span", "nc-title");
-    if (isNew) what.append(el("span", "badge new", "NEW"));
-    what.append(title);
+    if (r.isNew) what.append(el("span", "badge new", "NEW"));
+    what.append(r.title);
+    if (r.under) what.append(el("span", "nc-also", r.under));
     li.append(who, what);
     return li;
-  }));
+  });
+  if (rows.length > shown.length) {
+    items.push(el("li", "nc-more", "and " + (rows.length - shown.length) + " more, in the list at the right"));
+  }
+  document.getElementById("news-col").replaceChildren(...items);
 }
 
 function stepNews() {
-  if (!news.items.length) return;
-  news.at = (news.at + 1) % news.items.length;
+  if (!feedp.rows.length) return;
+  news.at = (news.at + 1) % feedp.rows.length;
   showNews();
 }
 
 function showNews() {
-  const ev = news.items[news.at];
-  news.key = ev.key;
+  const r = feedp.rows[news.at], chip = feedp.chip;
+  if (!r || !chip) return;
+  news.key = r.key;
   const b = document.getElementById("news-now");
-  b.querySelector(".nl-src").textContent = newsLabel(ev);
-  b.querySelector(".nl-age").textContent = ago(ev.time);
-  b.querySelector(".nl-title").textContent = ev.title;
-  b.querySelector(".nl-n").textContent = news.items.length > 1 ? (news.at + 1) + " of " + news.items.length : "";
+  b.style.setProperty("--feed", feedColor(chip));
+  b.querySelector(".nl-tag").textContent = feedName(chip).toUpperCase();
+  b.querySelector(".nl-src").textContent = r.who + r.more;
+  b.title = r.news ? r.under : "";
+  b.classList.toggle("alone", r.dim);
+  b.querySelector(".nl-age").textContent = r.age;
+  b.querySelector(".nl-title").textContent = r.title;
+  b.querySelector(".nl-n").textContent = feedp.rows.length > 1 ? (news.at + 1) + " of " + feedp.rows.length : "";
+}
+
+// An entry of the panel or the line, pressed: a headline opens the news,
+// anything else is shown on the map and in the list as its own entry is.
+function feedOpen(key) {
+  feedp.touched = Date.now();
+  const chip = feedp.chip;
+  if (!chip) return;
+  if (feedIsNews(chip)) { openNews(key); return; }
+  if (key) select(key, true);
 }
 
 function openNews(key) {
   document.getElementById("news-hint").textContent =
-    "Headlines from your news feeds, newest first. Each feed keeps what its settings keep" +
-    " (breaking news, your words, its age)" + (RAIL.matches ? "; the column left of the map shows them all." :
+    "Headlines from your news feeds, one a story: those two or more stations carry first, then the rest, newest" +
+    " first in each. Each feed keeps what its settings keep (breaking news, your words, its age)" + (RAIL.matches ? "; the column left of the map shows them all." :
       "; the line along the bottom shows one at a time.");
   document.getElementById("news-list").replaceChildren(...news.items.map((ev) => {
-    const li = el("li");
+    const li = el("li", newsAlone(ev) ? "alone" : "");
     li.dataset.key = ev.key;
-    li.append(el("div", "nmeta", newsLabel(ev) + " · " + ago(ev.time)), el("div", "ntitle", ev.title));
+    li.append(el("div", "nmeta", newsLabel(ev) + " · " + ago(ev.time) +
+                                 (newsAlso(ev) ? " · " + newsAlso(ev).replace("also ", "also reported by ") : "")),
+              el("div", "ntitle", ev.title));
     if (ev.summary) li.append(el("div", "nsum", ev.summary));
     if (ev.url && /^https?:\/\//.test(ev.url) && !KIOSK) {
       const a = el("a", "", "The story");
@@ -4759,9 +4983,13 @@ const SETUP_INPUTS = {
   "station.name": ["s-name", "text"],
   "display.units": ["s-units", "text"],
   // "display.ticker_min_severity": ["s-ticker", "int"],    // the ticker is switched off (drawCrawl)
-  "display.local_km": ["s-local", "int"],
-  "display.regional_km": ["s-regional", "int"],
-  "display.national_km": ["s-national", "int"],
+  // The rings are kept in kilometers in sitrep.toml and shown, and typed,
+  // in the unit chosen beside them ("dist"). They were kilometers whatever
+  // was chosen (Scott, 2026-12-30: "when the user selects miles, the
+  // program still only recognizes km inputs for zone settings").
+  "display.local_km": ["s-local", "dist"],
+  "display.regional_km": ["s-regional", "dist"],
+  "display.national_km": ["s-national", "dist"],
   "display.hints": ["s-hints", "bool"],
   "updates.check": ["s-updates", "bool"],
   "display.cloud_relief": ["s-relief", "int"],
@@ -4797,9 +5025,68 @@ function setupInputs() {
   return out;
 }
 
+const KM_PER_MILE = 1.609344;
+
+// The unit the dialog's distances are in: the one chosen in it now, saved
+// or not, so the fields follow the choice as it is made.
+function setupMiles() {
+  return document.getElementById("s-units").value !== "km";
+}
+
+// A ring in the dialog's unit. A field left as it was shown gives back the
+// kilometers it was filled from, exactly: 1,000 km is shown as 621 miles,
+// and 621 miles turned back would be 999 km and a change nobody made.
+function readDistance(e) {
+  if (e.value === "") return null;
+  if (e.value === e.dataset.shown && e.dataset.km !== undefined) return Number(e.dataset.km);
+  const n = Number(e.value);
+  return setupMiles() ? Math.round(n * KM_PER_MILE) : n;
+}
+
+function writeDistance(e, km) {
+  if (km === null || km === undefined || km === "") {
+    e.value = "";
+    delete e.dataset.km;
+    delete e.dataset.shown;
+    return;
+  }
+  e.value = String(setupMiles() ? Math.round(Number(km) / KM_PER_MILE) : Number(km));
+  e.dataset.km = String(km);
+  e.dataset.shown = e.value;
+}
+
+// The unit chosen changed: the rings are the same rings, said in the other
+// unit, and their labels say which.
+function setupUnitsChanged() {
+  for (const [id, kind] of Object.values(SETUP_INPUTS)) {
+    if (kind !== "dist") continue;
+    const e = document.getElementById(id);
+    writeDistance(e, readDistanceAs(e));
+  }
+  setupUnitLabels();
+}
+
+// What a ring field holds in kilometers, read in the unit it was typed in:
+// the one before the choice changed.
+function readDistanceAs(e) {
+  if (e.value === "") return null;
+  if (e.value === e.dataset.shown && e.dataset.km !== undefined) return Number(e.dataset.km);
+  const n = Number(e.value);
+  return e.dataset.unit === "mi" ? Math.round(n * KM_PER_MILE) : n;
+}
+
+function setupUnitLabels() {
+  const unit = setupMiles() ? "mi" : "km";
+  for (const s of document.querySelectorAll(".s-dist-unit")) s.textContent = unit === "mi" ? "miles" : "km";
+  for (const [id, kind] of Object.values(SETUP_INPUTS)) {
+    if (kind === "dist") document.getElementById(id).dataset.unit = unit;
+  }
+}
+
 function readInput(id, kind) {
   const e = document.getElementById(id);
   if (kind === "bool") return e.checked;
+  if (kind === "dist") return readDistance(e);
   if (kind === "int") return e.value === "" ? null : Number(e.value);
   if (kind === "auto") return e.value.trim() || "auto";   // empty: the SongBird [songbird] chooses
   return e.value.trim();
@@ -4808,6 +5095,7 @@ function readInput(id, kind) {
 function writeInput(id, kind, v) {
   const e = document.getElementById(id);
   if (kind === "bool") e.checked = Boolean(v);
+  else if (kind === "dist") writeDistance(e, v);
   else if (kind === "auto") e.value = !v || v === "auto" ? "" : String(v);
   else e.value = v === null || v === undefined ? "" : String(v);
 }
@@ -4970,6 +5258,7 @@ async function openSetup(field) {
   }));
   drawSongBirdChoice();
   for (const [f, [id, kind]] of Object.entries(setupInputs())) writeInput(id, kind, setup.values[f]);
+  setupUnitLabels();
   songbirdChoiceShown();
   reliefSay();
   setupFeeds = setup.feeds.map((f, i) => Object.assign({}, f, { index: i, was: f.enabled }));
@@ -5083,6 +5372,7 @@ function wireSetup() {
   document.getElementById("open-setup").addEventListener("click", () => openSetup(null));
   document.getElementById("s-cancel").addEventListener("click", closeSetup);
   document.getElementById("s-save").addEventListener("click", saveSetup);
+  document.getElementById("s-units").addEventListener("change", setupUnitsChanged);
   document.getElementById("s-feed-add").addEventListener("click", addSetupFeed);
   document.getElementById("s-place-add").addEventListener("click", addSetupPlace);
   document.getElementById("s-songbird-from").addEventListener("change", songbirdChoiceShown);
@@ -5685,6 +5975,7 @@ async function start() {
   const r = await fetch("api/settings", { cache: "no-store" });
   settings = await r.json();
   FEED.tiers = settings.p25_tiers || [];
+  feedLoad();
   setupMap();
   if (settings.demo) document.getElementById("brand").textContent = "SITREP · DEMO";
   document.getElementById("station").textContent = settings.station_name;
@@ -5712,11 +6003,21 @@ async function start() {
       saveView();
     });
   }
-  document.getElementById("news-now").addEventListener("click", openNews);
-  document.querySelector("#newscol .nc-head").addEventListener("click", () => openNews());
+  document.getElementById("news-now").addEventListener("click", () => feedOpen(news.key));
+  document.querySelector("#newscol .nc-head").addEventListener("click", () => feedOpen(""));
   document.getElementById("news-col").addEventListener("click", (e) => {
     const li = e.target.closest("li");
-    if (li) openNews(li.dataset.key);
+    if (li && li.dataset.key) feedOpen(li.dataset.key);
+  });
+  document.getElementById("feed-auto").addEventListener("click", feedAutoToggle);
+  const chips = document.getElementById("sources");
+  chips.addEventListener("click", (e) => {
+    const chip = e.target.closest(".src");
+    if (chip && chip.dataset.feed) feedSelect(chip.dataset.feed);
+  });
+  chips.addEventListener("keydown", (e) => {
+    const chip = e.target.closest(".src");
+    if (chip && chip.dataset.feed && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); feedSelect(chip.dataset.feed); }
   });
   wireTouch();
   wireReport();

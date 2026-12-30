@@ -609,17 +609,19 @@ if _browser.available():
         check("Settings: a feed's list line says what it keeps, and the add form has the box",
               got.get("feed_say"), ["", " · only breaking news · up to 12 h old",
                                     " · only breaking news or Nisswa, Hwy 371", True])
-        check("the news line: shown, the newest headline first, with its station",
-              got.get("news_line"), [False, ["KX 7 News", "Hwy 65 closed at Mitchellville after a semi rollover",
+        # The story both stations carry is first, as its first report, and
+        # one headline: the second station's is not a fifth (stories.py).
+        check("the news line: shown, the story two stations carry first, with its station and how many more",
+              got.get("news_line"), [False, ["Central Iowa Radio +1", "Missing Altoona teen found safe",
                                             "1 of 4"]])
-        check("  it steps to the next", got.get("news_step"),
-              ["Central Iowa Radio", "Missing Altoona teen found safe", "2 of 4"])
+        check("  it steps to the next, the newest of the rest", got.get("news_step"),
+              ["KX 7 News", "Hwy 65 closed at Mitchellville after a semi rollover", "2 of 4"])
         check("  the news is not in the picture the list and map draw, nor in the list",
               got.get("news_kept_out"), [False, False])
         check("  and nothing on it animates", got.get("news_animated"), "none")
-        check("  pressed, every headline held, newest first, each with its story",
-              got.get("news_dialog"), [True, ["Hwy 65 closed at Mitchellville after a semi rollover",
-                                              "Missing Altoona teen found safe",
+        check("  pressed, every story held, the one two stations carry and then the rest newest first, each with its story",
+              got.get("news_dialog"), [True, ["Missing Altoona teen found safe",
+                                              "Hwy 65 closed at Mitchellville after a semi rollover",
                                               "Crews restore power to most of Ankeny after an outage",
                                               "Two injured in a crash on I-35 near Ames"], 4])
         check("a new marker blinks by the timer every 0.8 s, and nothing on the page animates",
