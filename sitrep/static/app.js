@@ -264,10 +264,18 @@ function setAside(ev) {
 // On the map and in the list, by the tab chosen. The Radio tab is the
 // radio and the warnings that are immediately pertinent: those pinned
 // (Scott, 2026-12-08).
-function shown(ev) {
+function shown(ev, list) {
   if (ev.key === monitor.visiting) return true;     // the monitor's visit, whatever the tab
+  // The world map of a feed in review (Quakes): the map holds that feed
+  // and nothing else, every event of it wherever it is; the list at the
+  // right keeps to its tab.
+  if (rot.away && rot.away.why === "feed") {
+    if (!list) return !!feedp.chip && feedSources(feedp.chip).includes(ev.source);
+  } else if (rot.away) {
+    if (setAside(ev)) return false;
+    return worldCounts(ev);                         // the rotation's world map: only what it is up for
+  }
   if (setAside(ev)) return false;                   // far weather, while the area is under a watch or warning
-  if (rot.away) return worldCounts(ev);             // the rotation's world map: only what it is up for
   if (tier === "radio") return isRadio(ev) || ev.pinned;
   if (ev.near && ev.near.length) return true;       // near a place the unit follows, whatever the tab
   return tier === "all" || within(ev, tier);
@@ -278,7 +286,7 @@ function shown(ev) {
 // out must not take it away (Scott, 2026-12-08). The map still frames the
 // tab's own ring.
 function listed(ev) {
-  return isRadio(ev) || shown(ev);
+  return isRadio(ev) || shown(ev, true);
 }
 
 // --- the top bar ---
@@ -2193,10 +2201,11 @@ function drawMarkers() {
       m.bindPopup(() => popup(ev), { maxWidth: 320 });
       continue;
     }
+    const beat = markBeat(ev);
     const style = {
       radius: 4 + ev.severity * 2.5, color: sevColor(ev.severity), weight: 2,
       fillColor: sevColor(ev.severity), fillOpacity: 0.45,
-      className: ev.new ? "pulse" : "",
+      className: beat,
     };
     if (!m) {
       m = L.circleMarker(at, style).addTo(map);
@@ -2207,7 +2216,7 @@ function drawMarkers() {
       m.setLatLng(at);
       m.setStyle(style);
       const path = m.getElement && m.getElement();
-      if (path) path.classList.toggle("pulse", ev.new);
+      if (path) for (const c of BEATS) path.classList.toggle(c, c === beat);
     }
     m.bringToFront();
     m.bindPopup(() => popup(ev), { maxWidth: 320 });
@@ -2227,12 +2236,44 @@ function drawMarkers() {
 // redrew it every frame: on the Pi, one new Wind Advisory held the browser
 // at 46% of a core for its ten minutes, and six new alerts at 110%
 // (2026-12-09). Blinking measured 1.6 to 4.2% against 21% on the dev box.
+//
+// On the world map of the Quakes feed the beat is the earthquake's age
+// instead, "a progression from flash to blink to steady" (Scott,
+// 2026-12-30): one that struck in the last hour flashes, twice as fast
+// as an arrival blinks; one of the last six hours blinks, half as fast;
+// an older one is steady. The same timer, ticking at the flash's rate
+// only while something flashes, so a quiet hour costs what it did.
 const BLINK_MS = 800;
+const FLASH_MS = BLINK_MS / 2;
+const QUAKE_FLASH_S = 3600, QUAKE_BLINK_S = 6 * 3600;
+const BEATS = ["flash", "pulse", "slow"];
 let blinkHi = false;
+let blinkTick = 0;
+
+// How a dot beats: "flash", "pulse" (an arrival's blink), "slow", or "".
+function markBeat(ev) {
+  if (rot.away && rot.away.why === "feed" && picture) {
+    const age = picture.time - ev.time;
+    return age < QUAKE_FLASH_S ? "flash" : age < QUAKE_BLINK_S ? "slow" : "";
+  }
+  return ev.new ? "pulse" : "";
+}
 
 function blink() {
   blinkHi = !blinkHi;
   for (const x of document.querySelectorAll(".pulse, #nowplaying.on .np-lamp")) x.classList.toggle("hi", blinkHi);
+}
+
+// The timer's tick, every FLASH_MS: the flash at each, the blink at every
+// second, the slow blink at every fourth.
+function beat() {
+  blinkTick += 1;
+  for (const x of document.querySelectorAll(".flash")) x.classList.toggle("hi", blinkTick % 2 === 1);
+  if (blinkTick % 2 === 0) blink();
+  if (blinkTick % 4 === 0) {
+    const hi = blinkTick % 8 === 0;
+    for (const x of document.querySelectorAll(".slow")) x.classList.toggle("hi", hi);
+  }
 }
 
 // Badges that would cover each other: the worst keeps its figure (the
@@ -4524,6 +4565,8 @@ function drawNews() {
   }
   if (wide) feedColumn(chip, rows);
   else feedp.sig = "";
+  worldApply();                 // the world for the Quakes feed; the person's own view after
+  document.getElementById("feed-key").hidden = !feedWorld();
   line.hidden = RAIL.matches || !chip || !rows.length || feedp.shut;
   if (line.hidden) {
     clearInterval(news.timer);
@@ -4622,8 +4665,41 @@ function feedOpen(key) {
   const chip = feedp.chip;
   if (!chip) return;
   if (feedIsNews(chip)) { openNews(key); return; }
-  if (key) select(key, true);
+  // On the feed's world map an entry pressed opens where it is, and the
+  // whole world stays in view.
+  if (key) select(key, !feedWorld());
 }
+
+// --- a feed's world map ---
+// Scott, 2026-12-30: "when a user selects Quakes, the map should switch
+// to the global view (zoomed to include as little overlap as possible
+// ...). The quakes should be represented on the map with their
+// corresponding alert color, and current activity can flash or blink
+// (maybe a progression from flash to blink to steady?) to indicate
+// timeliness of the area in review." While the Quakes panel is open the
+// map is the whole world once, exactly as wide as the map (a zoom between
+// Leaflet's whole steps, so no part of the world is drawn twice), with
+// every earthquake the feed holds and nothing else. Each is in its
+// severity's color, which is the USGS's PAGER level where that is the
+// higher, and beats by its age (markBeat). The view the person chose is
+// kept and come back to when another chip is pressed or the panel is put
+// away, by hand or by itself; overlays.js worldApply() does both, as it
+// does for the rotation's world map.
+const WORLD_LAT = 20;
+
+function feedWorld() {
+  const chip = feedp.chip;
+  return !!(chip && picture && RAIL.matches && !feedp.away && feedSources(chip).includes("usgs"));
+}
+
+function worldFit() {
+  const z = Math.log2(Math.max(map.getSize().x, 256) / 256);
+  const snap = map.options.zoomSnap;
+  map.options.zoomSnap = 0;         // or Leaflet rounds the zoom to a whole step
+  map.setView([WORLD_LAT, 0], z, { animate: false });
+  map.options.zoomSnap = snap;
+}
+
 
 function openNews(key) {
   document.getElementById("news-hint").textContent =
@@ -6016,7 +6092,9 @@ async function start() {
       tier = b.dataset.tier;
       drawMarkers();
       drawList();
-      zoomTo(tier, true);
+      // A world map up (a feed's, or the rotation's) is left where it is:
+      // the tab is framed when that map is left.
+      if (!rot.away) zoomTo(tier, true);
       saveView();
     });
   }
@@ -6047,7 +6125,7 @@ async function start() {
   setInterval(poll, POLL_MS);
   setInterval(() => { if (!document.getElementById("report").open) refreshReport(); }, 30000);
   setInterval(clocks, 15000);
-  setInterval(blink, BLINK_MS);
+  setInterval(beat, FLASH_MS);
 }
 
 start().catch((e) => {

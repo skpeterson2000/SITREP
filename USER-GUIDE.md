@@ -733,6 +733,16 @@ screen narrower than 1,400 pixels there is no room for the panel, and
 the line along the bottom follows the chosen feed instead, one entry at
 a time. A long feed shows its newest 40 here; the rest are in the list.
 
+**Quakes puts the world on the map.** While the Quakes panel is open,
+the map shows the whole world once, with every earthquake the feed
+holds, wherever it is, and nothing else. Each is a dot in the color of
+its severity. A dot flashes when the earthquake struck in the last hour,
+blinks slowly when it struck in the last 6 hours, and is steady when it
+is older. Press an entry in the panel to read it where it is. Press
+another chip, or put the panel away, and the map goes back to the view
+you had; if you chose a tab meanwhile, to that tab's view. The list at
+the right keeps to its tab the whole time.
+
 ### The news
 
 ![Every headline held, opened from the news column](docs/guide/news-dialog.png)

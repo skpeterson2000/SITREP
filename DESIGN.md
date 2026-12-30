@@ -1952,6 +1952,47 @@ it is the page's, and SITREP sends nothing new).
 Staying open is the default: a panel that came and went on a display
 nobody had set would be a surprise. Proved by `tests/test_feedpanel.py`.
 
+### The Quakes feed takes the map to the world
+
+Scott, 2026-12-30: "when a user selects Quakes, the map should switch to
+the global view (zoomed to include as little overlap as possible, and we
+can re-size the map screen to accommodate (if needed)). The quakes
+should be represented on the map with their corresponding alert color,
+and current activity can flash or blink (maybe a progression from flash
+to blink to steady?) to indicate timeliness of the area in review."
+
+- **The view.** While the Quakes panel is open on a wide screen the map
+  is the whole world once: the zoom is the one at which the world is
+  exactly as wide as the map (a zoom between Leaflet's whole steps, 2.13
+  on a 1920 pixel screen with the panel open), centered on Greenwich and
+  20 degrees north. No part of the world is drawn twice, and the map did
+  not have to be resized. The poles are cut off, where there is little
+  to see.
+- **What is on it.** Every event the feed holds, wherever it is, and
+  nothing else: the tab's ring does not apply to this map. The list at
+  the right keeps to its tab, and the pinned row is as it was.
+- **Color.** Each earthquake is a dot in its severity's color, as on
+  every map. The severity is the magnitude's, raised to the USGS's PAGER
+  level when that is higher, so the color is already the alert's.
+- **Timeliness.** A dot beats by how long ago the earthquake struck, not
+  by when SITREP heard of it: under one hour it flashes (changing every
+  0.4 s), under six hours it blinks slowly (every 1.6 s), and older it
+  is steady. The panel says so in a line under its head, so the
+  thresholds are printed where they are used. The beats run on the one
+  blink timer, by flipping a class, never a CSS animation (see "New").
+- **Coming back.** The view the person had is kept when the world comes
+  up and restored when another chip is pressed or the panel is put away,
+  by hand or by itself after its quiet ten minutes. A tab chosen while
+  the world is up is framed then instead. The world is never saved as
+  the person's view. An entry pressed in the panel opens its popup where
+  it is and the map does not fly in. The rotation's world map shares the
+  mechanism (`worldApply` in overlays.js); a feed somebody chose comes
+  before it.
+
+Not yet seen on a Pi: what a flashing dot costs its browser. One dot's
+blink measured 1.6 to 4.2% of a core there; a flash redraws twice as
+often.
+
 ### The news line
 
 The headlines from news feeds (`kind = "news"`, the default) are not

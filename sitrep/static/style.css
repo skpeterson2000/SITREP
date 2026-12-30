@@ -406,6 +406,7 @@ main { flex: 1; display: flex; min-height: 0; }
 #feed-auto[aria-pressed="true"] { color: var(--feed); }
 #feed-auto:focus-visible, .src:focus-visible { outline: 2px solid var(--feed); outline-offset: 1px; }
 #feed-say { margin: 0; padding: 14px; color: var(--muted); font-size: 15px; }
+#feed-key { margin: 0; padding: 6px 14px; color: var(--muted); font-size: 13px; border-bottom: 1px solid var(--line); }
 #news-col li.nc-more { display: block; cursor: default; color: var(--muted); font-size: 13px; }
 #news-col { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0; }
 #news-col li {
@@ -617,7 +618,9 @@ main { flex: 1; display: flex; min-height: 0; }
    blink() flips .hi on it every 0.8 s. A CSS animation redrew the map's
    drawing layer every frame, and six new alerts took a Pi's browser to
    110% of a core for their ten minutes (DESIGN.md, "New"). */
-path.pulse.hi { stroke-width: 9; stroke-opacity: 0.35; }
+path.pulse.hi, path.flash.hi, path.slow.hi { stroke-width: 9; stroke-opacity: 0.35; }
+/* On the Quakes feed's world map the beat is the earthquake's age: .flash
+   under an hour, .slow under six (app.js markBeat). */
 /* A source's own map symbol, haloed in its severity's color. Leaflet
    places it with a transform, so a new one blinks by fading instead. */
 .evicon { filter: drop-shadow(0 0 2px var(--evsev, #fff)); }

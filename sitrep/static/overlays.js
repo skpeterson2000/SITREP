@@ -859,14 +859,25 @@ function worldWhy(evs) {
 // The view for the map now up: the world while its map is, the person's
 // own again after. Called whenever the turn moves or stops.
 function worldApply() {
-  const want = rotRunning() && rot.slides[rot.i] === "world";
-  if (want && !rot.away) {
-    rot.away = { center: map.getCenter(), zoom: map.getZoom() };
+  // A feed in review on the world (Quakes, app.js feedWorld) comes before
+  // the turn's world map: somebody chose it.
+  const why = feedWorld() ? "feed" : rotRunning() && rot.slides[rot.i] === "world" ? "turn" : "";
+  const frame = () => {
+    if (why === "feed") worldFit();
+    else map.fitBounds([[-55, -168], [72, 178]], { animate: false });
+  };
+  if (why && !rot.away) {
+    rot.away = { center: map.getCenter(), zoom: map.getZoom(), tier: tier, why: why };
     map.closePopup();
-    map.fitBounds([[-55, -168], [72, 178]], { animate: false });
-  } else if (!want && rot.away) {
+    frame();
+  } else if (why && rot.away.why !== why) {
+    rot.away.why = why;
+    frame();
+  } else if (!why && rot.away) {
     const back = rot.away;
-    map.setView(back.center, back.zoom, { animate: false });
+    // A tab chosen while the world was up is framed now; else the view left.
+    if (back.tier !== tier) zoomTo(tier, false);
+    else map.setView(back.center, back.zoom, { animate: false });
     rot.away = null;        // after the move, so the move itself is not saved as the person's view
   } else {
     return;
