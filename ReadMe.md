@@ -116,7 +116,7 @@ Your own receivers, each off until you set it up:
 | OP25 (boatbod's, or KC9SP's fork) | P25 talk groups, emergency presses, encrypted calls, and a meter for each of the site's frequencies | `[sources.op25]` |
 | Switchboard, beside OP25 | each P25 call's audio, played a conversation at a time in order of importance, on the display and on the scanner page | `[sources.op25] switchboard` |
 | Switchboard's dongle scheduler, on the same Pi | its suggestions to calibrate a dongle, on the P25 meters: answered on the unit's own screen, and flagged to it from any other | `[sources.op25] dongles` |
-| TowerWitch | talk group details and the tower site's name | `[talkgroup_sources]` |
+| TowerWitch | talk group details and the tower site's name; where the unit is now, so the station and Local move with it on field operations | `[talkgroup_sources]`, `[position]` |
 | Piper | the monitor's voice | `[voice]` |
 
 The P25 meters need a small change to OP25's `multi_rx.py`, in

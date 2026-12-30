@@ -14,6 +14,20 @@
 # station with a transmitter and a licensed operator (or an emergency).
 receive_only = true
 
+[position]
+# Field operations: where the unit is now, heard from TowerWitch on the
+# local network. While TowerWitch gives a position of its own (its GPS
+# receiver's, or a place set by hand there), the station is there: the
+# dot, the rings, and what counts as Local are worked out from it. This
+# file is never changed by it, so the position above is what SITREP
+# starts with, and goes back to when TowerWitch has none to give.
+# Nothing is sent. false leaves the station where [station] puts it.
+towerwitch = true
+# port = 12345
+# Whose word is taken: "" is a TowerWitch on this machine only; the
+# address of the Pi TowerWitch runs on, e.g. "192.168.1.50"; or "any".
+# from = ""
+
 [display]
 units = "mi"              # "mi" or "km"
 local_km = 150            # within this is Local

@@ -32,7 +32,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from sitrep import (busy, catalog, config, demo, desktop, dongles, follow, ghostmaps, incidents, listen, names, op25, overlays, playlog, quakes, radar,
+from sitrep import (busy, catalog, config, demo, desktop, dongles, follow, ghostmaps, incidents, listen, names, op25, overlays, playlog, position, quakes, radar,
                     songbirds, receiver, relay, report, roads, server, settings, sites, snowice, surgemap, talkgroups, update, voice)
 from sitrep.events import Store
 
@@ -114,6 +114,12 @@ def main(argv=None):
                   national_km=d["national_km"],
                   max_age_hours=d["max_age_hours"], new_seconds=60 * d["new_minutes"],
                   places=cfg["places"])
+    # Where the unit is now, when TowerWitch says (sitrep/position.py). The
+    # demo stands at its own town and hears nobody.
+    where_now = None
+    if cfg["position"]["towerwitch"] and not args.demo:
+        where_now = position.Follower(store, station, port=cfg["position"]["port"],
+                                      sender=cfg["position"]["from"]).start()
     if cfg["places"]:
         log.info("following %d place(s) besides the station: %s", len(cfg["places"]),
                  "; ".join(p["name"] for p in cfg["places"]))
@@ -325,7 +331,7 @@ def main(argv=None):
                                                    keep=None if args.demo else state / "roads")
                                        if cfg["map"]["roads"] else None),
                                 receiver=meters, songbirds=finder, station=listening, voice=speaker, dongles=calibrate,
-                                p25busy=watch, updater=updater,
+                                p25busy=watch, updater=updater, position=where_now,
                                 names=names.Names(None if args.demo else state),
                                 shaking=None if args.demo else quakes.Shaking(),
                                 # What each display played of Switchboard's calls, kept a day a file.

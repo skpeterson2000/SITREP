@@ -80,6 +80,61 @@ the station's own counties and left out the Special Weather Statement
 over them, which was Local. Global, the last ring, so holds what All
 does, and differs only in framing the world.
 
+## Field operations: the station where TowerWitch says
+
+The station's position is a setting, typed once, and a unit that goes out
+for the day is not there. Scott set a place 44 miles off in TowerWitch on
+2026-12-30 and looked at SITREP: "I anticipated the unit believing it was
+out on field operations until it restarted - but my location dot is at
+home." TowerWitch was saying where it was; SITREP had no way to hear a
+position from anything.
+
+TowerWitch broadcasts a small packet on the local network every 25
+seconds (UDP port 12345, the one ELMER hears), with its position whenever
+that is its own: its GPS receiver's, or a place its operator set by hand.
+`sitrep/position.py` listens for it.
+
+- **While TowerWitch gives a place, the station is there.** The store's
+  station is moved, and since tiers and distances are worked out when the
+  picture is asked for, Local, Regional and National follow at the next
+  poll, with nothing fetched again or restarted. The dot and the rings
+  move; the map goes with a jump of 5 km or more (a place set by hand)
+  and is left alone for a receiver's creep along a road.
+- **The bar says so.** Where the station's name stands it says "Field:"
+  and the place's name, in the caution color, with how far that is from
+  the station's own position on its title and on the dot. A place within
+  a kilometer of the station's own is the station said more exactly: it
+  is followed and not called away.
+- **sitrep.toml is never changed by it.** The station's own position is
+  what SITREP starts with, so a restart is at home until TowerWitch
+  speaks. The packet says where TowerWitch's position comes from, and
+  "none" is TowerWitch with no position at all (it was closed and opened
+  again, and starts at the unit's location): the station goes back at
+  once. Silence changes nothing, and neither does a packet with no place
+  from a TowerWitch that has only borrowed one (its receiver lost its fix
+  and it took ELMER's word): a unit in a tunnel has not gone home. The
+  last place of TowerWitch's own stands, as the last thing known.
+- **TowerWitch says it every 25 seconds now.** The packet went out only
+  when TowerWitch rebuilt its tower table, which is when its position
+  changed: a place set by hand was said once, and a SITREP started later
+  never heard it. TowerWitch sends on a timer since 2026-12-30, and at
+  once when a place is set or let go.
+- **Only a TowerWitch on this machine is believed, by default.** The
+  packet is anybody's to send, and one that moved the dot would move what
+  the operator is told is local. `[position] from` names another Pi's
+  address for a unit whose TowerWitch is elsewhere, or "any".
+- **The port is shared** with ELMER (`SO_REUSEADDR` on both), and a port
+  that cannot be had is a line in the log and a try every minute, never a
+  stop.
+- **Nothing is sent.** The packet is heard and not answered, and the
+  position goes where the station's own goes: to this unit's displays.
+
+What does not follow: the state a talk group with no county is placed in
+is still the one the station's own position is in, read once at the
+start. The demo stands at its own town and listens to nobody.
+
+Proved by `tests/test_position.py`.
+
 ## The list's order
 
 Newest first, by each event's own time: when it was issued, or for a P25
@@ -2973,6 +3028,9 @@ callsign. A fetch that asks "changed since?" also sends the ETag or date
 the server gave last time, and nothing else. `sitrep/catalog.py` builds every feed's URL, `sitrep/radar.py`,
 `sitrep/overlays.py`, `sitrep/snowice.py`, `sitrep/roads.py` and `sitrep/quakes.py` their own, and this
 list must change in the same commit as it does.
+
+Field operations (`sitrep/position.py`) sends nothing: it listens on the
+local network for TowerWitch's packet and answers nobody.
 
 - `earthquake.usgs.gov`: the chosen summary feed, and beside an hour or
   day feed the week's feed of magnitude 4.5 and up, every half hour, for

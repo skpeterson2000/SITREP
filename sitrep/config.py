@@ -27,6 +27,17 @@ DEFAULTS = {
         # so a new install listens until someone decides otherwise.
         "receive_only": True,
     },
+    # Where the unit is now, heard from TowerWitch on the local network
+    # (sitrep/position.py): while TowerWitch gives a position of its own,
+    # the station is there and local is measured from there. Nothing is
+    # sent, and sitrep.toml is never changed by it.
+    "position": {
+        "towerwitch": True,
+        "port": 12345,          # TowerWitch's, and ELMER's
+        # Whose word is taken: "" is a TowerWitch on this machine only, an
+        # address is the Pi it runs on, "any" is every sender.
+        "from": "",
+    },
     "display": {
         "units": "mi",          # "mi" or "km" for distances
         "local_km": 150,        # within this is Local
@@ -358,6 +369,13 @@ def parse(data, path=None):
     cfg["feeds"] = feeds
     from sitrep import places
     cfg["places"] = places.parse(cfg.get("places") or [])
+    po = cfg["position"]
+    if not isinstance(po.get("towerwitch"), bool):
+        raise ValueError("position.towerwitch must be true or false")
+    if isinstance(po.get("port"), bool) or not isinstance(po.get("port"), int) or not 1 <= po["port"] <= 65535:
+        raise ValueError("position.port must be a port number, e.g. 12345")
+    if not isinstance(po.get("from"), str):
+        raise ValueError('position.from must be "", an address such as "192.168.1.50", or "any"')
     w = cfg["sources"]["wmo"]
     if str(w.get("min_severity")).lower() not in ("minor", "moderate", "severe", "extreme"):
         raise ValueError("sources.wmo.min_severity must be Minor, Moderate, Severe or Extreme")

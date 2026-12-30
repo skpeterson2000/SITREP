@@ -18,6 +18,7 @@ let countyShapes = null;        // FIPS -> rings of [lat, lon], loaded when firs
 let countyLoad = null;
 let rings = [];
 let stationMarker = null;
+let stationAt = null;         // where the station was last drawn: it moves in field operations
 let crawlKey = "";
 let reportStatus = { can_send: false };
 let reporting = null;           // the event the dialog is open for
@@ -465,16 +466,40 @@ function drawPlaces() {
   }
 }
 
+// Field operations: while TowerWitch gives the unit a position of its own
+// (sitrep/position.py) the picture's station is there, with picture.field
+// naming the place and how far it is from the station's own. Local,
+// Regional and National are already worked out from it by SITREP; here the
+// dot and the rings move with it, and the bar says so where the station's
+// name stands.
+function fieldText() {
+  const f = picture && picture.field;
+  if (!f || !f.away) return "";
+  return "Field: " + (f.name || "TowerWitch's position") +
+    (f.home_km === null || f.home_km === undefined ? "" :
+     ", " + distance(f.home_km) + " from " + (settings.station_name || "the station's own position"));
+}
+
+function hereName() {
+  const el = document.getElementById("station"), f = picture && picture.field;
+  const text = f && f.away ? "Field: " + (f.name || "TowerWitch") : settings.station_name;
+  if (el.textContent !== text) el.textContent = text;
+  const title = f && f.away ? fieldText() + ". Local is measured from here, by TowerWitch's word." : "";
+  if (el.title !== title) el.title = title;
+  el.classList.toggle("field", !!(f && f.away));
+}
+
 function drawStation() {
   for (const r of rings) r.remove();
   rings = [];
   if (stationMarker) stationMarker.remove();
   stationMarker = null;
   const st = picture.station;
+  stationAt = st ? { lat: st.lat, lon: st.lon } : null;
   if (!st) return;
   stationMarker = L.circleMarker([st.lat, st.lon], {
     radius: 5, color: "#fff", weight: 2, fillColor: "#000", fillOpacity: 1,
-  }).addTo(map).bindTooltip(settings.station_name || "Station");
+  }).addTo(map).bindTooltip(fieldText() || settings.station_name || "Station");
   for (const [km, label] of [[settings.local_km, "Local"], [settings.regional_km, "Regional"],
                             [settings.national_km, "National"]]) {
     rings.push(L.circle([st.lat, st.lon], {
@@ -5202,10 +5227,16 @@ async function poll() {
     document.getElementById("stale").hidden = true;
     document.getElementById("emergency").hidden = !picture.emergency;
     const first = !stationMarker && picture.station;
-    if (first || (!picture.station && stationMarker)) {
+    const was = stationAt, st = picture.station;
+    const moved = !first && st && was && (st.lat !== was.lat || st.lon !== was.lon);
+    if (first || moved || (!picture.station && stationMarker)) {
       drawStation();
       if (first && !viewRestored) zoomTo(tier, false);
+      // A place set by hand is a jump, and the map goes with it; a
+      // receiver's creep along a road is not, and the map is left alone.
+      else if (moved && kmBetween(was.lat, was.lon, st.lat, st.lon) >= 5) zoomTo(tier, true);
     }
+    hereName();
     drawPlaces();
     bar();
     morph();

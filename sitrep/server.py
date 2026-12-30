@@ -70,7 +70,7 @@ class SitrepServer(_Server):
     def __init__(self, address, store, sources, cfg, clock=None, demo=False, reporter=None,
                  relay=None, incidents=None, editor=None, restart=False, radar=None, snow=None,
                  receiver=None, station=None, voice=None, p25busy=None, playlog=None, roads=None,
-                 dongles=None, overlays=None, songbirds=None, updater=None, names=None, shaking=None,
+                 dongles=None, overlays=None, songbirds=None, updater=None, names=None, shaking=None, position=None,
                  follows=None, surgemap=None):
         super().__init__(address, Handler)
         # The events followed by hand, a follow.Book; one that keeps
@@ -108,6 +108,8 @@ class SitrepServer(_Server):
         self.receivers = list(receiver) if isinstance(receiver, (list, tuple)) else [receiver]
         # The station to listen to, a listen.Station, or None when it is off.
         self.station = station
+        # Where the unit is now when TowerWitch says, a position.Follower, or None.
+        self.position = position
         # The monitor's voice, a voice.Voice, or None when there is none.
         self.voice = voice
         # The P25 busy-day watch, a busy.Busy, or None: an incident's talk
@@ -174,6 +176,9 @@ class SitrepServer(_Server):
         return {
             "time": now,
             "station": None if st is None else {"lat": st[0], "lon": st[1]},
+            # Set while the station is where TowerWitch says and not at its
+            # own position: the place's name and how far from its own.
+            "field": self.position.brief() if self.position is not None else None,
             # The places followed besides, for their markers. Like the
             # station's, a position goes only to this unit's own displays.
             "places": [{"name": p["name"], "lat": p["lat"], "lon": p["lon"], "radius_km": p["radius_km"]}

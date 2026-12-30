@@ -77,6 +77,28 @@ within 2,500 km (1,553 miles), and Global beyond. The distance is worked
 out on the unit, and your position is never sent anywhere. You can change
 the distances in Settings; see [Making it yours](#4-making-it-yours).
 
+### Out with the unit: field operations
+
+Your station's position is the one you set, and Local is measured from
+it. Take the unit out for the day and that is no longer where you are.
+If the unit runs TowerWitch, SITREP hears where TowerWitch says it is,
+from its GPS receiver or from a place you set there by hand, and stands
+there instead:
+
+- The dot and the rings move to the place, and Local, Regional and
+  National are measured from it.
+- The bar says **Field:** and the place's name where your station's name
+  stands, in amber. Touch or point at it, or at the dot, for how far that
+  is from your station's own position.
+- Your settings are not changed. When TowerWitch has no position at all
+  again (it was closed and opened), or SITREP starts again, the station
+  is back at its own. A GPS receiver that loses its fix for a while does
+  not send it home.
+
+Nothing is sent: SITREP only listens, and only to a TowerWitch on the
+same machine unless you name another in `[position]` in sitrep.toml,
+where `towerwitch = false` switches it off.
+
 An event with several places is ranked by the one nearest you: a warning
 covering twenty counties is Local if one of them is. An event with no
 place takes its source's tier: Global for space weather, whatever you
@@ -1201,7 +1223,7 @@ each row below it is a program, and most need a receiver.
 | GHOST, JS8Call and an HF radio | GhostNet messages, placed by grid; with a transmitter and a license, reports | yes |
 | OP25 and two or more dongles | P25 talk groups, emergency presses, encryption, and a meter per frequency | yes |
 | Switchboard, beside OP25 | each call's audio in order, busy days, the scanner page | yes, on your network |
-| TowerWitch | talk group names and agencies, and the tower site's name | yes |
+| TowerWitch | talk group names and agencies, and the tower site's name; where the unit is now, for field operations | yes |
 | Piper | the monitor reads its alerts aloud | yes |
 
 A unit with no radio says WEB ONLY on the bar. That is a working unit: it
@@ -1442,6 +1464,9 @@ road conditions also while a display rotates with the roads map chosen.
 The check for a newer SITREP tells GitHub which version this unit runs,
 which is public, and nothing else; Settings can switch it off.
 DESIGN.md, under *What leaves a unit*, lists every address.
+
+Field operations sends nothing: SITREP listens for TowerWitch on your
+own network and answers nobody.
 
 The places you follow leave it no more than your own position does. The
 world's weather warnings are one file for the whole world, the same

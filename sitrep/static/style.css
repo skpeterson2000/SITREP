@@ -51,6 +51,8 @@ body {
 #clocks-sep { color: #cbd5e1; }
 #station, #localtime { color: #cbd5e1; }
 #station:not(:empty)::after { content: ","; }
+/* Field operations: the station is where TowerWitch says, not at its own position. */
+#station.field { color: #fbbf24; font-weight: 600; }
 #rxonly {
   padding: 1px 8px; border-radius: 4px; font-weight: 700; letter-spacing: 0.05em;
   border: 1px solid #3fb950; color: #3fb950;
