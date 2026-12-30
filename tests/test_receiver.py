@@ -704,7 +704,7 @@ new Promise(async resolve => {
     out.news = [col.hidden, document.getElementById("newsline").hidden,
                 [...document.querySelectorAll("#news-col li")].length,
                 [...document.querySelectorAll("#news-col li")].slice(0, 1).map(li =>
-                  [li.querySelector(".nc-src").firstChild.textContent, li.querySelector(".nc-title").textContent])[0]];
+                  [li.querySelector(".nc-src").firstChild.textContent, li.querySelector(".nc-title").textContent.replace(/ · since .*/, "")])[0]];
     const li = document.querySelector("#news-col li");
     out.hang = li ? Math.round(r(li.querySelector(".nc-title")).left - r(li.querySelector(".nc-src")).right) > 0 : false;
     out.leaflet = [map.getSize().x, Math.round(r(mapEl).width), map.getSize().y, Math.round(r(mapEl).height)];
@@ -841,9 +841,9 @@ if _browser.available():
             check("the news in a column at the map's left, the panel's width, and no news line",
                   ((wide.get("news") or [None] * 4)[:3], order[0], order[1] == order[2], order[5]),
                   ([False, True, 4], 0, True, 400))
-            check("  the story two stations carry first, the station's name hanging out beside the headline, the other named under it",
+            check("  the story two stations carry first, its newest station's name hanging out beside the headline, what is filed under it below",
                   ((wide.get("news") or [None] * 4)[3], wide.get("hang")),
-                  (["Central Iowa Radio", "Missing Altoona teen found safealso KX 7 News"], True))
+                  (["KX 7 News", "Missing Altoona teenager found safe2 reports · 2 outlets"], True))
             check("  the map between the column and the panel", order[3] == order[4], True)
             check("  and the panel's list starts higher than under the meters", 0 < (wide.get("listTop") or 9999) < 200, True)
             lf = wide.get("leaflet") or [0, 1, 0, 1]

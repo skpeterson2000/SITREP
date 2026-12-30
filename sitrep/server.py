@@ -71,8 +71,11 @@ class SitrepServer(_Server):
                  relay=None, incidents=None, editor=None, restart=False, radar=None, snow=None,
                  receiver=None, station=None, voice=None, p25busy=None, playlog=None, roads=None,
                  dongles=None, overlays=None, songbirds=None, updater=None, names=None, shaking=None, position=None,
-                 follows=None, surgemap=None):
+                 follows=None, surgemap=None, storybook=None):
         super().__init__(address, Handler)
+        # The news' stories, a stories.Book; one that keeps nothing on
+        # disk when none is given (the demo, the tests).
+        self.stories = storybook or stories.Book()
         # The events followed by hand, a follow.Book; one that keeps
         # nothing when none is given (the demo, the tests).
         self.follows = follows or follow.Book(None, store)
@@ -173,11 +176,12 @@ class SitrepServer(_Server):
         st = self.store.station
         statuses = [s.status(now) for s in self.sources]
         events = self.store.snapshot(now)
-        # The news, a row a story: the same story from several stations is
-        # one headline naming them, and those go first (sitrep/stories.py).
+        # The news, a row a story: its reports from every station and its
+        # updates filed under it, and the stories several stations carry
+        # first (sitrep/stories.py).
         outlets = {s.name: s.label or s.name for s in self.sources if getattr(s, "group", "") == "news"}
         if outlets:
-            events = [e for e in events if e["source"] not in outlets] + stories.rank(events, outlets)
+            events = [e for e in events if e["source"] not in outlets] + self.stories.rows(events, outlets, now)
         return {
             "time": now,
             "station": None if st is None else {"lat": st[0], "lon": st[1]},
@@ -707,6 +711,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._played_post()
         if path == "/api/follow":
             return self._follow_post()
+        if path == "/api/stories":
+            return self._stories_post()
         if path == "/api/dongles":
             return self._dongles_post()
         if path == "/api/exit":
@@ -747,6 +753,18 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "that event is no longer in the picture"}, 409)
         log.info("%s %s by %s", "followed" if body.get("on") is True else "off the bar:", key,
                  self.client_address[0])
+        return self._json({"ok": True})
+
+    def _stories_post(self):
+        """Not this story: a report taken out of the story it was filed
+        under, from any display (sitrep/stories.py)."""
+        body = self._body()
+        if body is None:
+            return None
+        key = str(body.get("apart") or "")
+        if not self.server.stories.take_out(key):
+            return self._json({"error": "that report is not filed under a story with others"}, 409)
+        log.info("news: %s taken out of its story by %s", key, self.client_address[0])
         return self._json({"ok": True})
 
     def _at_unit(self):

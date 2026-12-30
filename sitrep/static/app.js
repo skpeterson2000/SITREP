@@ -3319,6 +3319,13 @@ function drawPins() {
 // `clicked`: from a click on its shading, where the popup opens by itself.
 function select(key, fly, clicked, quiet) {
   selected = key;
+  // The feed panel goes to the feed of what is shown (feedFollow). On a
+  // feed's world map the whole world stays in view.
+  const shownEv = key && picture ? picture.events.find((e) => e.key === key) : null;
+  if (shownEv) {
+    feedFollow(shownEv);
+    if (feedWorld()) fly = false;
+  }
   drawMarkers();
   for (const li of document.querySelectorAll("#list li")) {
     li.classList.toggle("sel", li.dataset.key === key);
@@ -3779,7 +3786,14 @@ function monitorCheck() {
   if (cataloging) arrived = arrived.filter((e) => e.time >= picture.started_at);
   for (const k of keys) monitor.seen.add(k);
   stormsDraw();
-  if (!monitor.on) return;
+  // An alert the monitor would count, arriving while the feed panel has
+  // put itself away: the panel comes back on that alert's feed, its row
+  // marked, whether or not the monitor goes on to show it on the map (it
+  // is off, or the alert is in view already). A panel somebody is reading
+  // is left on what they chose; a visit moves it and puts it back.
+  const worth = arrived.filter(monitorCounts).sort((a, b) => b.severity - a.severity);
+  const reopen = () => { if (worth.length && feedp.away && !feedp.shut && !monitor.visiting) feedFollow(worth[0]); };
+  if (!monitor.on) { reopen(); return; }
   const go = arrived.filter((e) => {
     if (!monitorCounts(e)) return false;
     const s = stormOf(e);
@@ -3788,6 +3802,7 @@ function monitorCheck() {
   }).sort((a, b) => b.severity - a.severity);
   for (const e of go) if (!monitor.queue.includes(e.key)) monitor.queue.push(e.key);
   if (!monitor.visiting) monitorNext();
+  reopen();
   if (!monitor.visiting) {
     monitorSay(cataloging ? "Monitor: SITREP is taking in what its sources hold after starting; " +
                             "new alerts are shown once it has" : "");
@@ -3805,6 +3820,11 @@ function monitorNext() {
     monitorEnd(true);
     return;
   }
+  // The panel goes to the arrival's feed before the view is noted, so a
+  // feed's world map is left first and the view gone back to is the
+  // person's own. What the panel was on is kept for the way back.
+  if (!monitor.home && !monitor.feedWas) monitor.feedWas = { sel: feedp.sel, shut: feedp.shut, away: !!feedp.away };
+  feedFollow(ev);
   if (!monitor.home) {
     monitor.home = monitor.back || { center: map.getCenter(), zoom: map.getZoom(), bounds: map.getBounds(), selected };
     monitor.touring = true;
@@ -3843,6 +3863,8 @@ function monitorEnd(home) {
   voiceStop();
   wxStop();
   const was = monitor.home;
+  const feedWas = monitor.feedWas;
+  monitor.feedWas = null;
   monitor.queue = [];
   monitor.visiting = null;
   monitor.home = null;
@@ -3865,7 +3887,23 @@ function monitorEnd(home) {
   // an alert arriving then is judged against where it is going, and its
   // visit goes back there too, not to wherever the flight had got to.
   monitor.back = was;
-  const back = () => { if (!done) { done = true; monitor.touring = false; monitor.back = null; } };
+  const back = () => {
+    if (done) return;
+    done = true;
+    monitor.touring = false;
+    monitor.back = null;
+    // The visit over and the map home: the panel as it was before it,
+    // on its own feed, or put away if it had been.
+    if (feedWas && picture) {
+      feedp.sel = feedWas.sel;
+      feedp.shut = feedWas.shut;
+      feedp.key = "";
+      if (feedWas.away && feedp.auto) feedp.touched = Date.now() - FEED_QUIET_MS;
+      feedSave();
+      bar();
+      drawNews();
+    }
+  };
   map.once("moveend", back);
   setTimeout(back, 3000);       // a flight that ends where it began may not say so
   map.flyTo(was.center, was.zoom, { duration: 0.8 });
@@ -4399,6 +4437,28 @@ function newsAlso(ev) {
   return ev.also && ev.also.length ? "also " + ev.also.join(", ") : "";
 }
 
+// A story is known by its own id, which stays as updates come in; its
+// row's key is its newest report's, which changes with each.
+function newsKey(ev) {
+  return ev.story || ev.key;
+}
+
+// When a report was written, by this display's clock: "06:27", with the
+// day when it was not today, "Tue 18:05".
+function newsClock(t) {
+  const d = new Date(t * 1000), now = picture ? new Date(picture.time * 1000) : new Date();
+  const hm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === now.toDateString() ? hm : d.toLocaleDateString([], { weekday: "short" }) + " " + hm;
+}
+
+// What a story's row says under its newest headline: how much is filed
+// under it. "3 reports · 3 outlets · since 06:27"; one report alone says
+// only who else carries it, which is nobody.
+function newsUnder(ev) {
+  if (!(ev.count > 1)) return newsAlso(ev);
+  return ev.count + " reports · " + ev.outlets + (ev.outlets === 1 ? " outlet" : " outlets") + " · since " + newsClock(ev.since);
+}
+
 // One station's alone, where there are others it could have been in.
 function newsAlone(ev) {
   return news.feeds > 1 && !(ev.also && ev.also.length);
@@ -4492,13 +4552,50 @@ function feedChip() {
   return chips.find((c) => c.name === feedp.sel) || chips.find(feedIsNews) || null;
 }
 
+// The panel goes to the feed an event is from, open, with that event's
+// row marked: when the monitor shows an arrival, and when somebody
+// presses an event in the list, in the pinned row or on the map. Scott,
+// 2026-12-30: a flood warning that came after the panel had put itself
+// away was to be found only in the list, among the radio's calls; "it
+// should re-open the alerts tab to the correct tab to show the reason for
+// the alert, while showing it on the map. This is the same behavior that
+// should happen when a user clicks on a specific alert". True when the
+// panel moved or opened. The news is not in the picture's events and is
+// opened by its own rows.
+function feedFollow(ev) {
+  if (!picture || !ev) return false;
+  const chip = feedGroups(picture.sources).find((c) => feedSources(c).includes(ev.source));
+  if (!chip) return false;
+  const here = feedp.chip && feedp.chip.name === chip.name && !feedp.away;
+  feedp.key = ev.key;
+  if (here) { feedMark(); return false; }
+  feedp.sel = chip.name;
+  feedp.shut = false;
+  feedp.touched = Date.now();
+  feedp.want = null;
+  feedSave();
+  bar();
+  drawNews();
+  feedMark();
+  return true;
+}
+
+// The panel's row for the event being shown, marked and in view.
+function feedMark() {
+  for (const li of document.querySelectorAll("#news-col li")) {
+    const on = !!feedp.key && li.dataset.key === feedp.key;
+    li.classList.toggle("sel", on);
+    if (on) li.scrollIntoView({ block: "nearest" });
+  }
+}
+
 // What the panel lists for a chip, best first: the news as its stories,
 // any other feed's events newest first. arrived is when SITREP first had
 // it, for "quiet": null for what was there when SITREP started.
 function feedRows(chip) {
   if (feedIsNews(chip)) {
     return news.items.map((ev) => ({
-      key: ev.key, who: newsLabel(ev), age: ago(ev.time), title: ev.title, isNew: !!ev.new, under: newsAlso(ev),
+      key: newsKey(ev), who: newsLabel(ev), age: ago(ev.time), title: ev.title, isNew: !!ev.new, under: newsUnder(ev),
       dim: newsAlone(ev), more: ev.also && ev.also.length ? " +" + ev.also.length : "", arrived: ev.first_seen,
       sev: 0, news: true,
     }));
@@ -4635,6 +4732,7 @@ function feedColumn(chip, rows) {
     items.push(el("li", "nc-more", "and " + (rows.length - shown.length) + " more, in the list at the right"));
   }
   document.getElementById("news-col").replaceChildren(...items);
+  feedMark();
 }
 
 function stepNews() {
@@ -4703,29 +4801,77 @@ function worldFit() {
 
 function openNews(key) {
   document.getElementById("news-hint").textContent =
-    "Headlines from your news feeds, one a story: those two or more stations carry first, then the rest, newest" +
-    " first in each. Each feed keeps what its settings keep (breaking news, your words, its age)" + (RAIL.matches ? "; the column left of the map shows them all." :
-      "; the line along the bottom shows one at a time.");
+    "Your news feeds, one entry a story: every station's report of it and each update since are filed under it, oldest" +
+    " first, so the whole of it is read in one place. A story stays open for updates for three days after its last" +
+    " report. Stories two or more stations carry come first, then the rest, newest first in each. SITREP files by the" +
+    " words, addresses and names the reports share and can be wrong: Not this story takes a report out, for good." +
+    (RAIL.matches ? "" : " The line along the bottom shows one story at a time.");
   document.getElementById("news-list").replaceChildren(...news.items.map((ev) => {
     const li = el("li", newsAlone(ev) ? "alone" : "");
-    li.dataset.key = ev.key;
-    li.append(el("div", "nmeta", newsLabel(ev) + " · " + ago(ev.time) +
-                                 (newsAlso(ev) ? " · " + newsAlso(ev).replace("also ", "also reported by ") : "")),
-              el("div", "ntitle", ev.title));
-    if (ev.summary) li.append(el("div", "nsum", ev.summary));
-    if (ev.url && /^https?:\/\//.test(ev.url) && !KIOSK) {
+    li.dataset.key = newsKey(ev);
+    const link = (url) => {
+      if (!url || !/^https?:\/\//.test(url) || KIOSK) return null;
       const a = el("a", "", "The story");
-      a.href = ev.url;
+      a.href = url;
       a.target = "_blank";
       a.rel = "noopener noreferrer";
-      li.append(a);
+      return a;
+    };
+    if (!(ev.count > 1)) {
+      li.append(el("div", "nmeta", newsLabel(ev) + " · " + ago(ev.time) +
+                                   (newsAlso(ev) ? " · " + newsAlso(ev).replace("also ", "also reported by ") : "")),
+                el("div", "ntitle", ev.title));
+      if (ev.summary) li.append(el("div", "nsum", ev.summary));
+      if (link(ev.url)) li.append(link(ev.url));
+      return li;
     }
+    // A story with several reports: the newest headline over the tree of
+    // them all, oldest first, each with its station, its time and its own
+    // words, and the way to take it out.
+    li.classList.add("tree");
+    li.append(el("div", "nmeta", "Newest: " + newsLabel(ev) + " · " + ago(ev.time) + " · " + newsUnder(ev)),
+              el("div", "ntitle", ev.title));
+    const tree = el("ol", "ntree");
+    for (const r of ev.reports) {
+      const item = el("li");
+      item.dataset.report = r.key;
+      item.append(el("div", "nmeta", newsClock(r.time) + " · " + r.outlet), el("div", "nrep", r.title));
+      if (r.summary) item.append(el("div", "nsum", r.summary));
+      const acts = el("div", "nacts");
+      if (link(r.url)) acts.append(link(r.url));
+      const out = el("button", "nout", "Not this story");
+      out.type = "button";
+      out.title = "Take this report out of this story. It becomes a story of its own and is not filed here again.";
+      out.addEventListener("click", () => newsTakeOut(r.key, out));
+      acts.append(out);
+      item.append(acts);
+      tree.append(item);
+    }
+    li.append(tree);
     return li;
   }));
-  document.getElementById("news").showModal();
+  const dlg = document.getElementById("news");
+  if (!dlg.open) dlg.showModal();
   // Opened from a headline in the column: that story, in view.
-  const at = key && [...document.querySelectorAll("#news-list li")].find((li) => li.dataset.key === key);
+  const at = key && [...document.querySelectorAll("#news-list > li")].find((li) => li.dataset.key === key);
   if (at) at.scrollIntoView({ block: "center" });
+}
+
+// Not this story: the unit takes the report out and remembers it, and the
+// list is drawn again from what it then says.
+async function newsTakeOut(key, button) {
+  button.disabled = true;
+  const story = button.closest("#news-list > li").dataset.key;
+  try {
+    const r = await fetch("api/stories", { method: "POST", headers: { "Content-Type": "application/json" },
+                                           body: JSON.stringify({ apart: key }) });
+    if (!r.ok) throw new Error((await r.json()).error || "SITREP said no");
+    await poll();
+    openNews(story);
+  } catch (e) {
+    button.disabled = false;
+    button.textContent = "Not taken out: " + e.message;
+  }
 }
 
 // --- reporting: a person reads the line and presses Send ---

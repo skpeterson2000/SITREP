@@ -743,6 +743,13 @@ another chip, or put the panel away, and the map goes back to the view
 you had; if you chose a tab meanwhile, to that tab's view. The list at
 the right keeps to its tab the whole time.
 
+**The panel goes to what is being shown.** Press an event in the list,
+in the pinned row or on the map, and the panel opens on that event's
+feed with its row marked. When the monitor shows a new alert it does the
+same, and puts the panel back as it was when the visit ends. An alert
+that arrives while the panel has put itself away brings it back on that
+alert's feed, even with the monitor off.
+
 ### The news
 
 ![Every headline held, opened from the news column](docs/guide/news-dialog.png)
@@ -753,12 +760,29 @@ have a column of their own at the left of the map, each under the name
 of the station it came from. Touch a headline, or the column's head, to
 see every headline held, with its summary and a link to the story.
 
-The same story from several stations is one headline, the first
-station's, with the others named under it: "also KARE 11". Those stories
-come first, newest at the top, since what two newsrooms report is more
-often something that happened. A story only one station carries follows,
-dimmed, and is not hidden: a crash near you may be one station's alone.
-With a single news feed nothing is dimmed.
+SITREP files the news by story. Every station's report of a story, and
+each update that follows, goes under that story, so you read the whole of
+it in one place. In the column a story is its newest headline, and under
+it what is filed there: "3 reports · 3 outlets · since 06:27". Touch it
+and the window shows the story's tree: every report, oldest first, with
+its station, the time it was written, its summary and its link.
+
+A story stays open for updates for three days after its last report,
+though a feed drops its headlines sooner. A follow-up tomorrow is filed
+under today's story and shown with the earlier reports.
+
+SITREP decides which reports are one story by the words they share (a
+rare word counts for more than a common one), and by a street, highway,
+neighborhood or person's name that both give. It can be wrong. Each
+report in a tree has **Not this story**: press it and that report becomes
+a story of its own, and is never filed under that story again. There is
+no way yet to put one back.
+
+Stories two or more stations carry come first, newest at the top, since
+what two newsrooms report is more often something that happened. A story
+only one station carries follows, dimmed, and is not hidden: a crash
+near you may be one station's alone. With a single news feed nothing is
+dimmed.
 
 On a screen narrower than 1,400 pixels the column would leave the map too
 little room, so the news is a line along the bottom instead, one headline

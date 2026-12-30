@@ -33,7 +33,7 @@ import sys
 from pathlib import Path
 
 from sitrep import (busy, catalog, config, demo, desktop, dongles, follow, ghostmaps, incidents, listen, names, op25, overlays, playlog, position, quakes, radar,
-                    songbirds, receiver, relay, report, roads, server, settings, sites, snowice, surgemap, talkgroups, update, voice)
+                    songbirds, receiver, relay, report, roads, server, settings, sites, snowice, stories, surgemap, talkgroups, update, voice)
 from sitrep.events import Store
 
 HERE = Path(__file__).resolve().parent
@@ -315,6 +315,7 @@ def main(argv=None):
     httpd = server.SitrepServer((host, port), store, sources, cfg, clock=clock,
                                 demo=bool(args.demo), reporter=reporter, relay=flash,
                                 follows=follow.Book(None if args.demo else state / "followed.json", store),
+                                storybook=stories.Book(None if args.demo else state / "stories.json"),
                                 incidents=book, editor=editor, restart=editor is not None,
                                 radar=None if args.demo else radar.Radar(),
                                 # The demo's clouds and temperature are a saved copy.

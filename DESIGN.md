@@ -1892,6 +1892,90 @@ a place in the order and no more. The figure is the watchman's and has
 not been tuned on the stations' headlines. Proved by
 `tests/test_stories.py`.
 
+### The news collated: a tree a story
+
+2026-12-30, later the same day. Scott: "Can we get the program to
+collate the news feed - to sort so that updates to a previous story are
+filed and tracked under a tree that allows a reader to gain a full grasp
+on the situation being viewed without perusing the headlines and hoping
+to not miss something significant?" The half-the-words rule above had
+joined one pair of that day's 19 headlines. The shooting in St. Paul was
+three headlines from three stations over six hours, and the fire in
+Madison two; each read as a separate story. This replaces "the row is
+the first report" and "never a wrong join" above; the rest stands.
+
+- **Word forms are one word, and a rare word counts for more.** Shot and
+  shooting, blaze and fire, teen and teenager, ten and 10 (a short table
+  in `stories.py`, and plain endings taken off). Each word is weighed by
+  how few of the headlines held have it. Two headlines are one story
+  when they share two words at least and the weighed share of the
+  shorter one's words is 0.4 or more (`LINK`). On that day's headlines
+  the three right joins scored 0.66, 0.49 and 0.48 and the best wrong
+  one, the Madison fire with an arson arrest in Rochester, 0.28. That is
+  one day's sample and a thin margin.
+- **An address, or a subject's name.** Scott: "We can add address
+  matching or name of the subject matching - those are both public and
+  frequently used in human thinking to associate facts." Both are read
+  from the headline and the feed's summary. A street, a highway or a
+  neighborhood in both reports lowers the bar to 0.25. A name in both
+  (two or three capitalized words running that are not a town in the
+  gazetteer, a state, or a newsroom's stock phrase) joins them when they
+  share one more word. An address's own words do not count as the
+  story's: a crash on Highway 30 and a council's vote on a Highway 30
+  bridge are one road and two stories. A headline in Title Case names
+  nobody, since every word of it is capitalized. The summaries are not
+  used for the words: stations pad them with their own boilerplate, and
+  tried, they joined a fire to a shooting.
+- **A story's row is its newest report**, so the latest is what is
+  read first, with what is under it: "3 reports · 3 outlets · since
+  06:27". Pressed, the news window shows the tree: every report, oldest
+  first, with its station, its time, its own words and its link.
+- **A story stays open three days after its last report** (`OPEN_S`).
+  The feeds drop a headline after their own hours, 12 on this unit, so
+  tomorrow's follow-up would have had nothing to be filed under. The
+  reports are kept in `stories.json` in the state folder and read back
+  at a restart. A story is shown while a feed still holds one of its
+  reports, and then with all of them.
+- **Not this story.** This rule can file a report under the wrong story,
+  as the first could not: two shootings in one town in one week share
+  most of their words. Each report in a tree has a control that takes it
+  out. It becomes a story of its own and is not filed there again, which
+  is remembered across restarts. Any display may press it, as any may
+  follow an event. There is no control yet to put one back, or to file a
+  report under a story by hand.
+
+Everything is worked out on the unit from what the feeds published.
+Nothing is sent anywhere, and `stories.json` holds headlines and nothing
+of the operator's. How rare a word is depends on what is held, so a unit
+with one feed and five headlines weighs every word about alike; the two
+shared words and the 0.4 still apply. Proved by `tests/test_storytree.py`.
+
+### The panel goes to the alert being shown
+
+2026-12-30. Scott: "when a flood warning arrives after the alerts tab
+closes, it is posting it to the OP25 feed. It should re-open the alerts
+tab to the correct tab to show the reason for the alert, while showing it
+on the map. This is the same behavior that should happen when a user
+clicks on a specific alert in the tab, when following one type or
+another." The panel had put itself away, or was on another feed, and the
+warning was only in the list at the right, among the radio's calls.
+
+- **An event pressed** in the list, in the pinned row or on the map
+  takes the panel to that event's feed, open, with the event's row
+  marked and brought into view (`feedFollow`, called from `select`).
+  From the Quakes world map that leaves the world for the event's own
+  map; a quake pressed goes to Quakes and the world, and does not fly in.
+- **An alert the monitor shows** does the same, before the visit notes
+  the view to go back to. When the visit ends by itself the panel is put
+  back as it was, on its feed, put away if it had been. A touch during
+  the visit leaves the panel where the visit put it.
+- **An alert the monitor would count but does not visit** (the monitor
+  is off, or the alert is already in view) brings back a panel that had
+  put itself away, on that alert's feed. A panel open on another feed is
+  left: somebody may be reading it. One put away by hand stays away.
+
+Proved by `tests/test_feedfollow.py`.
+
 ### The feed panel: the chips are buttons
 
 2026-12-30. Scott: "I'd like to give the news bar more functions and

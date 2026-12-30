@@ -407,6 +407,7 @@ main { flex: 1; display: flex; min-height: 0; }
 #feed-auto:focus-visible, .src:focus-visible { outline: 2px solid var(--feed); outline-offset: 1px; }
 #feed-say { margin: 0; padding: 14px; color: var(--muted); font-size: 15px; }
 #feed-key { margin: 0; padding: 6px 14px; color: var(--muted); font-size: 13px; border-bottom: 1px solid var(--line); }
+#news-col li.sel { background: var(--sel); }
 #news-col li.nc-more { display: block; cursor: default; color: var(--muted); font-size: 13px; }
 #news-col { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0; }
 #news-col li {
@@ -612,6 +613,17 @@ main { flex: 1; display: flex; min-height: 0; }
 #news-list .nmeta { color: var(--muted); font-size: 14px; }
 #news-list .ntitle { font-weight: 600; margin: 2px 0; }
 #news-list .nsum { font-size: 14px; }
+/* A story's tree: every report filed under it, oldest first, down a line. */
+#news-list .ntree { list-style: none; margin: 6px 0 0 4px; padding: 0 0 0 14px; border-left: 2px solid var(--line); }
+#news-list .ntree li { padding: 6px 0; border-bottom: 0; position: relative; }
+#news-list .ntree li::before { content: ""; position: absolute; left: -19px; top: 13px; width: 8px; height: 8px;
+  border-radius: 50%; background: var(--muted); }
+#news-list .ntree li:last-child::before { background: var(--fg); }
+#news-list .nrep { margin: 1px 0; }
+#news-list .nacts { display: flex; gap: 14px; align-items: center; margin-top: 4px; }
+#news-list .nout { font-size: 13px; padding: 4px 10px; min-height: 32px; background: none; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+#news-list .nout:disabled { opacity: 0.5; }
 #news-list a { font-size: 14px; color: var(--sev1); }
 
 /* An arrival blinks on the map for as long as it is marked new: app.js

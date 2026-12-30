@@ -10,17 +10,18 @@ don't hide". Proves:
 - Two headlines with half their words the same are one story; two that
   word a story quite differently are not joined, and neither are two
   different stories that share a word or two.
-- A story is one row, its first report, naming the other outlets that
-  carry it in the order they did. The same outlet twice is one outlet,
-  and two feeds under one label are one outlet.
+- A story is one row, its newest report (it was its first, until the
+  updates were filed under it: tests/test_storytree.py), naming the
+  other outlets that carry it in the order they did. The same outlet
+  twice is one outlet, and two feeds under one label are one outlet.
 - Stories two or more outlets carry come first, newest first, then the
   ones one outlet carries, newest first. No headline's story is left out.
 - A story is new when any report of it is.
 - What is not news is not touched, and with no news feeds nothing is.
 - The picture the page is sent holds the news that way.
 - On the page, in the column, the dialog and the line: the story several
-  stations carry is on top and names them, and one station's alone is
-  dimmed. On a unit with a single news feed nothing is dimmed.
+  stations carry is on top and says how many reports and outlets it
+  has, and one station's alone is dimmed. On a unit with a single news feed nothing is dimmed.
 
 The headlines are made up, about Iowa towns that are nobody's.
 """
@@ -45,7 +46,7 @@ def row(source, eid, title, age_min, new=False):
 
 check("the same story in nearly the same words", stories.same(stories.words("Missing Ames teen found safe"),
                                                               stories.words("Missing Ames teenager found safe")), True)
-check("the same story worded quite differently is not joined: a miss, never a wrong join",
+check("the same story worded quite differently is not joined by this rule (the looser one: test_storytree.py)",
       stories.same(stories.words("Ten fire departments respond to blaze in Nevada"),
                    stories.words("Central Iowa shop fire drains water tower after 10 departments respond")), False)
 check("two stories that share a town and a word are two",
@@ -67,11 +68,14 @@ held = [
 got = stories.rank(held, LABELS)
 check("a row a story, those several outlets carry first, newest first in each",
       [(r["key"], r["outlets"]) for r in got],
-      [("kaaa:1", 2), ("kccc:2", 2), ("kccc:1", 1), ("kbbb:2", 1)])
-check("the first report is the row, and it names the others in the order they carried it",
+      [("kaaa:2", 2), ("kaaa:3", 2), ("kccc:1", 1), ("kbbb:2", 1)])
+check("the newest report is the row, and it names the others in the order they carried it",
       [(r["title"], r["also"]) for r in got[:2]],
-      [("Missing Ames teen found safe", ["KBBB"]),
-       ("Semi rollover closes Interstate 35 near Story City", ["KAAA 5"])])
+      [("Missing Ames teen is found safe", ["KBBB"]),
+       ("Rollover of semi closes Interstate 35 near Story City", ["KCCC 9"])])
+check("and every report of a story is under it, oldest first",
+      [[x["key"] for x in r["reports"]] for r in got[:2]],
+      [["kaaa:1", "kbbb:1", "kaaa:2"], ["kccc:2", "kccc2:1", "kaaa:3"]])
 check("a story is new when any report of it is", [r["new"] for r in got], [True, False, False, False])
 check("the rows given are not changed", ("also" in held[0], held[0]["new"]), (False, False))
 check("what is not news is not in it", [r["key"] for r in got if r["source"] == "nws"], [])
@@ -106,7 +110,7 @@ pic = httpd.picture()
 news = [e for e in pic["events"] if e["source"] in LABELS]
 check("the picture's news is a row a story, with the outlets named",
       [(e["key"], e["also"]) for e in news],
-      [("kaaa:1", ["KBBB"]), ("kccc:2", ["KAAA 5"]), ("kccc:1", []), ("kbbb:2", [])])
+      [("kaaa:2", ["KBBB"]), ("kaaa:3", ["KCCC 9"]), ("kccc:1", []), ("kbbb:2", [])])
 check("and the alert beside it is as it was", [(e["key"], "also" in e) for e in pic["events"] if e["source"] == "nws"],
       [("nws:1", False)])
 
@@ -117,16 +121,16 @@ PAGE = """(async () => {
   await until(() => document.querySelectorAll("#news-col li").length || !RAIL.matches);
   out.column = [...document.querySelectorAll("#news-col li")].map(li => [
     li.querySelector(".nc-src").firstChild.textContent, li.querySelector(".nc-title").lastChild.textContent
-      === (li.querySelector(".nc-also") || {}).textContent ? li.querySelector(".nc-also").textContent : "",
+      === (li.querySelector(".nc-also") || {}).textContent ? li.querySelector(".nc-also").textContent.replace(/ · since .*/, "") : "",
     li.classList.contains("alone")]);
   out.head = document.querySelector("#newscol .nc-n").textContent;
   openNews();
-  out.dialog = [...document.querySelectorAll("#news-list li")].map(li => [
-    li.querySelector(".nmeta").textContent.replace(/ · [^·]* ago/, ""), li.classList.contains("alone")]);
+  out.dialog = [...document.querySelectorAll("#news-list > li")].map(li => [
+    li.querySelector(".nmeta").textContent.replace(/ · [^·]* ago/, "").replace(/ · since .*/, ""), li.classList.contains("alone")]);
   document.getElementById("news").close();
   news.at = 0; showNews();
   const b = document.getElementById("news-now");
-  out.line = [b.querySelector(".nl-src").textContent, b.title, b.classList.contains("alone")];
+  out.line = [b.querySelector(".nl-src").textContent, b.title.replace(/ · since .*/, ""), b.classList.contains("alone")];
   news.at = 2; showNews();
   out.lineAlone = [b.querySelector(".nl-src").textContent, b.title, b.classList.contains("alone")];
   return JSON.stringify(out);
@@ -134,15 +138,15 @@ PAGE = """(async () => {
 
 if _browser.available():
     got = json.loads(_browser.evaluate(base, PAGE, width=1920, height=1080) or "{}")
-    check("in the column the stories several stations carry are on top and name them; one station's alone is dimmed",
-          got.get("column"), [["KAAA 5", "also KBBB", False], ["KCCC 9", "also KAAA 5", False],
+    check("in the column the stories several stations carry are on top and say what is under them; one station's alone is dimmed",
+          got.get("column"), [["KAAA 5", "3 reports · 2 outlets", False], ["KAAA 5", "3 reports · 2 outlets", False],
                               ["KCCC 9", "", True], ["KBBB", "", True]])
     check("  and its head counts stories, not headlines", got.get("head"), "4 headlines")
-    check("the dialog says who else reported each", got.get("dialog"),
-          [["KAAA 5 · also reported by KBBB", False], ["KCCC 9 · also reported by KAAA 5", False],
+    check("the dialog says how much is under each", got.get("dialog"),
+          [["Newest: KAAA 5 · 3 reports · 2 outlets", False], ["Newest: KAAA 5 · 3 reports · 2 outlets", False],
            ["KCCC 9", True], ["KBBB", True]])
     check("the line says how many more carry the story it shows", (got.get("line"), got.get("lineAlone")),
-          (["KAAA 5 +1", "also KBBB", False], ["KCCC 9", "", True]))
+          (["KAAA 5 +1", "3 reports · 2 outlets", False], ["KCCC 9", "", True]))
     httpd.shutdown()
     httpd, base = serve(["kbbb"])
     ONE = """(async () => {

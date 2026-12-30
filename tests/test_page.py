@@ -241,6 +241,9 @@ new Promise(async resolve => {
                   feedFilterSay({ breaking: true, words: ["Nisswa", "Hwy 371"], max_age_hours: 0 }),
                   !!document.getElementById("s-feed-breaking")];
   // The news line: the news feeds' headlines on a line of their own, stepped.
+  // An event pressed earlier took the line to that event's feed
+  // (test_feedfollow.py): back to the news, as its chip does.
+  feedSelect(feedGroups(picture.sources).find(feedIsNews).name);
   const nl = () => { const b = document.getElementById("news-now");
     return [".nl-src", ".nl-title", ".nl-n"].map((c) => b.querySelector(c).textContent); };
   out.news_line = [document.getElementById("newsline").hidden, nl()];
@@ -609,10 +612,11 @@ if _browser.available():
         check("Settings: a feed's list line says what it keeps, and the add form has the box",
               got.get("feed_say"), ["", " · only breaking news · up to 12 h old",
                                     " · only breaking news or Nisswa, Hwy 371", True])
-        # The story both stations carry is first, as its first report, and
-        # one headline: the second station's is not a fifth (stories.py).
+        # The story both stations carry is first, as its newest report,
+        # and one headline: the other station's is not a fifth, but under
+        # it in the dialog (stories.py).
         check("the news line: shown, the story two stations carry first, with its station and how many more",
-              got.get("news_line"), [False, ["Central Iowa Radio +1", "Missing Altoona teen found safe",
+              got.get("news_line"), [False, ["KX 7 News +1", "Missing Altoona teenager found safe",
                                             "1 of 4"]])
         check("  it steps to the next, the newest of the rest", got.get("news_step"),
               ["KX 7 News", "Hwy 65 closed at Mitchellville after a semi rollover", "2 of 4"])
@@ -620,10 +624,10 @@ if _browser.available():
               got.get("news_kept_out"), [False, False])
         check("  and nothing on it animates", got.get("news_animated"), "none")
         check("  pressed, every story held, the one two stations carry and then the rest newest first, each with its story",
-              got.get("news_dialog"), [True, ["Missing Altoona teen found safe",
+              got.get("news_dialog"), [True, ["Missing Altoona teenager found safe",
                                               "Hwy 65 closed at Mitchellville after a semi rollover",
                                               "Crews restore power to most of Ankeny after an outage",
-                                              "Two injured in a crash on I-35 near Ames"], 4])
+                                              "Two injured in a crash on I-35 near Ames"], 5])
         check("a new marker blinks by the timer every 0.8 s, and nothing on the page animates",
               got.get("blink"), [True, True, 800, []])
         check("the bar: news feeds share one chip, a lone feed keeps its own, the rest as they were",
