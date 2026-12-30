@@ -4855,6 +4855,9 @@ function openNews(key) {
   // Opened from a headline in the column: that story, in view.
   const at = key && [...document.querySelectorAll("#news-list > li")].find((li) => li.dataset.key === key);
   if (at) at.scrollIntoView({ block: "center" });
+  // Opened on no story: from the top. The Close button's focus had left a
+  // long list scrolled past its own heading.
+  else for (const x of [dlg, dlg.querySelector("form")]) x.scrollTop = 0;
 }
 
 // Not this story: the unit takes the report out and remembers it, and the
