@@ -13,7 +13,8 @@ review." Proves, in a real browser:
 - Quakes pressed: the world is exactly as wide as the map, so none of it
   is drawn twice, and every earthquake held is on the map, wherever it
   is. What is not an earthquake is off the map; the list at the right
-  keeps what its tab shows.
+  keeps what its tab shows. The base map is drawn to that same width,
+  edge to edge (it was not, on the Pi, when it redrew itself).
 - Each dot is in its severity's color. One that struck in the last hour
   flashes, one of the last six hours blinks slowly, an older one is
   steady; the flash changes twice as often as the slow blink.
@@ -89,6 +90,12 @@ PAGE = """(async () => {
                 list: [...document.querySelectorAll("#list li .title")].map(t => t.textContent.slice(0, 5)).sort(),
                 key: [document.getElementById("feed-key").hidden, document.getElementById("feed-key").textContent],
                 saved: localStorage.getItem("sitrep-view") && JSON.parse(localStorage.getItem("sitrep-view")).zoom };
+  await wait(700);                                   // the base map redraws itself as its files arrive
+  const cans = [...document.querySelectorAll("#map .leaflet-tile-pane canvas")].map(c => c.getBoundingClientRect());
+  const box = document.getElementById("map").getBoundingClientRect();
+  out.ground = { width: [...new Set(cans.map(r => Math.round(r.width)))],
+                 left: Math.round(Math.min(...cans.map(r => r.left)) - box.left),
+                 right: Math.round(Math.max(...cans.map(r => r.right)) - box.left), map: Math.round(box.width) };
   // The beats: how often each dot's .hi changes over 3.4 seconds.
   const count = {};
   const els = Object.fromEntries([...markers.entries()].map(([k, m]) => [title(k).slice(0, 5), m.getElement()]));
@@ -136,6 +143,9 @@ if _browser.available():
     check("Quakes pressed: the world is exactly as wide as the map, so none of it is drawn twice",
           w.get("width"), w.get("map"))
     check("centered on the Greenwich meridian, a little north", w.get("center"), [20, 0])
+    g = got.get("ground", {})
+    check("the base map is four tiles across, scaled to the same width, edge to edge of the map",
+          (g.get("width"), g.get("left"), g.get("right")), ([g.get("map", 0) // 4], 0, g.get("map")))
     check("every earthquake held is on the map, wherever it is, and nothing else is",
           w.get("onMap"), ["M 3.1", "M 5.4", "M 6.3", "M 7.1"])
     check("the list at the right keeps what its tab shows: the near one, and not the three far away (the warning is pinned)",

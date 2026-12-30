@@ -47,6 +47,15 @@ const DarkMap = L.GridLayer.extend({
     return undefined;
   },
 
+  // Tiles are drawn at whole zooms and scaled between them. Leaflet's
+  // redraw() takes the map's zoom as it is, and at the zoom of the Quakes
+  // feed's world map (2.13, app.js worldFit) that laid out tiles of a
+  // zoom that does not exist: on the Pi the world's east edge, New
+  // Zealand and all, was left bare (2026-12-30).
+  _clampZoom(zoom) {
+    return L.GridLayer.prototype._clampZoom.call(this, Math.round(zoom));
+  },
+
   createTile(coords) {
     const size = this.getTileSize();
     const ratio = window.devicePixelRatio || 1;
