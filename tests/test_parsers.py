@@ -163,6 +163,20 @@ check("GDACS: all of them with wildfires let in",
       len(rss.parse_gdacs(load("gdacs.xml"), NOW, wildfire_min_level=1)), 18)
 check("GDACS: placed from geo:Point", g[0].points, [(7.3411, -36.9727)])
 check("GDACS: alert level is severity", {e.severity for e in g} <= {1, 3, 4}, True)
+# GDACS writes "Green earthquake (Magnitude ...)": down a list that read as
+# though green were a kind of earthquake (Scott, 2026-12-30).
+check("GDACS: the alert level's word is off the front of every title",
+      [e.title for e in g if e.title.split()[0].lower() in ("green", "orange", "red")], [])
+check("GDACS: and what is left starts as a sentence does",
+      sorted({e.title.split(" in ")[0].split(" (")[0].split(" for ")[0] for e in g}),
+      ["Drought is on going", "Earthquake", "Flood alert", "Notification"])
+check("GDACS: the level is the event's color instead, GDACS's green here",
+      {e.color for e in g}, {"#3fb950"})
+check("GDACS: a title with no level word is left alone, and one whose word is another level's",
+      (rss.gdacs_title("Drought is on going in Nepal", "Green"), rss.gdacs_title("Red flood alert in Peru", "Orange"),
+       rss.gdacs_title("Orange flood alert in Peru", "Orange"), rss.gdacs_title("Green flood alert", "")),
+      ("Drought is on going in Nepal", "Red flood alert in Peru", "Flood alert in Peru", "Green flood alert"))
+check("GDACS: the detail card still says the level in words", g[0].details[0]["text"].startswith("Green: "), True)
 
 ATOM = b"""<?xml version="1.0"?>
 <feed xmlns="http://www.w3.org/2005/Atom" xmlns:georss="http://www.georss.org/georss">

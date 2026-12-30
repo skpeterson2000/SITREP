@@ -1040,7 +1040,7 @@ that is off is never asked for.
 | Typhoons and cyclones of the western Pacific, Indian Ocean and South Pacific (JTWC) | from the Joint Typhoon Warning Center: each typhoon and tropical cyclone west of the date line and south of the equator, with its forecast track, its danger swath, where it has been, its newest satellite fix, and its wind field now and at each forecast point |
 | Space weather (NOAA SWPC) | the K index, and alerts for storms that affect radio |
 | Natural events (NASA EONET) | wildfires, severe storms, floods and the like, worldwide |
-| Disasters (GDACS) | floods, cyclones and earthquakes with their expected harm |
+| Disasters (GDACS) | floods, cyclones and earthquakes with their expected harm: the title is in green, orange or red, which is GDACS's alert level |
 | Deadly landslides, from the world's headlines (Google News) | one marker a country for a landslide or mudslide the last three days' headlines report, with the deaths they give; off to start with (below) |
 | US volcanoes (USGS) | volcanoes above normal |
 | World volcanoes, weekly (Smithsonian) | the week's eruptions |

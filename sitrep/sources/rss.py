@@ -28,6 +28,21 @@ from ..events import Event
 
 GDACS_URL = "https://www.gdacs.org/xml/rss.xml"
 GDACS_LEVEL = {"green": 1, "orange": 3, "red": 4}
+# GDACS begins each title with its alert level as a word: "Green
+# earthquake (Magnitude 6M ...) in Argentina". Read down a list that is
+# "Green ... Green ... Green", as though green were a kind of earthquake
+# (Scott, 2026-12-30). The level is shown as the color of the title's
+# letters, and said in words in the detail card; the word comes off the
+# title.
+GDACS_COLOR = {"green": "#3fb950", "orange": "#fb923c", "red": "#ef4444"}
+
+
+def gdacs_title(title, level):
+    """GDACS's title without its alert level in front."""
+    if level and title.lower().startswith(level.lower() + " "):
+        title = title[len(level) + 1:].lstrip()
+        title = title[:1].upper() + title[1:]
+    return title
 TAG = re.compile(r"<[^>]+>")
 SPACE = re.compile(r"\s+")
 
@@ -216,6 +231,7 @@ def parse_gdacs(body, now=None, min_level=1, wildfire_min_level=3):
         guid = _text(kids.get("guid")) or _link(kids, el)
         country = _text(kids.get("country"))
         sev_el = kids.get("severity")
+        word = _text(kids.get("alertlevel"))
         det = [{"label": "Alert level", "text": "%s: GDACS's estimate of the harm, not of the event's size"
                 % (_text(kids.get("alertlevel")) or "none")}]
         if sev_el is not None and _text(sev_el):
@@ -236,7 +252,8 @@ def parse_gdacs(body, now=None, min_level=1, wildfire_min_level=3):
             id=guid,
             source="gdacs",
             kind="disaster",
-            title=plain(_text(kids.get("title")), 200),
+            title=gdacs_title(plain(_text(kids.get("title")), 200), word),
+            color=GDACS_COLOR.get(word.lower(), ""),
             time=t,
             severity=level,
             points=_position(kids),

@@ -58,6 +58,16 @@ function sevColor(n) {
   return getComputedStyle(document.documentElement).getPropertyValue("--sev" + n).trim();
 }
 
+// GDACS's alert level (green, orange, red: its estimate of the harm) is
+// the color of the title, where GDACS's own titles had the word. The
+// title says the level in words to a pointer and a screen reader, for
+// whoever cannot tell the colors apart; the detail card says it too.
+const GDACS_LEVELS = { "#3fb950": "Green", "#fb923c": "Orange", "#ef4444": "Red" };
+function levelSay(ev) {
+  if (!ev || ev.source !== "gdacs" || !GDACS_LEVELS[ev.color]) return "";
+  return "GDACS alert level: " + GDACS_LEVELS[ev.color] + ", its estimate of the harm";
+}
+
 function badge(ev) {
   const b = el("span", "badge sev" + ev.severity, SEV[ev.severity]);
   const kind = hazard(ev);          // a weather alert's kind: its symbol, as on the map
@@ -2903,7 +2913,8 @@ function drawList() {
     if (ev.key === selected) li.classList.add("sel");
     li.append(el("span", "stripe sev" + ev.severity));
     const title = el("div", "title", ev.title);
-    if (ev.color) title.style.color = ev.color;     // OP25's Smart Color for the talkgroup
+    if (ev.color) title.style.color = ev.color;     // OP25's Smart Color for the talkgroup; GDACS's alert level
+    if (levelSay(ev)) title.title = levelSay(ev);
     li.append(title);
     const meta = el("div", "meta");
     meta.append(badge(ev));
@@ -4456,7 +4467,7 @@ function feedRows(chip) {
     key: ev.key,
     who: ev.distance_km !== null && ev.distance_km !== undefined ? distance(ev.distance_km) + " " + ev.compass : ev.tier,
     age: ago(ev.time), title: ev.title, isNew: !!ev.new, under: ev.place && !ev.title.includes(ev.place) ? ev.place : "",
-    dim: false, more: "", arrived: ev.first_seen, sev: ev.severity, news: false,
+    dim: false, more: "", arrived: ev.first_seen, sev: ev.severity, news: false, ev: ev,
   }));
 }
 
@@ -4536,7 +4547,7 @@ function feedColumn(chip, rows) {
   const count = isNews ? rows.length + (rows.length === 1 ? " headline" : " headlines")
     : rows.length + (rows.length === 1 ? " event" : " events");
   const sig = JSON.stringify([chip.name, color, count, state, feedp.auto, shown.map((r) =>
-    [r.key, r.who, r.age, r.title, r.isNew, r.under, r.dim, r.sev])]);
+    [r.key, r.who, r.age, r.title, r.isNew, r.under, r.dim, r.sev, r.ev ? r.ev.color : ""])]);
   if (sig === feedp.sig) return;
   feedp.sig = sig;
   const col = document.getElementById("newscol");
@@ -4566,7 +4577,13 @@ function feedColumn(chip, rows) {
     who.append(el("span", "nc-age", r.age));
     const what = el("span", "nc-title");
     if (r.isNew) what.append(el("span", "badge new", "NEW"));
-    what.append(r.title);
+    const level = levelSay(r.ev);
+    if (level) {                                    // GDACS's alert level is the title's color
+      const t = el("span", "nc-level", r.title);
+      t.style.color = r.ev.color;
+      t.title = level;
+      what.append(t);
+    } else what.append(r.title);
     if (r.under) what.append(el("span", "nc-also", r.under));
     li.append(who, what);
     return li;

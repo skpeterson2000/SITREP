@@ -802,7 +802,7 @@ extreme. Each source's own scale maps onto it:
 | NWS | its own Minor, Moderate, Severe, Extreme |
 | NHC | by the storm's wind: 64 knots and up (a hurricane) extreme, 34 (a tropical storm) severe, less moderate |
 | SWPC | NOAA scale level 1 to 4; level 5 is shown as extreme |
-| GDACS | green minor, orange severe, red extreme |
+| GDACS | green minor, orange severe, red extreme; the level is the color of the title, not a word in it |
 | EONET | storms, volcanoes, floods moderate; others minor |
 | USGS volcanoes | the higher of: ADVISORY or YELLOW minor, WATCH or ORANGE moderate, RED severe, WARNING extreme |
 | GVP weekly | new eruptive activity moderate, continuing activity minor |
@@ -813,6 +813,18 @@ extreme. Each source's own scale maps onto it:
 Color is never alone: every badge says the word too. A weather alert's
 area has a second color, its kind of weather, with a symbol beside it
 for the same reason (NWS placement, below).
+
+GDACS writes its alert level as the first word of every title: "Green
+earthquake (Magnitude 6M, Depth:186.875km) in Argentina". Down the feed
+panel that read "Green ... Green ... Green", "as though that means
+something to the reader" (Scott, 2026-12-30). The word comes off the
+title (`rss.gdacs_title`) and the level is the color of the title's
+letters instead, in the list and in the feed panel: "Recoloring the font
+communicates multiple things simultaneously, and prevents adding clutter
+to a busy screen." The color is still not alone. The entry's badge says
+the severity the level maps to, the detail card says "Alert level:
+Green", and the title says it to a pointer. A title GDACS begins some
+other way ("Drought is on going in ...") is left as it wrote it.
 
 ## NWS placement
 
