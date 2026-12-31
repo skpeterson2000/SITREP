@@ -2036,6 +2036,14 @@ it is the page's, and SITREP sends nothing new).
 Staying open is the default: a panel that came and went on a display
 nobody had set would be a surprise. Proved by `tests/test_feedpanel.py`.
 
+
+Weather is listed nearest first (2026-12-31). Newest first, a unit that
+holds the country's alerts (746 that morning) headed its Weather panel
+with advisories for the Aleutians and the California coast while slick
+roads 33 miles away were far below the forty rows shown. An alert near a
+place the unit follows counts by its distance from that place. Every
+other feed stays newest first: for earthquakes and the radio, when is
+the point.
 ### The Quakes feed takes the map to the world
 
 Scott, 2026-12-30: "when a user selects Quakes, the map should switch to

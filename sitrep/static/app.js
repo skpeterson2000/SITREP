@@ -4661,7 +4661,16 @@ function feedRows(chip) {
     }));
   }
   const names = new Set(feedSources(chip));
-  return picture.events.filter((e) => names.has(e.source)).sort((a, b) => b.time - a.time).map((ev) => ({
+  // Weather is listed nearest first: what matters is what is close, and a
+  // country's worth of alerts newest first put the Aleutians above slick
+  // roads 33 miles away (Scott, 2026-12-31). One near a place the unit
+  // follows counts by its distance from that place. Every other feed is
+  // newest first.
+  const near = feedSources(chip).some((n) => FEED_KINDS.weather[1].includes(n));
+  const far = (e) => Math.min(e.distance_km === null || e.distance_km === undefined ? Infinity : e.distance_km,
+                              ...(e.near || []).map((n) => (n.distance_km === null || n.distance_km === undefined ? Infinity : n.distance_km)));
+  const order = near ? (a, b) => (far(a) - far(b)) || (b.time - a.time) : (a, b) => b.time - a.time;
+  return picture.events.filter((e) => names.has(e.source)).sort(order).map((ev) => ({
     key: ev.key,
     who: ev.distance_km !== null && ev.distance_km !== undefined ? distance(ev.distance_km) + " " + ev.compass : ev.tier,
     age: ago(ev.time), title: ev.title, isNew: !!ev.new, under: ev.place && !ev.title.includes(ev.place) ? ev.place : "",

@@ -16,7 +16,9 @@ space abandoned by the collapsing side panel." Proves, in a real browser:
 - A display nobody has touched shows the news, its chip lit, as before.
 - A chip pressed lights in its kind's color and no other chip is lit; the
   panel's tag names the feed in the same color and lists that feed's
-  events, newest first, with how far and how old. A chip that stands for
+  events, newest first, with how far and how old; weather is nearest
+  first instead (Scott, 2026-12-31: a country's alerts newest first put
+  the Aleutians above slick roads 33 miles away). A chip that stands for
   several sources lists them all.
 - An entry pressed is shown on the map as its own entry in the list is.
 - A feed with nothing in it says all is quiet, and the panel stays.
@@ -71,7 +73,8 @@ def ev(source, eid, title, age_min, pos=None, severity=1, kind="quake"):
 store.replace("usgs", [ev("usgs", "1", "M 3.1 - 5 km N of Ames, Iowa", 40, (42.08, -93.62)),
                        ev("usgs", "2", "M 4.4 - near Boone, Iowa", 20, (42.06, -93.88), severity=2)], OLD)
 store.replace("nws", [ev("nws", "1", "Winter Storm Warning", 30, (41.60, -93.60), 3, "alert")], OLD)
-store.replace("nhc", [ev("nhc", "1", "Hurricane Demo", 90, (25.0, -80.0), 3, "storm")], OLD)
+# The hurricane is the newer and the farther: weather is listed nearest first.
+store.replace("nhc", [ev("nhc", "1", "Hurricane Demo", 10, (25.0, -80.0), 3, "storm")], OLD)
 store.replace("kaaa", [ev("kaaa", "1", "Semi rollover closes Interstate 35", 25, None, 0, "news")], OLD)
 store.replace("kbbb", [ev("kbbb", "1", "Barn fire near Nevada, no one hurt", 50, None, 0, "news")], OLD)
 
@@ -165,7 +168,7 @@ if _browser.available():
           q[3], {"open": True, "tag": "QUAKES", "n": "2 events", "color": ORANGE,
                  "rows": [["35 mi NNW", "M 4.4 - near Boone, Iowa"], ["34 mi N", "M 3.1 - 5 km N of Ames, Iowa"]]})
     check("an entry pressed is shown on the map as its own entry in the list is", got.get("pressed"), "usgs:2")
-    check("a chip for several sources lists them all", got.get("weather"),
+    check("a chip for several sources lists them all, and weather nearest first, not newest", got.get("weather"),
           [["Weather 2"], "WEATHER", ["Winter Storm Warning", "Hurricane Demo"]])
     check("a feed with nothing in it says all is quiet, and the panel stays",
           got.get("empty"), [True, "SPACE WX", "0 events", "All quiet: nothing from Space wx right now.", False])

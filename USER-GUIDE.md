@@ -721,7 +721,8 @@ chip you pressed on the bar. It shows the news until you choose another.
 
 - **Choosing a feed.** Press a chip: Quakes, Weather, a radio, News. The
   panel lists what that feed holds, newest first, each with how far off
-  and how old it is. Press an entry and the map goes to it, as pressing
+  and how old it is. Weather is listed nearest first instead, so the
+  alerts close to you head the panel whatever is arriving elsewhere. Press an entry and the map goes to it, as pressing
   it in the list at the right does. The news is listed as below.
 - **Telling which feed it is.** The chip you chose is lit in a color for
   its kind (weather blue, earthquakes, volcanoes and other disasters
