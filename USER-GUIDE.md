@@ -699,6 +699,17 @@ buttons:
 - **Monitor off** turns the Monitor switch off, until you turn it on
   again under the **Map** button.
 
+Touch the map while an alert is shown and the visit ends there, so you
+can look around. Leave it untouched for three minutes and the map goes
+back to the view you had. Touch anything else (a chip, the panel, the
+list) and the map goes back at once.
+
+The monitor does not take the map to weather far away while your own
+area needs it: while it is under a watch or warning, while the state
+reports roads near you covered, or while any weather alert of moderate
+severity or more is inside your Regional ring, a Special Weather
+Statement of slick travel among them. The far alerts stay in the list.
+
 Touch the map, and the visit ends where it is. A reload, a restart of
 SITREP or a reboot sets off no round of visits: only alerts that arrive
 afterward are shown.

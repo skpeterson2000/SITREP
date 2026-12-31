@@ -867,7 +867,14 @@ function worldApply() {
     else map.fitBounds([[-55, -168], [72, 178]], { animate: false });
   };
   if (why && !rot.away) {
-    rot.away = { center: map.getCenter(), zoom: map.getZoom(), tier: tier, why: why };
+    // The view to come back to is the person's own. While the monitor is
+    // on a visit, flying back from one, or left where a visit was
+    // touched, the map is not on it: a chip pressed then took the visited
+    // place for the person's view, and the map went back to California
+    // when the Quakes panel put itself away (2026-12-31).
+    const own = monitor.home || monitor.back || (monitor.stray && monitor.stray.view) || null;
+    if (own) strayDrop();
+    rot.away = { center: own ? own.center : map.getCenter(), zoom: own ? own.zoom : map.getZoom(), tier: tier, why: why };
     map.closePopup();
     frame();
   } else if (why && rot.away.why !== why) {

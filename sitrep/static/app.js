@@ -241,6 +241,21 @@ function watchOrWarning(ev) {
   return (ev.kind === "weather" || ev.kind === "alert") && (ev.severity >= 3 || /\b(watch|warning)\b/i.test(ev.title || ""));
 }
 
+// Whether the station's own area has trouble that is not a watch or a
+// warning: roads the state reports covered or a winter alert for them
+// (overlays.js roadsSituation), or any weather alert of moderate
+// severity or more inside the Regional ring, a Special Weather Statement
+// of slick travel among them. While it has, the monitor does not take
+// the map to far weather (monitorCounts). Scott, 2026-12-31, with slick
+// roads at home and a storm in California: "Roads are declining WHERE I
+// AM and I am looking at a spot almost 2000 miles away".
+function homeTrouble() {
+  if (!picture || aside.never) return false;
+  if (typeof roadsSituation === "function" && roadsSituation()) return true;
+  return picture.events.some((e) => FAR_WX.includes(e.source) && (e.kind === "weather" || e.kind === "alert") &&
+                                    e.severity >= 2 && within(e, "regional"));
+}
+
 function farWeather(ev) {
   return FAR_WX.includes(ev.source) && !within(ev, "regional") && !(ev.near && ev.near.length) && !ev.followed;
 }
@@ -3457,7 +3472,7 @@ function monitorCounts(ev) {
   if (MONITOR_ALWAYS.includes(ev.source)) return true;
   // Far weather waits while the area is under a watch or warning of its
   // own, shown or not: the monitor is for what the map is not on.
-  if (areaUnder().length > 0 && farWeather(ev)) return false;
+  if ((areaUnder().length > 0 || homeTrouble()) && farWeather(ev)) return false;
   if (!within(ev, monitor.reach || "global") && !(ev.near && ev.near.length)) return false;
   // The world's weather warnings (sources/wmo.py) are some two hundred
   // severe ones at any hour, each at the middle of its country: visiting
@@ -3805,7 +3820,9 @@ function monitorCheck() {
   reopen();
   if (!monitor.visiting) {
     monitorSay(cataloging ? "Monitor: SITREP is taking in what its sources hold after starting; " +
-                            "new alerts are shown once it has" : "");
+                            "new alerts are shown once it has"
+      : homeTrouble() && !areaUnder().length ? "Monitor: far weather waits while the roads or the weather near you need the map"
+      : "");
   }
 }
 
@@ -3826,7 +3843,11 @@ function monitorNext() {
   if (!monitor.home && !monitor.feedWas) monitor.feedWas = { sel: feedp.sel, shut: feedp.shut, away: !!feedp.away };
   feedFollow(ev);
   if (!monitor.home) {
-    monitor.home = monitor.back || { center: map.getCenter(), zoom: map.getZoom(), bounds: map.getBounds(), selected };
+    // A map still on an earlier visit's place, by a touch, is not the
+    // person's view: this visit goes back to the one they had.
+    monitor.home = monitor.back || (monitor.stray && monitor.stray.view) ||
+                   { center: map.getCenter(), zoom: map.getZoom(), bounds: map.getBounds(), selected };
+    strayDrop();
     monitor.touring = true;
   }
   monitor.visiting = ev.key;
@@ -3858,12 +3879,12 @@ function monitorNext() {
 
 // `home`: back to where the map was left; otherwise it stays where it is,
 // for the person who touched it.
-function monitorEnd(home) {
+function monitorEnd(home, keepFeed) {
   clearTimeout(monitor.timer);
   voiceStop();
   wxStop();
   const was = monitor.home;
-  const feedWas = monitor.feedWas;
+  const feedWas = keepFeed ? null : monitor.feedWas;      // a person's press chose the panel: it stays
   monitor.feedWas = null;
   monitor.queue = [];
   monitor.visiting = null;
@@ -3909,10 +3930,49 @@ function monitorEnd(home) {
   map.flyTo(was.center, was.zoom, { duration: 0.8 });
 }
 
+// A touch during a visit ends it. On the map itself, the map stays where
+// it is, for the person who touched it, and goes back to their own view
+// when it has not been touched for STRAY_MS. Anywhere else (a chip, the
+// panel, the list, a button) the map goes home at once: that press was
+// not about the place being visited. It had stayed there for any touch,
+// and every later visit came back to it, so one press on a chip during a
+// visit to a storm in California left a Minnesota display on Nevada for
+// the night (Scott, 2026-12-31: "That's regression").
+const STRAY_MS = 3 * 60 * 1000;
+
 function monitorTouched(e) {
+  const at = e && e.target && e.target.closest ? e.target : null;
   // The visit's own buttons are not a touch that ends it where it is.
-  if (e && e.target && e.target.closest && e.target.closest("#mon-bar")) return;
-  if (monitor.touring) monitorEnd(false);
+  if (at && at.closest("#mon-bar")) return;
+  if (monitor.stray) strayWait();                 // still being looked at: the wait starts again
+  if (!monitor.touring) return;
+  const onMap = !!(at && at.closest("#map"));
+  const home = monitor.home;
+  monitorEnd(!onMap, true);
+  if (onMap && home) { monitor.stray = { view: home, timer: null }; strayWait(); }
+}
+
+function strayWait() {
+  clearTimeout(monitor.stray.timer);
+  monitor.stray.timer = setTimeout(strayHome, STRAY_MS);
+}
+
+// The map left on a visit's place and not touched since: back to the view
+// the person had. Not while another visit or a world map has the map;
+// each of those goes back by itself.
+function strayHome() {
+  const s = monitor.stray;
+  if (!s) return;
+  if (monitor.touring || rot.away) { strayWait(); return; }
+  monitor.stray = null;
+  map.closePopup();
+  map.flyTo(s.view.center, s.view.zoom, { duration: 0.8 });
+}
+
+function strayDrop() {
+  if (!monitor.stray) return;
+  clearTimeout(monitor.stray.timer);
+  monitor.stray = null;
 }
 for (const type of ["pointerdown", "wheel", "keydown"]) document.addEventListener(type, monitorTouched, true);
 
@@ -6243,6 +6303,7 @@ async function start() {
       drawList();
       // A world map up (a feed's, or the rotation's) is left where it is:
       // the tab is framed when that map is left.
+      strayDrop();              // the tab's own view is chosen: nothing to go back to
       if (!rot.away) zoomTo(tier, true);
       saveView();
     });

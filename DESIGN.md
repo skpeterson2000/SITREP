@@ -4140,6 +4140,32 @@ read "3" over "Nothing in this tier right now".
   sets nothing aside: he said a watch or warning.
 - **The monitor** does not visit a far weather alert while the ring has
   its own, whether or not they are shown again.
+- **Nor while home has trouble that is no watch or warning**
+  (2026-12-31). Scott, with slick roads at home under a Special Weather
+  Statement and a storm in California filling the monitor's queue: "why
+  does it seem like my map spends an inordinate amount of time in
+  California? Roads are declining WHERE I AM and I am looking at a spot
+  almost 2000 miles away with no way to see what's important to me?
+  That's regression." The monitor (and only the monitor: the map and the
+  list still set nothing aside for a statement) holds far weather while
+  the roads map's situation holds (`roadsSituation`: the state's roads
+  covered, or a winter alert for them) or any weather alert of moderate
+  severity or more is inside the Regional ring (`homeTrouble`). Its line
+  under the Map button says so.
+- **A visit never strands the map** (2026-12-31, the same morning: the
+  display had sat on Nevada for the night). Three things did it. Any
+  touch during a visit, a chip as much as the map, left the map on the
+  visited place; every later visit then took that place for the view to
+  go back to; and the Quakes panel's world map, new the day before and
+  opened during a visit or a flight home, kept the visited place as the
+  person's view and set the map back on it when the panel put itself
+  away. Now a touch on the map ends the visit there and the map goes
+  back by itself after three minutes untouched (`STRAY_MS`), a touch
+  starting the three again; a touch anywhere else sends the map home at
+  once and leaves the panel on what was pressed; a visit that begins
+  while the map is still out there goes back to the person's view; a
+  world map keeps the person's view, never a visit's; and a tab pressed
+  is its own view. Proved by `tests/test_monitorhome.py`.
 - **The empty list says where its alerts are.** On a wide screen the
   pinned alerts are on the bar and not in the list (2026-12-12), so a
   ring's tab could count three and list none. It now says "The 3 alerts
